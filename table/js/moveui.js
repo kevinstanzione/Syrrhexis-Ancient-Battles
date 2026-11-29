@@ -96,8 +96,43 @@ window.SYR_MOVEUI = (function () {
       return true;
     }
     if (k === "r" && closed) { push({ t: "about" }); return true; }
+    if (k === "w" && plan.action !== "hold") { forward(e.shiftKey ? "half" : "full"); return true; }
     return !!u;
   }
+
+  // W: forward the full amount left. Shift+W: ½" more. Both extend the current forward step
+  // instead of adding a new one, since every part of a divided move rounds up to an inch.
+  // If the full amount ends somewhere illegal, stop at the furthest legal point instead.
+  function forward(mode) {
+    const u = unit(), steps = plan.steps, last = steps[steps.length - 1];
+    const sim0 = simulate(); if (!sim0 || !sim0.unit) return;
+    const closed = sim0.unit.order === "closed";
+    const facing = closed ? sim0.unit.facing : sim0.unit.models[0].facing;
+    const f = G.forward(facing);
+    // The step being extended, if the last one already goes straight ahead.
+    const extends_ = last && (closed ? last.t === "fwd" : (last.t === "group" && Math.abs(last.dx * f.y - last.dy * f.x) < 1e-6 && last.dx * f.x + last.dy * f.y > 0));
+    const prefix = extends_ ? steps.slice(0, -1) : steps.slice();
+    const base = !extends_ ? 0 : closed ? last.d : Math.hypot(last.dx, last.dy);
+    const make = D => prefix.concat(D > 0 ? [closed ? { t: "fwd", d: round(D) } : { t: "group", dx: round(f.x * D), dy: round(f.y * D) }] : []);
+    const test = D => M.simulate(st(), plan.unitId, { action: plan.action, steps: make(D) });
+    let D;
+    if (mode === "half") D = base + 0.5;
+    else {
+      const pre = M.simulate(st(), plan.unitId, { action: plan.action, steps: prefix });
+      D = Math.max(base, Math.floor((pre.remaining || 0) + 1e-6));
+      if (D > base && !test(D).ok && test(base).ok !== false) {
+        // Furthest legal distance, in 0.05" steps (legality is not monotonic near units, so walk down).
+        let best = base;
+        for (let x = D; x > base; x = Math.round((x - 0.05) * 100) / 100) if (test(x).ok) { best = x; break; }
+        D = best;
+      }
+    }
+    if (D <= base + 1e-9) { ctx.toast(mode === "half" ? "No room to move" : "No legal move further forward"); return; }
+    plan.steps = make(D);
+    ctx.store.crumb("move", { forward: mode, d: round(D) });
+    ctx.render();
+  }
+  const round = v => Math.round(v * 100) / 100;
 
   // ---------- Drawing (app.js merges this into the view) ----------
   function view(state) {
@@ -136,9 +171,9 @@ window.SYR_MOVEUI = (function () {
       body += `<div class="meter-row"><span>Allowance <b>${f1(sim.allowance || 0)}″</b></span><span>Spent <b>${closed ? f1(sim.spent || 0) : f1(Math.max(0, ...(sim.modelSpent || [0])) + (sim.flags.leftTray ? sim.spent : 0))}″</b></span><span>Left <b>${f1(sim.remaining || 0)}″</b></span></div>`;
       if (plan.action !== "hold") {
         body += closed
-          ? `<p class="muted">Drag the tray forward. Q / E turn 45° (Shift+Q / E trims the last turn by 5°), R about face, Backspace undoes a step.</p>
+          ? `<p class="muted">Drag the tray forward, or W to go the full amount (Shift+W: ½″ more). Q / E turn 45° (Shift+Q / E trims the last turn by 5°), R about face, Backspace undoes a step.</p>
              <div class="choice"><button class="small" data-mv="turn" data-dir="L">⟲ Turn left</button><button class="small" data-mv="turn" data-dir="R">Turn right ⟳</button><button class="small" data-mv="about">About Face</button>${u.canChooseOrder && u.order === "closed" && !plan.steps.some(x => x.t === "open") ? `<button class="small" data-mv="open">Leave tray (½ allowance)</button>` : ""}</div>`
-          : `<p class="muted">Drag a model to move it; Shift-drag moves them all. Q / E turn every model 45° in place (free). Backspace undoes a step.</p>`;
+          : `<p class="muted">Drag a model to move it; Shift-drag moves them all. W moves them all forward the full amount (Shift+W: ½″ more). Q / E turn every model 45° in place (free). Backspace undoes a step.</p>`;
       } else body += `<p class="muted">Holding: the unit stays put${u.order === "open" ? " (models may turn in place with Q / E)" : ""}.</p>`;
       if (plan.action === "standard" && (hasMus || cmd)) {
         const opts = closed

@@ -323,7 +323,7 @@ window.SYR_MOVE = (function () {
       if (fp.some(a => G.polysOverlap(a, T.corners(f)))) r.errors.add(f.kind === "wall" || f.kind === "trench" ? `must end clear of ${f.name}` : `would end on ${f.name}`);
     });
     if (action !== "hold") {
-      const near = others(state, u).filter(o => o.owner !== u.owner).find(o => U.footprints(o).some(z => fp.some(a => G.polyDistance(a, z) < 1 - EPS)));
+      const near = others(state, u).filter(o => o.owner !== u.owner).find(o => U.footprints(o).some(z => fp.some(a => G.polyDistance(a, z) <= 1 + EPS)));
       if (near) r.errors.add(`would end within 1″ of ${near.name}`);
     }
     if (u.order === "open" && !SYR_SETUP.cohesion(u)) r.errors.add("models would be out of 1″ Cohesion");
