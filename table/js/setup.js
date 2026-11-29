@@ -39,7 +39,7 @@ window.SYR_SETUP = (function () {
     "vanguard": { when: "declare", grant: { rule: "Scout", max: 1, types: W_LC } },
     "kadesh-ambush": { when: "declare", grant: { rule: "Scout", max: 1, types: ["Chariot"] } },
     "aruna-road": { when: "declare", grant: { rule: "Scout", max: 2, types: ["Warrior", "Light Warrior", "Skirmishing Warrior"], noMercenary: true } },
-    "teutoburg": { when: "declare", feature: true, grant: { rule: "Ambush", max: 1, types: ["Warrior", "Light Warrior", "Skirmishing Warrior"], flag: "teutoburg" } },
+    "teutoburg": { when: "declare", feature: true, grant: { rule: "Ambush", max: 1, types: ["Warrior", "Light Warrior", "Skirmishing Warrior"], flag: "teutoburg", people: "Germanic" } },
     "wagon-laager": { when: "declare", feature: true },
     // After deployment, before the first round.
     "oblique-advance": { when: "after", effect: "oblique" },
@@ -49,10 +49,29 @@ window.SYR_SETUP = (function () {
   };
   const stepAllows = (when, step) => when === step || (when === "before" && (step === "terrain" || step === "declare"));
 
+  // European Barbarians: each unit is Celtic or Germanic, as its "Tribe" rule text says
+  // ("Celtic.", "Germanic.", or "None" for the Agrestēs levy). Other units are neither.
+  function people(u) {
+    const t = ((u.stats && u.stats.custom) || {}).Tribe || "";
+    const m = /^(Celtic|Germanic)\b/.exec(t);
+    return m ? m[1] : null;
+  }
+  // Cards for one people only: "Celtic army only: cannot be played if your army includes any
+  // Germanic unit" (Essedon), and the reverse for Teutoburg.
+  const PEOPLE_ONLY = { "essedon": "Celtic", "teutoburg": "Germanic" };
+  function peopleProblem(state, player, cardId) {
+    const only = PEOPLE_ONLY[cardId];
+    if (!only) return null;
+    const other = only === "Celtic" ? "Germanic" : "Celtic";
+    const bad = unitsOf(state, player).find(u => people(u) === other);
+    return bad ? `${only} army only: your army includes ${bad.name}, a ${other} unit` : null;
+  }
+
   function cardPlayable(state, player, slot) {
     const pl = state.players[player], cid = pl.cards.deck[slot], def = SETUP_CARDS[cid];
     if (!pl.cards.hand || !pl.cards.hand.includes(slot)) return "Not in your hand";
     if (pl.cards.played.some(x => x.slot === slot)) return "Already played";
+    const pp = peopleProblem(state, player, cid); if (pp) return pp;
     if (!def) return "Not a setup card; it is played during the battle";
     const s = state.setup;
     if (def.when === "response") return "Only played in response to an Obstacle card";
@@ -66,7 +85,7 @@ window.SYR_SETUP = (function () {
 
   function grantTargets(state, player, grant) {
     return state.unitOrder.map(id => state.units[id]).filter(u => u.owner === player && grant.types.includes(u.type)
-      && !(grant.noMercenary && u.stats.rules.includes("Mercenary")) && !u.stats.rules.includes(grant.rule));
+      && !(grant.noMercenary && u.stats.rules.includes("Mercenary")) && !(grant.people && people(u) !== grant.people) && !u.stats.rules.includes(grant.rule));
   }
 
   // ---------- Zones ----------
@@ -461,7 +480,7 @@ window.SYR_SETUP = (function () {
   }
 
   return {
-    STEP_TITLES, SETUP_CARDS, handlers, other, card, cardPlayable, grantTargets,
+    STEP_TITLES, SETUP_CARDS, handlers, other, card, cardPlayable, grantTargets, people, peopleProblem,
     zone, neutral, makeFeature, checkFeature, hardProblems, deployProblems, cohesion,
     reserveCheck, toPlace, modeOf, unitMoveAllowed, unitsOf
   };

@@ -15,7 +15,7 @@ Two players share one screen. Secret information (Command hands, cards revealed 
 3. **Major Terrain**: the First Player picks its type or its location, and the other player picks the rest. The 1' × 4' strip is drawn on the board.
 4. **Command hands**: each player secretly picks 3 of their 6 cards.
 5. **Terrain features**: starting with the First Player, players take turns playing terrain cards or passing until both pass in a row. Each card's feature has its exact size and placement rule: own zone, neutral zone, within 6", flush with the board edge, and so on. Layering rules are enforced: non-ground features may not touch, and impassable features must be 1" apart. Walls and the Fossa have adjustable length (**[** **]**). **Sappers** can answer any Obstacle card, cancelling it and costing 10% of Starting Army Morale. **Spy** and **Night March** can be played before deployment.
-6. **Declarations**: each unit deploys normally, waits in Reserve (25% points limit enforced), or uses Scout or Ambush. Hidden Ravine, Vanguard, Kadesh Ambush, The Aruna Road, Teutoburg and Wagon Laager are played here. Byes go to the player with fewer units to deploy.
+6. **Declarations**: each unit deploys normally, waits in Reserve (25% points limit enforced), or uses Scout or Ambush. Hidden Ravine, Vanguard, Kadesh Ambush, The Aruna Road, Teutoburg and Wagon Laager are played here. Teutoburg needs an army with no Celtic unit and only targets Germanic units. A Barbarian unit's people comes from its "Tribe" rule text (Celtic, Germanic, or neither for the Agrestēs). Byes go to the player with fewer units to deploy.
 7. **Deployment**: the First Player picks who goes first, then players alternate one unit (or a Bye) at a time. Each unit is checked before it can be confirmed: wholly in its zone, Closed Order facing straight ahead, Open Order in 1" Cohesion, no overlaps, Houndmaster 12", a held Watchtower 18", no Warmachines in Woodland.
 8. **Scouts**, then **Ambushers**: outside their own zone; Scouts more than 12" from every enemy; Ambushers within 12" of an enemy (or Mago's 3" / Teutoburg's touching rule) and more than 1" away from every enemy; Muriq-Tidnim's 12". A Birdmaster reveals 2 of the opponent's unpicked cards.
 9. **After deployment**: Oblique Advance (each Closed Order unit slides up to 3" left or right) and Battle Array (swap two units of the same type). Then both players are ready, and Reserve units wait off the table.
@@ -25,7 +25,7 @@ Two players share one screen. Secret information (Command hands, cards revealed 
 Rounds (Orders, Activation, Combat, Morale) come in Milestone 3; movement rules in Milestone 2.
 
 ### Not automated yet in setup
-- Teutoburg and Essedon don't check for Germanic or Celtic units: the data doesn't record which is which.
+- Essedon is checked for an all-Celtic army, but its effect comes with the Reserves Phase (Milestone 3). Druidic Curse and Barditus are battle cards for later milestones.
 - Night March is recorded as in play; its 12" shooting limit applies once shooting exists.
 - Monument's +2 Break bonus and Wagon Laager's +1 are stored on the feature for when Break tests exist.
 - 2v2 games.
