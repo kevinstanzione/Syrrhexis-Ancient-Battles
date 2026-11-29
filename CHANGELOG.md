@@ -6,6 +6,14 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.46.3 — 2026-11-28
+
+Birdmaster now goes on more scouting and ambushing units, each as its own character slot that can be taken alongside the unit's other character.
+
+- Sakā (Achaemenid Persia): Birdmaster, 10 pts.
+- Āṭavika (Mauryan Empire): Birdmaster, 8 pts.
+- Scythian Archers (Supplemental Mercenaries): Birdmaster, 10 pts.
+
 ## Tokens and trays — 2026-11-27
 
 - New play tokens (tokens/make_play_tokens.py), so every token in the Supplies chapter now has an STL: Action tokens as struck coins (Run, Charge, Hold, Flee), Order tokens 1 to 12 and Pass tokens as octagonal bone tesserae with plain backs, Break tokens as pottery shards, the Furor token as an oval Celtic shield (SPENT / -1 TRN on the back) and the Pardon token as a bamboo slip.

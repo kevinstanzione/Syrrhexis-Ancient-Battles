@@ -1,8 +1,8 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.46.2",
-    "synced": "2026-11-27",
+    "version": "0.46.3",
+    "synced": "2026-11-28",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
       "Achaemenid Persia Army": "1hdxpY5jUEu8OthLoyHbMcwjkEKV4eRC4tXijL7JVfDo",
@@ -5168,6 +5168,14 @@ window.NHB_DATA = {
                   14
                 ]
               ]
+            },
+            {
+              "one": [
+                [
+                  "Birdmaster",
+                  10
+                ]
+              ]
             }
           ],
           "rules": [
@@ -8367,6 +8375,14 @@ window.NHB_DATA = {
                 ],
                 [
                   "Tribal Leader",
+                  8
+                ]
+              ]
+            },
+            {
+              "one": [
+                [
+                  "Birdmaster",
                   8
                 ]
               ]
@@ -13747,6 +13763,14 @@ window.NHB_DATA = {
               [
                 "Standard Bearer",
                 6
+              ]
+            ]
+          },
+          {
+            "one": [
+              [
+                "Birdmaster",
+                10
               ]
             ]
           }
