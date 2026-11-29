@@ -12,6 +12,9 @@
 ### Rulebook corrections (Kevin's read-through, 2026-11-04)
 Done 2026-11-05: First Blood row, Strength table order, matching Armor Save tables; Walls diagram, Who Attacks Collision labels, Break Tokens visual, Scout and Ambush label; Aim and the Shooting Modifiers rework, "see X" links, Evasion flavour, Unwieldy styling, Activation Phase bold, End of the Round placement, Cohesion note, Stony Plain Strength 6, and the diagram fixes (Battlefield, Turning, Charge Arcs, Path and Bumping, Charge Fails, both Pile In, Firing Angle).
 
+## Army Book
+- Army Book 1.0 (on hold, 2026-11-28): give the Army Book its own version number, separate from the builder's `meta.version` (the cover now shows only "Army data version"), and add an Update History at the front like the rulebook's. Then declare that edition Army Book 1.0.
+
 ## Tokens and templates
 - Penalty tokens done 2026-11-17 (tokens/): cracked clay tablets, stamped lettering, earthen colours (ochre, terracotta, umber), distinct shapes. Action tokens are fine as they are. Splitting a Unit copies the parent's tokens onto every new unit, so a set needs enough of each.
 - Corner Marker STL done 2026-11-17 (trays/make_corner_marker.py).
