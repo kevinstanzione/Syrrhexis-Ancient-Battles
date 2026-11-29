@@ -4,9 +4,22 @@ A top-down digital table for playing Syrrhēxis: Ancient Battles. Like the list 
 
 It reads the builder's own files (`../data/armies.js`, `../js/rules.js`, `../js/calc.js`), so profiles, points, armor, Health, Unit Strength, Army Morale and Command card text always match the builder.
 
-## Status: Milestone 2 (movement)
+## Status: Milestone 3 (rounds)
 
-After setup, units move under the Movement rules (chapter 15). Until rounds arrive in Milestone 3, play runs in **practice rounds**: any unit may activate once per round, and **End practice round** clears Run and Charge tokens (Hold and Flee stay). **Quick battle** in the top bar loads two small armies already deployed, so you can try movement at once.
+The game now runs in real rounds (chapters 11 to 13), up to 6, in the **Battle** panel:
+
+1. **Reserves Phase** (from round 2): in Initiative order, each player may bring units on. Pick one in your roster, place it touching your board edge (or a side edge within your half), then make its Standard Move. A unit arriving this way can't Run or Charge, and gets an Order Token as normal. Reserve units that haven't arrived by the Reserves Phase of round 4 are destroyed, costing the rest of their Contribution.
+2. **Orders Phase**: each player secretly orders their units on a pass-the-device screen (▲ ▼, token 1 first). The player with fewer units gets Pass Tokens for the difference. The rulebook has players place tokens one at a time, alternating. Here each player places them all at once, which works out the same: every unit gets exactly one face-down token, so alternating only reveals which units already have one, and it would mean passing the device once per token.
+3. **Activation Phase**: Initiative is 1d6 each, +1 each for an Army Standard Bearer, Army Musician and Commander on the table, and +1 (once) for a Tactician unit on Hold. Ties roll again. Players then take turns: flip your lowest Order Token and activate that unit (Standard Move, Run or Hold), or use a Pass. A flipped unit that is gone or Fleeing uses its token without acting. Order Tokens show on the board face down until flipped.
+4. **Combat Phase**: passes through for now (melee comes with Milestones 4 and 5).
+5. **Morale Phase**, Update step: each army's Morale % and category (Holding Strong, Unease, Panic, Mass Panic, Complete Rout), with Training penalties to Mercenary and Levy units or the whole army. A Complete Rout, or having no units left on the table, ends the game at once. Break tests and Fleeing come with Milestone 6.
+6. **End of the Round**: Run, Charge and Order Tokens are cleared; Hold and Flee stay. After round 6, the higher Morale % wins.
+
+The schema is now `syrrhexis-table/3`; saves from earlier versions are refused with a message.
+
+## Milestone 2 (movement)
+
+Units move under the Movement rules (chapter 15) when they activate. **Quick battle** in the top bar loads two small armies already deployed, so you can try movement at once.
 
 Select a unit and choose **Standard Move**, **Run** or **Hold**. The move is planned step by step with a live preview, then sent as one event that the reducer checks again.
 
@@ -58,6 +71,8 @@ Rounds (Orders, Activation, Combat, Morale) come in Milestone 3; movement rules 
 | `js/setup.js` | Setting Up rules: zones, terrain and deployment checks, turn order, setup event handlers |
 | `js/movement.js` | Movement rules: the move simulation (paths, costs, terrain, special moves) and activation events |
 | `js/moveui.js` | Movement panel and board input for planning a move |
+| `js/rounds.js` | The Game Round: Reserves, Orders, Initiative, Activation, Morale update, End of the Round, game end |
+| `js/roundui.js` | Battle panel and the secret Order Token screen |
 | `js/state.js` | Game state, event reducer, undo/redo, save files, debug report |
 | `js/render.js` | Canvas drawing and camera |
 | `js/setupui.js` | Setup panel and the pass-the-device screens for Command cards |
@@ -76,9 +91,9 @@ A game is **an initial state plus an ordered list of events**. The current state
 - Army building is worked out before the event is sent and carried in its payload, so replays stay exact after the army data changes. Dice and random picks come from the seeded generator in the state, so they replay exactly too.
 - The reducer enforces the rules itself (using `setup.js`), not just the UI. A move the rules forbid is refused with a reason, even if it gets past the interface.
 
-Event types: `player/setArmy`, `player/rename`, `setup/begin`, `setup/major`, `cards/pickHand`, `cards/play`, `cards/respond`, `terrain/place`, `terrain/pass`, `deploy/declare`, `setup/ready`, `deploy/chooseFirst`, `deploy/bye`, `deploy/confirm`, `setup/oblique`, `unit/activate`, `round/end`, `unit/place`, `unit/setPose`, `model/setPose`, `unit/unplace`, `unit/setOrder`, `game/note`.
+Event types: `player/setArmy`, `player/rename`, `setup/begin`, `setup/major`, `cards/pickHand`, `cards/play`, `cards/respond`, `terrain/place`, `terrain/pass`, `deploy/declare`, `setup/ready`, `deploy/chooseFirst`, `deploy/bye`, `deploy/confirm`, `setup/oblique`, `unit/activate`, `round/start`, `reserve/arrive`, `reserve/done`, `orders/assign`, `activation/flip`, `activation/pass`, `round/advance`, `unit/place`, `unit/setPose`, `model/setPose`, `unit/unplace`, `unit/setOrder`, `game/note`.
 
-The schema is `syrrhexis-table/2`. Saves from older schemas are refused with a message instead of crashing.
+Saves from older schemas are refused with a message instead of crashing.
 
 ## Debugging
 

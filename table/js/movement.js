@@ -343,16 +343,17 @@ window.SYR_MOVE = (function () {
   // ---------- Reducer handlers ----------
   const need = (c, m) => { if (!c) { const e = new Error(m); e.rule = true; throw e; } };
   const handlers = {
-    // One unit's Movement Step. Until rounds exist (Milestone 3), any unit may activate once per
-    // practice round after setup; "round/end" starts the next one.
+    // One unit's Movement Step: the unit whose Order Token was just flipped in the Activation
+    // Phase, or a unit that just arrived from Reserve (a Standard Move, never a Run or Charge).
     "unit/activate"(s, p) {
-      need(s.phase === "ready", "Units activate after setup is complete");
       const u = s.units[p.unit]; need(u && u.status === "table", "That unit is not on the table");
+      const reserveMove = s.phase === "reserves" && s.turn && s.turn.reserves && s.turn.reserves.moving === u.id;
+      need(reserveMove || (s.phase === "activation" && s.turn && s.turn.activating === u.id), s.phase === "activation" ? "Only the unit whose Order Token was flipped can activate" : "Units activate in the Activation Phase");
       need(["standard", "run", "hold"].includes(p.plan && p.plan.action), "Choose Standard Move, Run or Hold");
+      need(!reserveMove || p.plan.action === "standard", "A unit arriving from Reserve makes a Standard Move");
       need(u.tokens.action !== "flee", "A Fleeing unit cannot choose an action");
-      need(u.activatedRound == null || u.activatedRound !== (s.practiceRound || 0), `${u.name} has already activated this round`);
       // A Hold Action Token lasts until the unit's next activation.
-      if (u.tokens.action === "hold") u.tokens.action = null;
+      if (u.tokens.action === "hold" && !reserveMove) u.tokens.action = null;
       const r = simulate(s, u.id, p.plan);
       need(r.ok, `${u.name}: ${r.errors.join("; ")}`);
       const v = r.unit;
@@ -361,15 +362,10 @@ window.SYR_MOVE = (function () {
       u.tokens.action = r.effects.tokens || (p.plan.action === "standard" ? null : p.plan.action);
       u.tokens.break += r.effects.breakTokens;
       s.pendingHits = s.pendingHits || [];
-      r.effects.hits.forEach(h => s.pendingHits.push(Object.assign({ unit: u.id, round: s.practiceRound || 0 }, h)));
-      u.lastMove = { action: p.plan.action, spent: r.spent, modelSpent: u.order === "open" ? r.modelSpent : undefined, allowance: r.allowance, notes: r.notes, round: s.practiceRound || 0 };
-      u.activatedRound = s.practiceRound || 0;
-    },
-    // End of a practice round: Run and Charge tokens go; Hold and Flee stay.
-    "round/end"(s) {
-      need(s.phase === "ready", "Rounds come after setup");
-      Object.values(s.units).forEach(u => { if (u.tokens.action === "run" || u.tokens.action === "charge") u.tokens.action = null; });
-      s.practiceRound = (s.practiceRound || 0) + 1;
+      r.effects.hits.forEach(h => s.pendingHits.push(Object.assign({ unit: u.id, round: s.round }, h)));
+      u.lastMove = { action: p.plan.action, spent: r.spent, modelSpent: u.order === "open" ? r.modelSpent : undefined, allowance: r.allowance, notes: r.notes, round: s.round, reserve: reserveMove || undefined };
+      if (!reserveMove) u.activatedRound = s.round;
+      SYR_ROUNDS.afterActivation(s, u, reserveMove);
     }
   };
 

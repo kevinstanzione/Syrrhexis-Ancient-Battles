@@ -1,0 +1,257 @@
+// The Game Round (rulebook chapters 11-13): Reserves, Orders, Initiative, Activation, Combat,
+// Morale (Update step) and End of the Round, over 6 rounds. Pure rules plus reducer handlers.
+//
+// Phases after setup: ready -> [reserves] -> orders -> activation -> combat -> morale -> end
+//   -> next round ... -> over.
+// state.turn holds the bookkeeping for the current round:
+//   initiative: { rolls: [{p1, p2}], bonus: {p1, p2}, order: [first, second] }
+//   orders: { p1: { count, passes, assign: {unitId: n} | null, next: 1, passesUsed: 0 }, p2: ... }
+//   active: player whose turn it is (reserves, activation)
+//   activating: unit id flipped and not yet activated
+//   reserves: { done: {p1, p2}, moving: unit id that arrived and still has its move }
+window.SYR_ROUNDS = (function () {
+  const RNG = SYR_RNG, U = SYR_UNITS, G = SYR_GEOM;
+  const EPS = 1e-6;
+  const LAST_ROUND = 6;
+  const other = p => (p === "p1" ? "p2" : "p1");
+  const need = (c, m) => { if (!c) { const e = new Error(m); e.rule = true; throw e; } };
+  const units = s => s.unitOrder.map(id => s.units[id]);
+  const onTable = (s, p) => units(s).filter(u => u.status === "table" && (!p || u.owner === p));
+  const inReserve = (s, p) => units(s).filter(u => u.status === "reserve" && (!p || u.owner === p));
+
+  // Initiative order for phases before Activation: the previous round's roll, or the First Player in round 1.
+  const priorOrder = s => (s.lastInitiative ? s.lastInitiative.slice() : [s.firstPlayer, other(s.firstPlayer)]);
+
+  // ---------- Army Morale ----------
+  function category(s, p) {
+    const a = s.players[p].army, pct = a.startMorale ? a.morale / a.startMorale : 0;
+    if (pct <= 0) return { name: "Complete Rout", pct, trn: 0 };
+    if (pct <= 0.25) return { name: "Mass Panic", pct, trn: -2 };
+    if (pct <= 0.5) return { name: "Panic", pct, trn: -1 };
+    if (pct <= 0.75) return { name: "Unease", pct, trn: -1, mercLevyOnly: true };
+    return { name: "Holding Strong", pct, trn: 0 };
+  }
+  function loseMorale(s, p, amount, why) {
+    if (!amount) return;
+    s.players[p].army.morale -= amount;
+    s.moraleLog.push({ player: p, amount: -amount, why, round: s.round, phase: s.phase });
+  }
+  // A unit leaving the battle costs whatever is left of its Contribution.
+  function loseRestOfContribution(s, u, why) {
+    const left = Math.max(0, (u.stats.contribution || 0) - (u.moraleLost || 0));
+    u.moraleLost = (u.moraleLost || 0) + left;
+    loseMorale(s, u.owner, left, `${u.name}: ${why}`);
+  }
+
+  // Update step: categories, Training penalties, and the end of the game on a Complete Rout.
+  function updateStep(s) {
+    const res = {};
+    ["p1", "p2"].forEach(p => {
+      const c = category(s, p);
+      res[p] = c;
+      units(s).filter(u => u.owner === p).forEach(u => {
+        const ml = u.stats.rules.includes("Mercenary") || u.stats.rules.includes("Levy");
+        u.tokens.trnPen = c.mercLevyOnly ? (ml ? -1 : 0) : c.trn;
+      });
+    });
+    s.turn.morale = { p1: res.p1.name, p2: res.p2.name };
+    const routed = ["p1", "p2"].filter(p => res[p].name === "Complete Rout" || !onTable(s, p).length);
+    if (routed.length) endGame(s, routed.length === 2 ? { draw: true, why: "Both armies were Completely Routed" } : { winner: other(routed[0]), why: `${s.players[routed[0]].name}'s army was Completely Routed` });
+  }
+
+  function endGame(s, result) {
+    const pct = p => { const a = s.players[p].army; return a.startMorale ? a.morale / a.startMorale : 0; };
+    s.phase = "over";
+    s.result = Object.assign({ round: s.round, morale: { p1: pct("p1"), p2: pct("p2") } }, result);
+  }
+
+  // ---------- Initiative ----------
+  // 1d6 plus: +1 each for an Army Standard Bearer, Army Musician and Commander on the table, and
+  // +1 (once) if a unit with Tactician has a Hold Action Token. Ties roll again with the same bonuses.
+  function initiativeBonus(s, p) {
+    const list = onTable(s, p), b = [];
+    ["Army Standard Bearer", "Army Musician", "Commander"].forEach(c => { if (list.some(u => u.stats.chars.includes(c))) b.push(c); });
+    if (list.some(u => u.stats.rules.includes("Tactician") && u.tokens.action === "hold")) b.push("Tactician");
+    return b;
+  }
+  function rollInitiative(s) {
+    const bonus = { p1: initiativeBonus(s, "p1"), p2: initiativeBonus(s, "p2") }, rolls = [];
+    let a, b;
+    do {
+      const r = RNG.d6(s.rng, 2); s.rng.draws = r.draws;
+      a = r.dice[0] + bonus.p1.length; b = r.dice[1] + bonus.p2.length;
+      rolls.push({ p1: r.dice[0], p2: r.dice[1], t1: a, t2: b });
+    } while (a === b);
+    const first = a > b ? "p1" : "p2";
+    s.turn.initiative = { rolls, bonus, order: [first, other(first)] };
+    s.lastInitiative = [first, other(first)];
+  }
+
+  // ---------- Phase flow ----------
+  function startRound(s) {
+    s.round += 1;
+    s.turn = { orders: null, active: null, activating: null, reserves: null, initiative: null, morale: null, log: [] };
+    units(s).forEach(u => { u.tokens.order = null; u.tokens.orderUp = false; u.arrivedRound = u.arrivedRound || null; });
+    if (s.round >= 2 && inReserve(s).length) {
+      s.phase = "reserves";
+      const ord = priorOrder(s);
+      s.turn.reserves = { done: { p1: !inReserve(s, "p1").length, p2: !inReserve(s, "p2").length }, moving: null };
+      s.turn.active = ord.find(p => !s.turn.reserves.done[p]) || null;
+    } else startOrders(s);
+  }
+
+  function endReserves(s) {
+    // Reserves not deployed by the Reserves Phase of the fourth round are destroyed.
+    if (s.round >= 4) inReserve(s).forEach(u => { u.status = "removed"; u.removedWhy = "Did not arrive from Reserve by round 4"; loseRestOfContribution(s, u, "did not arrive from Reserve"); });
+    startOrders(s);
+  }
+
+  function startOrders(s) {
+    s.phase = "orders";
+    const n = { p1: onTable(s, "p1").length, p2: onTable(s, "p2").length }, max = Math.max(n.p1, n.p2);
+    s.turn.orders = {};
+    ["p1", "p2"].forEach(p => { s.turn.orders[p] = { count: n[p], passes: max - n[p], assign: n[p] ? null : {}, next: 1, passesUsed: 0 }; });
+    s.turn.reserves = null; s.turn.active = null;
+    if (s.turn.orders.p1.assign && s.turn.orders.p2.assign) startActivation(s);
+  }
+
+  function startActivation(s) {
+    s.phase = "activation";
+    rollInitiative(s);
+    s.turn.active = s.turn.initiative.order[0];
+    if (!hasTurn(s, s.turn.active)) s.turn.active = other(s.turn.active);
+    if (!hasTurn(s, "p1") && !hasTurn(s, "p2")) startCombat(s);
+  }
+
+  const hasTurn = (s, p) => { const o = s.turn.orders[p]; return o.next <= o.count || o.passesUsed < o.passes; };
+  function nextTurn(s, justActed) {
+    const o = other(justActed);
+    if (hasTurn(s, o)) s.turn.active = o;
+    else if (hasTurn(s, justActed)) s.turn.active = justActed;
+    else startCombat(s);
+  }
+
+  function startCombat(s) {
+    s.phase = "combat"; s.turn.active = null; s.turn.activating = null;
+    // Melee comes with Milestones 4 and 5. Nothing can be in base contact yet without Charges.
+  }
+
+  function startMorale(s) {
+    s.phase = "morale";
+    updateStep(s);
+    // Breaking and Fleeing steps come with Milestone 6.
+  }
+
+  function endOfRound(s) {
+    s.phase = "end";
+    units(s).forEach(u => {
+      if (u.tokens.action === "run" || u.tokens.action === "charge") u.tokens.action = null;
+      u.tokens.order = null; u.tokens.orderUp = false;
+    });
+    if (s.round >= LAST_ROUND) {
+      const pct = p => { const a = s.players[p].army; return a.startMorale ? a.morale / a.startMorale : 0; };
+      const a = pct("p1"), b = pct("p2");
+      endGame(s, Math.abs(a - b) < 1e-9 ? { draw: true, why: `Equal Morale % after round ${LAST_ROUND}` } : { winner: a > b ? "p1" : "p2", why: `Higher Morale % after round ${LAST_ROUND}` });
+    }
+  }
+
+  // ---------- Reserves: edge placement ----------
+  // A Reserve unit arrives touching its Friendly board edge, or a Neutral edge within its own half.
+  function arrivalProblems(s, u) {
+    const out = SYR_SETUP.hardProblems(s, u).slice();
+    const fp = U.footprints(u), pts = fp.flat(), b = s.board, bottom = s.players[u.owner].edge === "bottom";
+    const touch = (axis, val) => pts.some(q => Math.abs(q[axis] - val) <= 0.02);
+    const half = pts.every(q => (bottom ? q.y >= b.h / 2 - EPS : q.y <= b.h / 2 + EPS));
+    const friendly = touch("y", bottom ? b.h : 0);
+    const neutral = (touch("x", 0) || touch("x", b.w)) && half;
+    if (!friendly && !neutral) out.push("must touch your board edge, or a side edge within your half");
+    if (u.order === "open" && !SYR_SETUP.cohesion(u)) out.push("models are out of 1″ Cohesion");
+    return out;
+  }
+
+  // ---------- Handlers ----------
+  const handlers = {
+    "round/start"(s) {
+      need(s.phase === "ready" || s.phase === "end", "A new round starts after setup or after the End of the Round");
+      startRound(s);
+    },
+    // Reserves Phase: bring a unit on (placed at the edge), then it makes a Standard Move.
+    "reserve/arrive"(s, p) {
+      need(s.phase === "reserves", "Not the Reserves Phase");
+      need(s.turn.active === p.player, "Not your turn in the Reserves Phase");
+      need(!s.turn.reserves.moving, "Finish the last arriving unit's move first");
+      const u = s.units[p.unit]; need(u && u.owner === p.player && u.status === "reserve", "That unit is not in Reserve");
+      if (u.order === "closed") Object.assign(u, { x: p.x, y: p.y, facing: G.norm(p.facing || 0) });
+      else { need(Array.isArray(p.models) && p.models.length === u.models.length, "A pose for each model"); u.models.forEach((m, i) => Object.assign(m, { x: p.models[i].x, y: p.models[i].y, facing: G.norm(p.models[i].facing || 0) })); const c = U.centre(u); u.x = c.x; u.y = c.y; u.facing = G.norm(p.facing || 0); }
+      u.status = "table";
+      const bad = arrivalProblems(s, u); need(!bad.length, `${u.name}: ${bad.join("; ")}`);
+      u.arrivedRound = s.round;
+      s.turn.reserves.moving = u.id;
+    },
+    "reserve/done"(s, p) {
+      need(s.phase === "reserves", "Not the Reserves Phase");
+      need(s.turn.active === p.player, "Not your turn in the Reserves Phase");
+      need(!s.turn.reserves.moving, "Finish the last arriving unit's move first");
+      s.turn.reserves.done[p.player] = true;
+      advanceReserves(s, p.player);
+    },
+    // Each player assigns all their Order Tokens at once, in secret (see the README for why).
+    "orders/assign"(s, p) {
+      need(s.phase === "orders", "Not the Orders Phase");
+      const o = s.turn.orders[p.player]; need(o && !o.assign, "Order Tokens already placed");
+      const ids = onTable(s, p.player).map(u => u.id), a = p.assign || {};
+      const nums = ids.map(id => a[id]);
+      need(Object.keys(a).length === ids.length && ids.every(id => a[id] != null), "Every unit on the table needs one Order Token");
+      need(new Set(nums).size === ids.length && nums.every(n => Number.isInteger(n) && n >= 1 && n <= ids.length), `Use each Order Token 1 to ${ids.length} once`);
+      o.assign = Object.assign({}, a);
+      ids.forEach(id => { s.units[id].tokens.order = a[id]; s.units[id].tokens.orderUp = false; });
+      if (s.turn.orders.p1.assign && s.turn.orders.p2.assign) startActivation(s);
+    },
+    // Flip your lowest face-down Order Token: that unit activates now.
+    "activation/flip"(s, p) {
+      need(s.phase === "activation", "Not the Activation Phase");
+      need(s.turn.active === p.player, "Not your turn");
+      need(!s.turn.activating, "Finish the activating unit first");
+      const o = s.turn.orders[p.player]; need(o.next <= o.count, "No Order Tokens left");
+      const id = Object.keys(o.assign).find(k => o.assign[k] === o.next);
+      const u = s.units[id];
+      o.next++;
+      if (u) { u.tokens.orderUp = true; }
+      // A unit no longer on the table, or Fleeing (Milestone 6), uses its token without acting.
+      if (!u || u.status !== "table") { s.turn.log.push({ player: p.player, token: o.next - 1, skipped: "not on the table" }); nextTurn(s, p.player); return; }
+      if (u.tokens.action === "flee") { s.turn.log.push({ player: p.player, token: o.next - 1, unit: id, skipped: "Fleeing (Rally comes with Milestone 6)" }); nextTurn(s, p.player); return; }
+      s.turn.activating = id;
+    },
+    "activation/pass"(s, p) {
+      need(s.phase === "activation", "Not the Activation Phase");
+      need(s.turn.active === p.player, "Not your turn");
+      need(!s.turn.activating, "Finish the activating unit first");
+      const o = s.turn.orders[p.player]; need(o.passesUsed < o.passes, "No Pass Tokens left");
+      o.passesUsed++;
+      nextTurn(s, p.player);
+    },
+    // Combat (nothing yet) -> Morale -> End of the Round.
+    "round/advance"(s) {
+      if (s.phase === "combat") startMorale(s);
+      else if (s.phase === "morale") { if (s.phase !== "over") endOfRound(s); }
+      else need(false, "Nothing to advance from here");
+    }
+  };
+
+  function advanceReserves(s, justActed) {
+    const r = s.turn.reserves;
+    ["p1", "p2"].forEach(p => { if (!inReserve(s, p).length) r.done[p] = true; });
+    if (r.done.p1 && r.done.p2) { endReserves(s); return; }
+    const o = other(justActed);
+    s.turn.active = !r.done[o] ? o : justActed;
+  }
+
+  // Called by the movement handler once a unit's activation (or a Reserve unit's move) is done.
+  function afterActivation(s, u, wasReserve) {
+    if (wasReserve) { s.turn.reserves.moving = null; advanceReserves(s, u.owner); return; }
+    s.turn.activating = null;
+    nextTurn(s, u.owner);
+  }
+
+  return { handlers, category, initiativeBonus, onTable, inReserve, arrivalProblems, afterActivation, hasTurn, priorOrder, LAST_ROUND, other, loseMorale, loseRestOfContribution };
+})();

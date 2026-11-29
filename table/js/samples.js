@@ -37,7 +37,8 @@ window.SYR_SAMPLES = {
 
 // Quick battle: two small armies taken through every setup step with ordinary events, ending
 // ready to move. Used by the Quick battle button and for testing. Returns refused events, if any.
-window.SYR_SAMPLES.quickBattle = function (store) {
+window.SYR_SAMPLES.quickBattle = function (store, opts) {
+  opts = opts || {};
   const refused = [];
   const d = (t, p) => { const r = store.dispatch(t, p); if (!r.ok) refused.push(`${t}: ${r.error}`); return r; };
   const A = { name: "Quick: Classical Greece", armyId: "greek", size: 1000, commands: [], units: [
@@ -59,6 +60,8 @@ window.SYR_SAMPLES.quickBattle = function (store) {
   d("setup/major", { player: op, what: "location", value: "Center" });
   d("cards/pickHand", { player: "p1", hand: [] }); d("cards/pickHand", { player: "p2", hand: [] });
   d("terrain/pass", { player: s().setup.terrainTurn }); d("terrain/pass", { player: s().setup.terrainTurn });
+  // opts.reserve: unit profile ids to hold in Reserve (for testing the Reserves Phase).
+  (opts.reserve || []).forEach(pid => { const u = Object.values(s().units).find(x => x.profileId === pid); if (u) d("deploy/declare", { unit: u.id, mode: "reserve" }); });
   d("setup/ready", { player: "p1" }); d("setup/ready", { player: "p2" });
   d("deploy/chooseFirst", { player: fp, first: "p1" });
   const xs = { p1: [4, 11, 33, 39.5, 45.3], p2: [6, 13, 36, 43.5] }, k = { p1: 0, p2: 0 };

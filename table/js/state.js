@@ -9,8 +9,8 @@
 // and a hash of the state after it was applied. Replaying a save re-checks those hashes, so a
 // divergence (a rules change, a reducer bug) points at the first event that went wrong.
 window.SYR_STATE = (function () {
-  const SCHEMA = "syrrhexis-table/2";
-  const APP_VERSION = "0.2.0-m1";
+  const SCHEMA = "syrrhexis-table/3";
+  const APP_VERSION = "0.4.0-m3";
   const AUTOSAVE_KEY = "syr-table-autosave";
   const MAX_ERRORS = 100, MAX_CRUMBS = 300;
 
@@ -55,6 +55,9 @@ window.SYR_STATE = (function () {
         turn: null, pending: null, firstBy: {}, birdmaster: [], oblique: null
       },
       terrain: { major: null, features: [], seq: 0 },
+      turn: null,              // the current round's bookkeeping (see rounds.js)
+      lastInitiative: null,    // previous round's Initiative order
+      result: null,            // set when the game ends
       ongoing: [],             // Ongoing card effects in play
       moraleLog: [],           // every Army Morale change, with its reason
       notes: []
@@ -161,7 +164,7 @@ window.SYR_STATE = (function () {
   }
 
   function apply(state, ev) {
-    const h = handlers[ev.type] || (window.SYR_SETUP && SYR_SETUP.handlers[ev.type]) || (window.SYR_MOVE && SYR_MOVE.handlers[ev.type]);
+    const h = handlers[ev.type] || (window.SYR_SETUP && SYR_SETUP.handlers[ev.type]) || (window.SYR_MOVE && SYR_MOVE.handlers[ev.type]) || (window.SYR_ROUNDS && SYR_ROUNDS.handlers[ev.type]);
     if (!h) need(false, `Unknown event type "${ev.type}"`);
     const next = clone(state);
     h(next, ev.payload || {});

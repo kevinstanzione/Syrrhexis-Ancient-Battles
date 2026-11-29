@@ -186,6 +186,8 @@ window.SYR_RENDER = (function () {
   const TOKEN = { run: ["R", "#3b6ea8"], charge: ["C", "#b3261e"], hold: ["H", "#2f7a35"], flee: ["F", "#6b4a8a"] };
   function tokens(ctx, u, px) {
     const t = u.tokens || {}, list = [];
+    // Order Token: face down (no number) until it is flipped in the Activation Phase.
+    if (t.order != null) list.push(t.orderUp ? [`${t.order}`, "#2b2418", "order"] : ["", "#5d5141", "order"]);
     if (t.action && TOKEN[t.action]) list.push(TOKEN[t.action]);
     if (t.break) list.push([`${t.break}`, "#7a5a1a", "break"]);
     if (!list.length) return;
@@ -196,6 +198,7 @@ window.SYR_RENDER = (function () {
       const x = bb.x1 + r * 0.6, y = bb.y0 + r + i * r * 2.3;
       ctx.beginPath();
       if (kind === "break") { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r * 0.8); ctx.lineTo(x - r, y + r * 0.8); ctx.closePath(); }
+      else if (kind === "order") ctx.rect(x - r * 0.9, y - r * 0.9, r * 1.8, r * 1.8);
       else ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2 * px; ctx.stroke();
       ctx.fillStyle = "#fff"; ctx.font = `700 ${9 * px}px "IBM Plex Sans", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";

@@ -14,14 +14,6 @@ window.SYR_MOVEUI = (function () {
   const active = () => !!plan;
   const unit = () => plan && st().units[plan.unitId];
 
-  function canActivate(u) {
-    const s = st();
-    if (!u || u.status !== "table" || s.phase !== "ready") return null;
-    if (u.tokens.action === "flee") return "A Fleeing unit cannot choose an action";
-    if (u.activatedRound != null && u.activatedRound === (s.practiceRound || 0)) return "Already activated this round";
-    return true;
-  }
-
   function begin(unitId, action) {
     plan = { unitId, action, steps: [] };
     ctx.store.crumb("move", { begin: unitId, action });
@@ -150,23 +142,9 @@ window.SYR_MOVEUI = (function () {
   // ---------- Panel ----------
   function render() {
     const el = $("#setup"), s = st();
-    if (!el || s.phase !== "ready") return false;
-    const sel = ctx.selection(), su = sel && s.units[sel];
-    const round = (s.practiceRound || 0) + 1;
-    let body = `<h2>Practice round ${round} <small>Movement</small></h2>`;
-    if (!plan) {
-      body += `<p class="muted">Until rounds arrive (Milestone 3), any unit may activate once per practice round. Select a unit on the table.</p>`;
-      if (su) {
-        const ok = canActivate(su);
-        body += `<p><b>${esc(su.name)}</b> · Move ${f1(M.moveValue(su))}″${su.tokens.action ? ` · ${esc(su.tokens.action)} token` : ""}${su.tokens.break ? ` · ${su.tokens.break} Break` : ""}</p>`;
-        body += ok === true
-          ? `<div class="choice">${["standard", "run", "hold"].map(a => `<button data-mv="begin" data-action="${a}" class="${a === "standard" ? "primary" : ""}">${{ standard: "Standard Move", run: "Run", hold: "Hold" }[a]}</button>`).join("")}</div>`
-          : `<p class="muted">${esc(ok || "")}</p>`;
-      }
-      body += `<p><button data-mv="endround">End practice round</button></p>`;
-      const hits = (s.pendingHits || []);
-      if (hits.length) body += `<div class="who"><b>Hits to resolve</b> <span class="muted">(dice come with Milestone 4)</span>${hits.map(h => `<div class="kv">${esc(s.units[h.unit] ? s.units[h.unit].name : h.unit)}: ${h.n} hit${h.n > 1 ? "s" : ""} at Strength ${h.strength} (${esc(h.why)})</div>`).join("")}</div>`;
-    } else {
+    if (!el || !plan) return false;
+    let body = `<h2>Round ${s.round} <small>${s.phase === "reserves" ? "Arriving from Reserve" : "Movement Step"}</small></h2>`;
+    {
       const u = unit(), sim = simulate(), closed = sim.unit && sim.unit.order === "closed";
       const hasMus = u.stats.chars.includes("Musician");
       const cmd = s.unitOrder.map(id => s.units[id]).some(o => o.owner === u.owner && o.status === "table" && o.stats.chars.includes("Commander"));
@@ -220,8 +198,6 @@ window.SYR_MOVEUI = (function () {
     const d = b.dataset;
     ctx.store.crumb("click", { move: d.mv });
     switch (d.mv) {
-      case "begin": begin(ctx.selection(), d.action); break;
-      case "endround": ctx.act("round/end", {}); break;
       case "turn": push({ t: "turn", dir: d.dir, deg: 45 }); break;
       case "about": push({ t: "about" }); break;
       case "open": push({ t: "open" }); break;
@@ -235,8 +211,8 @@ window.SYR_MOVEUI = (function () {
 
   function init(c) {
     ctx = c;
-    $("#setup").addEventListener("click", e => { if (st().phase !== "ready") return; try { onClick(e); } catch (err) { ctx.fail(err, "move.click"); } });
+    $("#setup").addEventListener("click", e => { if (!plan) return; try { onClick(e); } catch (err) { ctx.fail(err, "move.click"); } });
   }
 
-  return { init, render, active, pointerDown, pointerMove, pointerUp, key, view, cancel, planUnit: () => plan && plan.unitId, debug: () => plan && JSON.parse(JSON.stringify(plan)) };
+  return { init, render, active, begin, pointerDown, pointerMove, pointerUp, key, view, cancel, planUnit: () => plan && plan.unitId, debug: () => plan && JSON.parse(JSON.stringify(plan)) };
 })();

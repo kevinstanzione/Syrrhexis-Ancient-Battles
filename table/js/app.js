@@ -73,6 +73,12 @@
     if (u.status === "table") return null;
     if (manual) return true;
     const s = st();
+    if (s.phase === "reserves") {
+      if (u.status !== "reserve") return null;
+      if (u.owner !== s.turn.active) return `It is ${s.players[s.turn.active].name}’s turn in the Reserves Phase`;
+      if (s.turn.reserves.moving) return "Finish the last arriving unit's move first";
+      return true;
+    }
     if (!inDeploy()) return null;
     if (u.owner !== s.setup.turn) return `It is ${s.players[s.setup.turn].name}’s turn to deploy`;
     if (s.setup.pending) return "Confirm or take back the unit you are placing first";
@@ -80,7 +86,7 @@
     if (mode !== s.setup.step) return `${u.name} is declared ${mode === "reserve" ? "for Reserve" : mode === "deploy" ? "to deploy normally" : `for ${mode}`}`;
     return true;
   }
-  function canTurnWhilePlacing() { const u = placing && unitById(placing.unitId); return u && (manual || u.order === "open"); }
+  function canTurnWhilePlacing() { const u = placing && unitById(placing.unitId); return u && (manual || u.order === "open" || st().phase === "reserves"); }
 
   // ---------- Geometry helpers on live state ----------
   function posed(u, p) {
@@ -175,7 +181,7 @@
     // A Closed Order unit being placed faces straight ahead unless adjusting by hand.
     if (placing && !canTurnWhilePlacing()) placing.facing = defaultFacing(unitById(placing.unitId).owner);
     if (placing && unitById(placing.unitId) && unitById(placing.unitId).status === "table") placing = null;
-    if (!SYR_MOVEUI.render()) SYR_SETUPUI.render();
+    if (!SYR_MOVEUI.render() && !SYR_ROUNDUI.render()) SYR_SETUPUI.render();
     renderPlayers(); renderInfo(); renderLog(); renderBar(); drawBoard();
   }
 
@@ -183,7 +189,7 @@
     $("#btn-undo").disabled = !store.canUndo();
     $("#btn-redo").disabled = !store.canRedo();
     const s = st();
-    $("#phase").textContent = s.phase === "setup" ? `Setup · ${SU.STEP_TITLES[s.setup.step]}` : s.round ? `Round ${s.round} · ${s.phase}` : "Ready for Round 1";
+    $("#phase").textContent = s.phase === "setup" ? `Setup · ${SU.STEP_TITLES[s.setup.step]}` : s.phase === "over" ? "Game over" : s.round ? `Round ${s.round} · ${s.phase}` : "Ready for Round 1";
     const n = store.errors.length, b = $("#err-count");
     b.hidden = !n; b.textContent = n;
     $("#btn-manual").classList.toggle("on", manual);
@@ -201,7 +207,7 @@
         const modes = ["deploy", "reserve"].concat(u.stats.rules.includes("Scout") ? ["scout"] : [], u.stats.rules.includes("Ambush") ? ["ambush"] : []);
         const declareSel = step === "declare" && !s.setup.ready[u.owner]
           ? `<select class="mode" data-act="mode" data-unit="${u.id}">${modes.map(m => `<option value="${m}" ${m === mode ? "selected" : ""}>${{ deploy: "Deploy", reserve: "Reserve", scout: "Scout", ambush: "Ambush" }[m]}</option>`).join("")}</select>`
-          : (s.setup.step !== "armies" && mode !== "deploy" ? `<span class="st">${mode}</span>` : "");
+          : (s.phase === "setup" && s.setup.step !== "armies" && mode !== "deploy" ? `<span class="st">${mode}</span>` : "");
         const orderOk = u.canChooseOrder && (u.status !== "table" || (s.setup.pending === u.id && u.order === "closed") || manual);
         return `<li data-unit="${u.id}" class="${u.status} ${selection === u.id ? "sel" : ""} ${placing && placing.unitId === u.id ? "placing" : ""} ${s.setup.pending === u.id ? "pending" : ""}">
             <span class="nm" title="${esc(u.desc)}">${esc(u.name)}</span>
@@ -292,7 +298,13 @@
       case "deploy/bye": return `${pn(p.player)} used a Bye`;
       case "deploy/confirm": return `${pn(p.player)} confirmed a deployment`;
       case "unit/activate": return `${n}: ${{ standard: "Standard Move", run: "Run", hold: "Hold" }[p.plan.action]}${p.plan.steps.length ? ` (${p.plan.steps.length} step${p.plan.steps.length > 1 ? "s" : ""})` : ""}`;
-      case "round/end": return "End of practice round";
+      case "round/start": return `Round ${ev.round + 1} begins`;
+      case "reserve/arrive": return `${n} arrives from Reserve`;
+      case "reserve/done": return `${pn(p.player)} is done with Reserves`;
+      case "orders/assign": return `${pn(p.player)} placed their Order Tokens`;
+      case "activation/flip": return `${pn(p.player)} flipped an Order Token`;
+      case "activation/pass": return `${pn(p.player)} passed`;
+      case "round/advance": return ev.phase === "combat" ? "Morale Phase" : "End of the Round";
       case "setup/oblique": return p.done ? "Oblique Advance finished" : `Oblique Advance: ${n} ${p.offset > 0 ? "+" : ""}${p.offset}″`;
       default: return ev.type;
     }
@@ -393,6 +405,11 @@
       const u = unitById(placing.unitId), p = poseAt(u, bp.x, bp.y, placing.facing);
       const bad = poseProblem(u, p);
       if (bad) { toast(`Can't place ${u.name}: ${bad}`, true); return; }
+      if (st().phase === "reserves" && !manual) {
+        const r = act("reserve/arrive", Object.assign({ player: u.owner, unit: u.id }, p));
+        if (r.ok) { placing = null; selection = u.id; SYR_MOVEUI.begin(u.id, "standard"); }
+        return;
+      }
       const r = act("unit/place", withManual(Object.assign({ unit: u.id }, p)));
       if (r.ok) { placing = null; selection = u.id; render(); }
       return;
@@ -474,7 +491,7 @@
     toast(`${def.name}: ${featurePose.length}″ long`); drawBoard();
   }
   document.addEventListener("keydown", guard("keydown", e => {
-    if ((e.target.matches && e.target.matches("input, textarea, select")) || SYR_SETUPUI.isOpen()) return;
+    if ((e.target.matches && e.target.matches("input, textarea, select")) || SYR_SETUPUI.isOpen() || SYR_ROUNDUI.isOpen()) return;
     const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
     if (mod && e.shiftKey && k === "d") { e.preventDefault(); downloadDebug(); return; }
     if (!mod && SYR_MOVEUI.active() && SYR_MOVEUI.key(e)) { e.preventDefault(); return; }
@@ -540,6 +557,7 @@
   // ---------- Start ----------
   SYR_SETUPUI.init({ store, act, toast, render, fail, st });
   SYR_MOVEUI.init({ store, act, toast, render, fail, st, selection: () => selection });
+  SYR_ROUNDUI.init({ store, act, toast, render, fail, st, select: id => { selection = id; render(); } });
   store.subscribe(() => {
     // A new terrain card to place starts with default settings.
     const pf = pendingFeature(), key = pf ? `${pf.cardId}:${pf.slot}` : null;
