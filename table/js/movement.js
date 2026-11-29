@@ -139,7 +139,7 @@ window.SYR_MOVE = (function () {
   function simulate(state, unitId, plan, opts) {
     opts = opts || {};
     const u0 = state.units[unitId];
-    const r = { errors: new Set(), warnings: new Set(), flags: {}, sweeps: [], effects: { breakTokens: 0, hits: [], tokens: null }, notes: [] };
+    const r = { errors: new Set(), end: new Set(), warnings: new Set(), flags: {}, sweeps: [], effects: { breakTokens: 0, hits: [], tokens: null }, notes: [] };
     if (!u0 || u0.status !== "table") { r.errors.add("Unit is not on the table"); return finish(r, null); }
     const u = JSON.parse(JSON.stringify(u0));
     const action = plan.action, steps = plan.steps || [];
@@ -313,25 +313,31 @@ window.SYR_MOVE = (function () {
     r.flags.special = true;
   }
 
+  // Rules about where the move ENDS (Cohesion, 1" from enemies, clear of walls). These only
+  // matter once the player finishes, so they are kept apart from problems along the path:
+  // while a move is being planned, models can be out of Cohesion part-way through.
   function endChecks(state, u, r, action) {
-    const fp = U.footprints(u);
-    if (!fp.every(p => onBoard(state, p))) r.errors.add("would end off the board");
+    const fp = U.footprints(u), end = r.end;
+    if (!fp.every(p => onBoard(state, p))) end.add("would end off the board");
     const hit = others(state, u).find(o => U.footprints(o).some(z => fp.some(a => G.polysOverlap(a, z))));
-    if (hit) r.errors.add(`would end on top of ${hit.name}`);
+    if (hit) end.add(`would end on top of ${hit.name}`);
     state.terrain.features.forEach(f => {
       if (T.isGround(f) || f.cardId === "lilia") return;
-      if (fp.some(a => G.polysOverlap(a, T.corners(f)))) r.errors.add(f.kind === "wall" || f.kind === "trench" ? `must end clear of ${f.name}` : `would end on ${f.name}`);
+      if (fp.some(a => G.polysOverlap(a, T.corners(f)))) end.add(f.kind === "wall" || f.kind === "trench" ? `must end clear of ${f.name}` : `would end on ${f.name}`);
     });
     if (action !== "hold") {
       const near = others(state, u).filter(o => o.owner !== u.owner).find(o => U.footprints(o).some(z => fp.some(a => G.polyDistance(a, z) <= 1 + EPS)));
-      if (near) r.errors.add(`would end within 1″ of ${near.name}`);
+      if (near) end.add(`would end within 1″ of ${near.name}`);
     }
-    if (u.order === "open" && !SYR_SETUP.cohesion(u)) r.errors.add("models would be out of 1″ Cohesion");
+    if (u.order === "open" && !SYR_SETUP.cohesion(u)) end.add("models would be out of 1″ Cohesion");
   }
 
   const fmt = v => (Math.round(v * 10) / 10).toString();
+  // ok: the whole move is legal. pathErrors: problems along the way (moving through units,
+  // over the allowance...). endIssues: problems with where it ends, checked when finishing.
   function finish(r, u) {
-    return { ok: r.errors.size === 0, errors: [...r.errors], warnings: [...r.warnings], notes: r.notes, flags: r.flags, effects: r.effects, allowance: r.allowance, move: r.move, spent: r.spent, modelSpent: r.modelSpent, remaining: r.remaining, sweeps: r.sweeps.concat(r.sweepsExtra || []), unit: u };
+    const pathErrors = [...r.errors], endIssues = [...(r.end || [])];
+    return { ok: !pathErrors.length && !endIssues.length, errors: pathErrors.concat(endIssues), pathErrors, endIssues, warnings: [...r.warnings], notes: r.notes, flags: r.flags, effects: r.effects, allowance: r.allowance, move: r.move, spent: r.spent, modelSpent: r.modelSpent, remaining: r.remaining, sweeps: r.sweeps.concat(r.sweepsExtra || []), unit: u };
   }
 
   // ---------- Reducer handlers ----------

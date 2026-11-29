@@ -127,3 +127,6 @@ label.tick { display: block; font-size: 13px; margin: 3px 0; }
 /* ---------- Movement (Milestone 2) ---------- */
 .meter-row { display: flex; gap: 10px; font-size: 12px; margin: 4px 0 6px; flex-wrap: wrap; }
 .meter-row b { font-size: 14px; }
+
+.pending { background: #fdf6e3; border: 1px solid #e6cf8a; border-radius: 6px; padding: 5px 8px; margin: 6px 0; font-size: 12px; }
+.pending ul { margin: 3px 0 0; padding-left: 18px; color: #7a5a00; }

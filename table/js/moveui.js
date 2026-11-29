@@ -115,15 +115,19 @@ window.SYR_MOVEUI = (function () {
     const base = !extends_ ? 0 : closed ? last.d : Math.hypot(last.dx, last.dy);
     const make = D => prefix.concat(D > 0 ? [closed ? { t: "fwd", d: round(D) } : { t: "group", dx: round(f.x * D), dy: round(f.y * D) }] : []);
     const test = D => M.simulate(st(), plan.unitId, { action: plan.action, steps: make(D) });
+    // Legal for W: nothing wrong along the path, and no end-of-move problem that wasn't already
+    // there (a skirmisher left out of Cohesion part-way through the plan doesn't stop W).
+    const before = new Set(test(base).endIssues);
+    const legal = D => { const r = test(D); return !r.pathErrors.length && r.endIssues.every(x => before.has(x)); };
     let D;
     if (mode === "half") D = base + 0.5;
     else {
       const pre = M.simulate(st(), plan.unitId, { action: plan.action, steps: prefix });
       D = Math.max(base, Math.floor((pre.remaining || 0) + 1e-6));
-      if (D > base && !test(D).ok && test(base).ok !== false) {
+      if (D > base && !legal(D)) {
         // Furthest legal distance, in 0.05" steps (legality is not monotonic near units, so walk down).
         let best = base;
-        for (let x = D; x > base; x = Math.round((x - 0.05) * 100) / 100) if (test(x).ok) { best = x; break; }
+        for (let x = D; x > base; x = Math.round((x - 0.05) * 100) / 100) if (legal(x)) { best = x; break; }
         D = best;
       }
     }
@@ -140,7 +144,7 @@ window.SYR_MOVEUI = (function () {
     const sim = simulate();
     if (!sim || !sim.unit) return null;
     const units = Object.assign({}, state.units, { [plan.unitId]: sim.unit });
-    return { state: Object.assign({}, state, { units }), start: state.units[plan.unitId], sweeps: sim.sweeps, bad: !sim.ok };
+    return { state: Object.assign({}, state, { units }), start: state.units[plan.unitId], sweeps: sim.sweeps, bad: sim.pathErrors.length > 0 };
   }
 
   // ---------- Panel ----------
@@ -187,8 +191,11 @@ window.SYR_MOVEUI = (function () {
       sim.notes.forEach(n => { body += `<div class="kv muted">${esc(n)}</div>`; });
       if (sim.effects.breakTokens) body += `<div class="kv bad">Gains ${sim.effects.breakTokens} Break Token${sim.effects.breakTokens > 1 ? "s" : ""}</div>`;
       sim.effects.hits.forEach(h => { body += `<div class="kv bad">Suffers ${h.n} hit${h.n > 1 ? "s" : ""} at Strength ${h.strength} (${esc(h.why)})</div>`; });
-      body += sim.errors.length ? `<ul class="probs">${sim.errors.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="good">Legal move.</p>`;
-      body += `<p><button class="primary" data-mv="finish" ${sim.ok ? "" : "disabled"}>Finish (Enter)</button> <button data-mv="undo" ${plan.steps.length ? "" : "disabled"}>Undo step</button> <button data-mv="cancel">Cancel (Esc)</button></p>`;
+      // Path problems are shown at once; where the move ends is only checked when finishing.
+      if (sim.pathErrors.length) body += `<ul class="probs">${sim.pathErrors.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+      if (sim.endIssues.length) body += `<div class="pending"><b>Before you finish</b><ul>${sim.endIssues.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+      if (sim.ok) body += `<p class="good">Legal move.</p>`;
+      body += `<p><button class="primary" data-mv="finish" ${sim.ok ? "" : `disabled title="${esc(sim.errors.join("; "))}"`}>Finish (Enter)</button> <button data-mv="undo" ${plan.steps.length ? "" : "disabled"}>Undo step</button> <button data-mv="cancel">Cancel (Esc)</button></p>`;
       body += `<p class="muted">Steps: ${plan.steps.length ? plan.steps.map(describeStep).join(" → ") : "none yet"}</p>`;
     }
     el.innerHTML = body;
