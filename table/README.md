@@ -2,18 +2,33 @@
 
 A top-down digital table for playing Syrrhēxis: Ancient Battles. Like the list builder, it is plain HTML, CSS and JavaScript: no server, no build step. Open `table/index.html`, or `/table/` on the GitHub Pages site.
 
-It reads the builder's own files (`../data/armies.js`, `../js/rules.js`, `../js/calc.js`), so profiles, points, armor, Health, Unit Strength and Army Morale always match the builder.
+It reads the builder's own files (`../data/armies.js`, `../js/rules.js`, `../js/calc.js`), so profiles, points, armor, Health, Unit Strength, Army Morale and Command card text always match the builder.
 
-## Status: Milestone 0 (foundation)
+## Status: Milestone 1 (setup and deployment)
 
-- 4' × 4' board with 12" deployment zones, a 1" and 6" grid, and edge rulers. Pan by dragging, zoom with the wheel, **F** to fit.
-- Import a list saved in the list builder on the same browser, or paste a list's JSON. **Sample game** loads two example armies.
-- Exact-size trays (rank × file × base size) and square or rectangular bases for Open Order models, drawn with their front edge marked.
-- Light units can switch from Closed to Open Order; the models start where they stood in the tray.
-- Free placement and moves for setup: click a unit in the roster to place it, drag to move, **Q** / **E** turn 45°, **R** about-face, **Delete** takes it off the table, **Alt**-drag moves one Open Order model. Overlaps and moves off the board are refused, and placing outside the deployment zone gives a warning.
-- Undo / redo (Ctrl+Z, Ctrl+Y), autosave and resume, Save and Load files, and a Debug report.
+Two players share one screen. Secret information (Command hands, cards revealed by Spy or a Birdmaster) is shown only behind a "pass the device" screen.
 
-Movement here is not rule-limited yet. Move allowances, turn costs and the other movement rules come in Milestone 2.
+**Setting Up** follows rulebook chapter 9, step by step, in the Setup panel:
+
+1. **Armies**: import a list saved in the list builder on the same browser, or paste its JSON. **Sample game** loads two example armies with Command decks. **Begin setup** locks the lists.
+2. **First Player** from the points bids (up to 25), with a roll-off on a tie.
+3. **Major Terrain**: the First Player picks its type or its location, and the other player picks the rest. The 1' × 4' strip is drawn on the board.
+4. **Command hands**: each player secretly picks 3 of their 6 cards.
+5. **Terrain features**: starting with the First Player, players take turns playing terrain cards or passing until both pass in a row. Each card's feature has its exact size and placement rule: own zone, neutral zone, within 6", flush with the board edge, and so on. Layering rules are enforced: non-ground features may not touch, and impassable features must be 1" apart. Walls and the Fossa have adjustable length (**[** **]**). **Sappers** can answer any Obstacle card, cancelling it and costing 10% of Starting Army Morale. **Spy** and **Night March** can be played before deployment.
+6. **Declarations**: each unit deploys normally, waits in Reserve (25% points limit enforced), or uses Scout or Ambush. Hidden Ravine, Vanguard, Kadesh Ambush, The Aruna Road, Teutoburg and Wagon Laager are played here. Byes go to the player with fewer units to deploy.
+7. **Deployment**: the First Player picks who goes first, then players alternate one unit (or a Bye) at a time. Each unit is checked before it can be confirmed: wholly in its zone, Closed Order facing straight ahead, Open Order in 1" Cohesion, no overlaps, Houndmaster 12", a held Watchtower 18", no Warmachines in Woodland.
+8. **Scouts**, then **Ambushers**: outside their own zone; Scouts more than 12" from every enemy; Ambushers within 12" of an enemy (or Mago's 3" / Teutoburg's touching rule) and more than 1" away from every enemy; Muriq-Tidnim's 12". A Birdmaster reveals 2 of the opponent's unpicked cards.
+9. **After deployment**: Oblique Advance (each Closed Order unit slides up to 3" left or right) and Battle Array (swap two units of the same type). Then both players are ready, and Reserve units wait off the table.
+
+**Manual adjust** (top bar) lets you move or place anything freely, for situations the table doesn't handle yet. Every such move is marked "manual" in the log. Overlaps and leaving the board are always refused.
+
+Rounds (Orders, Activation, Combat, Morale) come in Milestone 3; movement rules in Milestone 2.
+
+### Not automated yet in setup
+- Teutoburg and Essedon don't check for Germanic or Celtic units: the data doesn't record which is which.
+- Night March is recorded as in play; its 12" shooting limit applies once shooting exists.
+- Monument's +2 Break bonus and Wagon Laager's +1 are stored on the feature for when Break tests exist.
+- 2v2 games.
 
 ## Files
 
@@ -22,23 +37,30 @@ Movement here is not rule-limited yet. Move allowances, turn costs and the other
 | `index.html`, `css/table.css` | The page |
 | `js/geom.js` | Geometry in inches: rectangles, overlap (SAT), distances, rotation |
 | `js/rng.js` | Seeded dice (the seed and draw count live in the game state) |
-| `js/units.js` | Builds table units from a builder list, using `NHB.summarize` |
+| `js/units.js` | Builds table units from a builder list, using `NHB.summarize`; Open Order layouts |
+| `js/terrain.js` | Major Terrain and the terrain-feature catalog (sizes and placement rules from each card) |
+| `js/setup.js` | Setting Up rules: zones, terrain and deployment checks, turn order, setup event handlers |
 | `js/state.js` | Game state, event reducer, undo/redo, save files, debug report |
 | `js/render.js` | Canvas drawing and camera |
-| `js/app.js` | The interface |
+| `js/setupui.js` | Setup panel and the pass-the-device screens for Command cards |
+| `js/app.js` | The rest of the interface |
 | `js/samples.js` | Two example lists |
 
 ## Game state and events
 
 A game is **an initial state plus an ordered list of events**. The current state is always the initial state with every event replayed on top of it. Undo drops the last event and replays. A save file is `{ initial, events }`. Online play later means sending the same events between players.
 
-- Coordinates are in **inches** from the board's top-left corner (x right, y down). Facing is in degrees clockwise from "up": Player 1 deploys on the bottom edge facing 0°, Player 2 on the top edge facing 180°.
+- Coordinates are in **inches** from the board's top-left corner (x right, y down). Facing is in degrees clockwise from "up": the bottom player's units face 0°, the top player's 180°.
 - A Closed Order unit stores its tray centre (`x`, `y`) and `facing`. An Open Order unit stores a pose for each model in `models[]`.
-- Each unit keeps a snapshot of its stats when it was imported (`stats`), plus `damage` and `tokens`.
+- Each unit keeps a snapshot of its stats when it was imported (`stats`), plus `damage`, `tokens`, and any rules granted by cards (`grants`).
+- `setup` holds the setup step and its bookkeeping. `terrain` holds the Major Terrain and every placed feature. `moraleLog` records every Army Morale change with its reason. Each player's `cards` holds their deck, hand (deck positions), played cards and revealed cards.
 - Each event records `seq`, `type`, `payload`, the time, the round and phase, and `h`, a hash of the state after the event. Loading a save replays every event and checks those hashes, so if a rules change or a bug makes a replay come out differently, the report names the first event that diverged.
-- Anything random or built from live data (dice, army building) is worked out *before* the event is sent and carried in its payload. That keeps replays exact even after the army data changes.
+- Army building is worked out before the event is sent and carried in its payload, so replays stay exact after the army data changes. Dice and random picks come from the seeded generator in the state, so they replay exactly too.
+- The reducer enforces the rules itself (using `setup.js`), not just the UI. A move the rules forbid is refused with a reason, even if it gets past the interface.
 
-Current event types: `player/setArmy`, `player/rename`, `unit/place`, `unit/setPose`, `model/setPose`, `unit/unplace`, `unit/setOrder`, `game/note`.
+Event types: `player/setArmy`, `player/rename`, `setup/begin`, `setup/major`, `cards/pickHand`, `cards/play`, `cards/respond`, `terrain/place`, `terrain/pass`, `deploy/declare`, `setup/ready`, `deploy/chooseFirst`, `deploy/bye`, `deploy/confirm`, `setup/oblique`, `unit/place`, `unit/setPose`, `model/setPose`, `unit/unplace`, `unit/setOrder`, `game/note`.
+
+The schema is `syrrhexis-table/2`. Saves from older schemas are refused with a message instead of crashing.
 
 ## Debugging
 
@@ -46,8 +68,9 @@ Current event types: `player/setArmy`, `player/rename`, `unit/place`, `unit/setP
 
 - versions (table, schema, army data), the browser, window size and URL
 - the full game: initial state, every event, the redo stack and the current state
-- every error caught, with stack trace, where it happened, the last event number and the state hash; refused events include their payload
+- `errors`: every bug caught, with stack trace, where it happened, the last event number and the state hash (the red badge counts these)
+- `rejected`: every move the rules refused, with its payload and reason (not bugs, so not on the badge)
 - breadcrumbs: the last 300 clicks and key presses, separate from game events
-- UI state: selection, camera and canvas size
+- UI state: selection, placement, Manual adjust, camera and canvas size
 
-You can open a debug report with **Load** to rebuild that exact game. In the browser console, `SYR_TABLE.store` is the live store and `SYR_TABLE.cam` is the camera.
+The report contains both players' secret hands, so read it as a developer, not as an opponent. You can open a debug report with **Load** to rebuild that exact game. In the browser console, `SYR_TABLE.store` is the live store and `SYR_TABLE.cam` is the camera.

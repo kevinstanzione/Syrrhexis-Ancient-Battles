@@ -28,18 +28,29 @@ window.SYR_UNITS = (function () {
 
   // Lay out an Open Order unit's models in rows facing `facing`, centred on (x, y).
   // Returns model poses; each model keeps its own base size.
+  // Rows are spaced by their own bases, so a war engine sits in front with its Engineers
+  // close behind it, all inside 1" Cohesion.
   function layoutOpen(unit, x, y, facing) {
-    const ms = unit.models, perRow = Math.min(ms.length, unit.isWarmachine ? 4 : 5);
-    const colW = Math.max(...ms.map(m => m.w)) + OPEN_GAP, rowD = Math.max(...ms.map(m => m.d)) + OPEN_GAP;
-    const rows = Math.ceil(ms.length / perRow);
-    const f = G.forward(facing), r = G.right(facing);
-    return ms.map((m, i) => {
-      const row = Math.floor(i / perRow), col = i % perRow;
-      const inRow = Math.min(perRow, ms.length - row * perRow);
-      const a = (col - (inRow - 1) / 2) * colW;        // across
-      const b = ((rows - 1) / 2 - row) * rowD;         // front rows first
-      return { x: x + r.x * a + f.x * b, y: y + r.y * a + f.y * b, facing };
+    const ms = unit.models, perRow = unit.isWarmachine ? 4 : 5;
+    const rows = [];
+    ms.forEach((m, i) => {
+      const last = rows[rows.length - 1];
+      if (!last || last.items.length >= perRow || (m.kind === "engine") !== (ms[last.items[0]].kind === "engine")) rows.push({ items: [i] });
+      else last.items.push(i);
     });
+    rows.forEach(rw => { rw.w = Math.max(...rw.items.map(i => ms[i].w)); rw.d = Math.max(...rw.items.map(i => ms[i].d)); });
+    const total = rows.reduce((s, rw) => s + rw.d, 0) + OPEN_GAP * (rows.length - 1);
+    const f = G.forward(facing), r = G.right(facing), out = new Array(ms.length);
+    let front = total / 2;                               // distance ahead of the centre to this row's front edge
+    rows.forEach(rw => {
+      const b = front - rw.d / 2;
+      rw.items.forEach((i, col) => {
+        const a = (col - (rw.items.length - 1) / 2) * (rw.w + OPEN_GAP);
+        out[i] = { x: x + r.x * a + f.x * b, y: y + r.y * a + f.y * b, facing };
+      });
+      front -= rw.d + OPEN_GAP;
+    });
+    return out;
   }
 
   // Where each model stands inside a Closed Order tray: front rank first, left to right.

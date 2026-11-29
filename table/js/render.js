@@ -44,6 +44,17 @@ window.SYR_RENDER = (function () {
       if (pl.edge === "bottom") ctx.fillRect(0, b.h - b.deployDepth, b.w, b.deployDepth);
       else ctx.fillRect(0, 0, b.w, b.deployDepth);
     });
+    // Major Terrain and ground features sit under the grid; other features go on top of it.
+    const T = SYR_TERRAIN, terr = state.terrain || { features: [] };
+    if (terr.major) {
+      const r = terr.major.rect;
+      ctx.fillStyle = T.COLORS[terr.major.type]; ctx.globalAlpha = 0.85; ctx.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0); ctx.globalAlpha = 1;
+      texture(ctx, r, terr.major.type, px);
+      ctx.save(); ctx.translate((r.x0 + r.x1) / 2, b.h / 2); ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = "rgba(40,30,20,0.45)"; ctx.font = `600 ${16 * px}px Marcellus, serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(terr.major.type.toUpperCase(), 0, 0); ctx.restore();
+    }
+    terr.features.filter(T.isGround).forEach(f => drawFeature(ctx, f, px));
     // Grid: 1" faint when zoomed in, 6" always
     if (cam.zoom >= 9) gridLines(ctx, b, 1, COLORS.grid, px);
     gridLines(ctx, b, 6, COLORS.grid6, px * 1.2);
@@ -58,6 +69,11 @@ window.SYR_RENDER = (function () {
     ctx.textAlign = "right"; ctx.textBaseline = "middle";
     for (let i = 0; i <= b.h; i += 6) ctx.fillText(i + "″", -5 * px, i);
 
+    terr.features.filter(f => !T.isGround(f)).forEach(f => drawFeature(ctx, f, px));
+    if (view.featureGhost) drawFeature(ctx, view.featureGhost.f, px, { ghost: true, bad: view.featureGhost.bad });
+    // Highlight the deployment zone of the player whose turn it is
+    if (view.activeZone) { const z = view.activeZone; ctx.strokeStyle = "rgba(244,194,13,0.9)"; ctx.lineWidth = 3 * px; ctx.setLineDash([px * 8, px * 5]); ctx.strokeRect(z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0); ctx.setLineDash([]); }
+
     // Units
     const overlaps = view.overlaps || new Set();
     state.unitOrder.forEach(id => {
@@ -66,6 +82,47 @@ window.SYR_RENDER = (function () {
       drawUnit(ctx, u, state.players[u.owner].color, px, { selected: selection === id, hover: hover === id, overlap: overlaps.has(id), drag: view.dragId === id ? view.dragPose : null });
     });
     if (ghost) drawUnit(ctx, ghost.unit, state.players[ghost.unit.owner].color, px, { ghost: true, overlap: ghost.overlap });
+  }
+
+  // Simple deterministic speckle so each Major Terrain type reads at a glance.
+  function texture(ctx, r, type, px) {
+    const marks = { "Sand": ["rgba(150,120,60,0.35)", 0.08, 0.6], "Stony Plain": ["rgba(70,65,55,0.55)", 0.22, 1.1], "Marsh": ["rgba(40,80,70,0.5)", 0.1, 0.9], "Woodland": ["rgba(30,60,25,0.6)", 0.45, 1.6] }[type];
+    if (!marks) return;
+    const [col, size, step] = marks;
+    ctx.fillStyle = col;
+    let k = 7;
+    for (let y = r.y0 + step / 2; y < r.y1; y += step) for (let x = r.x0 + step / 2; x < r.x1; x += step) {
+      k = (k * 9301 + 49297) % 233280; const j = k / 233280;
+      const cx = x + (j - 0.5) * step * 0.7, cy = y + (((k * 7) % 100) / 100 - 0.5) * step * 0.7;
+      ctx.beginPath();
+      if (type === "Marsh") ctx.fillRect(cx - size * 2, cy, size * 4, size * 0.6);
+      else { ctx.arc(cx, cy, size * (0.6 + j * 0.8), 0, Math.PI * 2); ctx.fill(); }
+    }
+  }
+
+  function drawFeature(ctx, f, px, o) {
+    o = o || {};
+    const T = SYR_TERRAIN, c = T.corners(f);
+    ctx.save();
+    if (o.ghost) ctx.globalAlpha = 0.6;
+    let fill;
+    if (f.kind === "ground") fill = T.COLORS.ground[f.ground] || "rgba(200,190,150,0.6)";
+    else if (f.kind === "wall") fill = T.COLORS.wall;
+    else if (f.kind === "trench") fill = T.COLORS.trench;
+    else if (f.kind === "marker") fill = f.cardId === "lilia" ? T.COLORS.lilia : T.COLORS.marker;
+    else fill = /Brush/.test(f.name) ? T.COLORS.brush : T.COLORS.impass;
+    poly(ctx, c); ctx.fillStyle = fill; ctx.fill();
+    if (f.kind === "ground" && f.ground) texture(ctx, G.bounds(c), f.ground === "Prepared" || f.ground === "Road" ? null : f.ground, px);
+    poly(ctx, c); ctx.strokeStyle = o.bad ? COLORS.overlap : "rgba(30,20,10,0.8)"; ctx.lineWidth = (o.bad ? 2.5 : 1) * px; ctx.setLineDash(f.kind === "ground" ? [px * 4, px * 3] : []); ctx.stroke(); ctx.setLineDash([]);
+    if (f.facingEnemy) { ctx.strokeStyle = "#f6efe0"; ctx.lineWidth = 2 * px; ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); ctx.lineTo(c[1].x, c[1].y); ctx.stroke(); }
+    if (Math.max(f.w, f.d) >= 1.5) {
+      ctx.fillStyle = f.kind === "ground" ? "rgba(40,30,20,0.75)" : "rgba(250,246,236,0.9)";
+      ctx.font = `600 ${10 * px}px "IBM Plex Sans", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const name = f.name.replace(/ \(.*\)$/, "");
+      ctx.save(); ctx.translate(f.x, f.y); if (f.d > f.w * 2) ctx.rotate(-Math.PI / 2 + G.rad(f.facing)); else ctx.rotate(G.rad(f.facing));
+      ctx.fillText(name, 0, 0); ctx.restore();
+    }
+    ctx.restore();
   }
 
   function gridLines(ctx, b, step, color, lw) {

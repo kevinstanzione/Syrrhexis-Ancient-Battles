@@ -1,0 +1,261 @@
+// Setup UI: the setup panel (what happens next and whose turn it is) and the hot-seat
+// screens for secret information (picking and playing Command cards).
+window.SYR_SETUPUI = (function () {
+  const SU = SYR_SETUP, T = SYR_TERRAIN;
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  let ctx = null;
+  let screen = null;   // { player, mode: "hand" | "notice", stage: "cover" | "open", pick: [], play: { slot, targets } , notice }
+
+  const st = () => ctx.st();
+  const name = p => esc(st().players[p].name);
+  const cardName = id => { const c = SU.card(id); return c ? c.name : id; };
+
+  // ---------- Setup panel ----------
+  function render() {
+    const s = st(), su = s.setup, el = $("#setup");
+    if (!el) return;
+    const step = su.step, fp = s.firstPlayer;
+    let body = "";
+    const btn = (label, act, data, cls) => `<button class="${cls || ""}" data-su="${act}" ${Object.entries(data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ")}>${label}</button>`;
+    const handBtn = p => btn(`Open ${name(p)}’s hand`, "hand", { player: p });
+
+    if (step === "armies") {
+      const ok = s.players.p1.army && s.players.p2.army;
+      body = `<p>Import both armies, then begin. The lists lock once setup starts.</p>${btn("Begin setup", "begin", {}, "primary")}${ok ? "" : `<p class="muted">Waiting for ${!s.players.p1.army ? name("p1") : name("p2")}’s list.</p>`}`;
+    } else {
+      const b = su.bids;
+      body += `<p class="muted">Bids: ${name("p1")} ${b.p1}, ${name("p2")} ${b.p2}${su.rollOff.length ? ` · roll-off ${su.rollOff.map(r => `${r.p1}–${r.p2}`).join(", ")}` : ""}. <b>${name(fp)}</b> is the First Player.</p>`;
+    }
+    if (step === "major") {
+      const m = su.major, who = m.decider ? SU.other(m.decider) : fp;
+      const row = what => `<div class="choice"><span>${what === "type" ? "Type" : "Location"}</span>${(what === "type" ? T.MAJOR_TYPES : T.MAJOR_LOCATIONS).map(v => btn(v, "major", { what, value: v, player: who }, "small")).join("")}</div>`;
+      body += m.decider
+        ? `<p><b>${name(who)}</b> chooses the Major Terrain’s ${m.firstChoice === "type" ? "location" : "type"} (${name(m.decider)} chose ${esc(m[m.firstChoice])}).</p>${row(m.firstChoice === "type" ? "location" : "type")}`
+        : `<p><b>${name(who)}</b> chooses either the Major Terrain’s type or its location.</p>${row("type")}${row("location")}`;
+    }
+    if (step === "hands") {
+      body += `<p>Each player secretly picks 3 of their 6 Command cards. Hand the device over for each.</p>`;
+      ["p1", "p2"].forEach(p => { body += s.players[p].cards.hand ? `<p class="muted">${name(p)} has chosen.</p>` : `<p>${btn(`${name(p)}: choose your hand`, "hand", { player: p }, "primary")}</p>`; });
+    }
+    if (step === "terrain") {
+      const t = su.terrainTurn;
+      if (su.pendingObstacle) body += `<p><b>${name(su.pendingObstacle.player)}</b> played ${esc(cardName(su.pendingObstacle.cardId))}, an Obstacle. <b>${name(SU.other(su.pendingObstacle.player))}</b> may answer with Sappers.</p>${handBtn(SU.other(su.pendingObstacle.player))}`;
+      else if (su.pendingPlacement) body += placementText(su.pendingPlacement);
+      else body += `<p><b>${name(t)}</b>’s terrain turn: play a terrain card from your hand, or pass. Setup moves on when both players pass in a row.</p><p>${handBtn(t)} ${btn("Pass", "tpass", { player: t })}</p>`;
+      if (!su.pendingObstacle && !su.pendingPlacement) body += `<p class="muted">The other player may play Spy or Night March from their hand at any time before deployment.</p><p>${handBtn(SU.other(t))}</p>`;
+    }
+    if (step === "declare") {
+      if (su.pendingPlacement) body += placementText(su.pendingPlacement);
+      body += `<p>Choose how each unit deploys in the rosters: normally, in Reserve, or with Scout or Ambush if it has them. Cards like Vanguard are played now, before Byes are counted.</p>`;
+      ["p1", "p2"].forEach(p => {
+        const r = SU.reserveCheck(s, p);
+        body += `<div class="who"><b>${name(p)}</b> · Reserves ${r.pts}/${r.limit} pts ${r.ok ? "" : `<span class="bad">over the 25% limit</span>`}<br>${su.ready[p] ? `<span class="muted">Ready.</span>` : `${handBtn(p)} ${btn("Ready", "ready", { player: p }, "primary")}`}</div>`;
+      });
+    }
+    if (/First$/.test(step)) {
+      const stage = step.replace("First", ""), label = { deploy: "deploys", scout: "deploys their Scouting units", ambush: "deploys their Ambushing units" }[stage];
+      body += `<p><b>${name(fp)}</b> (First Player) chooses who ${label} first.</p>${byeText()}<p>${btn(`${name("p1")} first`, "first", { first: "p1" })} ${btn(`${name("p2")} first`, "first", { first: "p2" })}</p>`;
+    }
+    if (["deploy", "scout", "ambush"].includes(step)) {
+      const t = su.turn, left = SU.toPlace(s, t, step).length;
+      const what = { deploy: "deploy a unit wholly within your deployment zone", scout: "deploy a Scouting unit: outside your deployment zone and more than 12″ from every enemy unit", ambush: "deploy an Ambushing unit: outside your deployment zone, within 12″ of an enemy unit and more than 1″ from every enemy unit" }[step];
+      body += `<p><b>${name(t)}</b>: ${what}. ${left} left${step === "deploy" ? `, ${su.byes[t]} Bye${su.byes[t] === 1 ? "" : "s"}` : ""}.</p>`;
+      if (su.pending) {
+        const u = s.units[su.pending], probs = SU.deployProblems(s, u, step);
+        body += `<p>Placing <b>${esc(u.name)}</b>. Drag to adjust${u.order === "open" ? ", Alt-drag one model, Q / E to turn the group" : ""}.</p>`;
+        body += probs.length ? `<ul class="probs">${probs.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="good">Legal position.</p>`;
+        body += `<p>${btn("Confirm", "confirm", { player: t }, "primary")} ${btn("Take back", "takeback", { unit: u.id })}</p>`;
+      } else {
+        body += `<p class="muted">Pick a unit in ${name(t)}’s roster, then click the board.</p>`;
+        if (step === "deploy" && su.byes[t] > 0) body += `<p>${btn("Use a Bye", "bye", { player: t })}</p>`;
+      }
+    }
+    if (step === "after") {
+      body += `<p>Cards played after deployment, such as Oblique Advance, go now. Then both players say they are ready.</p>`;
+      if (su.oblique) body += obliqueText();
+      ["p1", "p2"].forEach(p => { body += `<div class="who"><b>${name(p)}</b> ${su.ready[p] ? `<span class="muted">Ready.</span>` : `${handBtn(p)} ${btn("Ready", "ready", { player: p }, "primary")}`}</div>`; });
+    }
+    if (step === "done") {
+      const res = Object.values(s.units).filter(u => u.status === "reserve").length;
+      body += `<p class="good">Setup is complete.</p><p class="muted">${res ? `${res} unit${res > 1 ? "s" : ""} wait in Reserve. ` : ""}Rounds (Orders, Activation, Combat, Morale) come with Milestone 3.</p><p>${handBtn("p1")} ${handBtn("p2")}</p>`;
+    }
+    el.innerHTML = `<h2>Setup <small>${esc(SU.STEP_TITLES[step])}</small></h2>${body}`;
+  }
+
+  function byeText() {
+    const b = st().setup.byes;
+    return st().setup.step === "deployFirst" && (b.p1 || b.p2) ? `<p class="muted">Byes: ${b.p1 ? `${name("p1")} ${b.p1}` : `${name("p2")} ${b.p2}`} (fewer units to deploy).</p>` : "";
+  }
+
+  function placementText(pp) {
+    const f = T.FEATURES[pp.cardId];
+    const how = { own: "wholly within your deployment zone", neutral: "outside every deployment zone", outsideZones: "outside every deployment zone", within6: "within 6″ of your deployment zone", anywhere: "anywhere on the battlefield", road: "flush against your board edge", trenchStart: "starting in your deployment zone" }[f.place];
+    return `<p><b>${name(pp.player)}</b>: place ${esc(f.name)}${pp.remaining > 1 ? ` (${pp.remaining} left)` : ""}, ${how}. Click the board. ${f.rotate ? "Q / E turn 45° (Shift for 15°). " : ""}${f.adjustLength ? `[ and ] change the length (up to ${f.adjustLength.max}″). ` : ""}</p>`;
+  }
+
+  function obliqueText() {
+    const s = st(), ob = s.setup.oblique;
+    const rows = Object.keys(ob.origin).map(id => {
+      const u = s.units[id], o = ob.origin[id], r = SYR_GEOM.right(o.facing);
+      const off = Math.round(((u.x - o.x) * r.x + (u.y - o.y) * r.y) * 10) / 10;
+      return `<div class="choice"><span>${esc(u.name)} <small>${off > 0 ? "+" : ""}${off}″</small></span><button class="small" data-su="obl" data-unit="${id}" data-d="-0.5">◀ ½″</button><button class="small" data-su="obl" data-unit="${id}" data-d="0.5">½″ ▶</button></div>`;
+    }).join("");
+    return `<div class="who"><b>Oblique Advance</b> (${name(ob.player)}): each Closed Order unit may slide up to 3″ left or right.${rows}<p><button data-su="obldone" class="primary">Done</button></p></div>`;
+  }
+
+  function onClick(e) {
+    const b = e.target.closest("[data-su]"); if (!b) return;
+    const d = b.dataset, s = st();
+    ctx.store.crumb("click", { setup: d.su, player: d.player || null });
+    switch (d.su) {
+      case "begin": ctx.act("setup/begin", {}); break;
+      case "major": ctx.act("setup/major", { player: d.player, what: d.what, value: d.value }); break;
+      case "hand": openScreen(d.player, "hand"); break;
+      case "tpass": ctx.act("terrain/pass", { player: d.player }); break;
+      case "ready": ctx.act("setup/ready", { player: d.player }); break;
+      case "first": ctx.act("deploy/chooseFirst", { player: s.firstPlayer, first: d.first }); break;
+      case "bye": ctx.act("deploy/bye", { player: d.player }); break;
+      case "confirm": {
+        const before = s.setup.birdmaster.length, r = ctx.act("deploy/confirm", { player: d.player });
+        if (r.ok && st().setup.birdmaster.length > before) { const bm = st().setup.birdmaster[before]; openScreen(bm.player, "notice", { title: "Birdmaster", cards: bm.revealed.map(i => st().players[SU.other(bm.player)].cards.deck[i]) }); }
+        break;
+      }
+      case "takeback": ctx.act("unit/unplace", { unit: d.unit }); break;
+      case "obl": {
+        const ob = s.setup.oblique, u = s.units[d.unit], o = ob.origin[d.unit], r = SYR_GEOM.right(o.facing);
+        const off = (u.x - o.x) * r.x + (u.y - o.y) * r.y;
+        ctx.act("setup/oblique", { player: ob.player, unit: d.unit, offset: Math.max(-3, Math.min(3, Math.round((off + +d.d) * 2) / 2)) });
+        break;
+      }
+      case "obldone": ctx.act("setup/oblique", { player: s.setup.oblique.player, done: true }); break;
+      default: break;
+    }
+  }
+
+  // ---------- Hot-seat screen ----------
+  function openScreen(player, mode, notice) {
+    screen = { player, mode, stage: "cover", pick: [], play: null, notice: notice || null };
+    renderScreen();
+  }
+  function closeScreen() { screen = null; renderScreen(); ctx.render(); }
+
+  function renderScreen() {
+    const el = $("#screen");
+    if (!screen) { el.hidden = true; el.innerHTML = ""; return; }
+    el.hidden = false;
+    const p = screen.player;
+    if (screen.stage === "cover") {
+      el.innerHTML = `<div class="cover"><h2>Pass the device to ${name(p)}</h2><p>${name(SU.other(p))}, look away. This screen shows secret Command cards.</p><button class="primary" data-sc="reveal">I’m ${name(p)}: show my cards</button> <button data-sc="close">Cancel</button></div>`;
+      return;
+    }
+    el.innerHTML = `<div class="sheet">${screen.mode === "notice" ? noticeHtml() : handHtml()}</div>`;
+  }
+
+  function cardHtml(id, extra) {
+    const c = SU.card(id) || { name: id, text: "" };
+    return `<div class="card ${extra && extra.cls || ""}"><div class="card-top"><b>${esc(c.name)}</b>${extra && extra.tag ? `<span class="tag">${esc(extra.tag)}</span>` : ""}</div><div class="card-text">${esc(c.text)}</div>${extra && extra.actions ? `<div class="card-act">${extra.actions}</div>` : ""}</div>`;
+  }
+
+  function noticeHtml() {
+    const n = screen.notice;
+    return `<h2>${esc(n.title)}: ${name(SU.other(screen.player))} reveals</h2><p class="muted">Two cards they did not pick. Only you see this.</p>${n.cards.map(id => cardHtml(id)).join("")}<p><button class="primary" data-sc="close">Hide and pass back</button></p>`;
+  }
+
+  function handHtml() {
+    const s = st(), p = screen.player, c = s.players[p].cards, su = s.setup;
+    let h = `<h2>${name(p)}’s Command cards</h2>`;
+    if (!c.hand) {
+      const n = Math.min(3, c.deck.length);
+      h += `<p>Pick ${n} card${n === 1 ? "" : "s"} for your hand. The others stay face down for the rest of the game.</p>`;
+      if (!c.deck.length) h += `<p class="muted">This list has no Command deck.</p>`;
+      h += c.deck.map((id, i) => cardHtml(id, { cls: screen.pick.includes(i) ? "picked" : "", actions: `<button class="small" data-sc="pick" data-i="${i}">${screen.pick.includes(i) ? "Picked ✓" : "Pick"}</button>` })).join("");
+      h += `<p><button class="primary" data-sc="confirmHand" ${screen.pick.length === n ? "" : "disabled"}>Confirm hand (${screen.pick.length}/${n})</button> <button data-sc="close">Cancel</button></p>`;
+      return h;
+    }
+    const po = su.pendingObstacle;
+    if (po && po.player === SU.other(p)) {
+      const sap = c.hand.filter(i => c.deck[i] === "sappers" && !c.played.some(x => x.slot === i));
+      const cost = Math.ceil(s.players[p].army.startMorale * 0.1);
+      h += `<div class="respond"><p>${name(po.player)} played <b>${esc(cardName(po.cardId))}</b>, an Obstacle.</p>
+        ${sap.length ? `<button class="primary" data-sc="sap" data-i="${sap[0]}">Play Sappers (lose ${cost} Army Morale)</button> ` : ""}<button data-sc="nosap">Don’t respond</button></div>`;
+    }
+    if (screen.play) h += targetPicker();
+    c.hand.forEach(i => {
+      const rec = c.played.find(x => x.slot === i);
+      const why = rec ? null : SU.cardPlayable(s, p, i);
+      const tag = rec ? (rec.cancelled ? "Played, cancelled" : "Played") : "In hand";
+      const actions = rec ? "" : (why ? `<span class="muted">${esc(why)}</span>` : `<button class="small primary" data-sc="play" data-i="${i}">Play</button>`);
+      h += cardHtml(c.deck[i], { tag, cls: rec ? "played" : "", actions });
+    });
+    const unpicked = c.deck.map((id, i) => i).filter(i => !c.hand.includes(i));
+    if (unpicked.length) h += `<h3>Not picked</h3>` + unpicked.map(i => cardHtml(c.deck[i], { cls: "down", tag: c.revealed.includes(i) ? "Revealed to opponent" : "Face down" })).join("");
+    // What this player has learned about the opponent's unpicked cards.
+    const oc = s.players[SU.other(p)].cards;
+    const seen = [];
+    c.played.filter(x => x.revealed).forEach(x => x.revealed.forEach(i => seen.push(oc.deck[i])));
+    su.birdmaster.filter(bm => bm.player === p).forEach(bm => bm.revealed.forEach(i => seen.push(oc.deck[i])));
+    if (seen.length) h += `<h3>Seen from ${name(SU.other(p))}’s unpicked cards</h3>` + seen.map(id => cardHtml(id, { cls: "down" })).join("");
+    h += `<p><button class="primary" data-sc="close">Hide and pass back</button></p>`;
+    return h;
+  }
+
+  // Some cards need targets (grants, Battle Array) before they are played.
+  function targetPicker() {
+    const s = st(), p = screen.player, slot = screen.play.slot, cid = s.players[p].cards.deck[slot], def = SU.SETUP_CARDS[cid];
+    let units, max;
+    if (def.grant) { units = SU.grantTargets(s, p, def.grant); max = def.grant.max; }
+    else { units = SU.unitsOf(s, p).filter(u => u.status === "table"); max = 2; }
+    const sel = screen.play.targets;
+    return `<div class="respond"><p><b>${esc(cardName(cid))}</b>: choose ${def.grant ? `up to ${max} unit${max > 1 ? "s" : ""} to gain ${def.grant.rule}` : "two units of the same type to swap"}.</p>
+      ${units.length ? units.map(u => `<label class="tick"><input type="checkbox" data-sc="tgt" data-id="${u.id}" ${sel.includes(u.id) ? "checked" : ""}> ${esc(u.name)} <small class="muted">${esc(u.type)}</small></label>`).join("") : `<p class="muted">No eligible units.</p>`}
+      <p><button class="primary" data-sc="playGo" ${sel.length && sel.length <= max && (def.grant || sel.length === 2) ? "" : "disabled"}>Play ${esc(cardName(cid))}</button> <button data-sc="playCancel">Cancel</button></p></div>`;
+  }
+
+  function onScreenClick(e) {
+    const b = e.target.closest("[data-sc]"); if (!b || !screen) return;
+    const d = b.dataset, p = screen.player, s = st();
+    if (d.sc !== "tgt") ctx.store.crumb("click", { screen: d.sc, player: p });
+    switch (d.sc) {
+      case "reveal": screen.stage = "open"; break;
+      case "close": closeScreen(); return;
+      case "pick": {
+        const i = +d.i, n = Math.min(3, s.players[p].cards.deck.length);
+        if (screen.pick.includes(i)) screen.pick = screen.pick.filter(x => x !== i); else if (screen.pick.length < n) screen.pick.push(i);
+        break;
+      }
+      case "confirmHand": if (ctx.act("cards/pickHand", { player: p, hand: screen.pick }).ok) { closeScreen(); return; } break;
+      case "sap": ctx.act("cards/respond", { player: p, slot: +d.i }); break;
+      case "nosap": ctx.act("cards/respond", { player: p, slot: null }); closeScreen(); return;
+      case "play": {
+        const i = +d.i, def = SU.SETUP_CARDS[s.players[p].cards.deck[i]];
+        if (def.grant || def.effect === "swap") { screen.play = { slot: i, targets: [] }; break; }
+        const r = ctx.act("cards/play", { player: p, slot: i });
+        if (r.ok && (def.feature || def.effect === "oblique")) { closeScreen(); return; }   // placement and sliding happen on the board
+        break;
+      }
+      case "tgt": {
+        const id = d.id, t = screen.play.targets;
+        screen.play.targets = b.checked ? t.concat(id) : t.filter(x => x !== id);
+        break;
+      }
+      case "playGo": {
+        const def = SU.SETUP_CARDS[s.players[p].cards.deck[screen.play.slot]];
+        const r = ctx.act("cards/play", { player: p, slot: screen.play.slot, targets: screen.play.targets });
+        if (r.ok) { screen.play = null; if (def.feature) { closeScreen(); return; } }
+        break;
+      }
+      case "playCancel": screen.play = null; break;
+      default: break;
+    }
+    renderScreen();
+  }
+
+  function init(c) {
+    ctx = c;
+    $("#setup").addEventListener("click", e => { try { onClick(e); } catch (err) { ctx.fail(err, "setup.click"); } });
+    $("#screen").addEventListener("click", e => { try { onScreenClick(e); } catch (err) { ctx.fail(err, "screen.click"); } });
+  }
+
+  return { init, render, isOpen: () => !!screen, rerenderScreen: () => screen && renderScreen() };
+})();

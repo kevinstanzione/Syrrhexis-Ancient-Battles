@@ -1,7 +1,8 @@
 // Two example lists in the list builder's format, for trying the table without building armies.
 window.SYR_SAMPLES = {
   p1: {
-    name: "Example: Hittite 2000", armyId: "hittite", size: 2000, commands: [],
+    name: "Example: Hittite 2000", armyId: "hittite", size: 2000,
+    commands: ["monument", "field-wall", "spy", "vanguard", "sappers", "kadesh-ambush"],
     units: [
       { unitId: "royal-retinue", comp: 0, swaps: {}, adds: {}, chars: { 0: "Commander" } },
       { unitId: "hattian-royal-guard", comp: 0, swaps: {}, adds: { 1: true }, chars: { 0: "Lead Captain" } },
@@ -18,7 +19,8 @@ window.SYR_SAMPLES = {
     ]
   },
   p2: {
-    name: "Example: Classical Greece", armyId: "greek", size: 2000, commands: [],
+    name: "Example: Classical Greece", armyId: "greek", size: 2000,
+    commands: ["phocian-wall", "dense-brush", "hidden-ravine", "sappers", "night-march", "watchtower"],
     units: [
       { unitId: "hoplitai", comp: 0, swaps: {}, adds: {}, chars: { 0: "Lead Captain" } },
       { unitId: "hoplitai", comp: 1, swaps: {}, adds: {}, chars: { 2: "Musician" } },

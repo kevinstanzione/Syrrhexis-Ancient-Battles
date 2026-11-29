@@ -9,8 +9,8 @@
 // and a hash of the state after it was applied. Replaying a save re-checks those hashes, so a
 // divergence (a rules change, a reducer bug) points at the first event that went wrong.
 window.SYR_STATE = (function () {
-  const SCHEMA = "syrrhexis-table/1";
-  const APP_VERSION = "0.1.0-m0";
+  const SCHEMA = "syrrhexis-table/2";
+  const APP_VERSION = "0.2.0-m1";
   const AUTOSAVE_KEY = "syr-table-autosave";
   const MAX_ERRORS = 100, MAX_CRUMBS = 300;
 
@@ -47,6 +47,16 @@ window.SYR_STATE = (function () {
       },
       units: {},               // by unit id
       unitOrder: [],           // unit ids in import order, for stable iteration
+      setup: {
+        step: "armies", bids: null, rollOff: [],
+        major: { decider: null, firstChoice: null, type: null, location: null },
+        terrainTurn: null, passes: 0, pendingObstacle: null, pendingPlacement: null,
+        declare: {}, ready: { p1: false, p2: false }, byes: { p1: 0, p2: 0 },
+        turn: null, pending: null, firstBy: {}, birdmaster: [], oblique: null
+      },
+      terrain: { major: null, features: [], seq: 0 },
+      ongoing: [],             // Ongoing card effects in play
+      moraleLog: [],           // every Army Morale change, with its reason
       notes: []
     };
   }
@@ -55,25 +65,32 @@ window.SYR_STATE = (function () {
   // Each handler mutates the (already cloned) state, or throws an Error explaining why the
   // event is not allowed. Handlers must be deterministic: anything random or derived from
   // live data (dice, army building) is worked out before dispatch and carried in the payload.
-  const need = (cond, msg) => { if (!cond) throw new Error(msg); };
+  // A rules refusal (as opposed to a bug) carries .rule = true.
+  const need = (cond, msg) => { if (!cond) { const e = new Error(msg); e.rule = true; throw e; } };
   const getUnit = (s, id) => { const u = s.units[id]; need(u, `No unit "${id}"`); return u; };
   const num = v => typeof v === "number" && isFinite(v);
 
   const handlers = {
     "player/setArmy"(s, p) {
       const pl = s.players[p.player]; need(pl, `No player "${p.player}"`);
-      need(s.phase === "setup", "Armies can only be changed during setup");
+      need(s.phase === "setup" && s.setup.step === "armies", "Armies can only be changed before setup begins");
       // Remove that player's old units.
       s.unitOrder = s.unitOrder.filter(id => { if (s.units[id].owner === p.player) { delete s.units[id]; return false; } return true; });
       pl.army = { armyId: p.army.armyId, armyName: p.army.armyName, listName: p.army.listName, size: p.army.size, points: p.army.points, bid: p.army.bid, startMorale: p.army.startMorale, morale: p.army.startMorale, deck: p.army.deck, warnings: p.army.warnings, skipped: p.army.skipped, sourceList: p.list };
       p.army.units.forEach(u => { need(u.owner === p.player, "Unit owner mismatch"); s.units[u.id] = clone(u); s.unitOrder.push(u.id); });
     },
     "player/rename"(s, p) { const pl = s.players[p.player]; need(pl, `No player "${p.player}"`); pl.name = String(p.name).slice(0, 40); },
+    // Light units pick Closed or Open Order when they deploy. A unit already on its tray can only
+    // go from Closed to Open (in battle that costs half its Move, which comes with Milestone 2).
     "unit/setOrder"(s, p) {
       const u = getUnit(s, p.unit);
       need(u.canChooseOrder, `${u.name} cannot change formation`);
       need(p.order === "open" || p.order === "closed", "Order must be open or closed");
-      need(u.status === "unplaced" || p.order === "open", "A unit on the table can only change from Closed to Open Order");
+      need(u.status !== "table" || p.order === "open", "A unit on the table can only change from Closed to Open Order");
+      if (!p.manual) {
+        need(s.phase === "setup", "Leaving the tray in battle comes with movement (Milestone 2); use Manual adjust");
+        if (u.status === "table") need(s.setup.pending === u.id, "Only the unit you are deploying can change formation");
+      }
       if (u.status === "table" && p.order === "open") {
         need(Array.isArray(p.models) && p.models.length === u.models.length, "Converting on the table needs a pose for every model");
         u.models.forEach((m, i) => Object.assign(m, pose(p.models[i])));
@@ -83,27 +100,51 @@ window.SYR_STATE = (function () {
     "unit/place"(s, p) {
       const u = getUnit(s, p.unit);
       need(u.status !== "removed", `${u.name} has been removed`);
+      need(u.status !== "table", `${u.name} is already on the table`);
+      moveGuard(s, u, "place", p);
       applyPose(u, p);
       u.status = "table";
+      hardGuard(s, u);
+      if (!p.manual && ["deploy", "scout", "ambush"].includes(s.setup.step)) s.setup.pending = u.id;
     },
     "unit/setPose"(s, p) {
       const u = getUnit(s, p.unit);
       need(u.status === "table", `${u.name} is not on the table`);
+      moveGuard(s, u, "move", p);
       applyPose(u, p);
+      hardGuard(s, u);
     },
     "model/setPose"(s, p) {
       const u = getUnit(s, p.unit);
       need(u.status === "table" && u.order === "open", "Only Open Order models on the table move one at a time");
+      moveGuard(s, u, "move", p);
       const m = u.models[p.model]; need(m, `No model ${p.model} in ${u.name}`);
       Object.assign(m, pose(p));
+      hardGuard(s, u);
     },
     "unit/unplace"(s, p) {
       const u = getUnit(s, p.unit);
+      need(u.status === "table", `${u.name} is not on the table`);
+      if (!p.manual) need(s.setup.pending === u.id, "Only the unit you are deploying can be taken back");
+      if (s.setup.pending === u.id) s.setup.pending = null;
       u.status = "unplaced"; u.x = u.y = null;
       u.models.forEach(m => { m.x = m.y = null; });
     },
     "game/note"(s, p) { s.notes.push({ text: String(p.text).slice(0, 2000), round: s.round, phase: s.phase }); }
   };
+
+  // Moves outside the rules are allowed only as Manual adjust (payload.manual), which the log flags.
+  function moveGuard(s, u, kind, p) {
+    if (p.manual) return;
+    if (s.phase !== "setup") throw new Error("Moving units in battle comes with Milestone 2; use Manual adjust for now");
+    const why = SYR_SETUP.unitMoveAllowed(s, u, kind);
+    if (why) need(false, why);
+  }
+  // Never allow overlaps or leaving the board, even by hand.
+  function hardGuard(s, u) {
+    const h = SYR_SETUP.hardProblems(s, u);
+    need(!h.length, `${u.name}: ${h[0]}`);
+  }
 
   function pose(p) {
     need(num(p.x) && num(p.y), "Pose needs numeric x and y");
@@ -120,8 +161,8 @@ window.SYR_STATE = (function () {
   }
 
   function apply(state, ev) {
-    const h = handlers[ev.type];
-    if (!h) throw new Error(`Unknown event type "${ev.type}"`);
+    const h = handlers[ev.type] || (window.SYR_SETUP && SYR_SETUP.handlers[ev.type]);
+    if (!h) need(false, `Unknown event type "${ev.type}"`);
     const next = clone(state);
     h(next, ev.payload || {});
     return next;
@@ -144,6 +185,7 @@ window.SYR_STATE = (function () {
     let redo = [];
     let state = clone(initial);
     const errors = [];
+    const rejected = [];     // moves the rules refused (not bugs)
     const crumbs = [];       // UI breadcrumbs: what the player clicked, separate from game events
     const subs = [];
     const startedAt = new Date().toISOString();
@@ -170,8 +212,9 @@ window.SYR_STATE = (function () {
       if (crumbs.length > MAX_CRUMBS) crumbs.shift();
     }
 
-    // Returns { ok: true, event } or { ok: false, error }. Rejected events are logged as errors
-    // with their payload, but never enter the game log.
+    // Returns { ok: true, event } or { ok: false, error }. Refused events never enter the game log.
+    // A refusal because the rules say no (error.rule) is kept in `rejected`; anything else is a
+    // bug and goes in `errors`. Both lists are in the debug report.
     function dispatch(type, payload, meta) {
       const ev = {
         seq: events.length + 1, type, payload: clone(payload || {}),
@@ -188,6 +231,12 @@ window.SYR_STATE = (function () {
         notify();
         return { ok: true, event: ev };
       } catch (err) {
+        if (err && err.rule) {
+          rejected.push({ at: ev.at, message: err.message, event: ev, lastEventSeq: events.length });
+          if (rejected.length > MAX_ERRORS) rejected.shift();
+          notify();
+          return { ok: false, error: err.message, rule: true };
+        }
         const e = recordError(err, { where: "dispatch", event: ev });
         notify();
         return { ok: false, error: e.message };
@@ -224,7 +273,7 @@ window.SYR_STATE = (function () {
       if (!obj || (obj.kind !== "syrrhexis-table-save" && obj.kind !== "syrrhexis-table-debug")) throw new Error("Not a Syrrhexis table save file");
       const g = obj.kind === "syrrhexis-table-debug" ? obj.game : obj;
       if (!g.initial || !Array.isArray(g.events)) throw new Error("Save file is missing its initial state or events");
-      if (g.initial.schema !== SCHEMA) recordError(new Error(`Save uses schema ${g.initial.schema}, this table is ${SCHEMA}`), { where: "load" });
+      if (g.initial.schema !== SCHEMA) throw new Error(`This save was made with an older version of the table (${g.initial.schema}); this table reads ${SCHEMA}`);
       return reset(g.initial, g.events);
     }
 
@@ -239,12 +288,12 @@ window.SYR_STATE = (function () {
         kind: "syrrhexis-table-debug", schema: SCHEMA, versions: versions(),
         reportedAt: new Date().toISOString(), sessionStartedAt: startedAt, env,
         summary: {
-          events: events.length, redo: redo.length, errors: errors.length,
-          round: state.round, phase: state.phase, stateHash: hash(state),
+          events: events.length, redo: redo.length, errors: errors.length, rejected: rejected.length,
+          round: state.round, phase: state.phase, setupStep: state.setup && state.setup.step, stateHash: hash(state),
           units: Object.values(state.units).reduce((a, u) => { a[u.status] = (a[u.status] || 0) + 1; return a; }, {})
         },
         game: { initial, events, redo, current: state },
-        errors, breadcrumbs: crumbs, ui: extra || null
+        errors, rejected, breadcrumbs: crumbs, ui: extra || null
       };
     }
 
