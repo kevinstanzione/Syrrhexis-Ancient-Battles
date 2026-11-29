@@ -1,0 +1,148 @@
+// Turns a list-builder list into table units, using the builder's own data and calculations
+// (data/armies.js and js/calc.js), so points and profiles always match the builder.
+window.SYR_UNITS = (function () {
+  const G = SYR_GEOM;
+  const DATA = window.NHB_DATA;
+  const MERCS = DATA.mercs || { units: [] };
+
+  // Base sizes in mm (width across the front x depth), from Physical Aspects of a Model.
+  // These match trays/make_trays.py. Open Order models use the same square or rectangular bases.
+  const ENGINE_MM = [50, 50];   // war engines are "as needed"; placeholder footprint
+  function baseMM(u) {
+    const t = u.type;
+    if (t === "Elephant" || (t === "Chariot" && ((u.crew || {}).horses || 0) >= 4)) return [60, 80];
+    if (t === "Chariot") return [40, 60];
+    if (/Cavalry/.test(t)) return [25, 50];
+    return [20, 20];   // Warriors of every kind, and Engineers
+  }
+
+  // Light units may fight Closed or Open Order; the player picks at deployment.
+  const canChooseOrder = u => /^Light (Warrior|Cavalry)$/.test(u.type) && !!u.comps;
+  const defaultOrder = u => (u.range ? "open" : "closed");
+
+  const armyById = id => DATA.armies.find(a => a.id === id);
+  const deckFor = (army, ids) => (ids || []).map(id => (DATA.commands || []).find(c => c.id === id && (!c.armies || c.armies.includes(army.id)))).filter(Boolean);
+
+  // Gap left between Open Order bases when a unit is first laid out (inside 1" Cohesion).
+  const OPEN_GAP = 0.25;
+
+  // Lay out an Open Order unit's models in rows facing `facing`, centred on (x, y).
+  // Returns model poses; each model keeps its own base size.
+  function layoutOpen(unit, x, y, facing) {
+    const ms = unit.models, perRow = Math.min(ms.length, unit.isWarmachine ? 4 : 5);
+    const colW = Math.max(...ms.map(m => m.w)) + OPEN_GAP, rowD = Math.max(...ms.map(m => m.d)) + OPEN_GAP;
+    const rows = Math.ceil(ms.length / perRow);
+    const f = G.forward(facing), r = G.right(facing);
+    return ms.map((m, i) => {
+      const row = Math.floor(i / perRow), col = i % perRow;
+      const inRow = Math.min(perRow, ms.length - row * perRow);
+      const a = (col - (inRow - 1) / 2) * colW;        // across
+      const b = ((rows - 1) / 2 - row) * rowD;         // front rows first
+      return { x: x + r.x * a + f.x * b, y: y + r.y * a + f.y * b, facing };
+    });
+  }
+
+  // Where each model stands inside a Closed Order tray: front rank first, left to right.
+  // Used when a Light unit leaves its tray, so its models start exactly where they were.
+  function trayModelPoses(unit) {
+    const f = G.forward(unit.facing), r = G.right(unit.facing), out = [];
+    for (let i = 0; i < unit.models.length; i++) {
+      const rank = Math.floor(i / unit.files), file = i % unit.files;
+      const a = (file - (unit.files - 1) / 2) * unit.base.w;
+      const b = ((unit.ranks - 1) / 2 - rank) * unit.base.d;
+      out.push({ x: unit.x + r.x * a + f.x * b, y: unit.y + r.y * a + f.y * b, facing: unit.facing });
+    }
+    return out;
+  }
+
+  function weaponsOf(u, lo) {
+    const names = [...new Set([...(lo.weapons || []), ...(lo.gear || [])])];
+    const out = {};
+    names.forEach(n => {
+      const w = (u.weapons || {})[n];
+      if (w) out[n] = { length: w[0], accuracy: w[1], strength: w[2], ability: w[3] || "" };
+    });
+    return out;
+  }
+
+  // Build one table unit. `x` is the row NHB.summarize returns for this list entry.
+  function buildUnit(x, owner, index) {
+    const u = x.u, sel = x.sel, n = NHB.models(u, sel), rf = NHB.ranksFiles(u, sel);
+    const [bw, bd] = baseMM(u).map(v => v * G.MM);
+    const isWarmachine = /Warmachine/.test(u.type);
+    const unit = {
+      id: `${owner}-u${index + 1}`,
+      owner, listIndex: index,
+      profileId: u.id, src: sel.src || null,
+      name: u.name, desc: u.desc || "", type: u.type,
+      order: defaultOrder(u), canChooseOrder: canChooseOrder(u), isWarmachine,
+      ranks: rf ? rf.ranks : null, files: rf ? rf.files : null,
+      modelCount: n,
+      base: { w: G.round(bw, 4), d: G.round(bd, 4) },
+      tray: rf ? { w: G.round(rf.files * bw, 4), d: G.round(rf.ranks * bd, 4) } : null,
+      stats: {
+        move: x.move, training: u.training, points: x.pts,
+        armor: { value: x.armor.value, save: x.armor.save, melee: x.armor.melee, shoot: x.armor.shoot, notes: x.armor.notes || [], mixedNote: x.armor.mixedNote || null },
+        health: x.health, unitStrength: x.us, unitStrengthOpen: x.usOpen,
+        contribution: x.morale.total,
+        rules: x.rules.slice(), custom: Object.assign({}, u.custom || {}), chars: x.chars.map(c => c.name),
+        equip: x.lo.weapons.slice(), gear: x.lo.gear.slice(), body: x.lo.body, shield: x.lo.shield, barding: x.lo.barding,
+        weapons: weaponsOf(u, x.lo), viaCard: x.viaCard || null, warnings: x.warn.slice()
+      },
+      status: "unplaced",          // unplaced | table | reserve | removed
+      x: null, y: null, facing: 0,  // Closed Order: tray centre and facing
+      models: [],                   // Open Order: one entry per base
+      damage: 0,
+      tokens: { order: null, action: null, break: 0, accPen: 0, strPen: 0, trnPen: 0, pass: 0 }
+    };
+    unit.models = openModels(unit);
+    return unit;
+  }
+
+  // Open Order pieces: one base per model. Warmachines add the war engine as its own piece.
+  function openModels(unit) {
+    const ms = [];
+    for (let i = 0; i < unit.modelCount; i++) ms.push({ i, kind: unit.isWarmachine ? "engineer" : "model", w: unit.base.w, d: unit.base.d, x: null, y: null, facing: 0 });
+    if (unit.isWarmachine) ms.unshift({ i: -1, kind: "engine", w: G.round(ENGINE_MM[0] * G.MM, 4), d: G.round(ENGINE_MM[1] * G.MM, 4), x: null, y: null, facing: 0 });
+    return ms;
+  }
+
+  // Build a whole army from a list-builder list ({ armyId, size, units, commands, name }).
+  function buildArmy(list, owner) {
+    const army = armyById(list.armyId);
+    if (!army) throw new Error(`Unknown army "${list.armyId}" in imported list`);
+    const pools = { mercs: MERCS };
+    const skipped = [];
+    const entries = (list.units || []).filter(sel => {
+      const ok = ((sel.src && pools[sel.src]) || army).units.some(u => u.id === sel.unitId);
+      if (!ok) skipped.push(sel.unitId);
+      return ok;
+    });
+    const deck = deckFor(army, list.commands);
+    const slots = NHB.mercSlots(deck, MERCS, NHB.armySlots(army, entries));
+    const sum = NHB.summarize(army, entries, list.size || 2000, { pools, mercSlots: slots });
+    return {
+      armyId: army.id, armyName: army.name, listName: list.name || "", size: list.size || 2000,
+      points: sum.pts, bid: sum.bid, startMorale: sum.morale.total,
+      deck: deck.map(c => c.id), warnings: sum.armyWarn.slice(), skipped,
+      units: sum.units.map((x, i) => buildUnit(x, owner, i))
+    };
+  }
+
+  // Footprint polygons of a unit on the table (one for a tray, one per base for Open Order).
+  function footprints(unit) {
+    if (unit.status !== "table") return [];
+    if (unit.order === "closed") return [G.rectCorners(unit.x, unit.y, unit.tray.w, unit.tray.d, unit.facing)];
+    return unit.models.filter(m => m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing));
+  }
+
+  // Centre of a unit (tray centre, or the centroid of its bases).
+  function centre(unit) {
+    if (unit.order === "closed") return { x: unit.x, y: unit.y };
+    const ms = unit.models.filter(m => m.x != null);
+    if (!ms.length) return null;
+    return { x: ms.reduce((s, m) => s + m.x, 0) / ms.length, y: ms.reduce((s, m) => s + m.y, 0) / ms.length };
+  }
+
+  return { buildArmy, layoutOpen, trayModelPoses, footprints, centre, baseMM, armyById };
+})();

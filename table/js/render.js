@@ -1,0 +1,136 @@
+// Canvas drawing for the table. Reads state, never changes it.
+window.SYR_RENDER = (function () {
+  const G = SYR_GEOM, U = SYR_UNITS;
+
+  // Camera: `zoom` is screen pixels per inch; (x, y) is the board point at the canvas top-left.
+  function createCamera() { return { x: -2, y: -2, zoom: 14 }; }
+  const toScreen = (cam, p) => ({ x: (p.x - cam.x) * cam.zoom, y: (p.y - cam.y) * cam.zoom });
+  const toBoard = (cam, p) => ({ x: p.x / cam.zoom + cam.x, y: p.y / cam.zoom + cam.y });
+
+  function fit(cam, board, w, h) {
+    const pad = 3;
+    cam.zoom = Math.min(w / (board.w + pad * 2), h / (board.h + pad * 2));
+    cam.x = -pad - (w / cam.zoom - board.w - pad * 2) / 2;
+    cam.y = -pad - (h / cam.zoom - board.h - pad * 2) / 2;
+  }
+  function zoomAt(cam, screenPt, factor) {
+    const before = toBoard(cam, screenPt);
+    cam.zoom = Math.max(4, Math.min(200, cam.zoom * factor));
+    const after = toBoard(cam, screenPt);
+    cam.x += before.x - after.x; cam.y += before.y - after.y;
+  }
+
+  const COLORS = {
+    bg: "#d9d2c2", felt: "#c8c09a", feltEdge: "#8b8160", grid: "rgba(60,50,30,0.10)", grid6: "rgba(60,50,30,0.22)",
+    zone: { p1: "rgba(155,59,42,0.10)", p2: "rgba(45,90,123,0.10)" }, text: "#2b2418",
+    overlap: "#e01b1b", select: "#f4c20d"
+  };
+
+  function draw(ctx, view) {
+    const { state, cam, selection, ghost, hover, dpr } = view;
+    const W = ctx.canvas.width / dpr, H = ctx.canvas.height / dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = COLORS.bg; ctx.fillRect(0, 0, W, H);
+
+    // Board space from here: 1 unit = 1 inch.
+    ctx.setTransform(dpr * cam.zoom, 0, 0, dpr * cam.zoom, -cam.x * cam.zoom * dpr, -cam.y * cam.zoom * dpr);
+    const px = 1 / cam.zoom;   // one screen pixel, in inches
+    const b = state.board;
+
+    ctx.fillStyle = COLORS.felt; ctx.fillRect(0, 0, b.w, b.h);
+    // Deployment zones
+    Object.values(state.players).forEach(pl => {
+      ctx.fillStyle = COLORS.zone[pl.id];
+      if (pl.edge === "bottom") ctx.fillRect(0, b.h - b.deployDepth, b.w, b.deployDepth);
+      else ctx.fillRect(0, 0, b.w, b.deployDepth);
+    });
+    // Grid: 1" faint when zoomed in, 6" always
+    if (cam.zoom >= 9) gridLines(ctx, b, 1, COLORS.grid, px);
+    gridLines(ctx, b, 6, COLORS.grid6, px * 1.2);
+    // Centre line
+    ctx.strokeStyle = "rgba(60,50,30,0.35)"; ctx.lineWidth = px * 1.5; ctx.setLineDash([px * 6, px * 4]);
+    ctx.beginPath(); ctx.moveTo(0, b.h / 2); ctx.lineTo(b.w, b.h / 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = COLORS.feltEdge; ctx.lineWidth = px * 2; ctx.strokeRect(0, 0, b.w, b.h);
+
+    // Edge rulers every 6"
+    ctx.fillStyle = COLORS.text; ctx.font = `${11 * px}px "IBM Plex Mono", monospace`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    for (let i = 0; i <= b.w; i += 6) ctx.fillText(i + "″", i, -4 * px);
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    for (let i = 0; i <= b.h; i += 6) ctx.fillText(i + "″", -5 * px, i);
+
+    // Units
+    const overlaps = view.overlaps || new Set();
+    state.unitOrder.forEach(id => {
+      const u = state.units[id];
+      if (u.status !== "table") return;
+      drawUnit(ctx, u, state.players[u.owner].color, px, { selected: selection === id, hover: hover === id, overlap: overlaps.has(id), drag: view.dragId === id ? view.dragPose : null });
+    });
+    if (ghost) drawUnit(ctx, ghost.unit, state.players[ghost.unit.owner].color, px, { ghost: true, overlap: ghost.overlap });
+  }
+
+  function gridLines(ctx, b, step, color, lw) {
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath();
+    for (let x = step; x < b.w; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, b.h); }
+    for (let y = step; y < b.h; y += step) { ctx.moveTo(0, y); ctx.lineTo(b.w, y); }
+    ctx.stroke();
+  }
+
+  function poly(ctx, pts) { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); }
+
+  function drawUnit(ctx, u, color, px, o) {
+    ctx.save();
+    if (o.ghost) ctx.globalAlpha = 0.55;
+    const outline = o.overlap ? COLORS.overlap : o.selected ? COLORS.select : "rgba(20,15,10,0.85)";
+    const lw = (o.selected || o.overlap ? 2.5 : 1.2) * px;
+
+    if (u.order === "closed") {
+      const c = G.rectCorners(u.x, u.y, u.tray.w, u.tray.d, u.facing);
+      // Tray body
+      poly(ctx, c); ctx.fillStyle = color; ctx.fill();
+      // Base grid: files across, ranks deep
+      ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = px;
+      const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      ctx.beginPath();
+      for (let f = 1; f < u.files; f++) { const a = lerp(c[0], c[1], f / u.files), b = lerp(c[3], c[2], f / u.files); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      for (let r = 1; r < u.ranks; r++) { const a = lerp(c[0], c[3], r / u.ranks), b = lerp(c[1], c[2], r / u.ranks); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      ctx.stroke();
+      poly(ctx, c); ctx.strokeStyle = outline; ctx.lineWidth = lw; ctx.stroke();
+      // Front edge
+      ctx.strokeStyle = "#f6efe0"; ctx.lineWidth = 3 * px; ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); ctx.lineTo(c[1].x, c[1].y); ctx.stroke();
+      label(ctx, u, { x: u.x, y: u.y }, px, u.tray.w, o.selected || o.hover);
+    } else {
+      u.models.forEach(m => {
+        if (m.x == null) return;
+        const c = G.rectCorners(m.x, m.y, m.w, m.d, m.facing);
+        poly(ctx, c); ctx.fillStyle = m.kind === "engine" ? shade(color) : color; ctx.fill();
+        ctx.strokeStyle = outline; ctx.lineWidth = lw * 0.8; ctx.stroke();
+        ctx.strokeStyle = "#f6efe0"; ctx.lineWidth = 2 * px; ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); ctx.lineTo(c[1].x, c[1].y); ctx.stroke();
+      });
+      const ce = U.centre(u);
+      if (ce) { const bb = G.bounds(u.models.filter(m => m.x != null)); label(ctx, u, ce, px, Math.max(1.5, bb.x1 - bb.x0 + u.base.w), o.selected || o.hover); }
+    }
+    ctx.restore();
+  }
+
+  function shade(hex) {
+    const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.round(v * 0.6));
+    return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+  }
+
+  // Name label, cut down to fit the unit's width unless the unit is selected or hovered.
+  function label(ctx, u, at, px, maxW, full) {
+    const fs = 11 * px;
+    ctx.font = `600 ${fs}px "IBM Plex Sans", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    let text = u.name;
+    if (!full) {
+      while (text.length > 1 && ctx.measureText(text).width > maxW - 4 * px) text = text.slice(0, -1);
+      if (text !== u.name) text = text.length > 2 ? text.slice(0, -1) + "…" : "";
+      if (!text) return;
+    }
+    const w = ctx.measureText(text).width;
+    ctx.fillStyle = "rgba(250,246,236,0.85)"; ctx.fillRect(at.x - w / 2 - 3 * px, at.y - fs * 0.65, w + 6 * px, fs * 1.3);
+    ctx.fillStyle = COLORS.text; ctx.fillText(text, at.x, at.y);
+  }
+
+  return { createCamera, toScreen, toBoard, fit, zoomAt, draw };
+})();

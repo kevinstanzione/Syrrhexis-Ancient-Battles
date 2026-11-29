@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Syrrhēxis Table</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/table.css?v=0.1.0">
+</head>
+<body>
+<header class="bar">
+  <h1>Syrrhēxis <span>Table</span></h1>
+  <div class="bar-group">
+    <button id="btn-new" title="Start an empty game">New</button>
+    <button id="btn-sample" title="Load two example armies">Sample game</button>
+    <button id="btn-save" title="Download this game as a file">Save</button>
+    <label class="btn" title="Open a saved game or debug report">Load<input id="file-load" type="file" accept=".json,application/json" hidden></label>
+  </div>
+  <div class="bar-group">
+    <button id="btn-undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="btn-redo" title="Redo (Ctrl+Y)">Redo</button>
+    <button id="btn-fit" title="Fit the board to the window (F)">Fit</button>
+  </div>
+  <div class="bar-group right">
+    <span id="phase" class="pill"></span>
+    <button id="btn-debug" title="Download everything needed to reproduce a problem (Ctrl+Shift+D)">Debug report <b id="err-count" hidden></b></button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="side left" id="players"></aside>
+  <section class="board-wrap">
+    <canvas id="board"></canvas>
+    <div class="hint" id="hint"></div>
+    <div class="toast" id="toast" hidden></div>
+  </section>
+  <aside class="side right">
+    <section id="info" class="panel"></section>
+    <section class="panel log">
+      <h2>Game log <small id="log-count"></small></h2>
+      <ol id="log" reversed></ol>
+    </section>
+  </aside>
+</main>
+
+<dialog id="import-dlg">
+  <form method="dialog">
+    <h2>Import a list for <span id="import-who"></span></h2>
+    <p class="muted">Pick a list saved in the list builder on this browser, or paste a list's JSON.</p>
+    <label>Saved lists <select id="import-saved"></select></label>
+    <label>Or paste JSON <textarea id="import-json" rows="6" placeholder='{"armyId":"greek","size":2000,"units":[...]}'></textarea></label>
+    <p class="err" id="import-err"></p>
+    <menu><button value="cancel">Cancel</button><button id="import-ok" value="ok" class="primary">Import</button></menu>
+  </form>
+</dialog>
+
+<!-- Shared with the list builder: profiles, rules text and calculations. -->
+<script src="../data/armies.js?v=0.46.3"></script>
+<script src="../js/rules.js?v=0.46.3"></script>
+<script src="../js/calc.js?v=0.46.3"></script>
+<!-- Table -->
+<script src="js/geom.js?v=0.1.0"></script>
+<script src="js/rng.js?v=0.1.0"></script>
+<script src="js/units.js?v=0.1.0"></script>
+<script src="js/state.js?v=0.1.0"></script>
+<script src="js/render.js?v=0.1.0"></script>
+<script src="js/samples.js?v=0.1.0"></script>
+<script src="js/app.js?v=0.1.0"></script>
+</body>
+</html>

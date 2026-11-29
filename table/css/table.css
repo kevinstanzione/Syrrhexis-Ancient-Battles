@@ -1,0 +1,87 @@
+:root {
+  --ink: #2b2418; --muted: #6f6450; --paper: #f6f1e5; --panel: #fbf8f1; --line: #ddd3bf;
+  --accent: #8a5a1c; --danger: #b3261e; --p1: #9b3b2a; --p2: #2d5a7b;
+  font-family: "IBM Plex Sans", system-ui, sans-serif; color: var(--ink);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--paper); }
+body { display: flex; flex-direction: column; overflow: hidden; font-size: 14px; }
+button, .btn {
+  font: inherit; font-size: 13px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap;
+}
+button:hover, .btn:hover { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; border-color: var(--line); }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.small { font-size: 12px; padding: 2px 7px; }
+
+.bar { display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.bar h1 { font-family: Marcellus, serif; font-weight: 400; font-size: 20px; margin: 0 8px 0 0; }
+.bar h1 span { color: var(--muted); }
+.bar-group { display: flex; gap: 6px; align-items: center; }
+.bar-group.right { margin-left: auto; }
+.pill { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px; background: #fff; }
+#err-count { background: var(--danger); color: #fff; border-radius: 99px; padding: 0 6px; margin-left: 4px; font-size: 11px; }
+
+.layout { flex: 1; display: grid; grid-template-columns: 290px 1fr 320px; min-height: 0; }
+.side { overflow-y: auto; background: var(--panel); padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.side.left { border-right: 1px solid var(--line); }
+.side.right { border-left: 1px solid var(--line); }
+.panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.panel h2 { font-family: Marcellus, serif; font-weight: 400; font-size: 16px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
+.panel h2 small { color: var(--muted); font-family: "IBM Plex Sans"; font-size: 12px; margin-left: auto; }
+.muted { color: var(--muted); font-size: 12px; }
+
+.board-wrap { position: relative; min-width: 0; min-height: 0; }
+#board { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: default; touch-action: none; }
+#board.panning { cursor: grabbing; }
+#board.placing { cursor: crosshair; }
+.hint { position: absolute; left: 10px; bottom: 10px; font-size: 12px; background: rgba(251,248,241,.92); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; pointer-events: none; max-width: 70%; }
+.hint:empty { display: none; }
+.toast { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 7px 14px; border-radius: 6px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+.toast.bad { background: var(--danger); }
+
+/* Player panels */
+.player h2 .chip { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.player input.name { font: inherit; font-family: Marcellus, serif; font-size: 16px; border: none; border-bottom: 1px dashed transparent; background: none; width: 100%; padding: 0; }
+.player input.name:focus { outline: none; border-bottom-color: var(--line); }
+.army-sum { font-size: 12px; color: var(--muted); margin: 2px 0 8px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.army-sum b { color: var(--ink); font-weight: 600; }
+.warn { font-size: 12px; color: var(--danger); margin: 4px 0; }
+.roster { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.roster li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 6px; border: 1px solid transparent; cursor: pointer; font-size: 13px; }
+.roster li:hover { background: var(--paper); }
+.roster li.sel { border-color: var(--accent); background: #fff8e8; }
+.roster li.placing { border-color: var(--accent); border-style: dashed; }
+.roster .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roster .st { font-size: 11px; color: var(--muted); }
+.roster li.table .st { color: #3a7a3a; }
+.roster .ord { font-size: 11px; padding: 0 5px; }
+
+/* Unit info */
+#info .sub { color: var(--muted); font-size: 12px; margin: -2px 0 8px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 8px; }
+.stats div { background: var(--paper); border-radius: 5px; padding: 4px; text-align: center; }
+.stats b { display: block; font-size: 15px; }
+.stats span { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+table.wpn { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 8px; }
+table.wpn th, table.wpn td { text-align: left; padding: 2px 4px; border-bottom: 1px solid var(--paper); vertical-align: top; }
+table.wpn th { color: var(--muted); font-weight: 500; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.tags span { font-size: 11px; background: var(--paper); border: 1px solid var(--line); border-radius: 99px; padding: 1px 7px; cursor: help; }
+.kv { font-size: 12px; margin: 2px 0; }
+.kv b { font-weight: 600; }
+
+/* Log */
+.log { flex: 1; min-height: 160px; display: flex; flex-direction: column; }
+#log { margin: 0; padding-left: 26px; font-size: 12px; font-family: "IBM Plex Mono", monospace; overflow-y: auto; flex: 1; }
+#log li { padding: 1px 0; color: var(--ink); }
+#log li .t { color: var(--muted); }
+
+dialog { border: 1px solid var(--line); border-radius: 10px; padding: 16px; width: min(520px, 92vw); background: var(--panel); }
+dialog h2 { font-family: Marcellus, serif; font-weight: 400; margin: 0 0 4px; }
+dialog label { display: block; margin: 10px 0; font-size: 13px; }
+dialog select, dialog textarea { display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 13px; padding: 5px; border: 1px solid var(--line); border-radius: 6px; }
+dialog textarea { font-family: "IBM Plex Mono", monospace; font-size: 12px; }
+dialog menu { display: flex; justify-content: flex-end; gap: 6px; padding: 0; margin: 12px 0 0; }
+.err { color: var(--danger); font-size: 12px; min-height: 1em; margin: 0; }
