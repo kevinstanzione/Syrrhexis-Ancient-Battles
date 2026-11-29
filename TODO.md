@@ -51,7 +51,7 @@ Done 2026-11-05: First Blood row, Strength table order, matching Armor Save tabl
 - Names checked 2026-11-13 (0.31.2) and logged in the Reconstructed Names Reference doc: Snnw → Snnyw, Ḫrp → Ḥrp (AED: ḥrp "dagger; short sword", Semitic loan; note it is a short sword in the dictionary), mace-axe → Ỉqḥw (jqḥw "battle axe"), Nsjwt → Nsỉwt (Wb 2, 324.17 nswt, variant nsjwt). ꜥb confirmed as the technical term for the composite bow. Styw kept on purpose (constructed from stj "to shoot"; the Nubians are Stjw, with j). Checked 2026-11-17 against the TLA word list (aed-tei dictionary.xml): mnfꜣ.t "infantry" (Wb 2, 80.1-5), nḫt-ꜥ "strong one" (FCD 138), nfr.w "recruits" (Wb 2, 258.1-3), pḥrr "runner" (Wb 1, 541.14-18), bꜣgs.w "dagger" (Wb 1, 432.4-5), mjnb "axe" (Wb 2, 44.7-8), pr-ꜥꜣ "palace; pharaoh" (Wb 1, 516.2-12). All fine; logged in the names doc (Kush has its own Napatan section).
 - King of Kings: Mnfꜣt stand in for the Egyptians (added 0.33.0).
 - Playtest pricing: Snnw (45), Pr-ꜥꜣ Retinue (55 × 3 chariots, discounted retinue characters), Šrdn (16).
-- Šmsw n Ḥm.f Retinue (foot guard) added 0.46.0: šms.w n ḥm⸗f "guard of his majesty" is attested as an 18th Dynasty title (Persons and Names of the Middle Kingdom/PNM title 3170). Log it in the names doc; playtest at 16.
+- Šmsw n Ḥm.f Retinue (foot guard) added 0.46.0: šms.w n ḥm⸗f "guard of his majesty" is attested as an 18th Dynasty title (Persons and Names of the Middle Kingdom/PNM title 3170). Logged in the names doc 2026-11-28; playtest at 16.
 
 ## Armies of Alexander
 - Built in 0.23.0 (13 units); 6 Command cards as of 0.25.0 (Émbolon, Lord of Asia, Oblique Advance, Aristander's Eagle, Ipsus, Synaspismós). Playtest pricing, especially Pezhétairoi (15), Argyráspides (19), Eléphantes (100) and Thureophóroi (12).
@@ -97,9 +97,9 @@ Generic, Limit 2 each. Each targets 2 friendly units within 3” of each other t
 
 ## Future army notes
 - Done 0.37.0: **Backstabbers** went to the Sea People Raiders (1 Break Token, 14 pts) instead of Hannibal's Forces.
-- **Qin China — two Army Musicians** (idea, 2026-11-18; drums to advance, gongs to halt, per Sunzi): a Qin retinue rule letting the army take up to 2 Army Musicians. Still to work out how two would interact, since an Army Musician swaps every unit's Hold/Charge tokens at once. One option: with two, each affects only units within 18” of it, so one can drum an advance while the other gongs a halt.
+- Done: **Qin China — two Army Musicians** built as the Drums and Gongs rule (up to 2 Army Musicians in different Rang Trung or Ka Ləngs Retinues; with two, each affects units within 18” and only one adds Initiative).
 
-- **Đông Sơn Axemen — Mixed Unit idea** (2026-11-27, not decided): make them a Mixed Unit like the Aztec units, with per-model "count" options letting up to half the unit replace its Rìu Xéo axe with either a Qua dagger-axe or a crossbow. Both are attested for Đông Sơn/Âu Lạc (dagger-axes found at Đông Sơn sites; crossbow triggers and tens of thousands of bronze arrowheads at Cổ Loa). Watch the overlap with Qin, whose identity is massed crossbows and dagger-axes; capping them at half keeps the boot-shaped axe as the unit's signature. Draft crossbow (2026-11-27): Nỏ (crossbow), 20” / Acc 5 / Str 5, Direct Fire, Sunder (1), plus a new shared crossbow keyword **Braced Shot** (-1 additional Accuracy if the unit moved or turned this activation), about +2 pts per model; Qin crossbows would reuse Braced Shot with longer range. Dagger-axe (Qua) name, stats and points still to do: decide its profile once the Qin dagger-axe/halberd is settled, so the two are designed together.
+- Done: **Đông Sơn Axemen** are a Mixed Unit with per-model options to swap the Rìu Xéo for a Qua dagger-axe or a Nỏ crossbow (Braced Shot).
 
 - **Elephantophagoi — Supplemental Mercenaries idea** (2026-11-27, not decided): the Red Sea "elephant-eaters" (Agatharchides, via Strabo 16.4.10), an anti-elephant hunter unit. Going in Supplemental Mercenaries rather than Kush, since they're 2nd-century BC (Ptolemaic elephant hunts), not Napatan, and an elephant counter is most useful when any army can hire it. Signature: a three-man bow (two men hold it, one draws), e.g. 1 Shooting attack per 3 models, high Strength (6+) with Sunder (2), long range, Braced Shot or stricter; snake-gall poisoned arrows. Supplemental Mercenaries get no unique Command cards, so the poison has to be a unit/weapon rule (e.g. damaging Hits give a Break Token, like Viṣa, or Elephants hit auto-fail their next test). Low Training, Skirmishing Warriors, Mercenary. Names, stats and points still to do.
 
@@ -118,7 +118,7 @@ Generic, Limit 2 each. Each targets 2 friendly units within 3” of each other t
 
 ## Army ideas
 - Future armies to try eventually (2026-11-28, not for the 1.0 release): **Republic Rome**, probably the game's biggest gap, and the **Xiongnu**.
-- Shieldwall candidates: Sumerian heavy phalanx (instead of Phalanx), a Germanic-style spear warband for European Barbarians.
+- Done: Shieldwall went to the Sumerian Eren and Aga-ús Retinue, and to the European Barbarians through the Wall of Shields Command card.
 
 ## Art spreads (future)
 - Pencil scene art: 8 army openers done (art/illustrations), Kush portrait added 2026-11-13, plus card art for The Eclipse and Crumbled Ruins in the Army Book's generic cards. Army Book images get a torn-paper edge at build time.
