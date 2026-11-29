@@ -74,6 +74,13 @@ window.SYR_RENDER = (function () {
     // Highlight the deployment zone of the player whose turn it is
     if (view.activeZone) { const z = view.activeZone; ctx.strokeStyle = "rgba(244,194,13,0.9)"; ctx.lineWidth = 3 * px; ctx.setLineDash([px * 8, px * 5]); ctx.strokeRect(z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0); ctx.setLineDash([]); }
 
+    // Planned move: the swept path under the units, the starting outline on top.
+    const plan = view.plan;
+    if (plan) {
+      ctx.fillStyle = plan.bad ? "rgba(224,27,27,0.10)" : "rgba(244,194,13,0.16)";
+      plan.sweeps.forEach(p => { poly(ctx, p); ctx.fill(); });
+    }
+
     // Units
     const overlaps = view.overlaps || new Set();
     state.unitOrder.forEach(id => {
@@ -82,6 +89,11 @@ window.SYR_RENDER = (function () {
       drawUnit(ctx, u, state.players[u.owner].color, px, { selected: selection === id, hover: hover === id, overlap: overlaps.has(id), drag: view.dragId === id ? view.dragPose : null });
     });
     if (ghost) drawUnit(ctx, ghost.unit, state.players[ghost.unit.owner].color, px, { ghost: true, overlap: ghost.overlap });
+    if (plan && plan.start) {
+      ctx.save(); ctx.setLineDash([px * 5, px * 4]); ctx.strokeStyle = "rgba(30,20,10,0.75)"; ctx.lineWidth = 1.5 * px;
+      U.footprints(plan.start).forEach(p => { poly(ctx, p); ctx.stroke(); });
+      ctx.restore();
+    }
   }
 
   // Simple deterministic speckle so each Major Terrain type reads at a glance.
@@ -166,7 +178,29 @@ window.SYR_RENDER = (function () {
       const ce = U.centre(u);
       if (ce) { const bb = G.bounds(u.models.filter(m => m.x != null)); label(ctx, u, ce, px, Math.max(1.5, bb.x1 - bb.x0 + u.base.w), o.selected || o.hover); }
     }
+    if (!o.ghost) tokens(ctx, u, px);
     ctx.restore();
+  }
+
+  // Action Token (R / C / H / F) and Break Tokens, as small badges by the unit's front-right.
+  const TOKEN = { run: ["R", "#3b6ea8"], charge: ["C", "#b3261e"], hold: ["H", "#2f7a35"], flee: ["F", "#6b4a8a"] };
+  function tokens(ctx, u, px) {
+    const t = u.tokens || {}, list = [];
+    if (t.action && TOKEN[t.action]) list.push(TOKEN[t.action]);
+    if (t.break) list.push([`${t.break}`, "#7a5a1a", "break"]);
+    if (!list.length) return;
+    const fp = U.footprints(u); if (!fp.length) return;
+    const bb = G.bounds(fp.flat());
+    const r = 7 * px;
+    list.forEach(([txt, col, kind], i) => {
+      const x = bb.x1 + r * 0.6, y = bb.y0 + r + i * r * 2.3;
+      ctx.beginPath();
+      if (kind === "break") { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r * 0.8); ctx.lineTo(x - r, y + r * 0.8); ctx.closePath(); }
+      else ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2 * px; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = `700 ${9 * px}px "IBM Plex Sans", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(txt, x, kind === "break" ? y + r * 0.25 : y);
+    });
   }
 
   function shade(hex) {

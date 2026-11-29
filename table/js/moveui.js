@@ -1,0 +1,200 @@
+// Movement UI: plans a unit's activation step by step, previews it with the same simulation the
+// reducer uses, and sends one "unit/activate" event when the player finishes.
+window.SYR_MOVEUI = (function () {
+  const G = SYR_GEOM, M = SYR_MOVE, U = SYR_UNITS;
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const f1 = v => (Math.round(v * 10) / 10).toString();
+  let ctx = null;
+  let plan = null;       // { unitId, action, steps }
+  let drag = null;       // { kind: "fwd" | "model" | "group", start, i, preview step }
+  let lastSim = null;
+
+  const st = () => ctx.st();
+  const active = () => !!plan;
+  const unit = () => plan && st().units[plan.unitId];
+
+  function canActivate(u) {
+    const s = st();
+    if (!u || u.status !== "table" || s.phase !== "ready") return null;
+    if (u.tokens.action === "flee") return "A Fleeing unit cannot choose an action";
+    if (u.activatedRound != null && u.activatedRound === (s.practiceRound || 0)) return "Already activated this round";
+    return true;
+  }
+
+  function begin(unitId, action) {
+    plan = { unitId, action, steps: [] };
+    ctx.store.crumb("move", { begin: unitId, action });
+    ctx.render();
+  }
+  function cancel() { plan = null; drag = null; ctx.render(); }
+  function push(step) { plan.steps.push(step); ctx.store.crumb("move", { step: step.t }); ctx.render(); }
+  function undoStep() { if (plan && plan.steps.length) { plan.steps.pop(); ctx.render(); } }
+  function finish() {
+    const r = ctx.act("unit/activate", { unit: plan.unitId, plan: { action: plan.action, steps: plan.steps } });
+    if (r.ok) { plan = null; drag = null; ctx.render(); }
+  }
+
+  // Simulation of the plan, including a step being dragged right now.
+  function simulate() {
+    if (!plan) return null;
+    const steps = drag && drag.preview ? plan.steps.concat([drag.preview]) : plan.steps;
+    lastSim = M.simulate(st(), plan.unitId, { action: plan.action, steps });
+    return lastSim;
+  }
+
+  // ---------- Board input (called by app.js) ----------
+  function pointerDown(bp, e, hit) {
+    if (!plan) return false;
+    const u = unit();
+    if (plan.action === "hold" && u.order === "closed") return false;
+    const sim = simulate(), v = sim && sim.unit;
+    if (!v) return true;
+    if (v.order === "closed") {
+      if (!G.pointInPoly(bp, U.footprints(v)[0])) return false;     // empty board: let the app pan
+      drag = { kind: "fwd", start: bp, facing: v.facing, preview: null };
+      return true;
+    }
+    // Open Order: grab the model under the pointer (in its planned position).
+    const i = v.models.findIndex(m => m.x != null && G.pointInPoly(bp, G.rectCorners(m.x, m.y, m.w, m.d, m.facing)));
+    if (i < 0) return false;
+    if (plan.action === "hold") return true;
+    drag = e.shiftKey ? { kind: "group", start: bp, preview: null } : { kind: "model", i, start: bp, from: { x: v.models[i].x, y: v.models[i].y }, preview: null };
+    return true;
+  }
+  function pointerMove(bp) {
+    if (!plan || !drag) return false;
+    const dx = bp.x - drag.start.x, dy = bp.y - drag.start.y;
+    if (drag.kind === "fwd") {
+      const f = G.forward(drag.facing), d = Math.max(0, dx * f.x + dy * f.y);
+      drag.preview = d > 0.02 ? { t: "fwd", d: Math.round(d * 20) / 20 } : null;
+    } else if (drag.kind === "group") drag.preview = Math.hypot(dx, dy) > 0.02 ? { t: "group", dx: Math.round(dx * 20) / 20, dy: Math.round(dy * 20) / 20 } : null;
+    else drag.preview = Math.hypot(dx, dy) > 0.02 ? { t: "model", i: drag.i, x: drag.from.x + dx, y: drag.from.y + dy } : null;
+    return true;
+  }
+  function pointerUp() {
+    if (!plan || !drag) return false;
+    const p = drag.preview; drag = null;
+    if (p) push(p); else ctx.render();
+    return true;
+  }
+  function key(e) {
+    if (!plan) return false;
+    const k = e.key.toLowerCase(), u = unit(), sim = lastSim || simulate(), closed = sim && sim.unit && sim.unit.order === "closed";
+    if (k === "escape") { cancel(); return true; }
+    if (k === "enter") { finish(); return true; }
+    if (k === "backspace" || k === "delete") { undoStep(); return true; }
+    if (k === "q" || k === "e") {
+      if (closed) {
+        const last = plan.steps[plan.steps.length - 1], dir = k === "q" ? "L" : "R";
+        if (e.shiftKey && last && last.t === "turn") { last.deg = Math.max(5, Math.min(45, last.deg + (last.dir === dir ? 5 : -5))); ctx.render(); }
+        else push({ t: "turn", dir, deg: 45 });
+      } else if (sim && sim.unit) {
+        const fNow = sim.unit.models[0].facing;
+        push({ t: "face", i: -1, facing: G.norm(fNow + (k === "q" ? -45 : 45)) });
+      }
+      return true;
+    }
+    if (k === "r" && closed) { push({ t: "about" }); return true; }
+    return !!u;
+  }
+
+  // ---------- Drawing (app.js merges this into the view) ----------
+  function view(state) {
+    if (!plan) return null;
+    const sim = simulate();
+    if (!sim || !sim.unit) return null;
+    const units = Object.assign({}, state.units, { [plan.unitId]: sim.unit });
+    return { state: Object.assign({}, state, { units }), start: state.units[plan.unitId], sweeps: sim.sweeps, bad: !sim.ok };
+  }
+
+  // ---------- Panel ----------
+  function render() {
+    const el = $("#setup"), s = st();
+    if (!el || s.phase !== "ready") return false;
+    const sel = ctx.selection(), su = sel && s.units[sel];
+    const round = (s.practiceRound || 0) + 1;
+    let body = `<h2>Practice round ${round} <small>Movement</small></h2>`;
+    if (!plan) {
+      body += `<p class="muted">Until rounds arrive (Milestone 3), any unit may activate once per practice round. Select a unit on the table.</p>`;
+      if (su) {
+        const ok = canActivate(su);
+        body += `<p><b>${esc(su.name)}</b> · Move ${f1(M.moveValue(su))}″${su.tokens.action ? ` · ${esc(su.tokens.action)} token` : ""}${su.tokens.break ? ` · ${su.tokens.break} Break` : ""}</p>`;
+        body += ok === true
+          ? `<div class="choice">${["standard", "run", "hold"].map(a => `<button data-mv="begin" data-action="${a}" class="${a === "standard" ? "primary" : ""}">${{ standard: "Standard Move", run: "Run", hold: "Hold" }[a]}</button>`).join("")}</div>`
+          : `<p class="muted">${esc(ok || "")}</p>`;
+      }
+      body += `<p><button data-mv="endround">End practice round</button></p>`;
+      const hits = (s.pendingHits || []);
+      if (hits.length) body += `<div class="who"><b>Hits to resolve</b> <span class="muted">(dice come with Milestone 4)</span>${hits.map(h => `<div class="kv">${esc(s.units[h.unit] ? s.units[h.unit].name : h.unit)}: ${h.n} hit${h.n > 1 ? "s" : ""} at Strength ${h.strength} (${esc(h.why)})</div>`).join("")}</div>`;
+    } else {
+      const u = unit(), sim = simulate(), closed = sim.unit && sim.unit.order === "closed";
+      const hasMus = u.stats.chars.includes("Musician");
+      const cmd = s.unitOrder.map(id => s.units[id]).some(o => o.owner === u.owner && o.status === "table" && o.stats.chars.includes("Commander"));
+      const specials = plan.steps.filter(x => x.t === "special").map(x => x.by);
+      body += `<p><b>${esc(u.name)}</b>: ${{ standard: "Standard Move", run: "Run", hold: "Hold" }[plan.action]}</p>`;
+      body += `<div class="meter-row"><span>Allowance <b>${f1(sim.allowance || 0)}″</b></span><span>Spent <b>${closed ? f1(sim.spent || 0) : f1(Math.max(0, ...(sim.modelSpent || [0])) + (sim.flags.leftTray ? sim.spent : 0))}″</b></span><span>Left <b>${f1(sim.remaining || 0)}″</b></span></div>`;
+      if (plan.action !== "hold") {
+        body += closed
+          ? `<p class="muted">Drag the tray forward. Q / E turn 45° (Shift+Q / E trims the last turn by 5°), R about face, Backspace undoes a step.</p>
+             <div class="choice"><button class="small" data-mv="turn" data-dir="L">⟲ Turn left</button><button class="small" data-mv="turn" data-dir="R">Turn right ⟳</button><button class="small" data-mv="about">About Face</button>${u.canChooseOrder && u.order === "closed" && !plan.steps.some(x => x.t === "open") ? `<button class="small" data-mv="open">Leave tray (½ allowance)</button>` : ""}</div>`
+          : `<p class="muted">Drag a model to move it; Shift-drag moves them all. Q / E turn every model 45° in place (free). Backspace undoes a step.</p>`;
+      } else body += `<p class="muted">Holding: the unit stays put${u.order === "open" ? " (models may turn in place with Q / E)" : ""}.</p>`;
+      if (plan.action === "standard" && (hasMus || cmd)) {
+        const opts = closed
+          ? (["Chariot", "Elephant"].includes(M.family(u.type)) ? [["fwd", "1″ forward"], ["back", "1″ back"]] : [["fwd", "↑ 1″"], ["back", "↓ 1″"], ["left", "← 1″"], ["right", "→ 1″"], ["turnL", "⟲ turn"], ["turnR", "turn ⟳"]])
+          : [["toward", "1″ toward the enemy"], ["away", "1″ away"]];
+        [["musician", hasMus, "Musician"], ["commander", cmd, "Commander order"]].forEach(([by, has, label]) => {
+          if (!has) return;
+          body += specials.includes(by) ? `<p class="muted">${label} used.</p>` : `<div class="choice"><span>${label}</span>${opts.map(([m, l]) => `<button class="small" data-mv="special" data-by="${by}" data-move="${m}">${l}</button>`).join("")}</div>`;
+        });
+      }
+      sim.notes.forEach(n => { body += `<div class="kv muted">${esc(n)}</div>`; });
+      if (sim.effects.breakTokens) body += `<div class="kv bad">Gains ${sim.effects.breakTokens} Break Token${sim.effects.breakTokens > 1 ? "s" : ""}</div>`;
+      sim.effects.hits.forEach(h => { body += `<div class="kv bad">Suffers ${h.n} hit${h.n > 1 ? "s" : ""} at Strength ${h.strength} (${esc(h.why)})</div>`; });
+      body += sim.errors.length ? `<ul class="probs">${sim.errors.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="good">Legal move.</p>`;
+      body += `<p><button class="primary" data-mv="finish" ${sim.ok ? "" : "disabled"}>Finish (Enter)</button> <button data-mv="undo" ${plan.steps.length ? "" : "disabled"}>Undo step</button> <button data-mv="cancel">Cancel (Esc)</button></p>`;
+      body += `<p class="muted">Steps: ${plan.steps.length ? plan.steps.map(describeStep).join(" → ") : "none yet"}</p>`;
+    }
+    el.innerHTML = body;
+    return true;
+  }
+  function describeStep(x) {
+    switch (x.t) {
+      case "fwd": return `forward ${f1(x.d)}″`;
+      case "turn": return `turn ${x.dir === "L" ? "left" : "right"} ${x.deg}°`;
+      case "about": return "about face";
+      case "open": return "leave tray";
+      case "model": return `model ${x.i + 1}`;
+      case "group": return `all ${f1(Math.hypot(x.dx, x.dy))}″`;
+      case "face": return "turn models";
+      case "special": return `${x.by} ${x.move}`;
+      default: return x.t;
+    }
+  }
+
+  function onClick(e) {
+    const b = e.target.closest("[data-mv]"); if (!b) return;
+    const d = b.dataset;
+    ctx.store.crumb("click", { move: d.mv });
+    switch (d.mv) {
+      case "begin": begin(ctx.selection(), d.action); break;
+      case "endround": ctx.act("round/end", {}); break;
+      case "turn": push({ t: "turn", dir: d.dir, deg: 45 }); break;
+      case "about": push({ t: "about" }); break;
+      case "open": push({ t: "open" }); break;
+      case "special": push({ t: "special", by: d.by, move: d.move, deg: 45 }); break;
+      case "finish": finish(); break;
+      case "undo": undoStep(); break;
+      case "cancel": cancel(); break;
+      default: break;
+    }
+  }
+
+  function init(c) {
+    ctx = c;
+    $("#setup").addEventListener("click", e => { if (st().phase !== "ready") return; try { onClick(e); } catch (err) { ctx.fail(err, "move.click"); } });
+  }
+
+  return { init, render, active, pointerDown, pointerMove, pointerUp, key, view, cancel, planUnit: () => plan && plan.unitId, debug: () => plan && JSON.parse(JSON.stringify(plan)) };
+})();

@@ -161,7 +161,7 @@ window.SYR_STATE = (function () {
   }
 
   function apply(state, ev) {
-    const h = handlers[ev.type] || (window.SYR_SETUP && SYR_SETUP.handlers[ev.type]);
+    const h = handlers[ev.type] || (window.SYR_SETUP && SYR_SETUP.handlers[ev.type]) || (window.SYR_MOVE && SYR_MOVE.handlers[ev.type]);
     if (!h) need(false, `Unknown event type "${ev.type}"`);
     const next = clone(state);
     h(next, ev.payload || {});

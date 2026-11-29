@@ -123,3 +123,7 @@ details.deck div { padding: 1px 0 1px 12px; cursor: help; }
 .card-act { margin-top: 6px; font-size: 12px; }
 .respond { background: #fff8e8; border: 1px solid var(--accent); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
 label.tick { display: block; font-size: 13px; margin: 3px 0; }
+
+/* ---------- Movement (Milestone 2) ---------- */
+.meter-row { display: flex; gap: 10px; font-size: 12px; margin: 4px 0 6px; flex-wrap: wrap; }
+.meter-row b { font-size: 14px; }

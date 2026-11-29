@@ -4,7 +4,23 @@ A top-down digital table for playing Syrrhēxis: Ancient Battles. Like the list 
 
 It reads the builder's own files (`../data/armies.js`, `../js/rules.js`, `../js/calc.js`), so profiles, points, armor, Health, Unit Strength, Army Morale and Command card text always match the builder.
 
-## Status: Milestone 1 (setup and deployment)
+## Status: Milestone 2 (movement)
+
+After setup, units move under the Movement rules (chapter 15). Until rounds arrive in Milestone 3, play runs in **practice rounds**: any unit may activate once per round, and **End practice round** clears Run and Charge tokens (Hold and Flee stay). **Quick battle** in the top bar loads two small armies already deployed, so you can try movement at once.
+
+Select a unit and choose **Standard Move**, **Run** or **Hold**. The move is planned step by step with a live preview, then sent as one event that the reducer checks again.
+
+- **Closed Order**: drag the tray straight forward; **Q** / **E** wheel 45° on the Turn Template (pivot on the front-right corner to turn left, the front-left corner to turn right); **Shift+Q** / **E** trims the last turn in 5° steps; **R** is About Face; **Backspace** undoes a step; **Enter** finishes; **Esc** cancels.
+- Costs: each part of a divided move rounds up to the next inch; a turn costs 1" plus Unwieldy (X) from the unit's weapons, Heavy Armor and rules; About Face costs half the Move, rounded up. A Run allows one turn. A turn the other way needs at least 1" forward first. Chariots need 1" or 2" between turns (2" or 3" with 3+ animals). Phalanx is -1 Move.
+- **Open Order**: drag a model to move it, **Shift**-drag to move them all, **Q** / **E** turn every model in place for free. Each model has its own allowance and must end in 1" Cohesion. **Light units** can leave their tray for half the allowance, then move on as Open Order.
+- Everywhere: no moving through or ending on another unit, no leaving the board, no ending within 1" of an enemy, impassable terrain blocks.
+- **Terrain**: moving into Stony Plain, Marsh or Woodland limits the whole move to the unit's Move value. Exemptions: Open Order Warriors in Stony Plain and Woodland, Surefooted units, Prepared Ground, the Straight Road, and a player's own Chinampas for that player's non-Mercenary units. Chariots, Elephants and Warmachines gain Break Tokens, and take Strength 6 hits in a Stony Plain. Elephants, Chariots and Warmachines that start wholly in a Marsh suffer its penalties. Warrior and Cavalry units cross walls at half allowance and must end clear; other types can't cross. The Fossa works the same way, and Līlia hurt mounted units.
+- **Musician** and **Commander** special moves after a Standard Move: 1" forward, back, left or right, or one turn (Chariots and Elephants only forward or back; Open Order 1" toward or away from the enemy side). A Commander order beyond 6" (18" with a Standard Bearer) fails and gives a Run token.
+- Hits from terrain are listed as **Hits to resolve**: dice arrive with Milestone 4.
+
+Not in this milestone: Charges (Milestone 5), Flee moves (Milestone 6), the Straight Road's +2" bonus, and a measuring tape (premeasuring is against the Golden Rules; the move preview shows only your own spent and remaining inches).
+
+## Milestone 1 (setup and deployment)
 
 Two players share one screen. Secret information (Command hands, cards revealed by Spy or a Birdmaster) is shown only behind a "pass the device" screen.
 
@@ -40,6 +56,8 @@ Rounds (Orders, Activation, Combat, Morale) come in Milestone 3; movement rules 
 | `js/units.js` | Builds table units from a builder list, using `NHB.summarize`; Open Order layouts |
 | `js/terrain.js` | Major Terrain and the terrain-feature catalog (sizes and placement rules from each card) |
 | `js/setup.js` | Setting Up rules: zones, terrain and deployment checks, turn order, setup event handlers |
+| `js/movement.js` | Movement rules: the move simulation (paths, costs, terrain, special moves) and activation events |
+| `js/moveui.js` | Movement panel and board input for planning a move |
 | `js/state.js` | Game state, event reducer, undo/redo, save files, debug report |
 | `js/render.js` | Canvas drawing and camera |
 | `js/setupui.js` | Setup panel and the pass-the-device screens for Command cards |
@@ -58,7 +76,7 @@ A game is **an initial state plus an ordered list of events**. The current state
 - Army building is worked out before the event is sent and carried in its payload, so replays stay exact after the army data changes. Dice and random picks come from the seeded generator in the state, so they replay exactly too.
 - The reducer enforces the rules itself (using `setup.js`), not just the UI. A move the rules forbid is refused with a reason, even if it gets past the interface.
 
-Event types: `player/setArmy`, `player/rename`, `setup/begin`, `setup/major`, `cards/pickHand`, `cards/play`, `cards/respond`, `terrain/place`, `terrain/pass`, `deploy/declare`, `setup/ready`, `deploy/chooseFirst`, `deploy/bye`, `deploy/confirm`, `setup/oblique`, `unit/place`, `unit/setPose`, `model/setPose`, `unit/unplace`, `unit/setOrder`, `game/note`.
+Event types: `player/setArmy`, `player/rename`, `setup/begin`, `setup/major`, `cards/pickHand`, `cards/play`, `cards/respond`, `terrain/place`, `terrain/pass`, `deploy/declare`, `setup/ready`, `deploy/chooseFirst`, `deploy/bye`, `deploy/confirm`, `setup/oblique`, `unit/activate`, `round/end`, `unit/place`, `unit/setPose`, `model/setPose`, `unit/unplace`, `unit/setOrder`, `game/note`.
 
 The schema is `syrrhexis-table/2`. Saves from older schemas are refused with a message instead of crashing.
 

@@ -49,6 +49,7 @@
     else if (placing) h = `Click to place. ${canTurnWhilePlacing() ? "Q / E turn 45°, R about face. " : "Closed Order units deploy facing straight ahead. "}Esc cancels.`;
     else if (selection && unitById(selection) && unitById(selection).status === "table" && canDrag(unitById(selection))) h = "Drag to move. Q / E turn 45°, R about face. Alt-drag moves one Open Order model. Delete takes it back.";
     else h = "Drag the board to pan, scroll to zoom.";
+    if (SYR_MOVEUI.active()) h = "Planning a move: see the panel on the left. Enter finishes, Esc cancels.";
     if (manual) h = "MANUAL ADJUST: moves are free and flagged in the log. " + h;
     if (mouse && mouse.x >= 0 && mouse.y >= 0 && mouse.x <= st().board.w && mouse.y <= st().board.h) h += `   ·   ${mouse.x.toFixed(1)}″, ${mouse.y.toFixed(1)}″`;
     $("#hint").textContent = h;
@@ -144,6 +145,8 @@
     requestAnimationFrame(guard("draw", () => {
       rafPending = false;
       let view = st();
+      const mv = SYR_MOVEUI.view(view);
+      if (mv) view = mv.state;
       if (drag && (drag.kind === "unit" || drag.kind === "model") && drag.preview) {
         view = Object.assign({}, view, { units: Object.assign({}, view.units, { [drag.unitId]: posed(unitById(drag.unitId), drag.preview) }) });
       }
@@ -163,7 +166,7 @@
         const place = T.FEATURES[pf.cardId].place;
         activeZone = place === "own" || place === "trenchStart" || place === "road" ? SU.zone(st(), pf.player) : place === "within6" ? SU.zone(st(), pf.player, 6) : place === "neutral" || place === "outsideZones" ? SU.neutral(st()) : null;
       } else if (su.step === "deploy" && su.turn) activeZone = SU.zone(st(), su.turn);
-      R.draw(ctx, { state: view, cam, selection, hover, ghost, featureGhost, activeZone, overlaps, dpr });
+      R.draw(ctx, { state: view, cam, selection, hover, ghost, featureGhost, activeZone, overlaps, dpr, plan: mv });
       hint();
     }));
   }
@@ -172,7 +175,8 @@
     // A Closed Order unit being placed faces straight ahead unless adjusting by hand.
     if (placing && !canTurnWhilePlacing()) placing.facing = defaultFacing(unitById(placing.unitId).owner);
     if (placing && unitById(placing.unitId) && unitById(placing.unitId).status === "table") placing = null;
-    SYR_SETUPUI.render(); renderPlayers(); renderInfo(); renderLog(); renderBar(); drawBoard();
+    if (!SYR_MOVEUI.render()) SYR_SETUPUI.render();
+    renderPlayers(); renderInfo(); renderLog(); renderBar(); drawBoard();
   }
 
   function renderBar() {
@@ -240,7 +244,7 @@
       <h2><i class="chip" style="background:${pl.color};width:12px;height:12px;border-radius:3px;display:inline-block"></i>${esc(u.name)}</h2>
       <div class="sub">${esc(u.type)} · ${esc(formation)}${u.desc ? ` · ${esc(u.desc)}` : ""}</div>
       <div class="stats">
-        <div><b>${s.move}</b><span>Move</span></div><div><b>${s.training}</b><span>Training</span></div>
+        <div><b>${SYR_MOVE.moveValue(u)}</b><span>Move${SYR_MOVE.moveValue(u) !== s.move ? " (Phalanx)" : ""}</span></div><div><b>${s.training}</b><span>Training</span></div>
         <div><b>${s.armor.value} <small>(${esc(s.armor.save)})</small></b><span>Armor</span></div>
         <div><b>${h.hp - u.damage}/${h.hp}</b><span>Health</span></div>
         <div><b>${u.order === "open" && s.unitStrengthOpen != null ? s.unitStrengthOpen : s.unitStrength}</b><span>Unit Str.</span></div>
@@ -287,6 +291,8 @@
       case "deploy/chooseFirst": return `${pn(p.first)} goes first`;
       case "deploy/bye": return `${pn(p.player)} used a Bye`;
       case "deploy/confirm": return `${pn(p.player)} confirmed a deployment`;
+      case "unit/activate": return `${n}: ${{ standard: "Standard Move", run: "Run", hold: "Hold" }[p.plan.action]}${p.plan.steps.length ? ` (${p.plan.steps.length} step${p.plan.steps.length > 1 ? "s" : ""})` : ""}`;
+      case "round/end": return "End of practice round";
       case "setup/oblique": return p.done ? "Oblique Advance finished" : `Oblique Advance: ${n} ${p.offset > 0 ? "+" : ""}${p.offset}″`;
       default: return ev.type;
     }
@@ -374,6 +380,10 @@
     try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* synthetic events */ }
     const sp = evPt(e), bp = R.toBoard(cam, sp);
     if (e.button === 1 || e.button === 2) { drag = { kind: "pan", sx: sp.x, sy: sp.y, cx: cam.x, cy: cam.y }; canvas.classList.add("panning"); return; }
+    if (SYR_MOVEUI.active() && !manual) {
+      if (SYR_MOVEUI.pointerDown(bp, e, hitTest(bp))) { drawBoard(); return; }
+      drag = { kind: "pan", sx: sp.x, sy: sp.y, cx: cam.x, cy: cam.y }; canvas.classList.add("panning"); return;
+    }
     const pf = pendingFeature();
     if (pf) {
       act("terrain/place", { player: pf.player, x: bp.x, y: bp.y, facing: featurePose.facing, length: featurePose.length });
@@ -408,6 +418,7 @@
     const sp = evPt(e), bp = R.toBoard(cam, sp);
     mouse = bp;
     if (!drag) { const h = hitTest(bp); hover = h ? h.unit : null; }
+    if (SYR_MOVEUI.pointerMove(bp)) { render(); return; }
     if (drag && drag.kind === "pan") {
       cam.touched = true;
       cam.x = drag.cx - (sp.x - drag.sx) / cam.zoom; cam.y = drag.cy - (sp.y - drag.sy) / cam.zoom;
@@ -425,6 +436,7 @@
 
   canvas.addEventListener("pointerup", guard("pointerup", () => {
     canvas.classList.remove("panning");
+    if (SYR_MOVEUI.pointerUp()) return;
     const d = drag; drag = null;
     if (!d || d.kind === "pan" || !d.moved || !d.preview) { drawBoard(); return; }
     const u = unitById(d.unitId);
@@ -462,9 +474,10 @@
     toast(`${def.name}: ${featurePose.length}″ long`); drawBoard();
   }
   document.addEventListener("keydown", guard("keydown", e => {
-    if (e.target.matches("input, textarea, select") || SYR_SETUPUI.isOpen()) return;
+    if ((e.target.matches && e.target.matches("input, textarea, select")) || SYR_SETUPUI.isOpen()) return;
     const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
     if (mod && e.shiftKey && k === "d") { e.preventDefault(); downloadDebug(); return; }
+    if (!mod && SYR_MOVEUI.active() && SYR_MOVEUI.key(e)) { e.preventDefault(); return; }
     if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); store.crumb("key", "undo"); store.undo(); return; }
     if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); store.crumb("key", "redo"); store.redo(); return; }
     if (mod) return;
@@ -488,7 +501,7 @@
   const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
   function downloadDebug() {
     store.crumb("click", "debug report");
-    const ui = { selection, placing, manual, featurePose, camera: Object.assign({}, cam), canvas: { w: canvas.width, h: canvas.height, dpr } };
+    const ui = { selection, placing, manual, featurePose, movePlan: SYR_MOVEUI.debug(), camera: Object.assign({}, cam), canvas: { w: canvas.width, h: canvas.height, dpr } };
     download(`syrrhexis-debug-${stamp()}.json`, store.debugReport(ui));
     toast("Debug report downloaded");
   }
@@ -507,6 +520,12 @@
     store.crumb("click", "sample game"); selection = placing = null; store.newGame();
     importList("p1", SYR_SAMPLES.p1); importList("p2", SYR_SAMPLES.p2);
   }));
+  $("#btn-quick").addEventListener("click", guard("quick", () => {
+    if (store.events.length && !confirm("Replace the current game with a quick battle?")) return;
+    store.crumb("click", "quick battle"); selection = placing = null; SYR_MOVEUI.cancel(); store.newGame();
+    const refused = SYR_SAMPLES.quickBattle(store);
+    toast(refused.length ? `Quick battle had ${refused.length} problems (see Debug report)` : "Quick battle ready: select a unit to move it", !!refused.length);
+  }));
   $("#file-load").addEventListener("change", guard("load", e => {
     const f = e.target.files[0]; if (!f) return;
     store.crumb("click", { load: f.name });
@@ -520,6 +539,7 @@
 
   // ---------- Start ----------
   SYR_SETUPUI.init({ store, act, toast, render, fail, st });
+  SYR_MOVEUI.init({ store, act, toast, render, fail, st, selection: () => selection });
   store.subscribe(() => {
     // A new terrain card to place starts with default settings.
     const pf = pendingFeature(), key = pf ? `${pf.cardId}:${pf.slot}` : null;

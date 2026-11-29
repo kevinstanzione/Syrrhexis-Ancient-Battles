@@ -89,6 +89,7 @@ window.SYR_UNITS = (function () {
       order: defaultOrder(u), canChooseOrder: canChooseOrder(u), isWarmachine,
       ranks: rf ? rf.ranks : null, files: rf ? rf.files : null,
       modelCount: n,
+      crew: u.crew ? Object.assign({}, u.crew) : null,   // drivers, crew and pulling animals (Chariots, Elephants)
       base: { w: G.round(bw, 4), d: G.round(bd, 4) },
       tray: rf ? { w: G.round(rf.files * bw, 4), d: G.round(rf.ranks * bd, 4) } : null,
       stats: {
