@@ -165,7 +165,7 @@ window.SYR_SHOOT = (function () {
   }
 
   // Difficult Terrain under the shooter's centre (no Hold bonus to Accuracy there).
-  function inDifficult(s, u) { const c = U.centre(u); return c && !!M.groundAt(s, c, u) && !M.hasRule(u, "Surefooted"); }
+  const inDifficult = (s, u) => M.inDifficult(s, u);
 
   // ---------- Working out a shot ----------
   // Everything about the shot before dice are rolled: problems, attacks, Accuracy, Strength and why.
@@ -196,7 +196,7 @@ window.SYR_SHOOT = (function () {
     // Cover, then Pavise, Aim and Volley adjust it by steps.
     let cover = lof.cover;
     lof.why.forEach(x => r.notes.push(x));
-    if (target.order === "closed" && target.tokens.action === "hold" && (target.stats.armor.parts || []).some(p => p.grants.includes("Pavise")) && arcOf(target, U.centre(u)) === "front") { cover = Math.min(3, cover + 1); r.notes.push("Pavise planted: one step more Cover from the front"); }
+    if (target.order === "closed" && target.tokens.action === "hold" && (target.stats.armor.parts || []).some(p => p.grants.includes("Pavise")) && !M.negatedIn(s, target, "Pavise") && arcOf(target, U.centre(u)) === "front") { cover = Math.min(3, cover + 1); r.notes.push("Pavise planted: one step more Cover from the front"); }
     if (aim || volley) cover = Math.max(0, cover - 1);
     r.cover = cover;
 
@@ -215,9 +215,9 @@ window.SYR_SHOOT = (function () {
     if (big && (u.tokens.action === "run" || u.tokens.action === "flee")) add(r.mods, "Stable Firing", -2);
     add(r.mods, COVER[cover], [0, -1, -2, -2][cover]);
     const tEvasion = target.order === "open" && M.hasRule(target, "Evasion") && target.tokens.action === "run" && !/Ignores Evasion/i.test(w.ability);
-    const inMarsh = target.order === "open" && M.groundAt(s, U.centre(target), target) === "Marsh" && !M.hasRule(target, "Surefooted");
+    const inMarsh = M.negatedIn(s, target, "Evasion");
     if (tEvasion && !inMarsh) { add(r.mods, "Evasion", -1); if (/Cumbersome/.test(w.ability)) add(r.mods, "Cumbersome against Evasion", -1); }
-    if (target.tokens.action === "hold" && target.stats.rules.includes("Shieldwall")) add(r.mods, "Shieldwall", -1);
+    if (target.tokens.action === "hold" && target.stats.rules.includes("Shieldwall") && !M.negatedIn(s, target, "Shieldwall")) add(r.mods, "Shieldwall", -1);
     if (/at -1 Accuracy/i.test(w.ability)) add(r.mods, "Weapon: -1 Accuracy", -1);
     add(r.mods, "Health penalty", u.tokens.accPen || 0);
     r.accuracy = (+w.accuracy || 0) + r.mods.reduce((a, m) => a + m.v, 0);
@@ -240,8 +240,7 @@ window.SYR_SHOOT = (function () {
     r.attacks = attacks; r.models = models;
 
     // Phalanx: -1 to each die to hit, unless negated.
-    const phalanxOn = target.stats.rules.includes("Phalanx") && target.healthCat !== "half" && target.healthCat !== "mass" && (target.alive != null ? target.alive : target.modelCount) >= 6
-      && !["Stony Plain", "Marsh", "Woodland"].includes(M.groundAt(s, U.centre(target), target));
+    const phalanxOn = SYR_CHARGE.phalanxActive(s, target);
     r.hitDieMod = phalanxOn ? 1 : 0;
     if (phalanxOn) r.notes.push("Phalanx: -1 to each hit die");
 

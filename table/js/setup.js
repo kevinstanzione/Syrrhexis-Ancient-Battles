@@ -124,7 +124,7 @@ window.SYR_SETUP = (function () {
     switch (f.place) {
       case "own": if (!wholly(poly, own)) out.push("must be wholly within your deployment zone"); break;
       case "neutral": case "outsideZones": if (!wholly(poly, neutral(state))) out.push("must be outside every deployment zone"); break;
-      case "within6": if (!wholly(poly, zone(state, f.owner, 6))) out.push("must be within 6″ of your deployment zone"); break;
+      case "within6": if (!wholly(poly, zone(state, f.owner, 6))) out.push("must be wholly within 6″ of your deployment zone"); break;
       case "trenchStart": {
         const fw = G.forward(f.facing), h = f.d / 2;
         const ends = [{ x: f.x + fw.x * h, y: f.y + fw.y * h }, { x: f.x - fw.x * h, y: f.y - fw.y * h }];
@@ -180,6 +180,10 @@ window.SYR_SETUP = (function () {
     const straight = state.players[me].edge === "bottom" ? 0 : 180;
     if (u.order === "closed" && Math.abs(G.norm(u.facing - straight)) > EPS) out.push("Closed Order units deploy facing straight ahead");
     if (u.order === "open" && !cohesion(u)) out.push("models are out of 1″ Cohesion");
+    if (u.order === "open") {
+      const ms = u.models.filter(m => m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing));
+      if (ms.some((a, i) => ms.some((b, j) => j > i && G.polysOverlap(a, b)))) out.push("some of its models overlap each other");
+    }
     if (mode === "deploy" && !wholly(fp, own)) out.push("must be wholly within your deployment zone");
     if (mode === "scout" || mode === "ambush") {
       if (anyPartIn(fp, own)) out.push("cannot be in your own deployment zone");

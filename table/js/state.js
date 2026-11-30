@@ -9,8 +9,8 @@
 // and a hash of the state after it was applied. Replaying a save re-checks those hashes, so a
 // divergence (a rules change, a reducer bug) points at the first event that went wrong.
 window.SYR_STATE = (function () {
-  const SCHEMA = "syrrhexis-table/4";
-  const APP_VERSION = "0.5.0-m4";
+  const SCHEMA = "syrrhexis-table/5";
+  const APP_VERSION = "0.6.0-m5";
   const AUTOSAVE_KEY = "syr-table-autosave";
   const MAX_ERRORS = 100, MAX_CRUMBS = 300;
 
@@ -165,7 +165,7 @@ window.SYR_STATE = (function () {
   }
 
   function apply(state, ev) {
-    const h = handlers[ev.type] || (window.SYR_SETUP && SYR_SETUP.handlers[ev.type]) || (window.SYR_MOVE && SYR_MOVE.handlers[ev.type]) || (window.SYR_ROUNDS && SYR_ROUNDS.handlers[ev.type]) || (window.SYR_SHOOT && SYR_SHOOT.handlers[ev.type]);
+    const h = handlers[ev.type] || (window.SYR_SETUP && SYR_SETUP.handlers[ev.type]) || (window.SYR_MOVE && SYR_MOVE.handlers[ev.type]) || (window.SYR_ROUNDS && SYR_ROUNDS.handlers[ev.type]) || (window.SYR_SHOOT && SYR_SHOOT.handlers[ev.type]) || (window.SYR_CHARGE && SYR_CHARGE.handlers[ev.type]) || (window.SYR_MELEE && SYR_MELEE.handlers[ev.type]);
     if (!h) need(false, `Unknown event type "${ev.type}"`);
     const next = clone(state);
     h(next, ev.payload || {});
@@ -183,7 +183,8 @@ window.SYR_STATE = (function () {
   }
 
   // ---------- Store ----------
-  function createStore() {
+  function createStore(opts) {
+    opts = opts || {};
     let initial = createInitial();
     let events = [];
     let redo = [];
@@ -302,6 +303,7 @@ window.SYR_STATE = (function () {
     }
 
     function autosave() {
+      if (opts.noAutosave) return;   // test stores never touch the saved game
       try { localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(saveFile())); } catch (e) { /* storage full or unavailable */ }
     }
     function readAutosave() {

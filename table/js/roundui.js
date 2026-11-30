@@ -43,8 +43,12 @@ window.SYR_ROUNDUI = (function () {
       const a = t.active, o = t.orders[a];
       if (t.activating) {
         const u = s.units[t.activating];
-        body += `<p><b>${name(a)}</b> flipped Order Token ${u.tokens.order}: <b>${esc(u.name)}</b> activates.</p><p>Choose its action:</p>`;
-        body += `<div class="choice">${btn("Standard Move", "act", { action: "standard" }, "primary")}${btn("Run", "act", { action: "run" })}${btn("Hold", "act", { action: "hold" })}</div><p class="muted">Charges come with Milestone 5.</p>`;
+        body += `<p><b>${name(a)}</b> flipped Order Token ${u.tokens.order}: <b>${esc(u.name)}</b> activates.</p>`;
+        if (chg.unit === u.id) body += chargePanel(s, u);
+        else {
+          const why = u.arrivedRound === s.round ? "can't Charge the round it arrives from Reserve" : u.isWarmachine ? "Warmachines can't Charge" : null;
+          body += `<p>Choose its action:</p><div class="choice">${btn("Standard Move", "act", { action: "standard" }, "primary")}${btn("Run", "act", { action: "run" })}${btn("Hold", "act", { action: "hold" })}${why ? "" : btn("Charge", "charge", {})}</div>${why ? `<p class="muted">${esc(u.name)} ${why}.</p>` : ""}`;
+        }
       } else if (t.shooting) {
         body += shootingPanel(s, s.units[t.shooting]);
       } else {
@@ -54,7 +58,7 @@ window.SYR_ROUNDUI = (function () {
       body += `<p class="muted">${["p1", "p2"].map(p => { const x = t.orders[p]; return `${name(p)}: ${Math.max(0, x.count - x.next + 1)} token${x.count - x.next + 1 === 1 ? "" : "s"}${x.passes ? `, ${x.passes - x.passesUsed} pass${x.passes - x.passesUsed === 1 ? "" : "es"}` : ""} left`; }).join(" · ")}</p>`;
       (t.log || []).filter(l => l.skipped).slice(-3).forEach(l => { body += `<div class="kv muted">${name(l.player)}’s token ${l.token}: ${esc(l.skipped)}</div>`; });
     }
-    if (s.phase === "combat") body += `<p>No Melees this round. Charges and melee come with Milestones 4 and 5.</p><p>${btn("Continue to the Morale Phase", "advance", {}, "primary")}</p>`;
+    if (s.phase === "combat") body += combatPanel(s);
     if (s.phase === "morale" || s.phase === "end" || s.phase === "over") body += moraleText(s);
     if (s.phase === "morale") {
       const broken = Object.values(s.units).filter(u => u.status === "table" && u.tokens.break > 0);
@@ -67,10 +71,97 @@ window.SYR_ROUNDUI = (function () {
       body += `<p class="good"><b>${r.draw ? "Draw" : `${name(r.winner)} wins`}</b>: ${esc(r.why)}.</p>`;
     }
     // The last few attacks this round, with every die.
-    const recent = (s.combatLog || []).filter(r => r.round === s.round).slice(-3).reverse();
-    if (recent.length && !t.shooting) body += `<div class="who"><b>Recent attacks</b>${recent.map(r => attackHtml(s, r)).join("")}</div>`;
+    const recent = (s.combatLog || []).filter(r => r.round === s.round && r.kind !== "melee").slice(-3).reverse();
+    const charges = (s.chargeLog || []).filter(r => r.round === s.round).slice(-2).reverse();
+    if (charges.length && s.phase === "activation" && !t.shooting) body += `<div class="who"><b>Recent charges</b>${charges.map(r => chargeHtml(s, r)).join("")}</div>`;
+    if (recent.length && !t.shooting && s.phase !== "combat") body += `<div class="who"><b>Recent attacks</b>${recent.map(r => attackHtml(s, r)).join("")}</div>`;
     el.innerHTML = body;
     return true;
+  }
+
+  // ---------- Charge declaration ----------
+  // Target first, then the optional Alignment turn; nothing is measured until the Charge is made.
+  let chg = { unit: null, target: null, align: null, arc: null };
+  function chargePanel(s, u) {
+    const enemies = R.onTable(s, R.other(u.owner));
+    const sel = ctx.selection && ctx.selection();
+    if (sel && enemies.some(e => e.id === sel)) chg.target = sel;
+    const t = chg.target && s.units[chg.target];
+    let h = `<p><b>Charge</b>: choose the enemy to Charge (click it on the board or pick it below). The distance is only measured when you Charge.</p>`;
+    h += `<label>Target <select data-chg="target"><option value="">Choose…</option>${enemies.map(e => `<option value="${e.id}" ${e.id === chg.target ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></label>`;
+    if (u.order === "closed") {
+      const a = chg.align;
+      h += `<div class="choice"><span>Alignment turn (optional, before measuring; costs 1\u2033${SYR_MOVE.unwieldy(u) ? ` + ${SYR_MOVE.unwieldy(u)}\u2033 Unwieldy` : ""})</span>`
+        + `<button class="small" data-ro="calign" data-dir="L">⟲ Left</button><button class="small" data-ro="calign" data-dir="R">Right ⟳</button>`
+        + (a ? `<button class="small" data-ro="cdeg" data-d="-5">−5°</button><button class="small" data-ro="cdeg" data-d="5">+5°</button><button class="small" data-ro="calign" data-dir="">No turn</button>` : "") + `</div>`;
+      if (a) h += `<p class="muted">Turning ${a.dir === "L" ? "left" : "right"} ${a.deg}° first.</p>`;
+    } else h += `<p class="muted">Open Order: the model closest to the target leads the Charge; the rest follow when they Pile In.</p>`;
+    if (t && t.order === "closed") {
+      const ar = SYR_CHARGE.chooseArc(s, u, t, chg.arc, chg.align ? SYR_MOVE.turnPose(u, u, chg.align.dir, chg.align.deg) : null);
+      if (ar.tied.length > 1) h += `<div class="choice"><span>Tied between sides: choose which to Charge</span>${ar.tied.map(k => `<button class="small ${ar.arc === k ? "primary" : ""}" data-ro="carc" data-arc="${k}">${k}</button>`).join("")}</div>`;
+      else h += `<p class="muted">You are in its <b>${ar.arc}</b> arc${ar.arc === "front" ? "" : ar.arc === "rear" ? " (rear: 2 Break Tokens if you reach it)" : " (flank: 1 Break Token if you reach it)"}.</p>`;
+    }
+    h += `<p><button class="primary" data-ro="chargego" ${t ? "" : "disabled"}>Charge!</button> <button data-ro="chargeback">Back</button></p>`;
+    return h;
+  }
+  function chargeHtml(s, r) {
+    const nm = id => esc(s.units[id] ? s.units[id].name : id);
+    return `<div class="atk"><b>${nm(r.attacker)}</b> charged <b>${nm(r.target)}</b>${r.side ? ` (${r.side})` : ""}: ${r.ok ? `<span class="good">contact</span>${r.distance != null ? ` after ${fmt(r.distance)}\u2033` : ""}` : `<span class="bad">failed</span>: ${esc(r.fail)}${r.moved ? `; moved ${fmt(r.moved)}\u2033` : ""}, Run token`}${(r.notes || []).map(n => `<div class="kv muted">${esc(n)}</div>`).join("")}${(r.morale || []).map(m => `<div class="kv bad">${name(m.player)} loses ${m.amount} Army Morale (${esc(m.why)})</div>`).join("")}</div>`;
+  }
+
+  // ---------- Combat Phase ----------
+  let mchoice = {};   // melee id -> { unitId: { weapon, target } }
+  let cmv = { dist: 2, follow: true };   // Combat Move choices: distance and follow-up
+  function combatPanel(s) {
+    const cb = s.turn.combat || { melees: [] };
+    let h = "";
+    const last = (s.combatLog || []).filter(r => r.kind === "melee" && r.round === s.round).slice(-1)[0];
+    if (!cb.melees.length) return `<p>No Melees this round.</p><p><button class="primary" data-ro="advance">Continue to the Morale Phase</button></p>`;
+    h += `<p class="muted">${cb.melees.length} Melee${cb.melees.length > 1 ? "s" : ""}, resolved from the largest total Unit Strength down.</p>`;
+    if (cb.pending) {
+      const m = cb.melees.find(x => x.id === cb.pending.melee), w = cb.pending.winner;
+      const movers = m.units.map(id => s.units[id]).filter(u => u.status === "table" && u.owner === w && u.order === "closed" && SYR_CHARGE.enemiesInContact(s, u).length);
+      h += `<div class="who"><b>${name(w)}</b> won and may make one Combat Move (up to 2\u2033):`;
+      h += `<div class="choice"><span>Distance</span>${[0.5, 1, 1.5, 2].map(v => `<button class="small ${cmv.dist === v ? "primary" : ""}" data-ro="cdist" data-v="${v}">${v}\u2033</button>`).join("")}<label class="tick" style="margin-left:8px"><input type="checkbox" data-cmv="follow" ${cmv.follow ? "checked" : ""}> Follow up after a Push</label></div>`;
+      movers.forEach(u => {
+        const foes = SYR_CHARGE.enemiesInContact(s, u);
+        const canPull = m.units.map(id => s.units[id]).filter(o => o.owner !== u.owner && o.status === "table").every(o => SYR_MELEE.trainingNow(u) > SYR_MELEE.trainingNow(o));
+        h += `<div class="choice"><span>${esc(u.name)}</span>${foes.map(f => `<button class="small" data-ro="cmove" data-kind="push" data-unit="${u.id}" data-target="${f.id}">Push ${esc(f.name)}</button>`).join("")}<button class="small" data-ro="cmove" data-kind="withdraw" data-unit="${u.id}">Withdraw</button>${canPull ? foes.map(f => `<button class="small" data-ro="cmove" data-kind="pull" data-unit="${u.id}" data-target="${f.id}">Pull ${esc(f.name)}</button>`).join("") : ""}</div>`;
+      });
+      h += `<p><button data-ro="cmove" data-kind="none">No Combat Move</button></p></div>`;
+    } else {
+      const m = cb.melees.find(x => !x.resolved);
+      if (m) {
+        const ch = mchoice[m.id] = mchoice[m.id] || {};
+        const units = m.units.map(id => s.units[id]).filter(u => u.status === "table");
+        h += `<div class="who"><b>Melee ${cb.melees.indexOf(m) + 1}</b> (Unit Strength ${m.us}). Choose each unit’s weapon: the longest choose first, then units strike longest first.`;
+        units.slice().sort((a, b) => SYR_CHARGE.longest(b) - SYR_CHARGE.longest(a)).forEach(u => {
+          const ws = SYR_MELEE.usable(s, u), def = SYR_MELEE.defaultWeapon(s, u), cur = (ch[u.id] && ch[u.id].weapon) || def;
+          const foes = SYR_CHARGE.enemiesInContact(s, u), tgt = (ch[u.id] && ch[u.id].target) || (foes[0] && foes[0].id);
+          h += `<div class="choice"><span><b>${esc(u.name)}</b> <small class="muted">${name(u.owner)}${SYR_MELEE.chargeActive(s, u) ? " · Charging" : ""}</small></span>`
+            + (ws.length ? `<select data-mel="weapon" data-melee="${m.id}" data-unit="${u.id}">${ws.map(w => `<option value="${esc(w.name)}" ${w.name === cur ? "selected" : ""} ${w.problem ? "disabled" : ""}>${esc(w.name)} (L${w.length}, Acc ${esc(w.accuracy)}, Str ${esc(w.strength)})${w.problem ? ` – ${esc(w.problem)}` : ""}</option>`).join("")}</select>` : `<small class="muted">no melee weapon (Collision only)</small>`)
+            + (foes.length > 1 ? `<select data-mel="target" data-melee="${m.id}" data-unit="${u.id}">${foes.map(f => `<option value="${f.id}" ${f.id === tgt ? "selected" : ""}>→ ${esc(f.name)}</option>`).join("")}</select>` : "") + `</div>`;
+        });
+        h += `<p><button class="primary" data-ro="resolve" data-melee="${m.id}">Resolve Melee</button></p></div>`;
+      } else h += `<p>All Melees are resolved.</p><p><button class="primary" data-ro="advance">Continue to the Morale Phase</button></p>`;
+    }
+    if (last) h += `<div class="who"><b>Last Melee</b>${meleeHtml(s, last)}</div>`;
+    if (cb.lastMove && cb.lastMove.kind !== "none") { const lm = cb.lastMove; h += `<div class="kv muted">Combat Move: ${esc(s.units[lm.unit] ? s.units[lm.unit].name : "")} ${lm.kind}${lm.target ? ` ${esc(s.units[lm.target].name)}` : ""} ${fmt(lm.dist)}\u2033${lm.followUp ? `, followed up ${fmt(lm.followUp)}\u2033` : ""}${lm.breakTokens ? ` · ${lm.breakTokens} Break Tokens (couldn't move 1\u2033)` : ""}</div>`; }
+    return h;
+  }
+  function meleeHtml(s, rec) {
+    const nm = id => esc(s.units[id] ? s.units[id].name : id);
+    let h = "";
+    rec.strikes.forEach(r => {
+      if (r.weapon === "Collision") { h += `<div class="atk"><b>${nm(r.unit)}</b> Collision → ${nm(r.target)}: ${r.collisionHits} hits at Strength ${r.strength}. ${woundSave(r)}</div>`; return; }
+      const am = (r.accMods || []).map(m => `${m.label} ${m.v > 0 ? "+" : ""}${m.v}`).join(", "), sm = (r.strMods || []).map(m => `${m.label} ${m.v > 0 ? "+" : ""}${m.v}`).join(", ");
+      h += `<div class="atk"><b>${nm(r.unit)}</b> → ${nm(r.target)} with ${esc(r.weapon)} (Length ${r.length})
+        <div class="kv muted">${r.attacks} attacks${r.firstBlood ? ` (First Blood −${r.firstBlood})` : ""} · Accuracy ${r.accuracy}${am ? ` (${esc(am)})` : ""} · Strength ${r.strength}${sm ? ` (${esc(sm)})` : ""}${r.phalanx ? " · Phalanx −1 per die" : ""}${(r.saveNotes || []).length ? ` · saves ${esc(r.saveNotes.join(", "))}` : ""}</div>
+        <div class="kv">To hit ${r.hitNeed}+${r.hitTable.gain ? ` (${r.hitTable.gain > 0 ? "Gain" : "Lose"} ${Math.abs(r.hitTable.gain)})` : ""}: ${dice(r.hitDice, r.hitNeed)} → <b>${r.hits}</b>${r.suppression ? ` · Suppression ${r.suppression}` : ""}</div>${woundSave(r)}</div>`;
+    });
+    h += `<div class="kv">Damage: ${name("p1")} ${rec.sideDamage.p1}, ${name("p2")} ${rec.sideDamage.p2} · <b>${name(rec.winner)} wins</b>${rec.tieBroken ? " (tie: first in Initiative)" : ""}</div>`;
+    (rec.results || []).forEach(res => { const x = resultHtml(res); if (x) h += `<div class="kv">${nm(res.unit)}: </div>${x}`; });
+    return h;
   }
 
   // ---------- Shooting Step ----------
@@ -139,10 +230,21 @@ window.SYR_ROUNDUI = (function () {
       case "pass": ctx.act("activation/pass", { player: d.player }); break;
       case "act": SYR_MOVEUI.begin(s.turn.activating, d.action); break;
       case "resmove": SYR_MOVEUI.begin(s.turn.reserves.moving, "standard"); break;
+      case "charge": chg = { unit: s.turn.activating, target: null, align: null, arc: null }; break;
+      case "chargeback": chg = { unit: null, target: null, align: null, arc: null }; break;
+      case "calign": chg.align = d.dir ? { dir: d.dir, deg: 45 } : null; break;
+      case "cdeg": if (chg.align) chg.align.deg = Math.max(5, Math.min(45, chg.align.deg + +d.d)); break;
+      case "carc": chg.arc = d.arc; break;
+      case "chargego": { const r = ctx.act("unit/charge", { unit: chg.unit, target: chg.target, align: chg.align, arc: chg.arc }); if (r.ok) chg = { unit: null, target: null, align: null, arc: null }; break; }
+      case "resolve": ctx.act("melee/resolve", { melee: d.melee, choices: mchoice[d.melee] || {} }); break;
+      case "cdist": cmv.dist = +d.v; break;
+      case "cmove": { const cb = s.turn.combat; const r = ctx.act("melee/move", { melee: cb.pending.melee, kind: d.kind, unit: d.unit, target: d.target, dist: cmv.dist, followUp: cmv.follow }); if (r.ok) cmv = { dist: 2, follow: true }; break; }
       case "shoot": ctx.act("unit/shoot", { unit: s.turn.shooting, target: shot.target, weapon: shot.weapon, aim: shot.aim, volley: shot.volley }); break;
       case "holdfire": ctx.act("unit/holdFire", { unit: s.turn.shooting }); break;
       default: break;
     }
+    // Some choices only change this panel (Charge target, Alignment turn, side), so redraw.
+    if (["charge", "chargeback", "calign", "cdeg", "carc", "cdist"].includes(d.ro)) ctx.render();
   }
 
   // ---------- Secret Order Token screen ----------
@@ -190,6 +292,12 @@ window.SYR_ROUNDUI = (function () {
       if (k === "aim") { shot.aim = e.target.checked; if (shot.aim) shot.volley = false; }
       if (k === "volley") { shot.volley = e.target.checked; if (shot.volley) shot.aim = false; }
       ctx.render();
+    });
+    $("#setup").addEventListener("change", e => {
+      const dd = e.target.dataset || {};
+      if (dd.cmv === "follow") { cmv.follow = e.target.checked; return; }
+      if (dd.chg === "target") { chg.target = e.target.value || null; chg.arc = null; if (chg.target) ctx.select(chg.target); ctx.render(); return; }
+      if (dd.mel) { const m = mchoice[dd.melee] = mchoice[dd.melee] || {}; m[dd.unit] = Object.assign(m[dd.unit] || {}, { [dd.mel]: e.target.value }); ctx.render(); }
     });
     $("#screen").addEventListener("click", e => { try { onScreenClick(e); } catch (err) { ctx.fail(err, "orders.click"); } });
   }

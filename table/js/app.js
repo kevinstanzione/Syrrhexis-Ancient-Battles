@@ -305,6 +305,9 @@
       case "unit/activate": return `${n}: ${{ standard: "Standard Move", run: "Run", hold: "Hold" }[p.plan.action]}${p.plan.steps.length ? ` (${p.plan.steps.length} step${p.plan.steps.length > 1 ? "s" : ""})` : ""}`;
       case "unit/shoot": return `${n} shoots at ${unitById(p.target) ? unitById(p.target).name : p.target} with ${p.weapon}${p.aim ? " (Aim)" : ""}${p.volley ? " (Volley)" : ""}`;
       case "unit/holdFire": return `${n} does not shoot`;
+      case "unit/charge": return `${n} charges ${unitById(p.target) ? unitById(p.target).name : p.target}`;
+      case "melee/resolve": return "Melee resolved";
+      case "melee/move": return p.kind === "none" ? "No Combat Move" : `Combat Move: ${n} ${p.kind}${p.target && unitById(p.target) ? ` ${unitById(p.target).name}` : ""}`;
       case "round/start": return `Round ${ev.round + 1} begins`;
       case "reserve/arrive": return `${n} arrives from Reserve`;
       case "reserve/done": return `${pn(p.player)} is done with Reserves`;

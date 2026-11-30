@@ -90,7 +90,7 @@ window.SYR_SETUPUI = (function () {
 
   function placementText(pp) {
     const f = T.FEATURES[pp.cardId];
-    const how = { own: "wholly within your deployment zone", neutral: "outside every deployment zone", outsideZones: "outside every deployment zone", within6: "within 6″ of your deployment zone", anywhere: "anywhere on the battlefield", road: "flush against your board edge", trenchStart: "starting in your deployment zone" }[f.place];
+    const how = { own: "wholly within your deployment zone", neutral: "outside every deployment zone", outsideZones: "outside every deployment zone", within6: "wholly within 6″ of your deployment zone", anywhere: "anywhere on the battlefield", road: "flush against your board edge", trenchStart: "starting in your deployment zone" }[f.place];
     return `<p><b>${name(pp.player)}</b>: place ${esc(f.name)}${pp.remaining > 1 ? ` (${pp.remaining} left)` : ""}, ${how}. Click the board. ${f.rotate ? "Q / E turn 45° (Shift for 15°). " : ""}${f.adjustLength ? `[ and ] change the length (up to ${f.adjustLength.max}″). ` : ""}</p>`;
   }
 

@@ -4,7 +4,41 @@ A top-down digital table for playing Syrrhēxis: Ancient Battles. Like the list 
 
 It reads the builder's own files (`../data/armies.js`, `../js/rules.js`, `../js/calc.js`), so profiles, points, armor, Health, Unit Strength, Army Morale and Command card text always match the builder.
 
-## Status: Milestone 4 (shooting and dice)
+## Status: Milestone 5 (charges and melee)
+
+**Charges.** When a unit activates, choose **Charge**, pick the enemy (click it or choose it in the panel), and optionally make one Alignment turn first. Nothing is measured until you press **Charge!**. The table then runs the five steps:
+
+1. **Destination**: against a Closed Order unit, the side whose arc holds most of the attacker's models (lines through the tray's opposite corners; on a tie you pick). Against an Open Order unit, the nearest model is the Focus.
+2. **Prepare**: the Alignment turn (1" plus Unwieldy), or for Open Order the model closest to the target leads.
+3. **Measure**: a Closed Order unit goes straight ahead and must reach the charged side; an Open Order Leader goes in a straight line. Up to twice the Move (+ Spearhead), limited to Move by Stony Plain, Marsh or Woodland, with the usual exemptions.
+4. **Path**: terrain in the way stops it (charges can't cross walls; the Fossa breaks the Charge). One unit in the way can be **Bumped** aside (by the Unit Strength rules; never Disciplined or Locked units): a Closed Order unit slides sideways the least it can (else backwards), an Open Order unit's models step out of the attacker's end spot.
+5. **Move**, then **Charge Results**: Break Tokens for size (2×, 3×... the defender's Unit Strength) and Terrify X, Exposed Flanks (1 on a flank, 2 in the rear, and the defender loses its Charge token), the defender loses its Charge token to a larger attacker, a Break Token for charging a Phalanx's front with a shorter weapon, and the Houndmaster's Army Morale loss. Frenzy ignores the Terrify tokens.
+6. **Pile In**: Closed against Closed follows the rulebook and Appendix I in order: the attacker turns flush with the charged side, then slides to its middle; if it can't get flush, the defender turns to meet it; if they're flush but not centred, the defender slides to centre itself. Each movement goes only as far as it can without touching another enemy unit, and the defender only moves if it touches no other enemy. Open Order models line up along the side they charged, pile onto the attacker's front, or go into contact model to model. A model that can't reach contact moves as close as it can while staying within 1" of a model that has already moved (or repeats its neighbour's move), so the unit keeps Cohesion, and no model moves more than twice its Move.
+
+A **failed Charge** still moves as far as it can (stopping 1" from enemies), turns its Charge token into a Run token, and costs Army Morale equal to its Unit Strength. Units arriving from Reserve, Locked in Combat or Warmachines can't Charge.
+
+**Melee.** In the Combat Phase, every group of units in base contact is a Melee, resolved from the largest total Unit Strength down. For each Melee, pick each unit's weapon (longest first) and, if it touches more than one enemy, its target; then **Resolve**:
+
+- Attacks: Closed Order units attack with the front rank plus Reach (X) ranks behind it (only models carrying the weapon), Open Order units with models in base contact; per-model attacks from the ability text (including "extra attacks on Charge"); Lead Captain and Tribal Leader add one. Weapons used "in conjunction" (Horses) strike as their own group at their own Length; only the best group Gains or Loses dice.
+- Strikes in Length order, longest first; equal Lengths strike together. **First Blood**: one fewer attack per model's worth of Damage already taken in this Melee, at most half; a unit with several weapon groups loses each attack once, from its highest-Accuracy group that hasn't struck yet.
+- Modifiers: Health penalties, Hold (+1 Accuracy, not in Difficult Terrain), Shieldwall, Run (-1 Strength), Fleeing targets, the Charge (+1 Strength, plus Momentum for Cavalry, Chariots and Elephants; not in Difficult Terrain, across the Fossa, or into a planted Pavise's front), Cleaving Blade, Thrusting Blade, Hooking, Sunder, Parrying Blade (+1 Armor on Hold), Phalanx (-1 per hit die), Melee Suppression.
+- **Collision**: a Strength 5 strike at Length 0 for each full rank not attacking (every full rank without a weapon), with the Charge and Momentum bonuses; lost on a flank or rear engagement, after a broken Charge, or in Stony Plain, Marsh and Woodland.
+- **Resolution**: Damage comes off Health (categories, model removal, Army Morale). The side with less Damage wins (tie: first in Initiative). The winner may make one **Combat Move** with a Closed Order unit, choosing the distance (½" to 2") and whether to follow up: **Push** (the enemy goes back; 2 Break Tokens only if it *can't* go 1"; follow up to stay in contact if it was in front), **Withdraw** (back), or **Pull** (Training higher than every enemy: back, and the enemy follows into contact).
+- A unit Locked in Combat takes no action when its Order Token is flipped.
+
+**"Within" terrain means any part** (ruling, 2026-11-30): a unit with any part in a terrain counts as in it, for Difficult Terrain (no Hold or Charge bonus) and for the abilities a Stony Plain, Marsh or Woodland negates (Phalanx, Shieldwall, Pavise, Reach, Collision, Momentum; Evasion in a Marsh). Surefooted units keep Evasion, Feign Charge and Feign Retreat where they are Surefooted.
+
+**Placement** (ruling, 2026-11-30): Muriq-Tidnim and Līlia must be wholly within 6" of your deployment zone; the Fossa, worded "starts in your deployment zone", needs only one end inside it.
+
+**Divided moves** (ruling, 2026-11-30): a part of the move that comes before a turn rounds up to the inch (so players needn't measure it to a fraction to know what's left); the last part is never rounded, it only has to fit in what's left. So a turn followed by one move, like a Charge after an Alignment turn, rounds nothing. Open Order models: a part ends when the model turns or changes direction.
+
+**Terrain hazards on every move** (ruling, 2026-11-30): Chariots, Elephants and Warmachines take their Stony Plain, Marsh and Woodland effects, and mounted units their Līlia hits, for any movement through that terrain: activations, charges, failed charges, Bumps, Pile In and Combat Moves.
+
+Not automated yet: Feign Charge, Feign Retreat, Parthian Shot and Goading; Run Them Down and Suicidal; the Skirmish Captain's fall back; charging units defending a wall; Throwing Weapons while Locked in Combat; splitting a unit's attacks between several enemies (each unit attacks one); a Pile In where terrain other than impassable pieces is in the way.
+
+The schema is now `syrrhexis-table/5`.
+
+## Milestone 4 (shooting and dice)
 
 After a unit moves (or Holds), it gets a **Shooting Step** if it has a ranged weapon it can use. Pick a weapon and a target (click the enemy, or choose it in the panel), with Aim or Volley if the unit Held and has those rules. Nothing is measured until you press **Shoot**: a shot that turns out to be out of range, outside the firing arc or blocked is lost, as in the rulebook. The panel and log then show every die.
 
@@ -18,7 +52,7 @@ After a unit moves (or Holds), it gets a **Shooting Step** if it has a ranged we
 
 Not automated yet: abilities written as free text that do something unusual (for example "No Wound roll: instead...", bonus melee attacks on a hit, "With Shield equipped: -1 Accuracy"); the panel names them when they apply. Pavise's "front arc uses the 1st Rank's Armor"; choosing which Open Order models to remove (the table removes the rearmost). Rallying instead of shooting comes with Milestone 6.
 
-The schema is now `syrrhexis-table/4`; saves from earlier versions are refused with a message.
+
 
 ## Milestone 3 (rounds)
 
@@ -40,7 +74,7 @@ Units move under the Movement rules (chapter 15) when they activate. **Quick bat
 Select a unit and choose **Standard Move**, **Run** or **Hold**. The move is planned step by step with a live preview, then sent as one event that the reducer checks again.
 
 - **Closed Order**: drag the tray straight forward, or **W** to go forward the full amount left (stopping at the furthest legal point if the full move would be illegal) and **Shift+W** for ½" more (both extend the current forward step, so the rounding applies once); **Q** / **E** wheel 45° on the Turn Template (pivot on the front-right corner to turn left, the front-left corner to turn right); **Shift+Q** / **E** trims the last turn in 5° steps; **R** is About Face; **Backspace** undoes a step; **Enter** finishes; **Esc** cancels.
-- Costs: each part of a divided move rounds up to the next inch; a turn costs 1" plus Unwieldy (X) from the unit's weapons, Heavy Armor and rules; About Face costs half the Move, rounded up. A Run allows one turn. A turn the other way needs at least 1" forward first. Chariots need 1" or 2" between turns (2" or 3" with 3+ animals). Phalanx is -1 Move.
+- Costs: each part of a divided move before a turn rounds up to the inch, the last part is exact (see above); a turn costs 1" plus Unwieldy (X) from the unit's weapons, Heavy Armor and rules; About Face costs half the Move, rounded up. A Run allows one turn. A turn the other way needs at least 1" forward first. Chariots need 1" or 2" between turns (2" or 3" with 3+ animals). Phalanx is -1 Move.
 - **Open Order**: drag a model to move it, **Shift**-drag to move them all, **Q** / **E** turn every model in place for free. Each model has its own allowance and must end in 1" Cohesion. **Light units** can leave their tray for half the allowance, then move on as Open Order.
 - Everywhere: no moving through or ending on another unit, no leaving the board, no ending within 1" of an enemy, impassable terrain blocks.
 - **Terrain**: moving into Stony Plain, Marsh or Woodland limits the whole move to the unit's Move value. Exemptions: Open Order Warriors in Stony Plain and Woodland, Surefooted units, Prepared Ground, the Straight Road, and a player's own Chinampas for that player's non-Mercenary units. Chariots, Elephants and Warmachines gain Break Tokens, and take Strength 6 hits in a Stony Plain. Elephants, Chariots and Warmachines that start wholly in a Marsh suffer its penalties. Warrior and Cavalry units cross walls at half allowance and must end clear; other types can't cross. The Fossa works the same way, and Līlia hurt mounted units.
@@ -89,6 +123,8 @@ Rounds (Orders, Activation, Combat, Morale) come in Milestone 3; movement rules 
 | `js/moveui.js` | Movement panel and board input for planning a move |
 | `js/combat.js` | Dice: Hitting and Wounding Tables, Armor Saves, Suppression, Damage and Health categories |
 | `js/shooting.js` | Shooting: weapons, range, firing arc, line of fire and Cover, modifiers, Shooting Step events |
+| `js/charge.js` | Charges: the five steps, Bump, Charge Fails, Charge Results, Pile In |
+| `js/melee.js` | Melee: finding Melees, strikes, First Blood, Collision, Resolution, Combat Moves |
 | `js/rounds.js` | The Game Round: Reserves, Orders, Initiative, Activation, Morale update, End of the Round, game end |
 | `js/roundui.js` | Battle panel and the secret Order Token screen |
 | `js/state.js` | Game state, event reducer, undo/redo, save files, debug report |
@@ -109,9 +145,13 @@ A game is **an initial state plus an ordered list of events**. The current state
 - Army building is worked out before the event is sent and carried in its payload, so replays stay exact after the army data changes. Dice and random picks come from the seeded generator in the state, so they replay exactly too.
 - The reducer enforces the rules itself (using `setup.js`), not just the UI. A move the rules forbid is refused with a reason, even if it gets past the interface.
 
-Event types: `player/setArmy`, `player/rename`, `setup/begin`, `setup/major`, `cards/pickHand`, `cards/play`, `cards/respond`, `terrain/place`, `terrain/pass`, `deploy/declare`, `setup/ready`, `deploy/chooseFirst`, `deploy/bye`, `deploy/confirm`, `setup/oblique`, `unit/activate`, `round/start`, `reserve/arrive`, `reserve/done`, `orders/assign`, `activation/flip`, `activation/pass`, `round/advance`, `unit/shoot`, `unit/holdFire`, `unit/place`, `unit/setPose`, `model/setPose`, `unit/unplace`, `unit/setOrder`, `game/note`.
+Event types: `player/setArmy`, `player/rename`, `setup/begin`, `setup/major`, `cards/pickHand`, `cards/play`, `cards/respond`, `terrain/place`, `terrain/pass`, `deploy/declare`, `setup/ready`, `deploy/chooseFirst`, `deploy/bye`, `deploy/confirm`, `setup/oblique`, `unit/activate`, `round/start`, `reserve/arrive`, `reserve/done`, `orders/assign`, `activation/flip`, `activation/pass`, `round/advance`, `unit/shoot`, `unit/holdFire`, `unit/charge`, `melee/resolve`, `melee/move`, `unit/place`, `unit/setPose`, `model/setPose`, `unit/unplace`, `unit/setOrder`, `game/note`.
 
 Saves from older schemas are refused with a message instead of crashing.
+
+## Scenario tests
+
+Open `tests.html` (next to `index.html`) to run the scenario tests: each builds a small battle with ordinary events (Quick battle plus Manual adjust to set the scene), plays it through the real rules, and checks the result. They cover charges of every Closed/Open Order combination, angled charges into a corner, both Appendix I blocked-slide cases, the defender turning to meet an attacker that can't get flush, a strung-out skirmish line piling in, turning skirmishers in place into each other, a chariot charging through a Stony Plain, Pile In with other units in the way, Bumps, failed charges, flank charges, a three-unit Melee, Push (including into a unit behind), Withdraw, Pull, pushing Open Order units, and exact replays. Every check also looks for overlapping units, overlapping models and Open Order units out of Cohesion. Test games are never saved.
 
 ## Debugging
 

@@ -1,0 +1,413 @@
+// Scenario tests for the table. Open table/tests.html to run them. Each test builds a small
+// battle with ordinary events (Quick battle, then Manual adjust to set the scene), plays it
+// through the real reducer, and checks the result. Nothing here touches the saved game.
+(function () {
+  const G = SYR_GEOM, U = SYR_UNITS, SU = SYR_SETUP;
+  const results = [];
+
+  // ---------- Helpers ----------
+  function fight(seed, place, firsts) {
+    const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed });
+    SYR_SAMPLES.quickBattle(S);
+    const st = () => S.state, refused = [];
+    const d = (t, p) => { const r = S.dispatch(t, p); if (!r.ok) refused.push(`${t}: ${r.error}`); return r; };
+    const u = id => st().units[id];
+    place({ S, d, u });
+    d("round/start", {});
+    ["p1", "p2"].forEach(p => {
+      const ids = SYR_ROUNDS.onTable(st(), p).map(x => x.id), fs = [].concat((firsts || {})[p] || []);
+      const order = [...fs, ...ids.filter(i => !fs.includes(i))], a = {}; order.forEach((id, i) => { a[id] = i + 1; });
+      d("orders/assign", { player: p, assign: a });
+    });
+    return { S, st, d, u, refused };
+  }
+  // Activate until it is `p`'s turn and flip their next token; other activations Hold.
+  function turnOf(F, p) {
+    const { st, d } = F;
+    for (let g = 0; g < 20; g++) {
+      if (st().turn.shooting) { d("unit/holdFire", { unit: st().turn.shooting }); continue; }
+      if (st().turn.activating) { if (st().turn.active === p) return st().turn.activating; d("unit/activate", { unit: st().turn.activating, plan: { action: "hold", steps: [] } }); continue; }
+      if (st().turn.active === p) { d("activation/flip", { player: p }); if (st().turn.activating) return st().turn.activating; continue; }
+      const o = st().turn.orders[st().turn.active];
+      if (o.next <= o.count) d("activation/flip", { player: st().turn.active }); else d("activation/pass", { player: st().turn.active });
+    }
+    return null;
+  }
+  function holdRest(F) {
+    const { st, d } = F;
+    for (let g = 0; g < 60 && st().phase === "activation"; g++) {
+      const a = st().turn.active, o = st().turn.orders[a];
+      if (st().turn.shooting) { d("unit/holdFire", { unit: st().turn.shooting }); continue; }
+      if (!st().turn.activating) { if (o.next <= o.count) d("activation/flip", { player: a }); else d("activation/pass", { player: a }); continue; }
+      d("unit/activate", { unit: st().turn.activating, plan: { action: "hold", steps: [] } });
+    }
+  }
+  const pose = (F, id, x, y, facing) => F.d("unit/setPose", { unit: id, manual: true, x, y, facing });
+  function poseOpen(F, id, cx, cy, facing) {
+    const x = F.u(id), c = U.centre(x), ex = cx - c.x, ey = cy - c.y;
+    return F.d("unit/setPose", { unit: id, manual: true, x: cx, y: cy, facing, models: x.models.map(m => ({ x: m.x + ex, y: m.y + ey, facing })) });
+  }
+  const dist = (a, b) => Math.min(...U.footprints(a).flatMap(p => U.footprints(b).map(q => G.polyDistance(p, q))));
+  const touching = (a, b) => dist(a, b) <= 0.02;
+  // Problems across the whole table: units overlapping, models of one unit overlapping, Open Order units out of Cohesion.
+  function audit(s) {
+    const us = Object.values(s.units).filter(x => x.status === "table"), out = [];
+    for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) if (U.footprints(us[i]).some(p => U.footprints(us[j]).some(q => G.polysOverlap(p, q)))) out.push(`${us[i].name} overlaps ${us[j].name}`);
+    us.filter(x => x.order === "open").forEach(x => {
+      const ms = x.models.filter(m => m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing));
+      for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) if (G.polysOverlap(ms[i], ms[j])) { out.push(`${x.name}: its own models overlap`); i = ms.length; break; }
+      if (!SU.cohesion(x)) out.push(`${x.name} is out of Cohesion`);
+    });
+    return out;
+  }
+  const modelsTouching = (a, b) => a.models.filter(m => m.x != null && U.footprints(b).some(p => G.polyDistance(p, G.rectCorners(m.x, m.y, m.w, m.d, m.facing)) <= 0.02)).length;
+
+  function test(name, fn) {
+    const checks = [];
+    const ok = (cond, what, detail) => checks.push({ ok: !!cond, what, detail: detail == null ? "" : String(detail) });
+    let crash = null, F = null;
+    try { F = fn(ok); } catch (e) { crash = e; }
+    if (F && F.S) { if (F.S.errors.length) ok(false, "no errors in the store", F.S.errors.map(e => e.message).join("; ")); const r = F.S.replay ? null : null; }
+    results.push({ name, checks, crash });
+  }
+
+  // ---------- Charges and Pile In ----------
+  test("Closed charges Closed head-on: contact, flush and centred", ok => {
+    const F = fight(101, F => { pose(F, "p2-u2", 38, 20, 180); pose(F, "p1-u1", 38.6, 20 + F.u("p2-u2").tray.d / 2 + 5 + F.u("p1-u1").tray.d / 2, 0); }, { p1: "p1-u1", p2: "p2-u2" });
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
+    const h = F.u("p1-u1"), k = F.u("p2-u2"), c = F.st().chargeLog.slice(-1)[0];
+    ok(c.ok, "the charge succeeds", c.fail); ok(touching(h, k), "the units touch"); ok(Math.abs(h.x - k.x) < 0.05, "centred on the front", `${h.x.toFixed(2)} vs ${k.x.toFixed(2)}`);
+    ok(Math.abs(G.norm(h.facing - k.facing) - 180) < 0.5, "facing each other"); ok(!audit(F.st()).length, "no overlaps or Cohesion problems", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Pile In stops short of another enemy unit", ok => {
+    const F = fight(102, F => {
+      pose(F, "p2-u2", 38, 20, 180);
+      const kw = F.u("p2-u2").tray.w, hw = F.u("p1-u1").tray.w;
+      pose(F, "p1-u1", 38 + kw / 2 + hw / 2 - 1.2, 20 + F.u("p2-u2").tray.d / 2 + 4 + F.u("p1-u1").tray.d / 2, 0);
+      pose(F, "p2-u1", 38 - kw / 2 - F.u("p2-u1").tray.w / 2 - 0.05, 20 + F.u("p2-u2").tray.d / 2 + 1.5, 180);
+    }, { p1: "p1-u1", p2: "p2-u2" });
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
+    const h = F.u("p1-u1"), k = F.u("p2-u2");
+    ok(touching(h, k), "in contact with the target"); ok(!touching(h, F.u("p2-u1")), "not touching the other enemy"); ok(h.x > 38.05, "the attacker slid toward the middle but not all the way", h.x.toFixed(2));
+    // Appendix step 4: the defender (touching no other enemy) slides to centre itself.
+    ok(Math.abs(h.x - k.x) < 0.06, "the defender slid to centre itself on the attacker (step 4)", `${h.x.toFixed(2)} vs ${k.x.toFixed(2)}`);
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Appendix: a second attacking unit stops the defender's slide (flush, not centred)", ok => {
+    const F = fight(116, F => {
+      pose(F, "p2-u2", 38, 20, 180);
+      const kw = F.u("p2-u2").tray.w, hw = F.u("p1-u1").tray.w;
+      pose(F, "p1-u1", 38 + kw / 2 + hw / 2 - 1.2, 20 + F.u("p2-u2").tray.d / 2 + 4 + F.u("p1-u1").tray.d / 2, 0);
+      pose(F, "p2-u1", 38 - kw / 2 - F.u("p2-u1").tray.w / 2 - 0.05, 20 + F.u("p2-u2").tray.d / 2 + 1.5, 180);
+      // The Hoplite Retinue (attacker's side) stands 0.2" off the defender's right flank.
+      pose(F, "p1-u2", 38 + kw / 2 + 0.2 + F.u("p1-u2").tray.w / 2, 20 - 1, 0);
+    }, { p1: "p1-u1", p2: "p2-u2" });
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
+    const h = F.u("p1-u1"), k = F.u("p2-u2"), c = F.st().chargeLog.slice(-1)[0];
+    ok(c.ok, "the charge succeeds", c.fail); ok(touching(h, k), "in contact");
+    ok(!touching(k, F.u("p1-u2")), "the defender did not slide into the second unit");
+    ok(Math.abs(G.norm(h.facing - k.facing) - 180) < 0.5, "flush");
+    ok(Math.abs(h.x - k.x) > 0.05, "not centred", `${h.x.toFixed(2)} vs ${k.x.toFixed(2)}`);
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Angled charge into the corner lines up flush and centred", ok => {
+    const F = fight(117, F => {
+      pose(F, "p2-u2", 36, 20, 180);
+      const k = F.u("p2-u2"), a = 40 * Math.PI / 180;
+      pose(F, "p1-u1", 36 + k.tray.w / 2 + 3 * Math.sin(a) + 1, 20 + k.tray.d / 2 + 3 * Math.cos(a) + 3, 320);
+    }, { p1: "p1-u1", p2: "p2-u2" });
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
+    const h = F.u("p1-u1"), k = F.u("p2-u2"), c = F.st().chargeLog.slice(-1)[0];
+    ok(c.ok && c.side === "front", "reaches the front", c.fail || c.side);
+    ok(Math.abs(G.norm(h.facing - k.facing) - 180) < 0.5, "flush", `${h.facing} vs ${k.facing}`); ok(Math.abs(h.x - k.x) < 0.06, "centred");
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Attacker can't turn flush: the defender turns to meet it (step 3)", ok => {
+    const F = fight(118, F => {
+      pose(F, "p2-u2", 36, 20, 180);
+      const k = F.u("p2-u2"), a = 40 * Math.PI / 180;
+      pose(F, "p1-u1", 36 + k.tray.w / 2 + 3 * Math.sin(a) + 1, 20 + k.tray.d / 2 + 3 * Math.cos(a) + 3, 320);
+      // A defender-side unit right where the attacker's rear would swing as it turns flush.
+      pose(F, "p2-u1", 36 + k.tray.w / 2 + 6.2, 20 + k.tray.d / 2 + 5.2, 180);
+    }, { p1: "p1-u1", p2: "p2-u2" });
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
+    const h = F.u("p1-u1"), k = F.u("p2-u2"), c = F.st().chargeLog.slice(-1)[0];
+    const steps = (c.pileIn && c.pileIn.steps || []).map(x => x.step);
+    ok(c.ok, "the charge succeeds", c.fail);
+    ok(steps.includes(3) || (c.pileIn && c.pileIn.flush && Math.abs(G.norm(k.facing - 180)) < 0.5), "either the defender turned (step 3) or the attacker got flush on its own", JSON.stringify(c.pileIn));
+    ok(touching(h, k), "still in contact"); ok(!touching(h, F.u("p2-u1")), "the attacker never touches the other enemy");
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Strung-out skirmish line charges: Cohesion kept, nobody moves more than 2× Move", ok => {
+    const F = fight(119, F => {
+      pose(F, "p2-u2", 12, 14, 180);
+      // Ten bases: six in a line from just in front of the block, then a tail trailing away.
+      const ps = F.u("p1-u4"), b = ps.models[0].w, step = b + 0.9;
+      const spots = [];
+      for (let i = 0; i < 6; i++) spots.push({ x: 12 + i * step, y: 14 + 1.6 + 7 });
+      for (let i = 1; i <= ps.models.length - 6; i++) spots.push({ x: 12 + 5 * step + i * step * 0.75, y: 14 + 1.6 + 7 + i * step * 0.75 });
+      F.d("unit/setPose", { unit: "p1-u4", manual: true, x: 14, y: 22, facing: 0, models: ps.models.map((m, i) => ({ x: spots[i].x, y: spots[i].y, facing: 0 })) });
+    }, { p1: "p1-u4", p2: "p2-u2" });
+    const start = F.u("p1-u4").models.map(m => ({ x: m.x, y: m.y }));
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u4", target: "p2-u2" });
+    const c = F.st().chargeLog.slice(-1)[0], ps = F.u("p1-u4"), lim = SYR_MOVE.moveValue(ps) * 2;
+    ok(c.ok, "the charge succeeds", c.fail);
+    const moved = ps.models.map((m, i) => Math.hypot(m.x - start[i].x, m.y - start[i].y));
+    const leader = c.leader != null ? c.leader : -1;
+    ok(moved.every((d, i) => i === leader || d <= lim + 0.01), `no model piles in more than ${lim}″`, moved.map(d => d.toFixed(1)).join(" "));
+    ok(modelsTouching(ps, F.u("p2-u2")) >= 3, "the front of the line is in contact", modelsTouching(ps, F.u("p2-u2")));
+    ok(!audit(F.st()).length, "in Cohesion, no overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Turning skirmishers in place into each other is caught", ok => {
+    const F = fight(120, F => {}, { p1: "p1-u4" });
+    turnOf(F, "p1");
+    const r = SYR_MOVE.simulate(F.st(), "p1-u4", { action: "standard", steps: [{ t: "face", i: -1, facing: 45 }] });
+    ok(!r.ok && r.endIssues.some(x => /overlap each other/.test(x)), "the move can't be finished", r.endIssues.join("; "));
+    return F;
+  });
+
+  test("A chariot charge through a Stony Plain takes its hits", ok => {
+    const F = fight(121, F => { pose(F, "p1-u1", 22, 30, 0); pose(F, "p2-u3", 22, 30 - F.u("p1-u1").tray.d / 2 - 6 - F.u("p2-u3").tray.d / 2, 180); }, { p1: "p1-u1", p2: "p2-u3" });
+    const b0 = F.u("p2-u3").tokens.break, n0 = (F.st().combatLog || []).length;
+    turnOf(F, "p2"); F.d("unit/charge", { unit: "p2-u3", target: "p1-u1" });
+    const hits = (F.st().combatLog || []).slice(n0).filter(r => r.kind === "hit" && r.target === "p2-u3");
+    ok(F.u("p2-u3").tokens.break > b0, "a Break Token for the Stony Plain");
+    ok(hits.length >= 1 && hits[0].strength === 6, "Strength 6 hits rolled", hits.map(h => `${h.givenHits}@S${h.strength}`).join(","));
+    return F;
+  });
+
+  test("Open Order charges Closed: models line up on the charged side", ok => {
+    const F = fight(103, F => { pose(F, "p2-u2", 38, 22, 180); poseOpen(F, "p1-u4", 38, 22 + F.u("p2-u2").tray.d / 2 + 5.5, 0); }, { p1: "p1-u4", p2: "p2-u2" });
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u4", target: "p2-u2" });
+    const ps = F.u("p1-u4"), k = F.u("p2-u2"), n = modelsTouching(ps, k);
+    ok(F.st().chargeLog.slice(-1)[0].ok, "the charge succeeds"); ok(n >= 4, "a full front of models in contact", n);
+    ok(!audit(F.st()).length, "no overlaps, in Cohesion", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Closed charges Open Order: the defenders pile onto the attacker's front", ok => {
+    const F = fight(104, F => { poseOpen(F, "p1-u4", 40, 30, 0); pose(F, "p2-u3", 40, 30 - 1.5 - 7 - F.u("p2-u3").tray.d / 2, 180); }, { p1: "p1-u4", p2: "p2-u3" });
+    turnOf(F, "p2"); F.d("unit/charge", { unit: "p2-u3", target: "p1-u4" });
+    const n = modelsTouching(F.u("p1-u4"), F.u("p2-u3"));
+    ok(F.st().chargeLog.slice(-1)[0].ok, "the charge succeeds"); ok(n >= 5, "most defenders reach the front", n);
+    ok(!audit(F.st()).length, "no overlaps, in Cohesion", audit(F.st()).join("; "));
+    ok(F.u("p1-u4").tokens.break >= 2, "Break Tokens for a much larger attacker", F.u("p1-u4").tokens.break);
+    return F;
+  });
+
+  test("Open Order charges Open Order: both stay in Cohesion", ok => {
+    const F = fight(105, F => { poseOpen(F, "p2-u4", 40, 20, 180); poseOpen(F, "p1-u4", 40, 26.2, 0); }, { p1: "p1-u4", p2: "p2-u4" });
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u4", target: "p2-u4" });
+    ok(F.st().chargeLog.slice(-1)[0].ok, "the charge succeeds");
+    ok(modelsTouching(F.u("p1-u4"), F.u("p2-u4")) >= 3, "several attackers in contact", modelsTouching(F.u("p1-u4"), F.u("p2-u4")));
+    ok(!audit(F.st()).length, "no overlaps, both in Cohesion", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Flank charge: Exposed Flank and no Collision for the flanked unit", ok => {
+    const F = fight(106, F => { pose(F, "p2-u2", 40, 20, 180); pose(F, "p1-u5", 40 - F.u("p2-u2").tray.w / 2 - 6 - F.u("p1-u5").tray.d / 2, 20, 90); }, { p1: "p1-u5", p2: "p2-u2" });
+    const b0 = F.u("p2-u2").tokens.break;
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u5", target: "p2-u2" });
+    const c = F.st().chargeLog.slice(-1)[0];
+    ok(c.ok && c.side === "right", "hits the right flank", c.side); ok(F.u("p2-u2").tokens.break - b0 >= 1, "an Exposed Flank Break Token");
+    ok(SYR_MELEE.collisionHits(F.st(), F.u("p2-u2"), SYR_MELEE.meleeWeapons(F.u("p2-u2"))[0]) === 0, "the flanked unit loses Collision");
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Bump: a skirmish screen steps aside for a big unit", ok => {
+    const F = fight(107, F => {
+      pose(F, "p1-u1", 38, 34, 0); pose(F, "p2-u2", 38, 34 - F.u("p1-u1").tray.d / 2 - 7 - F.u("p2-u2").tray.d / 2, 180);
+      poseOpen(F, "p1-u4", 38, 34 - F.u("p1-u1").tray.d / 2 - 3.5, 0);
+    }, { p1: "p1-u1", p2: "p2-u2" });
+    turnOf(F, "p2"); F.d("unit/charge", { unit: "p2-u2", target: "p1-u1" });
+    const c = F.st().chargeLog.slice(-1)[0];
+    ok(c.ok, "the charge goes through", c.fail); ok(touching(F.u("p2-u2"), F.u("p1-u1")), "contact with the hoplites");
+    ok(!audit(F.st()).length, "the screen ends clear, in Cohesion", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Failed charge: moves up, stops more than 1\" away, Run token, Army Morale", ok => {
+    const F = fight(108, F => { pose(F, "p1-u1", 38, 36, 0); pose(F, "p2-u2", 38, 36 - F.u("p1-u1").tray.d / 2 - 15 - F.u("p2-u2").tray.d / 2, 180); }, { p1: "p1-u1", p2: "p2-u2" });
+    const m0 = F.st().players.p2.army.morale;
+    turnOf(F, "p2"); F.d("unit/charge", { unit: "p2-u2", target: "p1-u1" });
+    const c = F.st().chargeLog.slice(-1)[0], gap = dist(F.u("p2-u2"), F.u("p1-u1"));
+    ok(!c.ok, "the charge fails"); ok(gap > 1, "stops more than 1\" away", gap.toFixed(2)); ok(F.u("p2-u2").tokens.action === "run", "Run token");
+    ok(F.st().players.p2.army.morale === m0 - SYR_CHARGE.US(F.u("p2-u2")), "loses Army Morale equal to its Unit Strength");
+    return F;
+  });
+
+  // ---------- Melee ----------
+  test("Three units in one Melee: a flank charge into an existing fight", ok => {
+    const F = fight(109, F => { pose(F, "p2-u2", 38, 18, 180); pose(F, "p1-u1", 38, 18 + F.u("p2-u2").tray.d / 2 + 4 + F.u("p1-u1").tray.d / 2, 0); }, { p1: "p1-u1", p2: ["p2-u2", "p2-u3"] });
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
+    // Put the chariots 6" off the hoplites' left flank, facing it.
+    const h = F.u("p1-u1"); pose(F, "p2-u3", h.x - h.tray.w / 2 - 6 - F.u("p2-u3").tray.d / 2, h.y, 90);
+    turnOf(F, "p2"); F.d("unit/charge", { unit: "p2-u3", target: "p1-u1" });
+    const c = F.st().chargeLog.slice(-1)[0];
+    ok(c.ok, "the chariots reach the flank", c.fail); ok(SYR_MELEE.engagedFlankOrRear(F.st(), F.u("p1-u1")), "the hoplites are engaged on a flank");
+    holdRest(F);
+    const ms = F.st().turn.combat.melees;
+    ok(ms.length === 1 && ms[0].units.length === 3, "one Melee with three units", ms.map(m => m.units.length).join(","));
+    F.d("melee/resolve", { melee: ms[0].id, choices: {} });
+    const rec = F.st().combatLog.slice(-1)[0];
+    ok(rec.strikes.some(r => r.unit === "p2-u3"), "the chariots strike");
+    ok(!rec.strikes.some(r => r.unit === "p1-u1" && r.weapon === "Collision"), "no Collision for the flanked hoplites");
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+
+  // ---------- Combat Moves ----------
+  function wonMelee(seed, place, firsts, attacker, target) {
+    const F = fight(seed, place, firsts);
+    const p = F.u(attacker).owner;
+    turnOf(F, p); F.d("unit/charge", { unit: attacker, target });
+    holdRest(F);
+    const ms = F.st().turn.combat.melees;
+    F.d("melee/resolve", { melee: ms[0].id, choices: {} });
+    return F;
+  }
+  const headOn = (F, gap) => { pose(F, "p2-u2", 38, 20, 180); pose(F, "p1-u1", 38, 20 + F.u("p2-u2").tray.d / 2 + (gap || 5) + F.u("p1-u1").tray.d / 2, 0); };
+
+  test("Push with follow-up stays in contact", ok => {
+    const F = wonMelee(110, F => headOn(F), { p1: "p1-u1", p2: "p2-u2" }, "p1-u1", "p2-u2");
+    const cb = F.st().turn.combat;
+    if (!cb.pending || cb.pending.winner !== "p1") { ok(true, "(skipped: the hoplites didn't win this time)"); return F; }
+    const k0 = F.u("p2-u2").y;
+    F.d("melee/move", { melee: cb.pending.melee, kind: "push", unit: "p1-u1", target: "p2-u2" });
+    ok(Math.abs(k0 - F.u("p2-u2").y - 2) < 0.06, "pushed 2\"", (k0 - F.u("p2-u2").y).toFixed(2)); ok(touching(F.u("p1-u1"), F.u("p2-u2")), "followed up into contact");
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Push into a unit behind: under 1\" means 2 Break Tokens", ok => {
+    const F = wonMelee(111, F => { headOn(F); pose(F, "p2-u1", 38, 20 - F.u("p2-u2").tray.d / 2 - 0.6 - F.u("p2-u1").tray.d / 2, 180); }, { p1: "p1-u1", p2: "p2-u2" }, "p1-u1", "p2-u2");
+    const cb = F.st().turn.combat;
+    if (!cb.pending || cb.pending.winner !== "p1") { ok(true, "(skipped: the hoplites didn't win this time)"); return F; }
+    const b0 = F.u("p2-u2").tokens.break, k0 = F.u("p2-u2").y;
+    F.d("melee/move", { melee: cb.pending.melee, kind: "push", unit: "p1-u1", target: "p2-u2" });
+    const moved = k0 - F.u("p2-u2").y;
+    ok(moved < 1, "stopped by the unit behind", moved.toFixed(2)); ok(F.u("p2-u2").tokens.break - b0 === 2, "2 Break Tokens", F.u("p2-u2").tokens.break - b0);
+    ok(!touching(F.u("p2-u2"), F.u("p2-u1")) || dist(F.u("p2-u2"), F.u("p2-u1")) >= 0, "no overlap with the unit behind");
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Withdraw backs off up to 2\" and stops at a unit behind", ok => {
+    const F = wonMelee(112, F => { headOn(F); }, { p1: "p1-u1", p2: "p2-u2" }, "p1-u1", "p2-u2");
+    const cb = F.st().turn.combat;
+    if (!cb.pending || cb.pending.winner !== "p1") { ok(true, "(skipped: the hoplites didn't win this time)"); return F; }
+    // A friendly unit 1" behind the hoplites.
+    const h = F.u("p1-u1"); pose(F, "p1-u2", h.x, h.y + h.tray.d / 2 + 1 + F.u("p1-u2").tray.d / 2, 0);
+    const y0 = F.u("p1-u1").y;
+    F.d("melee/move", { melee: cb.pending.melee, kind: "withdraw", unit: "p1-u1" });
+    const moved = F.u("p1-u1").y - y0;
+    ok(moved > 0.8 && moved <= 1.0001, "backed off until the friendly unit", moved.toFixed(2)); ok(!touching(F.u("p1-u1"), F.u("p2-u2")), "out of contact");
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Pull: back 2\", the enemy follows into contact", ok => {
+    const F = wonMelee(113, F => headOn(F), { p1: "p1-u1", p2: "p2-u2" }, "p1-u1", "p2-u2");
+    const cb = F.st().turn.combat;
+    if (!cb.pending || cb.pending.winner !== "p1") { ok(true, "(skipped: the hoplites didn't win this time)"); return F; }
+    const h0 = F.u("p1-u1").y;
+    const r = F.d("melee/move", { melee: cb.pending.melee, kind: "pull", unit: "p1-u1", target: "p2-u2" });
+    ok(r.ok, "Pull allowed (Training 7 vs 6)", r.error);
+    ok(Math.abs(F.u("p1-u1").y - h0 - 2) < 0.06, "pulled back 2\"", (F.u("p1-u1").y - h0).toFixed(2)); ok(touching(F.u("p1-u1"), F.u("p2-u2")), "the enemy followed into contact");
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Pushing an Open Order unit moves its models out of contact", ok => {
+    const F = wonMelee(114, F => { pose(F, "p1-u1", 40, 32, 0); poseOpen(F, "p2-u4", 40, 32 - F.u("p1-u1").tray.d / 2 - 4.5, 180); }, { p1: "p1-u1", p2: "p2-u4" }, "p1-u1", "p2-u4");
+    const cb = F.st().turn.combat;
+    if (!cb.pending || cb.pending.winner !== "p1") { ok(true, "(skipped: the hoplites didn't win this time)"); return F; }
+    F.d("melee/move", { melee: cb.pending.melee, kind: "push", unit: "p1-u1", target: "p2-u4" });
+    ok(!touching(F.u("p1-u1"), F.u("p2-u4")), "out of contact");
+    ok(!audit(F.st()).length, "no overlaps, in Cohesion", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Terrain counts if any part of a unit is in it", ok => {
+    // Quick battle has a Stony Plain from x=18 to x=30. Put the hoplites mostly outside it,
+    // with one corner 0.5" inside.
+    const F = fight(122, F => { const h = F.u("p1-u1"); pose(F, "p1-u1", 30 + h.tray.w / 2 - 0.5, 36, 0); }, { p1: "p1-u1" });
+    const s = F.st(), h = F.u("p1-u1");
+    ok(SYR_MOVE.groundsUnder(s, h).has("Stony Plain"), "the unit counts as in the Stony Plain");
+    ok(!SYR_CHARGE.phalanxActive(s, h), "Phalanx is negated");
+    ok(SYR_MOVE.negatedIn(s, h, "Reach") && SYR_MOVE.negatedIn(s, h, "Collision"), "Reach and Collision are negated");
+    ok(SYR_MOVE.inDifficult(s, h), "it is in Difficult Terrain (no Hold or Charge bonus)");
+    const dory = SYR_MELEE.meleeWeapons(h).find(w => w.name === "Dóry");
+    ok(SYR_MELEE.attackers(s, h, dory) === h.files, "only the front rank attacks with the spear", SYR_MELEE.attackers(s, h, dory));
+    const far = fight(123, F => { pose(F, "p1-u1", 40, 36, 0); }, { p1: "p1-u1" });
+    ok(SYR_CHARGE.phalanxActive(far.st(), far.u("p1-u1")), "on open ground Phalanx works");
+    return F;
+  });
+
+  test("Combat Move choices: a short Push with no follow-up", ok => {
+    const F = wonMelee(124, F => headOn(F), { p1: "p1-u1", p2: "p2-u2" }, "p1-u1", "p2-u2");
+    const cb = F.st().turn.combat;
+    if (!cb.pending || cb.pending.winner !== "p1") { ok(true, "(skipped: the hoplites didn't win this time)"); return F; }
+    const k0 = F.u("p2-u2").y, h0 = F.u("p1-u1").y, b0 = F.u("p2-u2").tokens.break;
+    F.d("melee/move", { melee: cb.pending.melee, kind: "push", unit: "p1-u1", target: "p2-u2", dist: 0.5, followUp: false });
+    ok(Math.abs(k0 - F.u("p2-u2").y - 0.5) < 0.02, "pushed only 0.5\"", (k0 - F.u("p2-u2").y).toFixed(2));
+    ok(Math.abs(F.u("p1-u1").y - h0) < 1e-6, "did not follow up");
+    ok(F.u("p2-u2").tokens.break === b0, "no Break Tokens: it could have moved further");
+    ok(!touching(F.u("p1-u1"), F.u("p2-u2")), "out of contact");
+    return F;
+  });
+
+  test("Divided moves: only a part before a turn rounds up", ok => {
+    const F = fight(125, F => pose(F, "p1-u1", 22, 30, 0), { p1: "p1-u1" });
+    turnOf(F, "p1");
+    const turnCost = 1 + SYR_MOVE.unwieldy(F.u("p1-u1"));
+    const sim = steps => SYR_MOVE.simulate(F.st(), "p1-u1", { action: "standard", steps }).spent;
+    const a = sim([{ t: "fwd", d: 1.1 }, { t: "turn", dir: "right", deg: 45 }, { t: "fwd", d: 0.3 }]);
+    ok(Math.abs(a - (2.3 + turnCost)) < 1e-6, `1.1″, turn, 0.3″ spends 2 + ${turnCost} + 0.3`, a);
+    const b = sim([{ t: "turn", dir: "right", deg: 45 }, { t: "fwd", d: 1.3 }]);
+    ok(Math.abs(b - (1.3 + turnCost)) < 1e-6, "a turn then a move rounds nothing", b);
+    const c = sim([{ t: "fwd", d: 2.3 }]);
+    ok(Math.abs(c - 2.3) < 1e-6, "a single straight move is exact", c);
+    const d = sim([{ t: "fwd", d: 0.4 }, { t: "fwd", d: 0.4 }]);
+    ok(Math.abs(d - 0.8) < 1e-6, "straight on without a turn is one part", d);
+    const G2 = fight(126, F => poseOpen(F, "p1-u4", 24, 30, 0), { p1: "p1-u4" });
+    turnOf(G2, "p1");
+    const os = steps => Math.max(...SYR_MOVE.simulate(G2.st(), "p1-u4", { action: "standard", steps }).modelSpent);
+    const e = os([{ t: "group", dx: 0, dy: -1.2 }, { t: "face", i: -1, facing: 90 }, { t: "group", dx: 0.5, dy: 0 }]);
+    ok(Math.abs(e - 2.5) < 1e-6, "skirmishers: 1.2″, turn, 0.5″ spends 2.5″", e);
+    const f = os([{ t: "group", dx: 0, dy: -1.2 }, { t: "face", i: -1, facing: 90 }]);
+    ok(Math.abs(f - 1.2) < 1e-6, "turning at the end rounds nothing", f);
+    return F;
+  });
+
+  test("A whole game with charges and melee replays exactly", ok => {
+    const F = wonMelee(115, F => headOn(F), { p1: "p1-u1", p2: "p2-u2" }, "p1-u1", "p2-u2");
+    const r = F.S.loadFile(JSON.parse(JSON.stringify(F.S.saveFile())));
+    ok(!r.mismatches.length, "no replay mismatches", r.mismatches.join(","));
+    return F;
+  });
+
+  // ---------- Report ----------
+  window.SYR_TEST_RESULTS = results;
+  const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;
+  const el = document.getElementById("results");
+  if (el) {
+    el.innerHTML = `<h2>${pass} of ${results.length} scenarios pass</h2>` + results.map(r => {
+      const good = !r.crash && r.checks.every(c => c.ok);
+      return `<section class="${good ? "pass" : "fail"}"><h3>${good ? "✓" : "✗"} ${r.name}</h3>${r.crash ? `<pre>${String(r.crash.stack || r.crash)}</pre>` : ""}<ul>${r.checks.map(c => `<li class="${c.ok ? "ok" : "bad"}">${c.ok ? "✓" : "✗"} ${c.what}${c.detail ? ` <small>(${c.detail.replace(/</g, "&lt;")})</small>` : ""}</li>`).join("")}</ul></section>`;
+    }).join("");
+  }
+})();

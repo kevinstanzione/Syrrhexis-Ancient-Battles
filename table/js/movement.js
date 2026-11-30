@@ -19,7 +19,10 @@
 window.SYR_MOVE = (function () {
   const G = SYR_GEOM, U = SYR_UNITS, T = SYR_TERRAIN;
   const EPS = 1e-6;
-  const cost = d => (d <= EPS ? 0 : Math.ceil(d - EPS));          // each part of a divided move rounds up
+  // Divided moves: a part of the move that comes before a turn (or leaving the tray) rounds up to the inch,
+  // so players needn't measure it to a fraction to know what's left. The last part is never rounded: it
+  // only has to fit in what's left (ruling, 2026-11-30). A turn followed by one move rounds nothing.
+  const cost = d => (d <= EPS ? 0 : Math.ceil(d - EPS));
 
   // ---------- Unit facts ----------
   const family = t => (/Warrior/.test(t) ? "Warrior" : /Cavalry/.test(t) ? "Cavalry" : /Warmachine/.test(t) ? "Warmachine" : t);
@@ -135,6 +138,49 @@ window.SYR_MOVE = (function () {
     });
   }
 
+  // ---------- Being "within" terrain ----------
+  // A unit is within terrain if ANY part of it is (Measuring Distances; ruling 2026-11-30).
+  function groundsUnder(s, u) { return u.status === "table" ? terrainTouched(s, U.footprints(u), u) : new Set(); }
+  // Difficult Terrain: no +1 Strength from a Charge token, no +1 Accuracy from a Hold token.
+  // Surefooted units ignore it in the terrain they are Surefooted in.
+  function inDifficult(s, u) { return [...groundsUnder(s, u)].some(g => !surefooted(u, g)); }
+  // Abilities a Stony Plain, Marsh or Woodland negates. Surefooted units keep Evasion, Feign
+  // Charge and Feign Retreat in terrain they are Surefooted in; Evasion is only negated in a Marsh.
+  const NEGATED = ["Feign Charge", "Feign Retreat", "Phalanx", "Shieldwall", "Pavise", "Reach", "Collision", "Momentum", "Evasion"];
+  function negatedIn(s, u, ability) {
+    if (!NEGATED.includes(ability)) return false;
+    const gs = groundsUnder(s, u);
+    const types = ability === "Evasion" ? ["Marsh"] : ["Stony Plain", "Marsh", "Woodland"];
+    return types.some(t => gs.has(t) && !(["Evasion", "Feign Charge", "Feign Retreat"].includes(ability) && surefooted(u, t)));
+  }
+
+  // ---------- Terrain hazards ----------
+  // What moving through terrain does to Chariots, Elephants and Warmachines ("every time any
+  // movement has them move within"), and Līlia to mounted units. Applies to every kind of
+  // movement: activations, charges, Pile In, Bumps and Combat Moves (ruling, 2026-11-30).
+  function hazards(u, touched, lilia) {
+    const fam = family(u.type), n = u.alive != null ? u.alive : u.modelCount, out = { breakTokens: 0, hits: [] };
+    const big = ["Chariot", "Elephant", "Warmachine"].includes(fam);
+    if (touched.has("Stony Plain") && big && !surefooted(u, "Stony Plain")) { out.breakTokens += 1; out.hits.push({ n: fam === "Warmachine" ? 1 : n, strength: 6, why: "Stony Plain" }); }
+    if (touched.has("Marsh") && big && !surefooted(u, "Marsh")) out.breakTokens += 2;
+    if (touched.has("Woodland") && (fam === "Chariot" || fam === "Elephant") && !surefooted(u, "Woodland")) out.breakTokens += 2;
+    if (lilia) { out.breakTokens += 1; out.hits.push({ n, strength: 5, why: "Līlia" }); }
+    return out;
+  }
+  // Apply hazards for a move that isn't an activation (charge, Pile In, Bump, Combat Move):
+  // `before` and `after` are the unit's footprints at the start and end of the move.
+  function applyHazards(s, u, before, after, why) {
+    if (!["Chariot", "Elephant", "Warmachine", "Cavalry"].includes(family(u.type))) return null;
+    const polys = before.map((p, i) => hull(p.concat(after[i] || p)));
+    const touched = terrainTouched(s, polys, u);
+    const lilia = ["Cavalry", "Chariot", "Elephant"].includes(family(u.type)) && s.terrain.features.some(f => f.cardId === "lilia" && polys.some(p => G.polysOverlap(p, T.corners(f))));
+    const hz = hazards(u, touched, lilia);
+    if (!hz.breakTokens && !hz.hits.length) return null;
+    u.tokens.break += hz.breakTokens;
+    hz.hits.forEach(h => SYR_COMBAT.resolveHits(s, u, h.n, h.strength, `${h.why} (${why})`));
+    return hz;
+  }
+
   // ---------- Simulation ----------
   function simulate(state, unitId, plan, opts) {
     opts = opts || {};
@@ -165,6 +211,10 @@ window.SYR_MOVE = (function () {
     let pose = { x: u.x, y: u.y, facing: u.facing };
     let turns = 0, lastTurn = null, sinceTurn = Infinity, about = false, special = 0;
     const modelSpent = u.models.map(() => 0);
+    let leg = 0;                                         // Closed Order: forward distance since the last turn
+    const endLeg = () => { spent += cost(leg); leg = 0; };
+    const modelLeg = u.models.map(() => null);           // Open Order: { d, dir, broken } per model
+    const endModelLeg = i => { if (modelLeg[i]) modelSpent[i] += cost(modelLeg[i].d); modelLeg[i] = null; };
     const modelPose = u.models.map(m => ({ x: m.x, y: m.y, facing: m.facing }));
     const sweepPolys = [];
     const chariotGap = (same) => (((u.crew || {}).horses || 0) >= 3 ? (same ? 2 : 3) : (same ? 1 : 2));
@@ -177,7 +227,7 @@ window.SYR_MOVE = (function () {
           if (!(st.d > 0)) { r.errors.add("Forward moves must be positive"); continue; }
           const sw = sweepForward(u, pose, st.d); checkSweep(state, u, sw, r, action); sweepPolys.push(sw);
           const f = G.forward(pose.facing); pose = { x: pose.x + f.x * st.d, y: pose.y + f.y * st.d, facing: pose.facing };
-          spent += cost(st.d); sinceTurn += st.d;
+          leg += st.d; sinceTurn += st.d;
         } else if (st.t === "turn") {
           const deg = Math.min(45, Math.max(0, +st.deg || 45));
           if (about) r.errors.add("About Face is the unit's only turn this activation");
@@ -189,20 +239,20 @@ window.SYR_MOVE = (function () {
           }
           const sw = sweepTurn(u, pose, st.dir, deg); sw.forEach(p => { checkSweep(state, u, p, r, action); sweepPolys.push(p); });
           pose = turnPose(u, pose, st.dir, deg);
-          spent += 1 + unwieldy(u); turns++; lastTurn = st.dir; sinceTurn = 0;
+          endLeg(); spent += 1 + unwieldy(u); turns++; lastTurn = st.dir; sinceTurn = 0;
         } else if (st.t === "about") {
           if (turns) r.errors.add("About Face is the unit's only turn this activation");
           if (action === "run") { /* Run allows one turn; About Face counts as it */ }
           about = true; turns++;
           const p2 = { x: pose.x, y: pose.y, facing: G.norm(pose.facing + 180) };
           checkSweep(state, u, trayPoly(u, p2), r, action);
-          pose = p2; spent += Math.ceil(mv / 2 - EPS);
+          endLeg(); pose = p2; spent += Math.ceil(mv / 2 - EPS);
         } else if (st.t === "open") {
           if (!u.canChooseOrder) { r.errors.add(`${u.name} cannot leave its tray`); continue; }
           u.x = pose.x; u.y = pose.y; u.facing = pose.facing;
           const tp = U.trayModelPoses(u);
           u.models.forEach((m, i) => { Object.assign(modelPose[i], tp[i]); });
-          u.order = "open"; r.flags.leftTray = true;
+          endLeg(); u.order = "open"; r.flags.leftTray = true;
           spent += (action === "run" ? mv * 2 : mv) / 2;
         } else r.errors.add(`Step "${st.t}" is for Open Order units`);
       } else {
@@ -213,15 +263,20 @@ window.SYR_MOVE = (function () {
           const d = Math.hypot(to.x - a.x, to.y - a.y);
           const b = { x: to.x, y: to.y, facing: a.facing };
           const sw = sweepModel(m, a, b); checkSweep(state, u, sw, r, action); sweepPolys.push(sw);
-          modelSpent[i] += cost(d); Object.assign(modelPose[i], b);
+          // A straight continuation (same direction, no turn in between) is the same part of the move.
+          const dir = d > EPS ? { x: (to.x - a.x) / d, y: (to.y - a.y) / d } : null, L = modelLeg[i];
+          if (dir && L && !L.broken && L.dir && Math.abs(L.dir.x * dir.y - L.dir.y * dir.x) < 1e-6 && L.dir.x * dir.x + L.dir.y * dir.y > 0) L.d += d;
+          else if (d > EPS) { endModelLeg(i); modelLeg[i] = { d, dir, broken: false }; }
+          Object.assign(modelPose[i], b);
         };
         if (st.t === "model") move1(st.i, st);
         else if (st.t === "group") u.models.forEach((m, i) => move1(i, { x: modelPose[i].x + st.dx, y: modelPose[i].y + st.dy }));
-        else if (st.t === "face") (st.i === -1 ? u.models.map((_, i) => i) : [st.i]).forEach(i => { if (modelPose[i]) modelPose[i].facing = G.norm(st.facing); });
+        else if (st.t === "face") (st.i === -1 ? u.models.map((_, i) => i) : [st.i]).forEach(i => { if (modelPose[i]) { modelPose[i].facing = G.norm(st.facing); if (modelLeg[i]) modelLeg[i].broken = true; } });
         else r.errors.add(`Step "${st.t}" is for Closed Order units`);
       }
     }
 
+    spent += leg; modelLeg.forEach((L, i) => { if (L) modelSpent[i] += L.d; });   // the last part is exact
     // Allowance: terrain first (whole move limited to Move), then walls and trenches halve it.
     const touched = terrainTouched(state, sweepPolys, u);
     let allowance = base;
@@ -236,14 +291,9 @@ window.SYR_MOVE = (function () {
     r.allowance = allowance;
 
     // Terrain hazards for big units.
-    const models = u.modelCount;
-    if (touched.has("Stony Plain") && ["Chariot", "Elephant", "Warmachine"].includes(fam) && !surefooted(u, "Stony Plain")) {
-      r.effects.breakTokens += 1; r.effects.hits.push({ n: fam === "Warmachine" ? 1 : models, strength: 6, why: "Stony Plain" });
-    }
-    if (touched.has("Marsh") && ["Chariot", "Elephant", "Warmachine"].includes(fam) && !surefooted(u, "Marsh")) r.effects.breakTokens += 2;
-    if (touched.has("Woodland") && ["Chariot", "Elephant"].includes(fam) && !surefooted(u, "Woodland")) r.effects.breakTokens += 2;
+    const hz = hazards(u, touched, r.flags.lilia);
+    r.effects.breakTokens += hz.breakTokens; r.effects.hits.push(...hz.hits);
     if (touched.has("Woodland") && fam === "Warmachine") r.errors.add("Warmachines cannot enter a Woodland");
-    if (r.flags.lilia) { r.effects.breakTokens += 1; r.effects.hits.push({ n: models, strength: 5, why: "Līlia" }); }
 
     // Spend against allowance.
     if (u.order === "closed" || r.flags.leftTray) {
@@ -330,6 +380,11 @@ window.SYR_MOVE = (function () {
       if (near) end.add(`would end within 1″ of ${near.name}`);
     }
     if (u.order === "open" && !SYR_SETUP.cohesion(u)) end.add("models would be out of 1″ Cohesion");
+    // Turning square bases in place can swing their corners into each other.
+    if (u.order === "open") {
+      const ms = u.models.filter(m => m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing));
+      outer: for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) if (G.polysOverlap(ms[i], ms[j])) { end.add("some of its models would overlap each other"); break outer; }
+    }
   }
 
   const fmt = v => (Math.round(v * 10) / 10).toString();
@@ -373,5 +428,8 @@ window.SYR_MOVE = (function () {
     }
   };
 
-  return { simulate, moveValue, unwieldy, groundAt, family, turnPose, trayPoly, hasRule, cost, handlers };
+  // For charges: the same path and terrain checks as an ordinary move.
+  function sweepProblems(state, u, poly, action) { const r = { errors: new Set(), flags: {} }; checkSweep(state, u, poly, r, action); return { errors: [...r.errors], flags: r.flags }; }
+
+  return { simulate, moveValue, unwieldy, groundAt, family, turnPose, trayPoly, hasRule, cost, handlers, sweepProblems, terrainTouched, surefooted, hull, sweepForward, sweepTurn, hazards, applyHazards, groundsUnder, inDifficult, negatedIn };
 })();

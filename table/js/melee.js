@@ -1,0 +1,333 @@
+// Melee (rulebook chapter 17): finding Melees, choosing weapons, strikes in Length order with
+// First Blood, Collision, Resolution (the winner) and Combat Moves. Dice come from the seeded
+// generator in the state, so a Melee replays exactly.
+window.SYR_MELEE = (function () {
+  const G = SYR_GEOM, U = SYR_UNITS, M = SYR_MOVE, C = SYR_COMBAT, CH = SYR_CHARGE, SH = SYR_SHOOT;
+  const EPS = 1e-6, TOUCH = 0.02;
+  const need = (c, m) => { if (!c) { const e = new Error(m); e.rule = true; throw e; } };
+  const fam = t => M.family(t);
+  const onTable = s => s.unitOrder.map(id => s.units[id]).filter(u => u.status === "table");
+  const alive = u => (u.alive != null ? u.alive : u.modelCount);
+
+  // ---------- Melees ----------
+  // Every unit joined, through base contact, with an enemy; chains of contact make one Melee.
+  function findMelees(s) {
+    const us = onTable(s), seen = new Set(), out = [];
+    us.forEach(u => {
+      if (seen.has(u.id) || !CH.enemiesInContact(s, u).length) return;
+      const group = [], stack = [u];
+      seen.add(u.id);
+      while (stack.length) {
+        const x = stack.pop(); group.push(x.id);
+        CH.enemiesInContact(s, x).forEach(o => { if (!seen.has(o.id)) { seen.add(o.id); stack.push(o); } });
+      }
+      out.push(group);
+    });
+    const usOf = g => g.reduce((a, id) => a + CH.US(s.units[id]), 0);
+    return out.sort((a, b) => usOf(b) - usOf(a)).map((g, i) => ({ id: `m${s.round}-${i + 1}`, units: g, us: usOf(g), resolved: false }));
+  }
+
+  // ---------- Weapons ----------
+  function meleeWeapons(u) {
+    return Object.entries(u.stats.weapons || {}).map(([name, w]) => Object.assign({ name }, w, { length: SH.parseLR(w.length).length })).filter(w => w.length != null);
+  }
+  const inDifficult = (s, u) => M.inDifficult(s, u);
+  // Does the unit get its Charge bonuses right now? (Charge token, not in Difficult Terrain, not
+  // broken by a wall or the Fossa.)
+  function chargeActive(s, u) { return u.tokens.action === "charge" && !inDifficult(s, u) && !(u.chargeBroken && u.chargeBroken.round === s.round); }
+  function weaponProblem(s, u, w) {
+    if (/can only (?:use|be used) on Charge/i.test(w.ability) && !chargeActive(s, u)) return "only on the Charge";
+    if (/cannot be used on Charge/i.test(w.ability) && u.tokens.action === "charge") return "not on the Charge";
+    if (/can only be used with a Hold Action Token/i.test(w.ability) && u.tokens.action !== "hold") return "only with a Hold Action Token";
+    return null;
+  }
+  const usable = (s, u) => meleeWeapons(u).map(w => Object.assign(w, { problem: weaponProblem(s, u, w) }));
+  // Weapons that strike alongside the chosen one ("May be used in conjunction with ...").
+  function conjunctionWith(s, u, chosen) {
+    return meleeWeapons(u).filter(w => w.name !== chosen && !weaponProblem(s, u, w) && (() => { const m = /in conjunction with (?:the )?([^.]+)/i.exec(w.ability || ""); return m && m[1].split(/\s+or\s+|,\s*/).map(x => x.trim()).includes(chosen); })());
+  }
+  // Default choice: the longest usable weapon.
+  function defaultWeapon(s, u) { const ws = usable(s, u).filter(w => !w.problem).sort((a, b) => b.length - a.length); return ws.length ? ws[0].name : null; }
+
+  // Attacks per model in melee from the ability text.
+  function perModel(s, u, w) {
+    const a = w.ability || "";
+    let n = 1, m;
+    if ((m = /(\d+) Attacks? Melee/i.exec(a))) n = +m[1];
+    else if ((m = /^(\d+) Attacks?(?! Shooting)\b/i.exec(a))) n = +m[1];
+    else if (/attack per Crewman/i.test(a)) n = (u.crew && u.crew.crew) || 1;
+    else if (/Attack per Rider/i.test(a)) n = 1 + ((u.crew && u.crew.riders) || 0);
+    if (/plus 1 if (?:the )?unit has (?:a )?Hold Token/i.test(a) && u.tokens.action === "hold") n += 1;
+    if ((m = /(\d+) extra attacks? on Charge/i.exec(a)) && chargeActive(s, u)) n += +m[1];
+    return n;
+  }
+  // Reach (X); a Stony Plain, Marsh or Woodland negates it (only the front rank attacks).
+  const reachOf = (w, s, u) => { const m = /Reach \((\d+)\)/.exec(w.ability || ""); return m && !(s && u && M.negatedIn(s, u, "Reach")) ? +m[1] : 0; };
+
+  // Models in each rank of a Closed Order unit (front rank first).
+  function rankCounts(u) { const n = alive(u), out = []; for (let k = 0; k < u.ranks; k++) out.push(Math.max(0, Math.min(u.files, n - k * u.files))); return out; }
+
+  // How many models attack with weapon w.
+  function attackers(s, u, w) {
+    const spec = (u.stats.weaponModels || {})[w.name] || { kind: "all" };
+    if (u.order === "open") {
+      const enemies = CH.enemiesInContact(s, u);
+      const inContact = u.models.filter(m => m.x != null && enemies.some(e => U.footprints(e).some(p => G.polyDistance(p, G.rectCorners(m.x, m.y, m.w, m.d, m.facing)) <= TOUCH))).length;
+      return spec.kind === "count" ? Math.min(inContact, spec.n) : inContact;
+    }
+    const ranks = rankCounts(u), use = 1 + reachOf(w, s, u);
+    let n = 0;
+    ranks.slice(0, use).forEach((c, k) => { if (spec.kind === "front" && k > 0) return; if (spec.kind === "rest" && k === 0) return; n += c; });
+    if (spec.kind === "count") n = Math.min(n, spec.n);
+    return n;
+  }
+
+  // Closed Order sides touched by enemies; a unit engaged on a flank or the rear loses Collision.
+  function engagedFlankOrRear(s, u) { return u.order === "closed" && CH.enemiesInContact(s, u).some(o => ["left", "right", "rear"].includes(CH.sideTouched(u, o))); }
+  // Collision bonus Hits: full ranks not contributing attacks (every full rank if no weapon).
+  function collisionHits(s, u, w) {
+    if (u.order !== "closed") return 0;
+    if (engagedFlankOrRear(s, u)) return 0;
+    if (u.chargeBroken && u.chargeBroken.round === s.round) return 0;
+    if (M.negatedIn(s, u, "Collision")) return 0;
+    const ranks = rankCounts(u), contributing = w ? 1 + reachOf(w, s, u) : 0;
+    return ranks.filter((c, k) => k >= contributing && c === u.files).length;
+  }
+
+  // One "model's worth" of Damage, for First Blood.
+  function perModelHealth(u) {
+    if (u.type === "Elephant") return 6;
+    if (u.type === "Chariot") return Math.max(1, u.stats.health.hp / (u.modelCount || 1));
+    return 1;
+  }
+
+  // ---------- Resolving a Melee ----------
+  // choices: { unitId: { weapon, target } }. Returns the full record (every die).
+  function resolve(s, melee, choices) {
+    const units = melee.units.map(id => s.units[id]).filter(u => u && u.status === "table");
+    const rec = { id: melee.id, round: s.round, strikes: [], damage: {}, notes: [] };
+    const dmg = {}; units.forEach(u => { dmg[u.id] = 0; });
+    const lostApplied = {};
+    const groups = [];
+    units.forEach(u => {
+      const ch = (choices && choices[u.id]) || {};
+      const enemies = CH.enemiesInContact(s, u);
+      if (!enemies.length) return;
+      const target = enemies.find(e => e.id === ch.target) || enemies[0];
+      const ws = usable(s, u);
+      let w = ws.find(x => x.name === ch.weapon && !x.problem);
+      if (!w) { const d = defaultWeapon(s, u); w = d ? ws.find(x => x.name === d) : null; }
+      const profiles = w ? [w].concat(conjunctionWith(s, u, w.name)) : [];
+      // Gain/Lose: only the highest-Accuracy group on hits, the highest-Strength group on wounds.
+      const topAcc = Math.max(...profiles.map(p => +p.accuracy || 0)), topStr = Math.max(...profiles.map(p => +p.strength || 0));
+      let gotHitGain = false, gotWoundGain = false;
+      profiles.forEach((p, k) => {
+        let attacks = attackers(s, u, p) * perModel(s, u, p);
+        if (k === 0) attacks += u.stats.chars.filter(c => ["Lead Captain", "Tribal Leader"].includes(c)).length;
+        const g = { unit: u.id, target: target.id, weapon: p.name, length: p.length, attacks, profile: p };
+        g.noGainHit = !(+p.accuracy === topAcc && !gotHitGain); if (!g.noGainHit) gotHitGain = true;
+        g.noGainWound = !(+p.strength === topStr && !gotWoundGain); if (!g.noGainWound) gotWoundGain = true;
+        groups.push(g);
+      });
+      // Collision: a Strength 5 strike at Length 0 against an enemy in front.
+      const coll = collisionHits(s, u, w);
+      if (coll) {
+        const front = enemies.find(e => CH.sideTouched(u, e) === "front");
+        const ct = front && (target.id === front.id || CH.sideTouched(u, target) === "front") ? target : front;
+        if (ct) groups.push({ unit: u.id, target: ct.id, weapon: "Collision", length: 0, collision: coll });
+      }
+    });
+    // Strike in order of Length, longest first; equal Lengths strike together.
+    const lengths = [...new Set(groups.map(g => g.length))].sort((a, b) => b - a);
+    lengths.forEach(L => {
+      const tier = groups.filter(g => g.length === L), snapshot = Object.assign({}, dmg);
+      // Work out First Blood for the whole tier before any of its Damage lands.
+      tier.forEach(g => {
+        const u = s.units[g.unit], t = s.units[g.target];
+        if (g.collision) {
+          const str = 5 + meleeStrMods(s, u, t).reduce((a, m) => a + m.v, 0);
+          const r = C.attack(s, { kind: "melee", givenHits: g.collision, strength: str, profileStrength: 5, target: t });
+          Object.assign(r, { unit: u.id, target: t.id, weapon: "Collision", length: 0, collisionHits: g.collision, strMods: meleeStrMods(s, u, t) });
+          rec.strikes.push(r); dmg[t.id] += r.damage;
+          return;
+        }
+        // First Blood: one fewer attack per model's worth of Damage already taken, never more
+        // than half the unit's attacks. A unit attacking in several groups loses each attack only
+        // once, taken from its highest-Accuracy group that has not struck yet: so this group only
+        // loses what is left after any higher-Accuracy groups still to strike have taken theirs.
+        let attacks = g.attacks;
+        const mine = groups.filter(x => x.unit === u.id && !x.collision);
+        const cap = Math.floor(mine.reduce((a, x) => a + x.attacks, 0) / 2);
+        let owed = Math.min(Math.floor((snapshot[u.id] || 0) / perModelHealth(u)), cap) - (lostApplied[u.id] || 0);
+        if (owed > 0) {
+          const queue = mine.filter(x => !x.struck).sort((a, b) => (+b.profile.accuracy || 0) - (+a.profile.accuracy || 0));
+          for (const x of queue) {
+            const take = Math.min(owed, x.attacks);
+            if (x === g) { attacks -= take; g.firstBlood = take; lostApplied[u.id] = (lostApplied[u.id] || 0) + take; break; }
+            owed -= take;
+            if (owed <= 0) break;
+          }
+        }
+        g.struck = true;
+        const p = g.profile;
+        const accMods = meleeAccMods(s, u, t), strMods = meleeStrMods(s, u, t).slice();
+        // Cleaving Blade (X): +2 Strength unless the target's Armor is X or more (always against Elephants).
+        const cleave = /Cleaving Blade \((\d+)\)/.exec(p.ability || "");
+        if (cleave && (t.type === "Elephant" || C.armorNow(t, { kind: "melee", strength: +p.strength }).value < +cleave[1])) strMods.push({ label: `Cleaving Blade (${cleave[1]})`, v: 2 });
+        const acc = (+p.accuracy || 0) + accMods.reduce((a, m) => a + m.v, 0);
+        const str = (+p.strength || 0) + strMods.reduce((a, m) => a + m.v, 0);
+        let saveMods = 0; const saveNotes = [];
+        if (/Thrusting Blade/.test(p.ability) && !["flee", "charge", "run"].includes(u.tokens.action)) { saveMods += 1; saveNotes.push("Thrusting Blade -1"); }
+        if (/Hooking/.test(p.ability) && ["Cavalry", "Chariot"].includes(fam(t.type))) { saveMods += 1; saveNotes.push("Hooking -1"); }
+        // Parrying Blade: +1 Armor in melee for a defender holding with it as its chosen weapon.
+        const tChoice = (choices && choices[t.id]) || {}, tW = meleeWeapons(t).find(x => x.name === (tChoice.weapon || defaultWeapon(s, t)));
+        const parry = tW && /Parrying Blade/.test(tW.ability) && t.tokens.action === "hold" ? 1 : 0;
+        const r = C.attack(s, { kind: "melee", attacks, accuracy: acc, strength: str, profileStrength: +p.strength,
+          hitDieMod: CH.phalanxActive(s, t) ? 1 : 0, sunder: numRule(p, "Sunder"), saveMods, armorBonus: parry, armorBonusWhy: "Parrying Blade on Hold",
+          suppressionPerHit: /Melee Suppression/.test(p.ability) ? 1 : 0, target: t, noGainHit: g.noGainHit, noGainWound: g.noGainWound, noGain: !!u.isWarmachine });
+        Object.assign(r, { unit: u.id, target: t.id, weapon: p.name, length: p.length, firstBlood: g.firstBlood || 0, accMods, strMods, saveNotes, phalanx: CH.phalanxActive(s, t) });
+        if (r.suppression) SYR_ROUNDS.loseMorale(s, t.owner, r.suppression, `Melee Suppression on ${t.name}`);
+        rec.strikes.push(r);
+        dmg[t.id] += r.damage;
+      });
+    });
+    // Resolution: Damage comes off Health; the side that suffered less Damage wins.
+    rec.results = [];
+    units.forEach(u => { if (dmg[u.id]) rec.results.push(C.applyDamage(s, u, dmg[u.id], "melee")); });
+    rec.damage = dmg;
+    const sideDmg = { p1: 0, p2: 0 }; units.forEach(u => { sideDmg[u.owner] += dmg[u.id]; });
+    rec.sideDamage = sideDmg;
+    rec.winner = sideDmg.p1 < sideDmg.p2 ? "p1" : sideDmg.p2 < sideDmg.p1 ? "p2" : s.turn.initiative.order[0];
+    rec.tieBroken = sideDmg.p1 === sideDmg.p2;
+    return rec;
+  }
+  const numRule = (w, name) => { const m = new RegExp(name + " \\((\\d+)\\)").exec(w.ability || ""); return m ? +m[1] : 0; };
+
+  function meleeAccMods(s, u, t) {
+    const out = [];
+    if (u.tokens.accPen) out.push({ label: "Health penalty", v: u.tokens.accPen });
+    if (u.tokens.action === "hold" && !inDifficult(s, u)) out.push({ label: "Hold Action Token", v: 1 });
+    if (t.tokens.action === "hold" && t.stats.rules.includes("Shieldwall") && !M.negatedIn(s, t, "Shieldwall")) out.push({ label: "Shieldwall", v: -1 });
+    return out;
+  }
+  function meleeStrMods(s, u, t) {
+    const out = [];
+    if (u.tokens.strPen) out.push({ label: "Health penalty", v: u.tokens.strPen });
+    if (u.tokens.action === "run") out.push({ label: "Run Action Token", v: -1 });
+    if (t.tokens.action === "flee") out.push({ label: "Target is Fleeing", v: 1 });
+    // Pavise planted: no Charge Strength bonuses against its front.
+    const pavise = t.order === "closed" && t.tokens.action === "hold" && (t.stats.armor.parts || []).some(p => p.grants.includes("Pavise")) && !M.negatedIn(s, t, "Pavise") && SH.arcOf(t, U.centre(u)) === "front";
+    if (chargeActive(s, u) && !pavise) {
+      out.push({ label: "Charge", v: 1 });
+      if (["Cavalry", "Chariot", "Elephant"].includes(fam(u.type)) && !M.negatedIn(s, u, "Momentum")) out.push({ label: "Momentum", v: 1 });
+    }
+    return out;
+  }
+
+  // ---------- Combat Moves ----------
+  // Furthest a unit can slide along v (up to 2") without overlapping anything but `ignore`, touching
+  // enemies other than `allowTouch`, crossing impassable terrain or leaving the board.
+  function slide(s, u, v, maxT, ignore, allowTouch) {
+    const ok = t => {
+      const nv = JSON.parse(JSON.stringify(u));
+      if (nv.order === "closed") { nv.x += v.x * t; nv.y += v.y * t; }
+      else nv.models.forEach(m => { if (m.x != null) { m.x += v.x * t; m.y += v.y * t; } });
+      const fp = U.footprints(nv);
+      if (!fp.every(p => p.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS))) return false;
+      for (const o of onTable(s)) {
+        if (o.id === u.id || ignore.includes(o.id)) continue;
+        const d = Math.min(...fp.flatMap(a => U.footprints(o).map(b => G.polyDistance(a, b))));
+        if (d <= EPS) return false;
+        if (o.owner !== u.owner && !allowTouch.includes(o.id) && d <= TOUCH) return false;
+      }
+      if (s.terrain.features.some(f => !SYR_TERRAIN.isGround(f) && f.cardId !== "lilia" && fp.some(p => G.polysOverlap(p, SYR_TERRAIN.corners(f))))) return false;
+      return true;
+    };
+    let best = 0;
+    for (let t = 0.05; t <= maxT + EPS; t = Math.round((t + 0.05) * 100) / 100) { if (ok(t)) best = t; else break; }
+    return best;
+  }
+  function moveBy(u, v, t) {
+    if (u.order === "closed") { u.x += v.x * t; u.y += v.y * t; }
+    else { u.models.forEach(m => { if (m.x != null) { m.x += v.x * t; m.y += v.y * t; } }); const c = U.centre(u); u.x = c.x; u.y = c.y; }
+  }
+  const trainingNow = u => u.stats.training + (u.tokens.trnPen || 0);
+
+  const handlers = {
+    "melee/resolve"(s, p) {
+      need(s.phase === "combat", "Not the Combat Phase");
+      const cb = s.turn.combat, m = cb && cb.melees.find(x => x.id === p.melee);
+      need(m && !m.resolved, "No such Melee to resolve");
+      need(!cb.pending, "Finish the last Melee's Combat Move first");
+      need(cb.melees.filter(x => !x.resolved)[0].id === m.id, "Melees are resolved from the largest total Unit Strength down");
+      const rec = resolve(s, m, p.choices || {});
+      m.resolved = true; m.winner = rec.winner;
+      s.combatLog = s.combatLog || [];
+      s.combatLog.push(Object.assign({ kind: "melee" }, rec));
+      // The winner may make one Combat Move with a Closed Order unit still in the Melee.
+      const movers = m.units.map(id => s.units[id]).filter(u => u.status === "table" && u.owner === rec.winner && u.order === "closed" && CH.enemiesInContact(s, u).length);
+      cb.pending = movers.length ? { melee: m.id, winner: rec.winner } : null;
+    },
+    "melee/move"(s, p) {
+      need(s.phase === "combat", "Not the Combat Phase");
+      const cb = s.turn.combat, pend = cb && cb.pending; need(pend && pend.melee === p.melee, "No Combat Move to make");
+      // Terrain hazards apply to Combat Moves too: note where every unit in the Melee starts.
+      const meleeUnits = s.turn.combat.melees.find(x => x.id === p.melee).units.map(id => s.units[id]).filter(x => x && x.status === "table");
+      const before = {}; meleeUnits.forEach(x => { before[x.id] = U.footprints(x); });
+      if (p.kind !== "none") {
+        const u = s.units[p.unit];
+        need(u && u.owner === pend.winner && u.order === "closed" && s.turn.combat.melees.find(x => x.id === p.melee).units.includes(u.id), "Choose one of your Closed Order units in this Melee");
+        const enemies = CH.enemiesInContact(s, u), back = { x: -G.forward(u.facing).x, y: -G.forward(u.facing).y };
+        // "Up to 2"": the player picks the distance (default the full 2").
+        const want = p.dist == null ? 2 : Math.max(0, Math.min(2, +p.dist));
+        need(isFinite(want), "Choose a distance up to 2″");
+        if (p.kind === "withdraw") {
+          const t = Math.min(want, slide(s, u, back, 2, [], [])); moveBy(u, back, t);
+          cb.lastMove = { kind: "withdraw", unit: u.id, dist: t, chose: want };
+        } else {
+          const t = s.units[p.target]; need(t && enemies.some(e => e.id === t.id), "Choose an enemy unit in base contact");
+          const frontArc = CH.sideTouched(u, t) === "front";
+          const otherContact = () => CH.enemiesInContact(s, u).some(e => e.id !== t.id);
+          if (p.kind === "push") {
+            const tv = t.order === "closed" ? { x: -G.forward(t.facing).x, y: -G.forward(t.facing).y } : (() => { const a = U.centre(u), b = U.centre(t), dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; })();
+            // The 2 Break Tokens are for a unit that CAN'T move 1", not one pushed a short way by choice.
+            const room = slide(s, t, tv, 2, [u.id], []), d = Math.min(want, room); moveBy(t, tv, d);
+            cb.lastMove = { kind: "push", unit: u.id, target: t.id, dist: d, chose: want };
+            if (room < 1 - EPS) { t.tokens.break += 2; cb.lastMove.breakTokens = 2; }
+            // Following up is optional ("may follow up"); the default is to follow.
+            if (t.order === "closed" && frontArc && !otherContact() && p.followUp !== false) {
+              const f = G.forward(u.facing);
+              // Follow up straight ahead, up to 2", back into contact with the pushed unit.
+              let ft = 0; for (let x = 0.05; x <= 2 + EPS; x = Math.round((x + 0.05) * 100) / 100) { const nv = JSON.parse(JSON.stringify(u)); nv.x += f.x * x; nv.y += f.y * x; if (Math.min(...U.footprints(nv).flatMap(a => U.footprints(t).map(b => G.polyDistance(a, b)))) <= EPS) break; if (slide(s, u, f, x, [], [t.id]) + EPS < x) break; ft = x; if (CH.touching(nv, t)) break; }
+              moveBy(u, f, ft); cb.lastMove.followUp = ft;
+            }
+          } else if (p.kind === "pull") {
+            const ours = trainingNow(u);
+            need(enemies.every(e => ours > trainingNow(e)) && s.turn.combat.melees.find(x => x.id === p.melee).units.map(id => s.units[id]).filter(o => o.owner !== u.owner && o.status === "table").every(o => ours > trainingNow(o)), "Pull needs a Training higher than every enemy unit in the Melee");
+            const d = Math.min(want, slide(s, u, back, 2, [], [])); moveBy(u, back, d);
+            cb.lastMove = { kind: "pull", unit: u.id, target: t.id, dist: d, chose: want };
+            if (frontArc && !CH.enemiesInContact(s, u).length) {
+              // The enemy follows into contact with our front, then piles in (no Charge token).
+              if (t.order === "closed") { const nv = JSON.parse(JSON.stringify(t)); const pose = pullAlign(s, u, t); if (pose) Object.assign(t, pose); cb.lastMove.followed = !!pose; }
+              else { const ms = CH.pileOntoSegment(s, t, CH.sides(u).front, M.moveValue(t) * 2, [u.id]); t.models.forEach((m, i) => Object.assign(m, ms[i])); const c = U.centre(t); t.x = c.x; t.y = c.y; cb.lastMove.followed = true; }
+            }
+          } else need(false, "Choose Push, Withdraw, Pull or no move");
+        }
+      } else cb.lastMove = { kind: "none" };
+      meleeUnits.forEach(x => { if (x.status === "table") { const h = M.applyHazards(s, x, before[x.id], U.footprints(x), "Combat Move"); if (h) (cb.lastMove.hazards = cb.lastMove.hazards || []).push({ unit: x.id, breakTokens: h.breakTokens, hits: h.hits }); } });
+      cb.pending = null;
+    }
+  };
+
+  // A Closed Order unit following a Pull lines up flush and centred on our front.
+  function pullAlign(s, u, t) {
+    const f = G.forward(u.facing), c = G.rectCorners(u.x, u.y, u.tray.w, u.tray.d, u.facing);
+    const mid = { x: (c[0].x + c[1].x) / 2, y: (c[0].y + c[1].y) / 2 };
+    const p = { x: mid.x + f.x * (t.tray.d / 2 + 0.001), y: mid.y + f.y * (t.tray.d / 2 + 0.001), facing: G.norm(u.facing + 180) };
+    const nv = Object.assign(JSON.parse(JSON.stringify(t)), p);
+    const clash = onTable(s).some(o => o.id !== t.id && o.id !== u.id && Math.min(...U.footprints(nv).flatMap(a => U.footprints(o).map(b => G.polyDistance(a, b)))) <= EPS);
+    return clash ? null : p;
+  }
+
+  return { findMelees, resolve, handlers, meleeWeapons, usable, defaultWeapon, attackers, perModel, collisionHits, conjunctionWith, chargeActive, engagedFlankOrRear, trainingNow };
+})();

@@ -1,0 +1,619 @@
+// Charges (rulebook chapter 15, Charge): the five steps, Bump, Charge Fails, Terrify, Exposed
+// Flanks and Pile In. `plan` works out a whole charge from the declaration (target, optional
+// Alignment turn) without changing anything; the reducer applies the result. No dice are
+// involved, so a charge replays exactly.
+window.SYR_CHARGE = (function () {
+  const G = SYR_GEOM, U = SYR_UNITS, T = SYR_TERRAIN, M = SYR_MOVE, C = SYR_COMBAT;
+  const EPS = 1e-6, TOUCH = 0.02;
+  const need = (c, m) => { if (!c) { const e = new Error(m); e.rule = true; throw e; } };
+  const fam = t => M.family(t);
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const fmt = v => (Math.round(v * 10) / 10).toString();
+
+  // ---------- Contact ----------
+  const minDist = (A, B) => { let d = Infinity; A.forEach(a => B.forEach(b => { d = Math.min(d, G.polyDistance(a, b)); })); return d; };
+  const touching = (a, b) => minDist(U.footprints(a), U.footprints(b)) <= TOUCH;
+  const onTable = s => s.unitOrder.map(id => s.units[id]).filter(u => u.status === "table");
+  const enemiesInContact = (s, u) => onTable(s).filter(o => o.owner !== u.owner && touching(u, o));
+  const locked = (s, u) => enemiesInContact(s, u).length > 0;
+
+  // Model bases (Closed Order: the models left, front ranks first).
+  function bases(u) {
+    if (u.order === "open") return u.models.filter(m => m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing));
+    const alive = u.alive != null ? u.alive : u.modelCount;
+    return U.trayModelPoses(u).slice(0, alive).map(p => G.rectCorners(p.x, p.y, u.base.w, u.base.d, u.facing));
+  }
+  // Tray sides: front, right, rear, left (each a segment).
+  function sides(u) {
+    const c = G.rectCorners(u.x, u.y, u.tray.w, u.tray.d, u.facing);
+    return { front: [c[0], c[1]], right: [c[1], c[2]], rear: [c[2], c[3]], left: [c[3], c[0]] };
+  }
+  // Which side of Closed Order unit u another unit touches (closest side within touching distance).
+  // The side with the longest stretch in contact wins: a wide enemy flush against a flank also
+  // touches the corners of the front and rear, which must not count as those sides.
+  function sideTouched(u, o) {
+    if (u.order !== "closed") return null;
+    const sd = sides(u), fp = U.footprints(o), N = 24;
+    let best = null, bestN = 0;
+    Object.entries(sd).forEach(([k, seg]) => {
+      let n = 0;
+      for (let i = 0; i <= N; i++) {
+        const q = { x: seg[0].x + (seg[1].x - seg[0].x) * i / N, y: seg[0].y + (seg[1].y - seg[0].y) * i / N };
+        if (fp.some(p => G.pointInPoly(q, p) || p.some((a, j) => G.segPointDist(q, a, p[(j + 1) % p.length]) <= TOUCH))) n++;
+      }
+      if (n > bestN) { bestN = n; best = k; }
+    });
+    return bestN ? best : null;
+  }
+
+  // ---------- Unit Strength, Terrify ----------
+  const US = u => C.unitStrengthNow(u);
+  function terrifies(att, def) {
+    const r = att.stats.rules.find(x => /^Terrify /.test(x)); if (!r) return false;
+    const what = r.slice(8).trim(), f = fam(def.type);
+    if (what === "All") return true;
+    if (/^Non-/.test(what)) return f !== fam(what.slice(4).replace(/s$/, ""));
+    return f === fam(what.replace(/s$/, ""));
+  }
+
+  // ---------- Geometry helpers ----------
+  const trayAt = (u, p) => G.rectCorners(p.x, p.y, u.tray.w, u.tray.d, p.facing);
+  const shift = (p, v, t) => ({ x: p.x + v.x * t, y: p.y + v.y * t, facing: p.facing });
+  // First t >= 0 at which moving poly-producing fn(t) touches polys B, or null if it never does.
+  function firstContact(fn, B, tMax) {
+    const g = t => minDist([fn(t)], B);
+    let lo = 0, hi = tMax;
+    for (let i = 0; i < 60; i++) { const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3; if (g(a) < g(b)) hi = b; else lo = a; }
+    const tm = (lo + hi) / 2;
+    if (g(0) <= TOUCH) return 0;
+    if (g(tm) > TOUCH + 1e-3) return null;
+    let a = 0, b = tm;
+    for (let i = 0; i < 50; i++) { const m = (a + b) / 2; if (g(m) <= 0.005) b = m; else a = m; }
+    return b;
+  }
+  function closestOnSeg(p, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, t = Math.max(0, Math.min(1, l2 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2 : 0));
+    return { x: a.x + dx * t, y: a.y + dy * t };
+  }
+  const facingOf = v => G.norm(Math.atan2(v.x, -v.y) * 180 / Math.PI);
+
+  // Terrain that limits the whole Charge to Move (same exemptions as moving).
+  function terrainCap(s, u, polys) {
+    const touched = M.terrainTouched(s, polys, u), openW = fam(u.type) === "Warrior" && u.order === "open", cap = [];
+    touched.forEach(g => { if ((g === "Stony Plain" || g === "Woodland") && !openW && !M.surefooted(u, g)) cap.push(g); if (g === "Marsh") cap.push(g); });
+    return cap;
+  }
+
+  // Spearhead: +1 Move (+2 for Cavalry, Chariots, Elephants) for a unit that starts its activation
+  // within 12" of a friendly unit with Spearhead and a Charge Action Token.
+  function spearhead(s, u) {
+    const sp = onTable(s).find(o => o.owner === u.owner && o.id !== u.id && o.stats.rules.includes("Spearhead") && o.tokens.action === "charge" && minDist(U.footprints(o), U.footprints(u)) <= 12 + EPS);
+    return sp ? (["Cavalry", "Chariot", "Elephant"].includes(fam(u.type)) ? 2 : 1) : 0;
+  }
+
+  // ---------- Step 1: the charged side ----------
+  function chooseArc(s, u, target, wanted, pose) {
+    const v = pose ? Object.assign(clone(u), pose) : u;
+    const count = { front: 0, rear: 0, left: 0, right: 0 };
+    bases(v).forEach(b => { const arcs = new Set(b.map(q => SYR_SHOOT.arcOf(target, q))); if (arcs.size === 1) count[[...arcs][0]]++; });
+    const max = Math.max(...Object.values(count));
+    const tied = Object.keys(count).filter(k => count[k] === max);
+    const arc = tied.includes(wanted) ? wanted : ["rear", "left", "right", "front"].find(k => tied.includes(k));
+    return { arc, count, tied };
+  }
+
+  // ---------- The whole charge ----------
+  // opts: { align: { dir, deg } | null, arc, focus (model index), leader (model index) }
+  function plan(s, attackerId, targetId, opts) {
+    opts = opts || {};
+    const u = s.units[attackerId], target = s.units[targetId];
+    const r = { ok: false, fail: null, notes: [], bumps: [], attacker: attackerId, target: targetId };
+    if (!u || u.status !== "table") { r.fail = "The charging unit is not on the table"; return r; }
+    if (!target || target.status !== "table" || target.owner === u.owner) { r.fail = "Choose an enemy unit to Charge"; return r; }
+    if (u.arrivedRound === s.round) { r.fail = "A unit cannot Charge in the round it arrives from Reserve"; return r; }
+    if (locked(s, u)) { r.fail = "A unit Locked in Combat cannot Charge"; return r; }
+    if (u.isWarmachine) { r.fail = "Warmachines cannot Charge"; return r; }
+    const mv = M.moveValue(u), sp = spearhead(s, u);
+    let allowance = mv * 2 + sp;
+    if (sp) r.notes.push(`Spearhead: +${sp} Move`);
+    r.move = mv;
+    return u.order === "closed" ? planClosed(s, u, target, opts, r, allowance, mv) : planOpen(s, u, target, opts, r, allowance, mv);
+  }
+
+  function planClosed(s, u, target, opts, r, allowance, mv) {
+    let pose = { x: u.x, y: u.y, facing: u.facing }, spent = 0;
+    const sweeps = [];
+    // Step 2: one Alignment turn (1" plus Unwieldy).
+    if (opts.align && opts.align.deg > 0) {
+      const deg = Math.min(45, opts.align.deg), dir = opts.align.dir === "L" ? "L" : "R";
+      M.sweepTurn(u, pose, dir, deg).forEach(p => { sweeps.push(p); });
+      const prob = sweeps.map(p => M.sweepProblems(s, u, p, "charge").errors).flat().filter(e => !e.includes(target.name));
+      if (prob.length) { r.fail = `Alignment turn: ${prob[0]}`; return r; }
+      pose = M.turnPose(u, pose, dir, deg);
+      spent += 1 + M.unwieldy(u);
+      r.align = { dir, deg };
+    }
+    const f = G.forward(pose.facing);
+    // Step 1: where to.
+    let dest, destPolys;
+    if (target.order === "closed") {
+      const a = chooseArc(s, u, target, opts.arc, pose);
+      r.arc = a.arc; r.arcCount = a.count; r.arcTied = a.tied;
+      dest = sides(target)[a.arc]; destPolys = [dest];
+    } else {
+      const ms = target.models.map((m, i) => ({ i, p: G.rectCorners(m.x, m.y, m.w, m.d, m.facing) })).filter(o => target.models[o.i].x != null);
+      const front = trayAt(u, pose).slice(0, 2);
+      const focus = opts.focus != null && ms.some(o => o.i === opts.focus) ? ms.find(o => o.i === opts.focus) : ms.slice().sort((a, b) => G.polyDistance(a.p, front) - G.polyDistance(b.p, front))[0];
+      r.focus = focus.i; dest = focus.p; destPolys = [focus.p];
+    }
+    // Step 3: straight ahead into contact with the target.
+    const tHit = firstContact(t => trayAt(u, shift(pose, f, t)), U.footprints(target), 80);
+    if (tHit == null) { r.fail = `moving straight ahead would not reach ${target.name}`; return failClosed(s, u, target, r, pose, spent, allowance, mv, sweeps); }
+    const endPose = shift(pose, f, tHit), endTray = trayAt(u, endPose);
+    if (minDist([endTray], destPolys) > 0.05) { r.fail = target.order === "closed" ? `going straight ahead reaches another side, not the ${r.arc}` : "going straight ahead hits another model first"; return failClosed(s, u, target, r, pose, spent, allowance, mv, sweeps); }
+    const sweep = M.sweepForward(u, pose, tHit);
+    sweeps.push(sweep);
+    const cap = terrainCap(s, u, sweeps);
+    if (cap.length && allowance > mv) { allowance = mv; r.notes.push(`${cap.join(" and ")}: Charge limited to Move ${mv}″`); }
+    r.distance = tHit; r.allowance = allowance; // the move after an Alignment turn is the last part: never rounded
+    r.spent = spent + tHit;
+    if (r.spent > allowance + EPS) { r.fail = `too far: ${fmt(tHit)}″ away, ${fmt(allowance - spent)}″ left to Charge`; return failClosed(s, u, target, r, pose, spent, allowance, mv, sweeps); }
+    // Step 4: the path.
+    const pathErr = pathCheck(s, u, target, sweep, endTray, r, f);
+    if (pathErr) { r.fail = pathErr; return failClosed(s, u, target, r, pose, spent, allowance, mv, sweeps); }
+    // Step 5: move.
+    r.ok = true; r.pose = endPose; r.sweeps = sweeps;
+    return r;
+  }
+
+  function planOpen(s, u, target, opts, r, allowance, mv) {
+    const ms = u.models.map((m, i) => ({ i, m })).filter(o => o.m.x != null);
+    let destPolys;
+    if (target.order === "closed") {
+      const a = chooseArc(s, u, target, opts.arc);
+      r.arc = a.arc; r.arcCount = a.count; r.arcTied = a.tied;
+      destPolys = [sides(target)[a.arc]];
+    } else {
+      const tms = target.models.map((m, i) => ({ i, p: G.rectCorners(m.x, m.y, m.w, m.d, m.facing) })).filter(o => target.models[o.i].x != null);
+      const c = U.centre(u);
+      const focus = opts.focus != null && tms.some(o => o.i === opts.focus) ? tms.find(o => o.i === opts.focus) : tms.slice().sort((a, b) => G.polyDistance(a.p, [c, c]) - G.polyDistance(b.p, [c, c]))[0];
+      r.focus = focus.i; destPolys = [focus.p];
+    }
+    const dP = destPolys[0];
+    // Step 2: the Leader (the model closest to the Destination, unless chosen).
+    const pick = opts.leader != null && ms.some(o => o.i === opts.leader) ? ms.find(o => o.i === opts.leader)
+      : ms.slice().sort((a, b) => G.polyDistance(G.rectCorners(a.m.x, a.m.y, a.m.w, a.m.d, a.m.facing), dP) - G.polyDistance(G.rectCorners(b.m.x, b.m.y, b.m.w, b.m.d, b.m.facing), dP))[0];
+    const L = pick.m; r.leader = pick.i;
+    // Step 3: straight line from the Leader to the Destination.
+    const aim = dP.length === 2 ? closestOnSeg(L, dP[0], dP[1]) : (() => { const c = { x: dP.reduce((a, q) => a + q.x, 0) / dP.length, y: dP.reduce((a, q) => a + q.y, 0) / dP.length }; return c; })();
+    const dx = aim.x - L.x, dy = aim.y - L.y, len = Math.hypot(dx, dy) || 1, v = { x: dx / len, y: dy / len };
+    const face = facingOf(v);
+    const base = t => G.rectCorners(L.x + v.x * t, L.y + v.y * t, L.w, L.d, face);
+    const tHit = firstContact(base, destPolys, 80);
+    if (tHit == null) { r.fail = `the Leader cannot reach ${target.name} in a straight line`; return failOpen(s, u, target, r, allowance, mv); }
+    const sweep = M.hull(base(0).concat(base(tHit)));
+    const cap = terrainCap(s, u, [sweep]);
+    if (cap.length && allowance > mv) { allowance = mv; r.notes.push(`${cap.join(" and ")}: Charge limited to Move ${mv}″`); }
+    r.distance = tHit; r.allowance = allowance; r.spent = tHit;   // a straight line: no rounding
+    if (r.spent > allowance + EPS) { r.fail = `too far: ${fmt(tHit)}″ away, ${fmt(allowance)}″ to Charge`; return failOpen(s, u, target, r, allowance, mv); }
+    const pathErr = pathCheck(s, u, target, sweep, base(tHit), r, v);
+    if (pathErr) { r.fail = pathErr; return failOpen(s, u, target, r, allowance, mv); }
+    r.ok = true;
+    r.leaderPose = { i: pick.i, x: L.x + v.x * tHit, y: L.y + v.y * tHit, facing: face };
+    r.sweeps = [sweep];
+    return r;
+  }
+
+  // Step 4: units and terrain in the path. Exactly one unit may be Bumped aside.
+  function pathCheck(s, u, target, sweep, endPoly, r, dirV) {
+    // Terrain: anything impassable, or a wall (charges can't cross walls), stops the Charge.
+    const terr = s.terrain.features.filter(f => !T.isGround(f) && f.cardId !== "lilia" && G.polysOverlap(sweep, T.corners(f)));
+    const wall = terr.find(f => f.kind === "wall"), blocker = terr.find(f => f.kind !== "trench" && f.kind !== "wall");
+    if (blocker) return `${blocker.name} is in the way`;
+    if (wall) return `${wall.name} is in the way (charging across walls comes later)`;
+    if (terr.some(f => f.kind === "trench")) { if (["Cavalry", "Chariot", "Elephant"].includes(fam(u.type))) return "cannot cross the Fossa"; r.broken = "Fossa"; r.notes.push("Crossing the Fossa: the Charge is broken (no +1 Strength, no Collision)"); }
+    if (!sweep.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS)) return "would leave the board";
+    const inPath = onTable(s).filter(o => o.id !== u.id && o.id !== target.id && U.footprints(o).some(p => G.polysOverlap(p, sweep)));
+    if (!inPath.length) return null;
+    if (inPath.length > 1) return `more than one unit in the way (${inPath.map(o => o.name).join(", ")})`;
+    const b = inPath[0], friendly = b.owner === u.owner;
+    if (b.stats.rules.includes("Disciplined")) return `${b.name} is Disciplined and cannot be Bumped`;
+    if (locked(s, b)) return `${b.name} is Locked in Combat and cannot be Bumped`;
+    let can;
+    if (u.order === "closed") can = friendly ? (b.order === "open" ? true : `cannot pass through ${b.name}`) : (b.order === "closed" ? US(u) >= 2 * US(b) : US(u) >= US(b));
+    else can = b.order === "closed" ? `cannot pass through ${b.name}` : US(u) >= 2 * US(b);
+    if (can !== true) return typeof can === "string" ? can : `${b.name} is too big to Bump (Unit Strength ${US(u)} vs ${US(b)})`;
+    const bump = b.order === "closed" ? bumpClosed(s, u, b, sweep, endPoly) : bumpOpen(s, u, b, endPoly, dirV);
+    if (!bump) return `${b.name} has no room to be Bumped aside`;
+    r.bumps.push(bump);
+    r.notes.push(`${b.name} is Bumped aside`);
+    return null;
+  }
+
+  // Free spot for a unit: on the board, overlapping nothing, not touching `avoid`, and not within 1" of its enemies.
+  function spotOk(s, v, ignoreIds, avoidPoly, moverOwner) {
+    const fp = U.footprints(v);
+    if (!fp.every(p => p.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS))) return false;
+    if (avoidPoly && fp.some(p => G.polyDistance(p, avoidPoly) <= TOUCH)) return false;
+    for (const o of onTable(s)) {
+      if (o.id === v.id || ignoreIds.includes(o.id)) continue;
+      const d = minDist(fp, U.footprints(o));
+      if (d <= EPS) return false;
+      if (o.owner !== v.owner && d <= 1 + EPS) return false;
+    }
+    if (s.terrain.features.some(f => !T.isGround(f) && f.cardId !== "lilia" && fp.some(p => G.polysOverlap(p, T.corners(f))))) return false;
+    return true;
+  }
+
+  // A Bumped Closed Order unit moves directly sideways the least it can to clear the path
+  // (either side), or else directly backwards, at most its Move.
+  function bumpClosed(s, att, b, sweep, endPoly) {
+    const mv = M.moveValue(b), dirs = [["right", G.right(b.facing)], ["left", { x: -G.right(b.facing).x, y: -G.right(b.facing).y }], ["back", { x: -G.forward(b.facing).x, y: -G.forward(b.facing).y }]];
+    // The least distance in one direction that clears the path; null if it can't within Move.
+    const tryDir = (name, v) => {
+      for (let t = 0.05; t <= mv + EPS; t = Math.round((t + 0.05) * 100) / 100) {
+        const nv = Object.assign(clone(b), { x: b.x + v.x * t, y: b.y + v.y * t });
+        if (U.footprints(nv).some(p => G.polysOverlap(p, sweep))) continue;
+        return spotOk(s, nv, [att.id], endPoly) ? { unit: b.id, dir: name, dist: t, pose: { x: nv.x, y: nv.y, facing: b.facing } } : null;
+      }
+      return null;
+    };
+    // Sideways first (the shorter of the two), then directly backwards.
+    const side = [tryDir(dirs[0][0], dirs[0][1]), tryDir(dirs[1][0], dirs[1][1])].filter(Boolean).sort((a, c) => a.dist - c.dist)[0];
+    return side || tryDir(dirs[2][0], dirs[2][1]);
+  }
+
+  // A Bumped Open Order unit only clears the spot where the attacker ends: models in the way
+  // step aside (all to one side), at most their Move, keeping Cohesion.
+  function bumpOpen(s, att, b, endPoly, dirV) {
+    const mv = M.moveValue(b), perp = { x: -dirV.y, y: dirV.x };
+    for (const sign of [1, -1]) {
+      const nv = clone(b); let ok = true;
+      // Models already furthest to that side move first, so the ones behind them have room.
+      const side = m => (m.x * perp.x + m.y * perp.y) * sign;
+      nv.models.filter(m => m.x != null).sort((a, c) => side(c) - side(a)).forEach(m => {
+        if (!ok) return;
+        const poly = () => G.rectCorners(m.x, m.y, m.w, m.d, m.facing);
+        if (G.polyDistance(poly(), endPoly) > TOUCH) return;
+        // Step aside until clear of the attacker's end spot and of the unit's own models.
+        const hitsOwn = () => nv.models.some(o => o !== m && o.x != null && G.polysOverlap(G.rectCorners(o.x, o.y, o.w, o.d, o.facing), poly()));
+        let t = 0;
+        while ((G.polyDistance(poly(), endPoly) <= TOUCH || hitsOwn()) && t <= mv) { m.x += perp.x * sign * 0.05; m.y += perp.y * sign * 0.05; t += 0.05; }
+        if (t > mv + EPS) ok = false;
+      });
+      if (!ok) continue;
+      const c = U.centre(nv); nv.x = c.x; nv.y = c.y;
+      if (!SYR_SETUP.cohesion(nv) || !spotOk(s, nv, [att.id], endPoly)) continue;
+      return { unit: b.id, dir: sign > 0 ? "left" : "right", models: nv.models.map(m => ({ x: m.x, y: m.y, facing: m.facing })) };
+    }
+    return null;
+  }
+
+  // Charge Fails: a Closed Order unit goes straight ahead as far as it can without coming
+  // within 1" of an enemy or overlapping anything; an Open Order unit moves toward the target.
+  function failClosed(s, u, target, r, pose, spent, allowance, mv, sweeps) {
+    const f = G.forward(pose.facing), maxT = Math.max(0, allowance - spent);
+    const ok = t => {
+      const sw = M.sweepForward(u, pose, t);
+      if (M.sweepProblems(s, u, sw, "charge").errors.length) return false;
+      const v = Object.assign(clone(u), shift(pose, f, t));
+      return spotOk(s, v, [], null);
+    };
+    let best = 0;
+    for (let t = Math.floor(maxT * 20 + 1e-6) / 20; t > 0; t = Math.round((t - 0.05) * 100) / 100) if (ok(t)) { best = t; break; }
+    if (!ok(0)) best = 0;
+    r.failPose = shift(pose, f, best); r.failDistance = best; r.ok = false;
+    return r;
+  }
+  function failOpen(s, u, target, r, allowance, mv) {
+    const c = U.centre(u), tc = U.centre(target), dx = tc.x - c.x, dy = tc.y - c.y, len = Math.hypot(dx, dy) || 1, v = { x: dx / len, y: dy / len };
+    const maxT = Math.max(0, allowance);
+    let best = 0;
+    for (let t = maxT; t > 0; t = Math.round((t - 0.05) * 100) / 100) {
+      const nv = clone(u); nv.models.forEach(m => { if (m.x != null) { m.x += v.x * t; m.y += v.y * t; } });
+      const ce = U.centre(nv); nv.x = ce.x; nv.y = ce.y;
+      const swOk = u.models.every((m, i) => m.x == null || !M.sweepProblems(s, u, M.hull(G.rectCorners(m.x, m.y, m.w, m.d, m.facing).concat(G.rectCorners(nv.models[i].x, nv.models[i].y, m.w, m.d, m.facing))), "charge").errors.length);
+      if (swOk && spotOk(s, nv, [], null)) { best = t; r.failModels = nv.models.map(m => ({ x: m.x, y: m.y, facing: m.facing })); break; }
+    }
+    r.failDistance = best; r.ok = false;
+    return r;
+  }
+
+  // ---------- Pile In ----------
+  // Closed against Closed (rulebook Pile In and Appendix I): line the attacker up with the
+  // Destination side, in order, each movement going only as far as it can without touching any
+  // other enemy unit (or overlapping anything):
+  //   1. rotate the attacker until its front is flush with the Destination side;
+  //   2. if flush, slide it along the side until centred;
+  //   3. if still not flush, and the defender touches no other enemy, rotate the defender flush;
+  //   4. if flush but not centred, and the defender touches no other enemy, slide the defender
+  //      until its Destination side is centred on the attacker's front.
+  // Returns { att: pose, def: pose | null, steps: [...] } for the reducer and the log.
+  function pileClosedClosed(s, att, def, side) {
+    const A = clone(att), D = clone(def), out = { steps: [] };
+    const normal = v => { const f = G.forward(v.facing), r = G.right(v.facing); return { front: f, rear: { x: -f.x, y: -f.y }, right: r, left: { x: -r.x, y: -r.y } }[side]; };
+    const seg = () => sides(D)[side];
+    const angleOff = () => { const n = normal(D), want = facingOf({ x: -n.x, y: -n.y }); let d = G.norm(want - A.facing); if (d > 180) d -= 360; return d; };
+    const flush = () => Math.abs(angleOff()) < 0.25;
+    // A mover's spot is fine if it is on the board, overlaps nothing, touches no enemy other
+    // than its opponent here, and sits clear of impassable terrain.
+    const fine = (mover, opp) => {
+      const fp = U.footprints(mover);
+      if (!fp.every(p => p.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS))) return false;
+      if (fp.some(a => U.footprints(opp).some(b => G.polysOverlap(a, b)))) return false;
+      for (const o of onTable(s)) {
+        if (o.id === mover.id || o.id === opp.id) continue;
+        const d = minDist(fp, U.footprints(o));
+        if (d <= EPS || (o.owner !== mover.owner && d <= TOUCH)) return false;
+      }
+      return !s.terrain.features.some(f => !T.isGround(f) && f.cardId !== "lilia" && fp.some(p => G.polysOverlap(p, T.corners(f))));
+    };
+    // The point where the two trays touch (the pivot for turning).
+    const contactPoint = () => {
+      let best = null, bd = Infinity;
+      const pa = U.footprints(A)[0], pd = U.footprints(D)[0];
+      pa.forEach(q => { const d = G.polyDistance([q, q], pd); if (d < bd) { bd = d; best = q; } });
+      pd.forEach(q => { const d = G.polyDistance([q, q], pa); if (d < bd) { bd = d; best = q; } });
+      return best;
+    };
+    // Close any hairline gap after a turn, moving the mover straight toward its opponent.
+    const settle = (mover, opp, dir) => { for (let k = 0; k < 40; k++) { const d = minDist(U.footprints(mover), U.footprints(opp)); if (d <= 0.004) return; mover.x += dir.x * Math.min(0.05, d - 0.002); mover.y += dir.y * Math.min(0.05, d - 0.002); } };
+    // Turn `mover` about `pivot` by up to `deg`, one degree at a time, stopping before trouble.
+    const turnUpTo = (mover, opp, deg) => {
+      const pivot = contactPoint(), step = Math.sign(deg) * Math.min(1, Math.abs(deg));
+      let done = 0;
+      while (Math.abs(done) < Math.abs(deg) - 1e-9) {
+        const a = Math.abs(deg - done) < Math.abs(step) ? deg - done : step;
+        const prev = { x: mover.x, y: mover.y, facing: mover.facing };
+        const c = G.rotateAbout({ x: mover.x, y: mover.y }, pivot, a);
+        mover.x = c.x; mover.y = c.y; mover.facing = G.norm(mover.facing + a);
+        if (!fine(mover, opp)) { Object.assign(mover, prev); break; }
+        done += a;
+      }
+      return done;
+    };
+    // Slide `mover` along the side by up to `dist` (signed), in small steps, staying in contact.
+    const slideUpTo = (mover, opp, dir, dist) => {
+      let done = 0; const st = 0.05 * Math.sign(dist);
+      while (Math.abs(done) < Math.abs(dist) - 1e-9) {
+        const a = Math.abs(dist - done) < Math.abs(st) ? dist - done : st;
+        mover.x += dir.x * a; mover.y += dir.y * a;
+        if (!fine(mover, opp) || minDist(U.footprints(mover), U.footprints(opp)) > 0.05) { mover.x -= dir.x * a; mover.y -= dir.y * a; break; }
+        done += a;
+      }
+      return done;
+    };
+    const sideDir = () => { const sg = seg(), dx = sg[1].x - sg[0].x, dy = sg[1].y - sg[0].y, l = Math.hypot(dx, dy); return { x: dx / l, y: dy / l }; };
+    // How far the attacker's front middle is from the Destination side's middle, along the side.
+    const offCentre = () => { const sg = seg(), mid = { x: (sg[0].x + sg[1].x) / 2, y: (sg[0].y + sg[1].y) / 2 }, c = G.rectCorners(A.x, A.y, A.tray.w, A.tray.d, A.facing), fm = { x: (c[0].x + c[1].x) / 2, y: (c[0].y + c[1].y) / 2 }, v = sideDir(); return (mid.x - fm.x) * v.x + (mid.y - fm.y) * v.y; };
+    const defFree = () => !onTable(s).some(o => o.id !== att.id && o.id !== def.id && o.owner !== def.owner && minDist(U.footprints(D), U.footprints(o)) <= TOUCH);
+
+    // Step 1: rotate the attacker flush.
+    const want1 = angleOff();
+    if (Math.abs(want1) >= 0.25) { const did = turnUpTo(A, D, want1); out.steps.push({ step: 1, turned: did, wanted: want1 }); }
+    if (flush()) { const n = normal(D); settle(A, D, { x: -n.x, y: -n.y }); }
+    // Step 2: slide the attacker to the middle.
+    if (flush()) { const o = offCentre(); if (Math.abs(o) > 0.02) { const did = slideUpTo(A, D, sideDir(), o); out.steps.push({ step: 2, slid: did, wanted: o }); } }
+    // Step 3: the defender rotates flush instead.
+    if (!flush() && defFree()) { const want3 = -angleOff(); const did = turnUpTo(D, A, want3); out.steps.push({ step: 3, turned: did, wanted: want3 }); if (flush()) settle(D, A, G.forward(A.facing)); }
+    // Step 4: the defender slides to centre itself.
+    if (flush() && Math.abs(offCentre()) > 0.02 && defFree()) { const o = offCentre(); const did = slideUpTo(D, A, sideDir(), -o); out.steps.push({ step: 4, slid: did, wanted: -o }); }
+    out.att = { x: A.x, y: A.y, facing: A.facing };
+    out.def = (D.x !== def.x || D.y !== def.y || D.facing !== def.facing) ? { x: D.x, y: D.y, facing: D.facing } : null;
+    out.flush = flush(); out.offCentre = offCentre();
+    return out;
+  }
+
+  // Open Order models pile in onto one side (a segment): a row of bases touching it, starting
+  // where they are closest, each moving at most twice its Move.
+  // origins: { modelIndex: pose } for models that already moved before the Pile In (the Leader).
+  function pileOntoSegment(s, mover, seg, maxMove, avoidIds, origins) {
+    const nv = clone(mover);
+    const along = { x: seg[1].x - seg[0].x, y: seg[1].y - seg[0].y }, al = Math.hypot(along.x, along.y), av = { x: along.x / al, y: along.y / al };
+    // Outward normal: away from the unit that owns the segment (the side opposite the mover).
+    let n = { x: -av.y, y: av.x };
+    const mc = U.centre(mover), mid = { x: (seg[0].x + seg[1].x) / 2, y: (seg[0].y + seg[1].y) / 2 };
+    if ((mc.x - mid.x) * n.x + (mc.y - mid.y) * n.y < 0) n = { x: -n.x, y: -n.y };
+    const face = facingOf({ x: -n.x, y: -n.y });
+    const w = nv.models[0] ? nv.models[0].w : 0.8, d = nv.models[0] ? nv.models[0].d : 0.8;
+    const nSlots = Math.max(1, Math.floor((al + 1e-6) / (w + 0.02)));
+    const slots = [];
+    for (let k = 0; k < nSlots; k++) { const o = (k - (nSlots - 1) / 2) * (w + 0.02); slots.push({ x: mid.x + av.x * o + n.x * (d / 2 + 0.003), y: mid.y + av.y * o + n.y * (d / 2 + 0.003), used: false }); }
+    const order = nv.models.map((m, i) => ({ m, i })).filter(o => o.m.x != null).sort((a, b) => G.segPointDist(a.m, seg[0], seg[1]) - G.segPointDist(b.m, seg[0], seg[1]));
+    const others = onTable(s).filter(o => o.id !== mover.id && !avoidIds.includes(o.id));
+    const placed = [];
+    const free = (x, y, m) => {
+      const poly = G.rectCorners(x, y, m.w, m.d, m.facing === undefined ? face : (m.facing === null ? face : m.facing));
+      if (placed.some(p => G.polysOverlap(p, poly))) return false;
+      if (others.some(o => U.footprints(o).some(z => G.polysOverlap(z, poly)))) return false;
+      return true;
+    };
+    const done = [];
+    order.forEach(({ m, i }) => {
+      const from = { x: m.x, y: m.y, facing: m.facing }, origin = (origins && origins[i]) || from;
+      const cands = slots.filter(sl => !sl.used).map(sl => ({ sl, dist: Math.hypot(sl.x - m.x, sl.y - m.y) })).sort((a, b) => a.dist - b.dist);
+      const c = cands.find(c2 => c2.dist <= maxMove + EPS && free(c2.sl.x, c2.sl.y, Object.assign({}, m, { facing: face })));
+      if (c) { c.sl.used = true; m.x = c.sl.x; m.y = c.sl.y; m.facing = face; }
+      else {
+        // Can't reach a spot in contact: as close as it can while keeping Cohesion.
+        const tgt = cands[0] ? cands[0].sl : { x: mid.x, y: mid.y };
+        Object.assign(m, trail(m, from, tgt, done, maxMove, (x, y, f) => free(x, y, Object.assign({}, m, { facing: f }))));
+      }
+      placed.push(G.rectCorners(m.x, m.y, m.w, m.d, m.facing));
+      done.push({ from: origin, to: { x: m.x, y: m.y }, poly: placed[placed.length - 1], w: m.w, d: m.d });
+    });
+    const c = U.centre(nv); nv.x = c.x; nv.y = c.y;
+    return nv.models.map(m => ({ x: m.x, y: m.y, facing: m.facing }));
+  }
+
+  // Open Order models piling in against Open Order models: each goes to touch the nearest enemy model.
+  function pileOpenOpen(s, mover, foe, maxMove, onlyUncontacted, origins) {
+    const nv = clone(mover), foeBases = foe.models.filter(m => m.x != null);
+    const others = onTable(s).filter(o => o.id !== mover.id && o.id !== foe.id);
+    const placed = nv.models.map(m => (m.x != null ? G.rectCorners(m.x, m.y, m.w, m.d, m.facing) : null));
+    const foePolys = foeBases.map(f => G.rectCorners(f.x, f.y, f.w, f.d, f.facing));
+    // A spot is usable if it overlaps nothing and keeps the model within 1" of another model of
+    // its unit, so piling in doesn't scatter the unit out of Cohesion.
+    const clear = (idx, poly) => !placed.some((p, k) => k !== idx && p && G.polysOverlap(p, poly)) && !foePolys.some(f => G.polysOverlap(f, poly)) && !others.some(o => U.footprints(o).some(z => G.polysOverlap(z, poly)))
+      && (placed.filter(Boolean).length <= 1 || placed.some((p, k) => k !== idx && p && G.polyDistance(p, poly) <= 1 - 0.01));
+    // Closest models first, so the front of the unit fills the contact spots.
+    const order = nv.models.map((m, idx) => ({ m, idx, d: m.x == null ? Infinity : Math.min(...foeBases.map(f => Math.hypot(f.x - m.x, f.y - m.y))) })).filter(o => o.m.x != null).sort((a, b) => a.d - b.d);
+    const done = [];
+    const isFree = idx => (x, y, f) => { const poly = G.rectCorners(x, y, nv.models[idx].w, nv.models[idx].d, f); return !placed.some((p, k) => k !== idx && p && G.polysOverlap(p, poly)) && !foePolys.some(q => G.polysOverlap(q, poly)) && !others.some(o => U.footprints(o).some(z => G.polysOverlap(z, poly))); };
+    order.forEach(({ m, idx }) => {
+      const myPoly = placed[idx], from = { x: m.x, y: m.y, facing: m.facing }, origin = (origins && origins[idx]) || from;
+      const record = () => done.push({ from: origin, to: { x: m.x, y: m.y }, poly: placed[idx], w: m.w, d: m.d });
+      if (foePolys.some(f => G.polyDistance(myPoly, f) <= TOUCH)) { record(); return; }          // already in contact
+      const near = foeBases.slice().sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y)).slice(0, 4);
+      // Try a spot touching one of the nearest enemy models, within reach.
+      for (const tgt of near) {
+        const base = Math.atan2(m.y - tgt.y, m.x - tgt.x), gap = (tgt.w + m.w) / 2 + 0.003;
+        for (const da of [0, 20, -20, 40, -40, 60, -60, 90, -90, 120, -120, 150, -150, 180]) {
+          const a = base + da * Math.PI / 180, x = tgt.x + Math.cos(a) * gap, y = tgt.y + Math.sin(a) * gap;
+          if (Math.hypot(x - m.x, y - m.y) > maxMove + EPS) continue;
+          const face = facingOf({ x: tgt.x - x, y: tgt.y - y }), poly = G.rectCorners(x, y, m.w, m.d, face);
+          if (!clear(idx, poly)) continue;
+          m.x = x; m.y = y; m.facing = face; placed[idx] = poly; record(); return;
+        }
+      }
+      // No spot in contact: as close as it can toward the nearest enemy model, keeping Cohesion.
+      const tgt = near[0];
+      if (tgt) { Object.assign(m, trail(m, from, tgt, done, maxMove, isFree(idx))); placed[idx] = G.rectCorners(m.x, m.y, m.w, m.d, m.facing); }
+      record();
+    });
+    return nv.models.map(m => ({ x: m.x, y: m.y, facing: m.facing }));
+  }
+
+  // A model that can't reach base contact while piling in: it moves as close as it can toward
+  // `tgt` while ending within 1" of a model that has already moved (keeping Cohesion). If no
+  // such spot exists, it repeats the move its nearest neighbour in the old formation made, which
+  // keeps their spacing. Either way it moves no more than `maxMove`. `isFree(x, y, facing)` says
+  // whether a spot overlaps nothing.
+  function trail(m, from, tgt, done, maxMove, isFree) {
+    const dx = tgt.x - from.x, dy = tgt.y - from.y, len = Math.hypot(dx, dy) || 1, face = facingOf({ x: dx, y: dy });
+    const near1 = (x, y, f) => { const poly = G.rectCorners(x, y, m.w, m.d, f); return !done.length || done.some(o => G.polyDistance(o.poly, poly) <= 1 - 0.01); };
+    for (let t = Math.min(maxMove, len); t > 0.04; t = Math.round((t - 0.05) * 100) / 100) {
+      const x = from.x + dx / len * t, y = from.y + dy / len * t;
+      if (isFree(x, y, face) && near1(x, y, face)) return { x, y, facing: face };
+    }
+    // Follow the nearest neighbour's move (scaled down if something is in the way).
+    if (done.length) {
+      const fromPoly = G.rectCorners(from.x, from.y, m.w, m.d, from.facing);
+      const nb = done.slice().sort((a, b) => G.polyDistance(G.rectCorners(a.from.x, a.from.y, a.w, a.d, a.from.facing), fromPoly) - G.polyDistance(G.rectCorners(b.from.x, b.from.y, b.w, b.d, b.from.facing), fromPoly))[0];
+      const vx = nb.to.x - nb.from.x, vy = nb.to.y - nb.from.y, vl = Math.hypot(vx, vy);
+      const k0 = vl > maxMove ? maxMove / vl : 1;
+      for (let k = k0; k > 0.02; k = Math.round((k - 0.05) * 100) / 100) {
+        const x = from.x + vx * k, y = from.y + vy * k;
+        if (isFree(x, y, from.facing)) return { x, y, facing: from.facing };
+      }
+    }
+    return { x: from.x, y: from.y, facing: from.facing };
+  }
+
+  // ---------- Apply a charge (reducer) ----------
+  function apply(s, pl) {
+    const u = s.units[pl.attacker], t = s.units[pl.target];
+    const res = { attacker: u.id, target: t.id, ok: pl.ok, fail: pl.fail || null, notes: pl.notes.slice(), breakTokens: {}, morale: [] };
+    const fpU = U.footprints(u), fpT = U.footprints(t);
+    // Terrain hazards apply to every move: the charge, a Bump, and each side's Pile In.
+    const hazard = (unit, before, why) => { const h = M.applyHazards(s, unit, before, U.footprints(unit), why); if (h) res.notes.push(`${unit.name}: ${h.breakTokens ? `+${h.breakTokens} Break Token${h.breakTokens > 1 ? "s" : ""}` : ""}${h.hits.length ? `${h.breakTokens ? ", " : ""}${h.hits.map(x => `${x.n} hits at Strength ${x.strength} (${x.why})`).join(", ")}` : ""} for moving through terrain (${why})`); };
+    if (!pl.ok) {
+      if (pl.failPose) Object.assign(u, pl.failPose);
+      if (pl.failModels) { u.models.forEach((m, i) => Object.assign(m, pl.failModels[i])); const c = U.centre(u); u.x = c.x; u.y = c.y; }
+      u.tokens.action = "run";
+      hazard(u, fpU, "failed Charge");
+      const loss = US(u);
+      SYR_ROUNDS.loseMorale(s, u.owner, loss, `${u.name}: failed Charge`);
+      res.morale.push({ player: u.owner, amount: loss, why: "failed Charge" });
+      res.moved = pl.failDistance || 0;
+      return res;
+    }
+    // Bumps first, then the attacker moves into contact.
+    (pl.bumps || []).forEach(b => {
+      const bu = s.units[b.unit], fpB = U.footprints(bu);
+      if (b.pose) Object.assign(bu, b.pose);
+      if (b.models) { bu.models.forEach((m, i) => Object.assign(m, b.models[i])); const c = U.centre(bu); bu.x = c.x; bu.y = c.y; }
+      if (terrifies(u, bu) && !bu.stats.rules.includes("Frenzy")) addBreak(bu, 1, `Terrify (${u.name})`, res);
+      hazard(bu, fpB, "Bumped");
+    });
+    if (u.order === "closed") Object.assign(u, pl.pose);
+    const origins = {};
+    if (u.order !== "closed") { const lp = pl.leaderPose, m0 = u.models[lp.i]; origins[lp.i] = { x: m0.x, y: m0.y, facing: m0.facing }; Object.assign(m0, { x: lp.x, y: lp.y, facing: lp.facing }); const c = U.centre(u); u.x = c.x; u.y = c.y; }
+    u.tokens.action = "charge";
+    if (pl.broken) u.chargeBroken = { round: s.round, why: pl.broken }; else u.chargeBroken = null;
+
+    // Charge Results: Terrify by size and by rule, Exposed Flanks, the defender's own Charge token.
+    const frenzy = t.stats.rules.includes("Frenzy");
+    const ratio = US(t) > 0 ? Math.floor(US(u) / US(t)) : 0;
+    if (!frenzy && ratio >= 2) addBreak(t, ratio - 1, `charged by a unit ${ratio}× its Unit Strength`, res);
+    if (!frenzy && terrifies(u, t)) addBreak(t, 1, `Terrify (${u.name})`, res);
+    const side = t.order === "closed" ? pl.arc : null;
+    if (side === "left" || side === "right") addBreak(t, 1, "Exposed Flank", res);
+    if (side === "rear") addBreak(t, 2, "Exposed rear", res);
+    if (t.tokens.action === "charge" && (side && side !== "front" || (US(u) > US(t) && !frenzy))) { t.tokens.action = null; res.notes.push(`${t.name} loses its Charge Action Token`); }
+    // Phalanx: charging one in its front arc gives the attacker a Break Token, unless its melee weapon is longer.
+    if (t.stats.rules.includes("Phalanx") && side === "front" && phalanxActive(s, t) && longest(u) <= longest(t)) addBreak(u, 1, `charged a Phalanx (${t.name}) from the front`, res);
+    // Houndmaster: the defending player loses Army Morale equal to the unit's base Training.
+    if (u.stats.chars.includes("Houndmaster")) { SYR_ROUNDS.loseMorale(s, t.owner, u.stats.training, `Houndmaster (${u.name})`); res.morale.push({ player: t.owner, amount: u.stats.training, why: "Houndmaster" }); }
+
+    // Pile In.
+    const maxPile = v => M.moveValue(v) * 2;
+    if (u.order === "closed" && t.order === "closed") {
+      const p = pileClosedClosed(s, u, t, side);
+      Object.assign(u, p.att);
+      if (p.def) Object.assign(t, p.def);
+      res.pileIn = { steps: p.steps, flush: p.flush, offCentre: Math.round(p.offCentre * 100) / 100 };
+      if (!p.flush) res.notes.push("Pile In: the units could not get flush (something is in the way)");
+      else if (Math.abs(p.offCentre) > 0.05) res.notes.push("Pile In: flush but not centred (something is in the way)");
+    } else if (u.order === "open" && t.order === "closed") {
+      const ms = pileOntoSegment(s, u, sides(t)[side], maxPile(u), [t.id], origins);
+      u.models.forEach((m, i) => Object.assign(m, ms[i])); const c = U.centre(u); u.x = c.x; u.y = c.y;
+    } else if (u.order === "closed" && t.order === "open") {
+      const ms = pileOntoSegment(s, t, sides(u).front, maxPile(t), [u.id]);
+      t.models.forEach((m, i) => Object.assign(m, ms[i])); const c = U.centre(t); t.x = c.x; t.y = c.y;
+    } else {
+      let ms = pileOpenOpen(s, u, t, maxPile(u), false, origins);
+      u.models.forEach((m, i) => Object.assign(m, ms[i])); let c = U.centre(u); u.x = c.x; u.y = c.y;
+      ms = pileOpenOpen(s, t, u, maxPile(t), true);
+      t.models.forEach((m, i) => Object.assign(m, ms[i])); c = U.centre(t); t.x = c.x; t.y = c.y;
+    }
+    hazard(u, fpU, "Charge and Pile In");
+    hazard(t, fpT, "Pile In");
+    res.side = side; res.arcCount = pl.arcCount;
+    return res;
+  }
+  function addBreak(u, n, why, res) { u.tokens.break += n; res.breakTokens[u.id] = (res.breakTokens[u.id] || 0) + n; res.notes.push(`${u.name}: +${n} Break Token${n > 1 ? "s" : ""} (${why})`); }
+
+  // Longest melee weapon Length a unit has.
+  function longest(u) {
+    let L = 0;
+    Object.values(u.stats.weapons || {}).forEach(w => { const p = SYR_SHOOT.parseLR(w.length); if (p.length != null) L = Math.max(L, p.length); });
+    return L;
+  }
+  function phalanxActive(s, u) {
+    return u.stats.rules.includes("Phalanx") && u.healthCat !== "half" && u.healthCat !== "mass" && (u.alive != null ? u.alive : u.modelCount) >= 6
+      && !M.negatedIn(s, u, "Phalanx");
+  }
+
+  // ---------- Handler ----------
+  const handlers = {
+    "unit/charge"(s, p) {
+      need(s.phase === "activation" && s.turn && s.turn.activating === p.unit, "Only the unit whose Order Token was flipped can Charge");
+      const u = s.units[p.unit];
+      need(u.tokens.action !== "flee", "A Fleeing unit cannot Charge");
+      if (u.tokens.action === "hold") u.tokens.action = null;
+      const pl = plan(s, p.unit, p.target, { align: p.align, arc: p.arc, focus: p.focus, leader: p.leader });
+      // A declaration that breaks the rules outright (not just a Charge that falls short) is refused.
+      need(pl.ok || pl.failPose || pl.failModels || pl.failDistance != null, pl.fail || "Cannot Charge");
+      const res = apply(s, pl);
+      s.chargeLog = s.chargeLog || [];
+      s.chargeLog.push(Object.assign({ round: s.round, align: pl.align || null, distance: pl.distance, allowance: pl.allowance }, res));
+      u.lastMove = { action: "charge", round: s.round, moved: true, turned: !!pl.align, charge: res.ok };
+      u.activatedRound = s.round;
+      SYR_ROUNDS.afterActivation(s, u, false);
+    }
+  };
+
+  return { plan, apply, handlers, touching, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
+    _test: { pileOpenOpen, trail, pileClosedClosed } };   // internals, for tests.html
+})();

@@ -47,7 +47,7 @@ window.SYR_COMBAT = (function () {
     let hits;
     if (o.givenHits != null) { hits = o.givenHits; rec.givenHits = hits; }
     else {
-      const h = table(o.accuracy), n = Math.max(0, o.attacks + (o.noGain ? 0 : h.gain));
+      const h = table(o.accuracy), n = Math.max(0, o.attacks + (o.noGain || o.noGainHit ? 0 : h.gain));
       const dice = roll(s, n), need = h.need + (o.hitDieMod || 0);
       hits = dice.filter(d => d >= need).length;
       Object.assign(rec, { hitTable: h, hitNeed: need, hitDice: dice, hits });
@@ -56,11 +56,12 @@ window.SYR_COMBAT = (function () {
     const extra = (o.extraHitsPerHit || 0) * hits;
     if (extra) rec.extraHits = extra;
     const toWound = hits + extra;
-    const w = table(o.strength), wn = toWound ? Math.max(0, toWound + (o.noGain ? 0 : w.gain)) : 0;
+    const w = table(o.strength), wn = toWound ? Math.max(0, toWound + (o.noGain || o.noGainWound ? 0 : w.gain)) : 0;
     const wDice = roll(s, wn), wounds = wDice.filter(d => d >= w.need).length;
     Object.assign(rec, { woundTable: w, woundDice: wDice, wounds });
     const arm = armorNow(o.target, { kind: o.kind, strength: o.profileStrength != null ? o.profileStrength : o.strength });
-    const eff = arm.value - (o.sunder || 0) - (o.saveMods || 0);
+    const eff = arm.value + (o.armorBonus || 0) - (o.sunder || 0) - (o.saveMods || 0);
+    if (o.armorBonus) arm.notes.push(`+${o.armorBonus} (${o.armorBonusWhy || "bonus"})`);
     const need = saveNeed(eff);
     const sDice = need ? roll(s, wounds) : [];
     const saves = need ? sDice.filter(d => d !== 1 && d >= need).length : 0;

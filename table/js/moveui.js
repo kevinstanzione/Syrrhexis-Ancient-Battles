@@ -93,7 +93,7 @@ window.SYR_MOVEUI = (function () {
   }
 
   // W: forward the full amount left. Shift+W: ½" more. Both extend the current forward step
-  // instead of adding a new one, since every part of a divided move rounds up to an inch.
+  // instead of adding a new one: it is the same part of the move, so it isn't rounded.
   // If the full amount ends somewhere illegal, stop at the furthest legal point instead.
   function forward(mode) {
     const u = unit(), steps = plan.steps, last = steps[steps.length - 1];
@@ -115,7 +115,7 @@ window.SYR_MOVEUI = (function () {
     if (mode === "half") D = base + 0.5;
     else {
       const pre = M.simulate(st(), plan.unitId, { action: plan.action, steps: prefix });
-      D = Math.max(base, Math.floor((pre.remaining || 0) + 1e-6));
+      D = Math.max(base, Math.floor((pre.remaining || 0) * 100 + 1e-6) / 100);
       if (D > base && !legal(D)) {
         // Furthest legal distance, in 0.05" steps (legality is not monotonic near units, so walk down).
         let best = base;

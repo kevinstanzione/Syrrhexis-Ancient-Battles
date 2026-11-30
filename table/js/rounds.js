@@ -135,7 +135,8 @@ window.SYR_ROUNDS = (function () {
 
   function startCombat(s) {
     s.phase = "combat"; s.turn.active = null; s.turn.activating = null;
-    // Melee comes with Milestones 4 and 5. Nothing can be in base contact yet without Charges.
+    // Every group of units in base contact is a Melee, resolved largest total Unit Strength first.
+    s.turn.combat = { melees: SYR_MELEE.findMelees(s), pending: null, lastMove: null };
   }
 
   function startMorale(s) {
@@ -222,6 +223,8 @@ window.SYR_ROUNDS = (function () {
       // A unit no longer on the table, or Fleeing (Milestone 6), uses its token without acting.
       if (!u || u.status !== "table") { s.turn.log.push({ player: p.player, token: o.next - 1, skipped: "not on the table" }); nextTurn(s, p.player); return; }
       if (u.tokens.action === "flee") { s.turn.log.push({ player: p.player, token: o.next - 1, unit: id, skipped: "Fleeing (Rally comes with Milestone 6)" }); nextTurn(s, p.player); return; }
+      // A unit Locked in Combat takes no action when it activates.
+      if (SYR_CHARGE.locked(s, u)) { s.turn.log.push({ player: p.player, token: o.next - 1, unit: id, skipped: "Locked in Combat: no action" }); nextTurn(s, p.player); return; }
       s.turn.activating = id;
     },
     "activation/pass"(s, p) {
@@ -234,7 +237,11 @@ window.SYR_ROUNDS = (function () {
     },
     // Combat (nothing yet) -> Morale -> End of the Round.
     "round/advance"(s) {
-      if (s.phase === "combat") startMorale(s);
+      if (s.phase === "combat") {
+        const cb = s.turn.combat;
+        need(!cb || (!cb.pending && cb.melees.every(m => m.resolved)), "Resolve every Melee first");
+        startMorale(s);
+      }
       else if (s.phase === "morale") { if (s.phase !== "over") endOfRound(s); }
       else need(false, "Nothing to advance from here");
     }
