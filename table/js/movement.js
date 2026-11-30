@@ -361,9 +361,13 @@ window.SYR_MOVE = (function () {
       u.models.forEach((m, i) => { m.x = v.models[i].x; m.y = v.models[i].y; m.facing = v.models[i].facing; });
       u.tokens.action = r.effects.tokens || (p.plan.action === "standard" ? null : p.plan.action);
       u.tokens.break += r.effects.breakTokens;
-      s.pendingHits = s.pendingHits || [];
-      r.effects.hits.forEach(h => s.pendingHits.push(Object.assign({ unit: u.id, round: s.round }, h)));
-      u.lastMove = { action: p.plan.action, spent: r.spent, modelSpent: u.order === "open" ? r.modelSpent : undefined, allowance: r.allowance, notes: r.notes, round: s.round, reserve: reserveMove || undefined };
+      // Hits from terrain (Stony Plain, Līlia) are rolled now: wound, save, Damage. No Suppression.
+      r.effects.hits.forEach(h => SYR_COMBAT.resolveHits(s, u, h.n, h.strength, h.why));
+      // Moving or turning matters for Shooting (On the Move, Braced Shot, Unwieldy).
+      const steps = p.plan.steps || [];
+      const moved = steps.some(x => ["fwd", "model", "group", "about", "open"].includes(x.t) || (x.t === "special" && !/^turn/.test(x.move)));
+      const turned = steps.some(x => x.t === "turn" || x.t === "face" || x.t === "about" || (x.t === "special" && /^turn/.test(x.move)));
+      u.lastMove = { action: p.plan.action, spent: r.spent, modelSpent: u.order === "open" ? r.modelSpent : undefined, allowance: r.allowance, notes: r.notes, round: s.round, reserve: reserveMove || undefined, moved: moved || turned && u.order === "closed", turned };
       if (!reserveMove) u.activatedRound = s.round;
       SYR_ROUNDS.afterActivation(s, u, reserveMove);
     }

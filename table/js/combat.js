@@ -1,0 +1,154 @@
+// Dice and damage: the Hitting / Wounding tables, Armor Saves, Suppression, and what Damage does
+// to a unit (Damage & Health, chapter 18; Army Morale losses, chapter 19). Used by Shooting now
+// and by Melee later. Dice come from the seeded generator in the state, so every roll replays.
+window.SYR_COMBAT = (function () {
+  const RNG = SYR_RNG, U = SYR_UNITS;
+
+  // Hitting and Wounding Tables: value 1-10 -> { need, gain } (gain < 0 means Lose).
+  const TABLE = { 1: [5, -3], 2: [5, -2], 3: [5, -1], 4: [5, 0], 5: [4, 0], 6: [3, 0], 7: [3, 1], 8: [3, 2], 9: [3, 3], 10: [3, 4] };
+  const clamp10 = v => Math.max(1, Math.min(10, v));
+  const table = v => { const t = TABLE[clamp10(v)]; return { value: clamp10(v), need: t[0], gain: t[1] }; };
+  // Armor Save Table: Armor 0 has no save; 1 -> 6+, 2 -> 5+, 3 -> 4+, 4 -> 3+, 5 or more -> 2+.
+  const saveNeed = a => (a <= 0 ? null : Math.max(2, 7 - a));
+
+  function roll(s, n) {
+    if (n <= 0) return [];
+    const r = RNG.d6(s.rng, n); s.rng.draws = r.draws; return r.dice;
+  }
+
+  // Armor Value of unit u against one attack, at this moment.
+  // attack: { kind: "shoot" | "melee" | "hit", strength (profile Strength, for "against Strength 6+") }
+  function armorNow(u, attack) {
+    const a = u.stats.armor;
+    if (u.type === "Elephant") return { value: 3, notes: ["Great Toughness: always 3"] };
+    if (!a.parts) return { value: a.value, notes: ["(older save: fixed Armor)"] };
+    const t = u.tokens || {}, hold = t.action === "hold", rf = t.action === "run" || t.action === "flee";
+    let v = a.typeMod || 0; const notes = [];
+    a.parts.forEach(p => {
+      v += p.v;
+      if (attack.kind === "melee" && p.melee) { v += p.melee; notes.push(`${p.name} +${p.melee} in melee`); }
+      if (attack.kind === "shoot" && p.shoot) { v += p.shoot; notes.push(`${p.name} +${p.shoot} against Shooting`); }
+      if (hold && p.hold) { v += p.hold; notes.push(`${p.name} +${p.hold} on Hold`); }
+      if (hold && attack.kind === "shoot" && p.holdShoot) { v += p.holdShoot; notes.push(`${p.name} +${p.holdShoot} against Shooting on Hold`); }
+      if (rf && p.runflee) { v += p.runflee; notes.push(`${p.name} ${p.runflee} while Running or Fleeing`); }
+      if (p.vsMin && attack.strength >= p.vsMin) { v -= 1; notes.push(`${p.name} -1 against Strength ${p.vsMin}+`); }
+    });
+    return { value: v, notes };
+  }
+
+  // Roll one attack group. o: {
+  //   attacks, accuracy, strength, profileStrength,
+  //   hitDieMod (Phalanx: -1 per die), sunder, saveMods (extra penalties), extraHitsPerHit (Piercing Shot),
+  //   suppressionPerHit (0 for no Suppression), target, kind: "shoot" | "melee",
+  //   givenHits (skip the hit roll: terrain hits), noGain (Warmachines never Gain or Lose dice) }
+  // Returns a full record of every die, for the log and the debug report.
+  function attack(s, o) {
+    const rec = { kind: o.kind, attacks: o.attacks, accuracy: o.accuracy, strength: o.strength };
+    let hits;
+    if (o.givenHits != null) { hits = o.givenHits; rec.givenHits = hits; }
+    else {
+      const h = table(o.accuracy), n = Math.max(0, o.attacks + (o.noGain ? 0 : h.gain));
+      const dice = roll(s, n), need = h.need + (o.hitDieMod || 0);
+      hits = dice.filter(d => d >= need).length;
+      Object.assign(rec, { hitTable: h, hitNeed: need, hitDice: dice, hits });
+    }
+    rec.suppression = (o.suppressionPerHit || 0) * hits;
+    const extra = (o.extraHitsPerHit || 0) * hits;
+    if (extra) rec.extraHits = extra;
+    const toWound = hits + extra;
+    const w = table(o.strength), wn = toWound ? Math.max(0, toWound + (o.noGain ? 0 : w.gain)) : 0;
+    const wDice = roll(s, wn), wounds = wDice.filter(d => d >= w.need).length;
+    Object.assign(rec, { woundTable: w, woundDice: wDice, wounds });
+    const arm = armorNow(o.target, { kind: o.kind, strength: o.profileStrength != null ? o.profileStrength : o.strength });
+    const eff = arm.value - (o.sunder || 0) - (o.saveMods || 0);
+    const need = saveNeed(eff);
+    const sDice = need ? roll(s, wounds) : [];
+    const saves = need ? sDice.filter(d => d !== 1 && d >= need).length : 0;
+    Object.assign(rec, { armor: arm.value, armorNotes: arm.notes, armorAfter: eff, saveNeed: need, saveDice: sDice, saves, damage: wounds - saves });
+    return rec;
+  }
+
+  // ---------- Damage & Health ----------
+  const CATS = ["full", "weakened", "half", "mass", "eradicated"];
+  function categoryFor(u, hpLeft) {
+    const h = u.stats.health;
+    if (hpLeft <= 0) return "eradicated";
+    if (hpLeft <= h.mass) return "mass";
+    if (hpLeft <= h.half) return "half";
+    if (hpLeft <= h.weakened) return "weakened";
+    return "full";
+  }
+  const PEN = { full: [0, 0], weakened: [-1, -1], half: [-1, -1], mass: [-2, -2], eradicated: [-2, -2] };
+  const BREAK_ON_ENTER = { weakened: 1, half: 2, mass: 2 };
+
+  // Subtract Damage from a unit and apply every category it enters: Break Tokens, Accuracy and
+  // Strength penalties, removing half its models at Half Strength, and 25% of its Contribution in
+  // Army Morale for each category entered. Returns what happened, for the log.
+  function applyDamage(s, u, dmg, why) {
+    const out = { unit: u.id, damage: dmg, entered: [], removedModels: 0, moraleLost: 0, why };
+    if (!dmg || u.status !== "table") return out;
+    u.damage += dmg;
+    const left = u.stats.health.hp - u.damage;
+    const from = CATS.indexOf(u.healthCat || "full"), to = CATS.indexOf(categoryFor(u, left));
+    for (let i = from + 1; i <= to; i++) {
+      const cat = CATS[i];
+      out.entered.push(cat);
+      const cost = Math.ceil((u.stats.contribution || 0) * 0.25);
+      if (cat === "eradicated") continue;
+      out.moraleLost += cost;
+      u.moraleLost = (u.moraleLost || 0) + cost;
+      u.tokens.break += BREAK_ON_ENTER[cat] || 0;
+      if (cat === "half") out.removedModels = removeHalf(u);
+    }
+    if (to > from) {
+      const c = CATS[to];
+      u.healthCat = c === "eradicated" ? "mass" : c;
+      [u.tokens.accPen, u.tokens.strPen] = PEN[c];
+      if (out.moraleLost) SYR_ROUNDS.loseMorale(s, u.owner, out.moraleLost, `${u.name}: ${out.entered.filter(c => c !== "eradicated").join(", ")}`);
+    }
+    if (CATS[to] === "eradicated") {
+      u.status = "removed"; u.removedWhy = why || "Eradicated";
+      SYR_ROUNDS.loseRestOfContribution(s, u, "Eradicated");
+    }
+    return out;
+  }
+
+  // Half Strength: remove half the models, rounded down. Closed Order units lose their rear
+  // ranks first (the tray stays); Open Order units lose models from the back of the unit.
+  // Special Characters are never removed, which only matters for which figure stays on the tray.
+  function removeHalf(u) {
+    const n = Math.floor((u.alive != null ? u.alive : u.modelCount) / 2);
+    u.alive = (u.alive != null ? u.alive : u.modelCount) - n;
+    if (u.order === "open") {
+      const pieces = u.models.filter(m => m.kind !== "engine");
+      // Drop the models furthest back (relative to the unit's facing).
+      const f = SYR_GEOM.forward(u.facing || 0);
+      const order = pieces.map(m => ({ m, d: m.x == null ? -1e9 : m.x * f.x + m.y * f.y })).sort((a, b) => a.d - b.d);
+      const drop = new Set(order.slice(0, n).map(o => o.m));
+      u.models = u.models.filter(m => !drop.has(m));
+    } else {
+      // The tray keeps its size; models leave from the back of the models list (rear ranks).
+      u.models = u.models.slice(0, Math.max(0, u.models.length - n));
+    }
+    return n;
+  }
+
+  // Unit Strength now: the profile's Unit Strength scaled by models left.
+  function unitStrengthNow(u) {
+    const base = u.order === "open" && u.stats.unitStrengthOpen != null ? u.stats.unitStrengthOpen : u.stats.unitStrength;
+    const all = u.modelCount || 1, alive = u.alive != null ? u.alive : all;
+    return Math.round(base * alive / all);
+  }
+
+  // Hits with no attack roll (terrain, Līlia): wound, save, damage. No Suppression.
+  function resolveHits(s, u, n, strength, why) {
+    const rec = attack(s, { kind: "hit", givenHits: n, strength, profileStrength: strength, target: u });
+    rec.result = applyDamage(s, u, rec.damage, why);
+    rec.why = why; rec.target = u.id; rec.round = s.round;
+    s.combatLog = s.combatLog || [];
+    s.combatLog.push(rec);
+    return rec;
+  }
+
+  return { table, saveNeed, armorNow, attack, applyDamage, categoryFor, unitStrengthNow, resolveHits, removeHalf, CATS };
+})();

@@ -89,6 +89,12 @@ window.SYR_RENDER = (function () {
       drawUnit(ctx, u, state.players[u.owner].color, px, { selected: selection === id, hover: hover === id, overlap: overlaps.has(id), drag: view.dragId === id ? view.dragPose : null });
     });
     if (ghost) drawUnit(ctx, ghost.unit, state.players[ghost.unit.owner].color, px, { ghost: true, overlap: ghost.overlap });
+    // Line of fire of the latest shot.
+    if (view.shotLine) {
+      const l = view.shotLine;
+      ctx.save(); ctx.strokeStyle = l.failed ? "rgba(120,120,120,0.8)" : "rgba(179,38,30,0.85)"; ctx.lineWidth = 2 * px; ctx.setLineDash([px * 6, px * 4]);
+      ctx.beginPath(); ctx.moveTo(l.from.x, l.from.y); ctx.lineTo(l.to.x, l.to.y); ctx.stroke(); ctx.restore();
+    }
     if (plan && plan.start) {
       ctx.save(); ctx.setLineDash([px * 5, px * 4]); ctx.strokeStyle = "rgba(30,20,10,0.75)"; ctx.lineWidth = 1.5 * px;
       U.footprints(plan.start).forEach(p => { poly(ctx, p); ctx.stroke(); });

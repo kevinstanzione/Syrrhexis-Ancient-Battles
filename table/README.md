@@ -4,7 +4,23 @@ A top-down digital table for playing Syrrhēxis: Ancient Battles. Like the list 
 
 It reads the builder's own files (`../data/armies.js`, `../js/rules.js`, `../js/calc.js`), so profiles, points, armor, Health, Unit Strength, Army Morale and Command card text always match the builder.
 
-## Status: Milestone 3 (rounds)
+## Status: Milestone 4 (shooting and dice)
+
+After a unit moves (or Holds), it gets a **Shooting Step** if it has a ranged weapon it can use. Pick a weapon and a target (click the enemy, or choose it in the panel), with Aim or Volley if the unit Held and has those rules. Nothing is measured until you press **Shoot**: a shot that turns out to be out of range, outside the firing arc or blocked is lost, as in the rulebook. The panel and log then show every die.
+
+- **Weapons**: a Length/Range like `24″` is ranged; `6 / 8″` is Length 6 in melee and Range 8. Attacks per model come from the ability text (`2 Attacks`, `1 Attack Melee, 2 Attacks Shooting`, `1 attack per Crewman, plus 1 if Shooting`...). Only models that carry the weapon shoot (Mixed Units by rank, per-model options by count). Throwing Weapons in Closed Order shoot from the front two ranks. Lead Captain, Bowmaster, Volleymaster and Tribal Leader add an attack.
+- **Range** is model to model, ignoring trays. **Firing arc**: Closed Order units only shoot at targets at least partly inside 45° lines from their front corners.
+- **Line of fire** from the tray centre (or the best Leader model of an Open Order unit) to the target's tray centre (or its closest reachable model). Blocked by terrain that blocks lines of fire, more than 6" of Woodland, any Closed Order unit, or any friendly unit unless using Volley. Open Order enemies in the way give Light Cover; walls, the Watchtower, wagons and the Muriq-Tidnim give their Cover (not to a unit touching the wall); Crumbled Ruins and Woodland give Light Cover to units in them. Pavise adds a step from the front; Aim and Volley take one away.
+- **Accuracy**: On the Move, Braced Shot, Open Order Unwieldy, Close Range, Hold (not in Difficult Terrain), Aim, Volley, Stable Firing, Cover, Evasion (and Cumbersome), Shieldwall, Health penalties. **Strength**: Volley, Health penalties, Fleeing target, Direct Fire (Recurve Bow at half range). Phalanx is -1 to each hit die unless negated. Heavy Cover halves the attacks.
+- **Dice**: the Hitting and Wounding Tables with Gain / Lose (Warmachines never Gain or Lose), Sunder, Hooking, Piercing Shot, Massive Suppression, the Atlatl and Kamanda Suppression bonuses, double Suppression on Elephants. Saves use the target's Armor at that moment: Hold and Run/Flee changes, armor that is better against Shooting, armor that is worse against Strength 6+ or 7+, Elephants always 3.
+- **Damage & Health**: Damage comes off Health at once. Entering Weakened, Half Strength or Mass Casualties gives Break Tokens and Accuracy/Strength penalties and costs 25% of the unit's Contribution each; Half Strength removes half the models (rear ranks of a tray first; the rearmost models of an Open Order unit); Eradicated units are removed and cost the rest of their Contribution. Mass Casualties units gain 2 Break Tokens at the start of every Activation Phase. Suppression costs Army Morale per hit.
+- **Terrain hits** (Stony Plain, Līlia) are now rolled as soon as they happen.
+
+Not automated yet: abilities written as free text that do something unusual (for example "No Wound roll: instead...", bonus melee attacks on a hit, "With Shield equipped: -1 Accuracy"); the panel names them when they apply. Pavise's "front arc uses the 1st Rank's Armor"; choosing which Open Order models to remove (the table removes the rearmost). Rallying instead of shooting comes with Milestone 6.
+
+The schema is now `syrrhexis-table/4`; saves from earlier versions are refused with a message.
+
+## Milestone 3 (rounds)
 
 The game now runs in real rounds (chapters 11 to 13), up to 6, in the **Battle** panel:
 
@@ -71,6 +87,8 @@ Rounds (Orders, Activation, Combat, Morale) come in Milestone 3; movement rules 
 | `js/setup.js` | Setting Up rules: zones, terrain and deployment checks, turn order, setup event handlers |
 | `js/movement.js` | Movement rules: the move simulation (paths, costs, terrain, special moves) and activation events |
 | `js/moveui.js` | Movement panel and board input for planning a move |
+| `js/combat.js` | Dice: Hitting and Wounding Tables, Armor Saves, Suppression, Damage and Health categories |
+| `js/shooting.js` | Shooting: weapons, range, firing arc, line of fire and Cover, modifiers, Shooting Step events |
 | `js/rounds.js` | The Game Round: Reserves, Orders, Initiative, Activation, Morale update, End of the Round, game end |
 | `js/roundui.js` | Battle panel and the secret Order Token screen |
 | `js/state.js` | Game state, event reducer, undo/redo, save files, debug report |
@@ -91,7 +109,7 @@ A game is **an initial state plus an ordered list of events**. The current state
 - Army building is worked out before the event is sent and carried in its payload, so replays stay exact after the army data changes. Dice and random picks come from the seeded generator in the state, so they replay exactly too.
 - The reducer enforces the rules itself (using `setup.js`), not just the UI. A move the rules forbid is refused with a reason, even if it gets past the interface.
 
-Event types: `player/setArmy`, `player/rename`, `setup/begin`, `setup/major`, `cards/pickHand`, `cards/play`, `cards/respond`, `terrain/place`, `terrain/pass`, `deploy/declare`, `setup/ready`, `deploy/chooseFirst`, `deploy/bye`, `deploy/confirm`, `setup/oblique`, `unit/activate`, `round/start`, `reserve/arrive`, `reserve/done`, `orders/assign`, `activation/flip`, `activation/pass`, `round/advance`, `unit/place`, `unit/setPose`, `model/setPose`, `unit/unplace`, `unit/setOrder`, `game/note`.
+Event types: `player/setArmy`, `player/rename`, `setup/begin`, `setup/major`, `cards/pickHand`, `cards/play`, `cards/respond`, `terrain/place`, `terrain/pass`, `deploy/declare`, `setup/ready`, `deploy/chooseFirst`, `deploy/bye`, `deploy/confirm`, `setup/oblique`, `unit/activate`, `round/start`, `reserve/arrive`, `reserve/done`, `orders/assign`, `activation/flip`, `activation/pass`, `round/advance`, `unit/shoot`, `unit/holdFire`, `unit/place`, `unit/setPose`, `model/setPose`, `unit/unplace`, `unit/setOrder`, `game/note`.
 
 Saves from older schemas are refused with a message instead of crashing.
 

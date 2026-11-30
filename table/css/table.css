@@ -135,3 +135,10 @@ label.tick { display: block; font-size: 13px; margin: 3px 0; }
 .ord-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; margin: 4px 0; background: #fff; }
 .ord-row .ord-n { width: 22px; height: 22px; border-radius: 4px; background: var(--ink); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
 .ord-row .nm { flex: 1; }
+
+/* ---------- Shooting and dice (Milestone 4) ---------- */
+.atk { border-top: 1px dashed var(--line); padding: 5px 0; font-size: 12px; }
+.atk:first-of-type { border-top: none; }
+.die { display: inline-block; min-width: 15px; text-align: center; border: 1px solid var(--line); border-radius: 3px; margin: 0 1px; font-family: "IBM Plex Mono", monospace; font-size: 11px; background: #fff; color: var(--muted); }
+.die.hit { background: var(--ink); color: #fff; border-color: var(--ink); }
+#setup select { font: inherit; font-size: 13px; padding: 3px; margin-left: 4px; }

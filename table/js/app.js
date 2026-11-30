@@ -172,7 +172,9 @@
         const place = T.FEATURES[pf.cardId].place;
         activeZone = place === "own" || place === "trenchStart" || place === "road" ? SU.zone(st(), pf.player) : place === "within6" ? SU.zone(st(), pf.player, 6) : place === "neutral" || place === "outsideZones" ? SU.neutral(st()) : null;
       } else if (su.step === "deploy" && su.turn) activeZone = SU.zone(st(), su.turn);
-      R.draw(ctx, { state: view, cam, selection, hover, ghost, featureGhost, activeZone, overlaps, dpr, plan: mv });
+      const lastRec = (st().combatLog || []).slice(-1)[0];
+      const shotLine = lastRec && lastRec.round === st().round && lastRec.plan && lastRec.plan.lof ? { from: lastRec.plan.lof.from, to: lastRec.plan.lof.to, failed: !!lastRec.failed } : null;
+      R.draw(ctx, { state: view, cam, selection, hover, ghost, featureGhost, activeZone, overlaps, dpr, plan: mv, shotLine });
       hint();
     }));
   }
@@ -252,7 +254,7 @@
       <div class="stats">
         <div><b>${SYR_MOVE.moveValue(u)}</b><span>Move${SYR_MOVE.moveValue(u) !== s.move ? " (Phalanx)" : ""}</span></div><div><b>${s.training}</b><span>Training</span></div>
         <div><b>${s.armor.value} <small>(${esc(s.armor.save)})</small></b><span>Armor</span></div>
-        <div><b>${h.hp - u.damage}/${h.hp}</b><span>Health</span></div>
+        <div><b>${h.hp - u.damage}/${h.hp}</b><span>Health${u.healthCat && u.healthCat !== "full" ? ` · ${{ weakened: "Weakened", half: "Half", mass: "Mass Cas." }[u.healthCat]}` : ""}</span></div>
         <div><b>${u.order === "open" && s.unitStrengthOpen != null ? s.unitStrengthOpen : s.unitStrength}</b><span>Unit Str.</span></div>
         <div><b>${s.contribution}</b><span>Morale</span></div>
         <div><b>${s.points}</b><span>Points</span></div>
@@ -266,6 +268,9 @@
       ${(s.armor.notes || []).map(n => `<div class="kv muted">${esc(n)}</div>`).join("")}
       ${s.armor.mixedNote ? `<div class="kv muted">${esc(s.armor.mixedNote)}</div>` : ""}
       ${s.viaCard ? `<div class="kv muted">Via ${esc(s.viaCard)}</div>` : ""}
+      ${u.alive != null && u.alive !== u.modelCount ? `<div class="kv">Models left: <b>${u.alive}</b> of ${u.modelCount}</div>` : ""}
+      ${u.tokens.accPen || u.tokens.strPen || u.tokens.trnPen ? `<div class="kv bad">Penalties: ${[u.tokens.accPen ? `${u.tokens.accPen} Accuracy` : "", u.tokens.strPen ? `${u.tokens.strPen} Strength` : "", u.tokens.trnPen ? `${u.tokens.trnPen} Training` : ""].filter(Boolean).join(", ")}</div>` : ""}
+      ${u.status === "removed" ? `<div class="kv bad">Removed: ${esc(u.removedWhy || "")}</div>` : ""}
       ${u.status === "table" ? `<div class="kv muted">Position ${u.x.toFixed(2)}″, ${u.y.toFixed(2)}″ · facing ${Math.round(u.facing)}°</div>` : ""}
       <div class="kv muted">Unit id ${esc(u.id)} · profile ${esc(u.profileId)}</div>`;
   }
@@ -298,6 +303,8 @@
       case "deploy/bye": return `${pn(p.player)} used a Bye`;
       case "deploy/confirm": return `${pn(p.player)} confirmed a deployment`;
       case "unit/activate": return `${n}: ${{ standard: "Standard Move", run: "Run", hold: "Hold" }[p.plan.action]}${p.plan.steps.length ? ` (${p.plan.steps.length} step${p.plan.steps.length > 1 ? "s" : ""})` : ""}`;
+      case "unit/shoot": return `${n} shoots at ${unitById(p.target) ? unitById(p.target).name : p.target} with ${p.weapon}${p.aim ? " (Aim)" : ""}${p.volley ? " (Volley)" : ""}`;
+      case "unit/holdFire": return `${n} does not shoot`;
       case "round/start": return `Round ${ev.round + 1} begins`;
       case "reserve/arrive": return `${n} arrives from Reserve`;
       case "reserve/done": return `${pn(p.player)} is done with Reserves`;
@@ -557,7 +564,7 @@
   // ---------- Start ----------
   SYR_SETUPUI.init({ store, act, toast, render, fail, st });
   SYR_MOVEUI.init({ store, act, toast, render, fail, st, selection: () => selection });
-  SYR_ROUNDUI.init({ store, act, toast, render, fail, st, select: id => { selection = id; render(); } });
+  SYR_ROUNDUI.init({ store, act, toast, render, fail, st, select: id => { selection = id; render(); }, selection: () => selection });
   store.subscribe(() => {
     // A new terrain card to place starts with default settings.
     const pf = pendingFeature(), key = pf ? `${pf.cardId}:${pf.slot}` : null;

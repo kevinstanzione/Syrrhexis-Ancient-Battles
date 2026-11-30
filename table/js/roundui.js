@@ -44,7 +44,9 @@ window.SYR_ROUNDUI = (function () {
       if (t.activating) {
         const u = s.units[t.activating];
         body += `<p><b>${name(a)}</b> flipped Order Token ${u.tokens.order}: <b>${esc(u.name)}</b> activates.</p><p>Choose its action:</p>`;
-        body += `<div class="choice">${btn("Standard Move", "act", { action: "standard" }, "primary")}${btn("Run", "act", { action: "run" })}${btn("Hold", "act", { action: "hold" })}</div><p class="muted">Charges come with Milestone 5, Shooting with Milestone 4.</p>`;
+        body += `<div class="choice">${btn("Standard Move", "act", { action: "standard" }, "primary")}${btn("Run", "act", { action: "run" })}${btn("Hold", "act", { action: "hold" })}</div><p class="muted">Charges come with Milestone 5.</p>`;
+      } else if (t.shooting) {
+        body += shootingPanel(s, s.units[t.shooting]);
       } else {
         body += `<p><b>${name(a)}</b>’s turn: flip your next Order Token${o.passes - o.passesUsed > 0 ? " or use a Pass" : ""}.</p>`;
         body += `<p>${o.next <= o.count ? btn(`Flip Order Token ${o.next}`, "flip", { player: a }, "primary") : ""} ${o.passes - o.passesUsed > 0 ? btn(`Pass (${o.passes - o.passesUsed} left)`, "pass", { player: a }) : ""}</p>`;
@@ -64,11 +66,57 @@ window.SYR_ROUNDUI = (function () {
       const r = s.result;
       body += `<p class="good"><b>${r.draw ? "Draw" : `${name(r.winner)} wins`}</b>: ${esc(r.why)}.</p>`;
     }
-    const hits = s.pendingHits || [];
-    if (hits.length) body += `<div class="who"><b>Hits to resolve</b> <span class="muted">(dice come with Milestone 4)</span>${hits.map(h => `<div class="kv">${esc(s.units[h.unit] ? s.units[h.unit].name : h.unit)}: ${h.n} hit${h.n > 1 ? "s" : ""} at Strength ${h.strength} (${esc(h.why)})</div>`).join("")}</div>`;
+    // The last few attacks this round, with every die.
+    const recent = (s.combatLog || []).filter(r => r.round === s.round).slice(-3).reverse();
+    if (recent.length && !t.shooting) body += `<div class="who"><b>Recent attacks</b>${recent.map(r => attackHtml(s, r)).join("")}</div>`;
     el.innerHTML = body;
     return true;
   }
+
+  // ---------- Shooting Step ----------
+  let shot = { unit: null, weapon: null, target: null, aim: false, volley: false };
+  function shootingPanel(s, u) {
+    if (shot.unit !== u.id) shot = { unit: u.id, weapon: null, target: null, aim: false, volley: false };
+    const ws = SYR_SHOOT.usableWeapons(s, u), ok = ws.filter(w => !w.problem);
+    if (!shot.weapon || !ok.some(w => w.name === shot.weapon)) shot.weapon = ok.length ? ok[0].name : null;
+    const sel = ctx.selection && ctx.selection();
+    if (sel && s.units[sel] && s.units[sel].owner !== u.owner && s.units[sel].status === "table") shot.target = sel;
+    const enemies = R.onTable(s, R.other(u.owner));
+    if (!shot.target || !enemies.some(e => e.id === shot.target)) shot.target = null;
+    const tookHold = u.lastMove && u.lastMove.round === s.round && u.lastMove.action === "hold";
+    const canAim = tookHold && SYR_MOVE.hasRule(u, "Aim"), canVolley = tookHold && SYR_MOVE.hasRule(u, "Volley");
+    let h = `<p><b>${esc(u.name)}</b>: Shooting Step. Choose a weapon and a target (click an enemy on the board or pick one below). Nothing is measured until you shoot.</p>`;
+    h += ws.map(w => `<label class="tick ${w.problem ? "muted" : ""}"><input type="radio" name="shot-w" data-shot="weapon" value="${esc(w.name)}" ${w.name === shot.weapon ? "checked" : ""} ${w.problem ? "disabled" : ""}> ${esc(w.name)} <small>${w.range}\u2033 · Acc ${esc(w.accuracy)} · Str ${esc(w.strength)}${w.ability ? ` · ${esc(w.ability)}` : ""}</small>${w.problem ? ` <small class="bad">(${esc(w.problem)})</small>` : ""}</label>`).join("");
+    h += `<label>Target <select data-shot="target"><option value="">Choose…</option>${enemies.map(e => `<option value="${e.id}" ${e.id === shot.target ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></label>`;
+    if (canAim || canVolley) h += `<div class="choice">${canAim ? `<label class="tick"><input type="checkbox" data-shot="aim" ${shot.aim ? "checked" : ""}> Aim (+1 Accuracy, one step less Cover)</label>` : ""}${canVolley ? `<label class="tick"><input type="checkbox" data-shot="volley" ${shot.volley ? "checked" : ""}> Volley (range ×1.5, -1 Acc and Str, shoots over friends)</label>` : ""}</div>`;
+    h += `<p><button class="primary" data-ro="shoot" ${shot.weapon && shot.target ? "" : "disabled"}>Shoot</button> <button data-ro="holdfire">Don\u2019t shoot</button></p>`;
+    return h;
+  }
+
+  const dice = (arr, need) => arr.map(d => `<span class="die ${need && d >= need ? "hit" : ""}">${d}</span>`).join("");
+  function attackHtml(s, r) {
+    const nm = id => esc(s.units[id] ? s.units[id].name : id);
+    if (r.kind === "hit") return `<div class="atk"><b>${nm(r.target)}</b> takes ${r.givenHits} hit${r.givenHits > 1 ? "s" : ""} at Strength ${r.strength} (${esc(r.why)}). ${woundSave(r)}${resultHtml(r.result)}</div>`;
+    if (r.failed) return `<div class="atk"><b>${nm(r.shooter)}</b> shot at <b>${nm(r.target)}</b> with ${esc(r.weapon)}: <span class="bad">${esc(r.failed)}</span>. The shot is lost.</div>`;
+    const pl = r.plan || {}, mods = (pl.mods || []).map(m => `${m.label} ${m.v > 0 ? "+" : ""}${m.v}`).join(", ");
+    const smods = (pl.strMods || []).map(m => `${m.label} ${m.v > 0 ? "+" : ""}${m.v}`).join(", ");
+    return `<div class="atk"><b>${nm(r.shooter)}</b> → <b>${nm(r.target)}</b> with ${esc(r.weapon)}${r.aim ? " (Aim)" : ""}${r.volley ? " (Volley)" : ""} · ${fmt(pl.distance)}\u2033
+      <div class="kv muted">${pl.attacks} attack${pl.attacks === 1 ? "" : "s"} · Accuracy ${pl.accuracy}${mods ? ` (${esc(mods)})` : ""} · Strength ${pl.strength}${smods ? ` (${esc(smods)})` : ""}</div>
+      ${(pl.notes || []).map(n => `<div class="kv muted">${esc(n)}</div>`).join("")}
+      <div class="kv">To hit ${r.hitNeed}+${r.hitTable.gain ? ` (${r.hitTable.gain > 0 ? "Gain" : "Lose"} ${Math.abs(r.hitTable.gain)})` : ""}: ${dice(r.hitDice, r.hitNeed)} → <b>${r.hits} hit${r.hits === 1 ? "" : "s"}</b>${r.extraHits ? ` +${r.extraHits} Piercing` : ""}${r.suppression ? ` · Suppression ${r.suppression}` : ""}</div>
+      ${woundSave(r)}${resultHtml(r.result)}</div>`;
+  }
+  function woundSave(r) {
+    if (!r.woundDice || !r.woundDice.length) return `<div class="kv">No wounds.</div>`;
+    return `<div class="kv">To wound ${r.woundTable.need}+${r.woundTable.gain ? ` (${r.woundTable.gain > 0 ? "Gain" : "Lose"} ${Math.abs(r.woundTable.gain)})` : ""}: ${dice(r.woundDice, r.woundTable.need)} → <b>${r.wounds}</b></div>
+      <div class="kv">${r.saveNeed ? `Saves (Armor ${r.armorAfter}, ${r.saveNeed}+): ${dice(r.saveDice, r.saveNeed)} → ${r.saves} saved` : `No Armor Save (Armor ${r.armorAfter})`} · <b>${r.damage} Damage</b></div>`;
+  }
+  function resultHtml(res) {
+    if (!res || !res.damage) return "";
+    const ent = res.entered.map(c => ({ weakened: "Weakened", half: "Half Strength", mass: "Mass Casualties", eradicated: "Eradicated" }[c]));
+    return ent.length ? `<div class="kv bad">${ent.join(" → ")}${res.removedModels ? ` · ${res.removedModels} models removed` : ""}${res.moraleLost ? ` · ${res.moraleLost} Army Morale lost` : ""}</div>` : "";
+  }
+  const fmt = v => (v == null ? "?" : (Math.round(v * 10) / 10).toString());
 
   function bonusText(b) {
     const parts = ["p1", "p2"].filter(p => b[p].length).map(p => `${name(p)} +${b[p].length} (${b[p].join(", ")})`);
@@ -91,6 +139,8 @@ window.SYR_ROUNDUI = (function () {
       case "pass": ctx.act("activation/pass", { player: d.player }); break;
       case "act": SYR_MOVEUI.begin(s.turn.activating, d.action); break;
       case "resmove": SYR_MOVEUI.begin(s.turn.reserves.moving, "standard"); break;
+      case "shoot": ctx.act("unit/shoot", { unit: s.turn.shooting, target: shot.target, weapon: shot.weapon, aim: shot.aim, volley: shot.volley }); break;
+      case "holdfire": ctx.act("unit/holdFire", { unit: s.turn.shooting }); break;
       default: break;
     }
   }
@@ -132,7 +182,16 @@ window.SYR_ROUNDUI = (function () {
   function init(c) {
     ctx = c;
     $("#setup").addEventListener("click", e => { if (SYR_MOVEUI.active()) return; try { onClick(e); } catch (err) { ctx.fail(err, "round.click"); } });
+    // Shooting choices (weapon, target, Aim, Volley) are UI state until the player shoots.
+    $("#setup").addEventListener("change", e => {
+      const k = e.target.dataset && e.target.dataset.shot; if (!k) return;
+      if (k === "weapon") shot.weapon = e.target.value;
+      if (k === "target") { shot.target = e.target.value || null; if (shot.target) ctx.select(shot.target); }
+      if (k === "aim") { shot.aim = e.target.checked; if (shot.aim) shot.volley = false; }
+      if (k === "volley") { shot.volley = e.target.checked; if (shot.volley) shot.aim = false; }
+      ctx.render();
+    });
     $("#screen").addEventListener("click", e => { try { onScreenClick(e); } catch (err) { ctx.fail(err, "orders.click"); } });
   }
-  return { init, render, isOpen: () => !!screen };
+  return { init, render, isOpen: () => !!screen, attackHtml, shotTarget: () => shot.target };
 })();

@@ -76,6 +76,35 @@ window.SYR_UNITS = (function () {
     return out;
   }
 
+  // Which models carry each weapon: all of them, only the 1st rank or only the other ranks
+  // (Mixed Units like the Ṣāb Qašti), or a counted number (per-model options).
+  function weaponModels(u, x) {
+    const out = {}, lo = x.lo, sel = x.sel;
+    Object.keys(weaponsOf(u, lo)).forEach(n => { out[n] = { kind: "all" }; });
+    if (u.mixed) {
+      (u.mixed.front.w || []).forEach(n => { out[n] = { kind: "front" }; });
+      (u.mixed.rest.w || []).forEach(n => { out[n] = { kind: "rest" }; });
+    }
+    (u.opts || []).forEach((o, i) => {
+      if (o.kind !== "count") return;
+      const k = (sel.counts && sel.counts[i]) || 0;
+      if (!k) return;
+      (o.w || []).forEach(n => { out[n] = { kind: "count", n: k }; });
+      if (o.replaces && out[o.replaces]) out[o.replaces] = { kind: "count", n: Math.max(0, NHB.models(u, sel) - k) };
+    });
+    return out;
+  }
+
+  // Armor pieces with every conditional modifier, so saves can be worked out at the moment of
+  // each attack (Hold, Run/Flee, Shooting, attacks of Strength 6+ or 7+).
+  function armorParts(x) {
+    return (x.armor.parts || []).map(p => {
+      const m = /(?:-|−)1 Armor against (?:Weapon Attacks|attacks) (?:with|of) Strength (\d+)/i.exec((p.text || "") + " " + (p.vsStr || ""));
+      return { name: p.name, v: p.v || 0, melee: p.melee || 0, shoot: p.shoot || 0, hold: p.hold || 0, holdShoot: p.holdShoot || 0, runflee: p.runflee || 0,
+        vsMin: p.vs6 ? 6 : m ? +m[1] : null, grants: p.grants || [] };
+    });
+  }
+
   // Build one table unit. `x` is the row NHB.summarize returns for this list entry.
   function buildUnit(x, owner, index) {
     const u = x.u, sel = x.sel, n = NHB.models(u, sel), rf = NHB.ranksFiles(u, sel);
@@ -94,7 +123,9 @@ window.SYR_UNITS = (function () {
       tray: rf ? { w: G.round(rf.files * bw, 4), d: G.round(rf.ranks * bd, 4) } : null,
       stats: {
         move: x.move, training: u.training, points: x.pts,
-        armor: { value: x.armor.value, save: x.armor.save, melee: x.armor.melee, shoot: x.armor.shoot, notes: x.armor.notes || [], mixedNote: x.armor.mixedNote || null },
+        armor: { value: x.armor.value, save: x.armor.save, melee: x.armor.melee, shoot: x.armor.shoot, notes: x.armor.notes || [], mixedNote: x.armor.mixedNote || null,
+          typeMod: u.type === "Elephant" ? null : ({ "Cavalry": 1, "Light Cavalry": 1, "Skirmishing Cavalry": 1, "Chariot": 1 }[u.type] || 0), parts: armorParts(x) },
+        weaponModels: weaponModels(u, x),
         health: x.health, unitStrength: x.us, unitStrengthOpen: x.usOpen,
         contribution: x.morale.total,
         rules: x.rules.slice(), custom: Object.assign({}, u.custom || {}), chars: x.chars.map(c => c.name),
@@ -104,7 +135,9 @@ window.SYR_UNITS = (function () {
       status: "unplaced",          // unplaced | table | reserve | removed
       x: null, y: null, facing: 0,  // Closed Order: tray centre and facing
       models: [],                   // Open Order: one entry per base
-      damage: 0,
+      damage: 0,                    // Damage taken in total (Health left = health.hp - damage)
+      alive: n,                     // models still in the unit (chariots / elephants for those types)
+      healthCat: "full",            // full | weakened | half | mass
       tokens: { order: null, action: null, break: 0, accPen: 0, strPen: 0, trnPen: 0, pass: 0 }
     };
     unit.models = openModels(unit);

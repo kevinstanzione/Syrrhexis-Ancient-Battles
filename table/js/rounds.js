@@ -117,6 +117,8 @@ window.SYR_ROUNDS = (function () {
 
   function startActivation(s) {
     s.phase = "activation";
+    // Mass Casualties: 2 more Break Tokens at the start of every Activation Phase.
+    onTable(s).filter(u => u.healthCat === "mass").forEach(u => { u.tokens.break += 2; });
     rollInitiative(s);
     s.turn.active = s.turn.initiative.order[0];
     if (!hasTurn(s, s.turn.active)) s.turn.active = other(s.turn.active);
@@ -211,7 +213,7 @@ window.SYR_ROUNDS = (function () {
     "activation/flip"(s, p) {
       need(s.phase === "activation", "Not the Activation Phase");
       need(s.turn.active === p.player, "Not your turn");
-      need(!s.turn.activating, "Finish the activating unit first");
+      need(!s.turn.activating && !s.turn.shooting, "Finish the activating unit first");
       const o = s.turn.orders[p.player]; need(o.next <= o.count, "No Order Tokens left");
       const id = Object.keys(o.assign).find(k => o.assign[k] === o.next);
       const u = s.units[id];
@@ -225,7 +227,7 @@ window.SYR_ROUNDS = (function () {
     "activation/pass"(s, p) {
       need(s.phase === "activation", "Not the Activation Phase");
       need(s.turn.active === p.player, "Not your turn");
-      need(!s.turn.activating, "Finish the activating unit first");
+      need(!s.turn.activating && !s.turn.shooting, "Finish the activating unit first");
       const o = s.turn.orders[p.player]; need(o.passesUsed < o.passes, "No Pass Tokens left");
       o.passesUsed++;
       nextTurn(s, p.player);
@@ -250,8 +252,11 @@ window.SYR_ROUNDS = (function () {
   function afterActivation(s, u, wasReserve) {
     if (wasReserve) { s.turn.reserves.moving = null; advanceReserves(s, u.owner); return; }
     s.turn.activating = null;
+    // Shooting Step: a unit with a ranged weapon it can use may shoot (or hold its fire).
+    if (u.status === "table" && SYR_SHOOT.canShoot(s, u)) { s.turn.shooting = u.id; return; }
     nextTurn(s, u.owner);
   }
+  function finishActivation(s, u) { s.turn.shooting = null; nextTurn(s, u.owner); }
 
-  return { handlers, category, initiativeBonus, onTable, inReserve, arrivalProblems, afterActivation, hasTurn, priorOrder, LAST_ROUND, other, loseMorale, loseRestOfContribution };
+  return { handlers, category, initiativeBonus, onTable, inReserve, arrivalProblems, afterActivation, finishActivation, hasTurn, priorOrder, LAST_ROUND, other, loseMorale, loseRestOfContribution };
 })();
