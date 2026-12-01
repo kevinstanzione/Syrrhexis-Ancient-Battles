@@ -97,6 +97,10 @@ Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out th
 
 The rulebook doesn't say, so the table picked the reading below. Each one is easy to change.
 
+**Weapon text (2026-12-01)**
+- Dāça: the enemy units in the Melee take one Fear Test for each unit using it, before its attacks; failing has no other effect. The chariots that attacked with it are destroyed after the Melee's Damage is worked out, and that loss doesn't count as Damage in deciding who won the Melee.
+- Kamanda: the bonus Akīnakah Kamna attacks use only the weapon's own profile at -1 Accuracy (no Hold, Charge or other Melee modifiers), and their Damage is added to the shot's.
+
 **Bumped Open Order models (2026-12-01)**
 - The controlling player places each Bumped model by hand (the table offers its own placement first). Limits the table checks: each model ends within its unit's Move of where it stood, the unit stays in Cohesion, nothing overlaps, no model touches the charger, and no model ends within 1" of another enemy unit. These limits are the table's reading: the rulebook only says the player places the models.
 

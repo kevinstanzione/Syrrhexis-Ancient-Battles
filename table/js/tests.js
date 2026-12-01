@@ -296,6 +296,54 @@
     return F;
   });
 
+  test("Weapon text: Dāça (Fear Tests, Accuracy 5 against units that pass, chariots destroyed after)", ok => {
+    const F = fight(198, F => {
+      const c = F.u("p2-u3");
+      c.stats.weapons["Dāça"] = { length: "12", accuracy: "9", strength: "6", ability: "2 Attacks, can only be used on Charge. Sunder (2). Before rolling to hit, each enemy unit in the Melee takes a Fear Test; against units that pass, this weapon has Accuracy 5. Destroy model after resolving Wounds." };
+      c.stats.equip.push("Dāça");
+      pose(F, "p1-u1", 38, 30, 0); pose(F, "p2-u3", 38, 30 - F.u("p1-u1").tray.d / 2 - 4 - c.tray.d / 2, 180);
+    }, { p1: "p1-u1", p2: "p2-u3" });
+    turnOf(F, "p2"); F.d("unit/charge", { unit: "p2-u3", target: "p1-u1" });
+    holdRest(F);
+    const ms = F.st().turn.combat.melees, d0 = F.u("p2-u3").damage;
+    F.d("melee/resolve", { melee: ms[0].id, choices: {} });
+    const rec = F.st().combatLog.filter(r => r.kind === "melee").slice(-1)[0], st = rec && rec.strikes.find(x => x.weapon === "Dāça");
+    if (!ok(st, "the chariots strike with the Dāça", rec && rec.strikes.map(x => x.weapon).join(","))) return F;
+    const f = rec.fear && rec.fear["p2-u3"] && rec.fear["p2-u3"]["p1-u1"];
+    ok(f, "the hoplites took a Fear Test first");
+    ok(st.accuracy === (f.pass ? 5 : 9) + st.accMods.reduce((a, m) => a + m.v, 0), `Accuracy ${f.pass ? 5 : 9} (Fear Test ${f.pass ? "passed" : "failed"})`, st.accuracy);
+    ok(rec.results.some(r => r.selfDestroyed) && (F.u("p2-u3").damage > d0 || F.u("p2-u3").status !== "table"), "the chariots that attacked with it are destroyed afterwards");
+    return F;
+  });
+
+  test("Weapon text: Kamanda (no Wound roll; each hit gives a bonus Akīnakah Kamna attack at -1)", ok => {
+    const F = fight(199, F => {
+      const u = F.u("p1-u4");
+      u.stats.weapons["Kamanda"] = { length: "5”", accuracy: "6", strength: "-", ability: "Throwing Weapon. On hit, increase the amount of Morale lost to Suppression from 1 to the enemy’s Training value. No Wound roll: instead, for each hit the unit makes 1 bonus Melee attack against that target with its Akīnakah Kamna, at -1 Accuracy, even if not in base contact. Ignores Evasion." };
+      u.stats.weapons["Akīnakah Kamna"] = { length: "1", accuracy: "6", strength: "5", ability: "" };
+      u.stats.equip.push("Kamanda", "Akīnakah Kamna");
+      poseOpen(F, "p1-u4", 24, 30, 0); pose(F, "p2-u2", 24, 30 - 3 - F.u("p2-u2").tray.d / 2, 180);
+    }, { p1: "p1-u4" });
+    turnOf(F, "p1"); F.d("unit/activate", { unit: "p1-u4", plan: { action: "hold", steps: [] } });
+    const r = F.d("unit/shoot", { unit: "p1-u4", target: "p2-u2", weapon: "Kamanda" });
+    const sh = F.st().combatLog.slice(-1)[0];
+    ok(r.ok && sh && sh.noWound && !(sh.woundDice || []).length, "no Wound roll for the Kamanda", r.error || (sh && sh.failed));
+    ok(!sh.hits || (sh.bonus && sh.bonus.attacks === sh.hits && sh.bonus.accuracy === 5), "one bonus Akīnakah Kamna attack per hit, at Accuracy 6 - 1", sh.bonus && `${sh.bonus.attacks} at ${sh.bonus.accuracy}`);
+    return F;
+  });
+
+  test("Weapon text: the Šukur's Unwieldy and -1 Accuracy only apply with a Shield", ok => {
+    const F = fight(200, F => {}, {});
+    const k = F.u("p2-u2");
+    if (!ok(/With Shield/.test((k.stats.weapons["Šukur"] || {}).ability || ""), "(the Karaš carry the Hittite Šukur)")) return null;
+    const had = k.stats.shield; k.stats.shield = null;
+    ok(SYR_MOVE.unwieldy(k) === 0, "no Unwieldy without a Shield", SYR_MOVE.unwieldy(k));
+    k.stats.shield = "Shield";
+    ok(SYR_MOVE.unwieldy(k) >= 1, "Unwieldy (1) with a Shield", SYR_MOVE.unwieldy(k));
+    k.stats.shield = had;
+    return null;
+  });
+
   // ---------- Combat Moves ----------
   function wonMelee(seed, place, firsts, attacker, target) {
     const F = fight(seed, place, firsts);

@@ -119,6 +119,7 @@ window.SYR_MELEE = (function () {
     const units = melee.units.map(id => s.units[id]).filter(u => u && u.status === "table");
     const rec = { id: melee.id, round: s.round, strikes: [], damage: {}, notes: [] };
     const dmg = {}; units.forEach(u => { dmg[u.id] = 0; });
+    const selfLoss = {};   // models destroyed by their own weapon (Dāça), applied after the Melee result
     const lostApplied = {};
     const groups = [];
     units.forEach(u => {
@@ -209,10 +210,24 @@ window.SYR_MELEE = (function () {
         if (rip[u.id] && !rip[u.id].struck && /Parrying Blade/.test(p.ability || "")) { attacks += rip[u.id].before; g.riposte = rip[u.id].before; rip[u.id].struck = true; rip[u.id].before = 0; }
         const cmm = SYR_CARDS.meleeMods(s, u, t, p);
         const accMods = meleeAccMods(s, u, t).concat(cmm.acc), strMods = meleeStrMods(s, u, t).concat(cmm.str);
+        // "With Shield equipped: -1 Accuracy" (the Hittite Šukur).
+        if (/With Shield equipped: -1 Accuracy/i.test(p.ability || "") && u.stats.shield) accMods.push({ label: `${p.name} with a Shield`, v: -1 });
+        // Dāça: before rolling to hit, each enemy unit in the Melee takes a Fear Test (once for each
+        // unit using it); against units that pass, the weapon has Accuracy 5.
+        let baseAcc = +p.accuracy || 0;
+        if (/each enemy unit in the Melee takes a Fear Test; against units that pass, this weapon has Accuracy (\d+)/i.test(p.ability || "")) {
+          const accPass = +/against units that pass, this weapon has Accuracy (\d+)/i.exec(p.ability)[1];
+          rec.fear = rec.fear || {};
+          if (!rec.fear[u.id]) { rec.fear[u.id] = {}; units.filter(o => o.owner !== u.owner).forEach(o => { rec.fear[u.id][o.id] = SYR_PSYCH.fearTest(s, o); }); }
+          const f = rec.fear[u.id][t.id];
+          if (f && f.pass) { baseAcc = accPass; accMods.push({ label: `${t.name} passed its Fear Test: ${p.name} at Accuracy ${accPass}`, v: 0 }); }
+        }
+        // "Destroy model after resolving Wounds": the models that attacked with it are lost afterwards.
+        if (/Destroy model after resolving Wounds/i.test(p.ability || "")) selfLoss[u.id] = (selfLoss[u.id] || 0) + Math.ceil(g.attacks / Math.max(1, perModel(s, u, p)));
         // Cleaving Blade (X): +2 Strength unless the target's Armor is X or more (always against Elephants).
         const cleave = /Cleaving Blade \((\d+)\)/.exec(p.ability || "");
         if (cleave && (t.type === "Elephant" || C.armorNow(t, { kind: "melee", strength: +p.strength }).value < +cleave[1])) strMods.push({ label: `Cleaving Blade (${cleave[1]})`, v: 2 });
-        const acc = (+p.accuracy || 0) + accMods.reduce((a, m) => a + m.v, 0);
+        const acc = baseAcc + accMods.reduce((a, m) => a + m.v, 0);
         const str = (+p.strength || 0) + strMods.reduce((a, m) => a + m.v, 0);
         let saveMods = 0; const saveNotes = [];
         if (/Thrusting Blade/.test(p.ability) && !["flee", "charge", "run"].includes(u.tokens.action)) { saveMods += 1; saveNotes.push("Thrusting Blade -1"); }
@@ -248,6 +263,8 @@ window.SYR_MELEE = (function () {
     units.forEach(u => { if (dmg[u.id]) rec.results.push(C.applyDamage(s, u, dmg[u.id], "melee")); });
     rec.damage = dmg;
     const sideDmg = { p1: 0, p2: 0 }; units.forEach(u => { sideDmg[u.owner] += dmg[u.id]; });
+    // Dāça: the chariots that used it are destroyed (not counted as Damage in this Melee's result).
+    Object.entries(selfLoss).forEach(([id, n]) => { const uu = s.units[id]; if (uu.status !== "table") return; const r = C.applyDamage(s, uu, n * perModelHealth(uu), "destroyed after attacking (Dāça)"); r.selfDestroyed = n; rec.results.push(r); });
     rec.sideDamage = sideDmg;
     rec.winner = sideDmg.p1 < sideDmg.p2 ? "p1" : sideDmg.p2 < sideDmg.p1 ? "p2" : s.turn.initiative.order[0];
     rec.tieBroken = sideDmg.p1 === sideDmg.p2;

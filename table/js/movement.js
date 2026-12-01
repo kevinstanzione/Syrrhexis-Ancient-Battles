@@ -35,7 +35,7 @@ window.SYR_MOVE = (function () {
   // unit rule all stack, the same way the builder works out Open Order Move.
   function unwieldy(u) {
     let x = 0;
-    Object.entries(u.stats.weapons || {}).forEach(([name, w]) => { const m = /Unwieldy \((\d+)\)/.exec(w.ability || ""); if (m && u.stats.equip.includes(name)) x = Math.max(x, +m[1]); });
+    Object.entries(u.stats.weapons || {}).forEach(([name, w]) => { const m = /Unwieldy \((\d+)\)/.exec(w.ability || ""); if (m && u.stats.equip.includes(name) && (!/With Shield/i.test(w.ability) || u.stats.shield)) x = Math.max(x, +m[1]); });   // "With Shield equipped: ... Unwieldy (1)" needs a shield
     if (u.stats.body === "Heavy Armor") x += 1;
     u.stats.rules.forEach(r => { const m = /^Unwieldy \((\d+)\)$/.exec(r); if (m) x += +m[1]; });
     return x;

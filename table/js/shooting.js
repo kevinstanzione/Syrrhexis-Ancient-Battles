@@ -308,7 +308,9 @@ window.SYR_SHOOT = (function () {
     r.visa = !!cm.visa;
     r.noGain = !!u.isWarmachine;
     r.weapon = w;
-    if (/No Wound roll|bonus Melee attack|even if not in base contact|On hit(?!, increase the amount of Morale)/i.test(w.ability)) r.notes.push(`Not automated yet: "${w.ability}"`);
+    r.lasso = (/No Wound roll: instead, for each hit the unit makes 1 bonus Melee attack against that target with its ([^,]+), at -1 Accuracy/i.exec(w.ability || "") || [])[1] || null;
+    if (r.lasso) r.notes.push(`No Wound roll: each hit gives a bonus ${r.lasso} attack at -1 Accuracy`);
+    else if (/No Wound roll|bonus Melee attack|even if not in base contact|On hit(?!, increase the amount of Morale)/i.test(w.ability)) r.notes.push(`Not automated yet: "${w.ability}"`);
     r.ok = true;
     return r;
   }
@@ -342,8 +344,15 @@ window.SYR_SHOOT = (function () {
       s.combatLog = s.combatLog || [];
       if (!pl.ok) { rec.failed = pl.fail; s.combatLog.push(rec); finishShooting(s, u); return; }
       const res = C.attack(s, { kind: "shoot", from: U.centre(u), armorBonus: SYR_CARDS.armorBonus(s, target), armorBonusWhy: "Synaspismos", attacks: pl.attacks, accuracy: pl.accuracy, strength: pl.strength, profileStrength: +w.strength,
-        hitDieMod: pl.hitDieMod, sunder: pl.sunder, saveMods: pl.saveMods, extraHitsPerHit: pl.piercing, suppressionPerHit: pl.suppressionPerHit, target, noGain: pl.noGain });
+        hitDieMod: pl.hitDieMod, sunder: pl.sunder, saveMods: pl.saveMods, extraHitsPerHit: pl.piercing, suppressionPerHit: pl.suppressionPerHit, target, noGain: pl.noGain, noWound: !!pl.lasso });
       Object.assign(rec, res);
+      // Kamanda: for each hit, a bonus Melee attack with the named weapon at -1 Accuracy, even if not in base contact.
+      const bw = pl.lasso && res.hits && (u.stats.weapons || {})[pl.lasso.trim()];
+      if (bw) {
+        const r2 = C.attack(s, { kind: "melee", attacks: res.hits, accuracy: (+bw.accuracy || 0) - 1, strength: +bw.strength, profileStrength: +bw.strength, sunder: numRule(bw, "Sunder"), target, from: U.centre(u), noGain: false });
+        rec.bonus = Object.assign(r2, { weapon: pl.lasso.trim() });
+        res.damage += r2.damage; rec.damage = res.damage;
+      }
       if (res.suppression) SYR_ROUNDS.loseMorale(s, target.owner, res.suppression, `Suppression on ${target.name}`);
       if (pl.flaming) { const fn = SYR_CARDS.afterFlamingHit(s, u, target, res); if (fn) rec.flaming = fn; }
       // Syrízousa Molybdís: +1 Army Morale lost for each pair of hits with the Sphendónē.

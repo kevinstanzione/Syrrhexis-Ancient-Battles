@@ -130,7 +130,7 @@ After a unit moves (or Holds), it gets a **Shooting Step** if it has a ranged we
 - **Damage & Health**: Damage comes off Health at once. Entering Weakened, Half Strength or Mass Casualties gives Break Tokens and Accuracy/Strength penalties and costs 25% of the unit's Contribution each; Half Strength removes half the models (rear ranks of a tray first; the rearmost models of an Open Order unit); Eradicated units are removed and cost the rest of their Contribution. Mass Casualties units gain 2 Break Tokens at the start of every Activation Phase. Suppression costs Army Morale per hit.
 - **Terrain hits** (Stony Plain, Līlia) are now rolled as soon as they happen.
 
-Not automated yet: abilities written as free text that do something unusual (for example "No Wound roll: instead...", bonus melee attacks on a hit, "With Shield equipped: -1 Accuracy"); the panel names them when they apply. choosing which Open Order models to remove (the table removes the rearmost). Rallying instead of shooting came with Milestone 6.
+Weapon abilities written as free text are automated too (2026-12-01): the Kamanda (no Wound roll; each hit gives a bonus Akīnakah Kamna attack at -1 Accuracy), the Dāça (each enemy unit in the Melee takes a Fear Test first, Accuracy 5 against those that pass, and the chariots that used it are destroyed afterwards), and the Hittite Šukur's "With Shield equipped: -1 Accuracy and Unwieldy (1)" (neither applies without a shield). choosing which Open Order models to remove (the table removes the rearmost). Rallying instead of shooting came with Milestone 6.
 
 
 

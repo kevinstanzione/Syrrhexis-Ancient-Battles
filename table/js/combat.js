@@ -53,6 +53,8 @@ window.SYR_COMBAT = (function () {
       Object.assign(rec, { hitTable: h, hitNeed: need, hitDice: dice, hits });
     }
     rec.suppression = (o.suppressionPerHit || 0) * hits;
+    // No Wound roll (Kamanda): the hits do something else instead.
+    if (o.noWound) { Object.assign(rec, { noWound: true, wounds: 0, saves: 0, damage: 0 }); return rec; }
     const extra = (o.extraHitsPerHit || 0) * hits;
     if (extra) rec.extraHits = extra;
     const toWound = hits + extra;
