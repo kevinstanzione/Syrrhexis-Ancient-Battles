@@ -61,7 +61,9 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 
 ## 3. Open questions
 
-None right now. Add new ones as a table: | # | Question | Options | Recommendation |
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| D | Parthian Shot on a Closed Order unit (the Sakā are Light Cavalry and may deploy Closed): Feign Retreat turns the tray 180° and moves it away, so the unit it retreated from is behind it, outside its firing arc, and Parthian Shot can never be used. | (a) These shots ignore Firing Angle. (b) For these shots the firing arc is taken from the rear edge: the target must be at least partly within the arc behind the tray (45° lines from the rear corners). (c) Leave it: Parthian Shot only works in Open Order. | (b): it is the literal Parthian shot, over the horse's rump, and the retreat leaves the target behind the unit almost every time, while it still can't shoot sideways. Also settle whether On the Move's -1 stacks with Parthian Shot's -2; suggested: no, the -2 already is the penalty for shooting while running away. |
 
 ## 4. Rulebook text that should change
 
