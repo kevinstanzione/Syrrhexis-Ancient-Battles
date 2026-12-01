@@ -19,10 +19,50 @@ window.SYR_MOVEUI = (function () {
     ctx.store.crumb("move", { begin: unitId, action });
     ctx.render();
   }
-  function cancel() { plan = null; drag = null; ctx.render(); }
-  function push(step) { plan.steps.push(step); ctx.store.crumb("move", { step: step.t }); ctx.render(); }
-  function undoStep() { if (plan && plan.steps.length) { plan.steps.pop(); ctx.render(); } }
+  // Strict movement (a game option, RULINGS #59 to #61): no takebacks once a step has begun.
+  const strict = () => !!(st().options && st().options.strictMoves);
+  const closedPlan = () => { const u = unit(); return u && u.order === "closed" && !plan.steps.some(x => x.t === "open"); };
+  function cancel() {
+    if (strict() && plan && plan.steps.length) { ctx.toast("Strict movement: the declared action can't be changed once a step has begun (#61)"); return; }
+    plan = null; drag = null; ctx.render();
+  }
+  // #61: a started forward move goes at least 0.5", or as far as it legally can if that is less.
+  function commitForward() {
+    const l = plan.steps[plan.steps.length - 1];
+    if (!strict() || !l || l.t !== "fwd" || l.d >= 0.5 - 1e-9) return;
+    const pre = plan.steps.slice(0, -1);
+    for (let d = 0.5; d > l.d + 1e-9; d = Math.round((d - 0.05) * 100) / 100) {
+      const r = M.simulate(st(), plan.unitId, { action: plan.action, steps: pre.concat([{ t: "fwd", d }]) });
+      if (!r.pathErrors.length) { l.d = d; return; }
+    }
+  }
+  function push(step) {
+    if (strict() && closedPlan()) {
+      const l = plan.steps[plan.steps.length - 1];
+      // Editing the current forward move, not a new step.
+      if (step.t === "fwd" && l && l.t === "fwd") { l.d = Math.round((l.d + step.d) * 100) / 100; ctx.render(); return; }
+      commitForward();
+      if (step.t === "turn" || step.t === "about") {
+        // #61 (e): a turn can't be started if it can't be paid for.
+        const r = M.simulate(st(), plan.unitId, { action: plan.action, steps: plan.steps.concat([step]) });
+        if ((r.spent || 0) > (r.allowance || 0) + 1e-6) { ctx.toast("Strict movement: not enough Move left to pay for that (#61)"); ctx.render(); return; }
+      }
+    }
+    if (strict() && !closedPlan() && step.t === "model") {
+      // #60: a model is final once another model has moved after it.
+      const mine = plan.steps.map((x, k) => (x.t === "model" && x.i === step.i ? k : -1)).filter(k => k >= 0).pop();
+      if (mine != null && plan.steps.slice(mine + 1).some(x => (x.t === "model" && x.i !== step.i) || x.t === "group")) { ctx.toast("Strict movement: that model is final, another model has moved since (#60)"); ctx.render(); return; }
+    }
+    plan.steps.push(step); ctx.store.crumb("move", { step: step.t }); ctx.render();
+  }
+  function undoStep() {
+    if (strict() && plan && plan.steps.length) { ctx.toast("Strict movement: steps can't be taken back (#61); edit the current step instead"); return; }
+    if (plan && plan.steps.length) { plan.steps.pop(); ctx.render(); }
+  }
+  // #59 (strict): a move that can't end legally goes back to the start and the Movement Step ends.
+  function returnToStart() { const r = ctx.act("unit/activate", { unit: plan.unitId, plan: { action: plan.action, steps: [] } }); if (r.ok) { plan = null; drag = null; ctx.render(); } }
   function finish() {
+    commitForward();
     const r = ctx.act("unit/activate", { unit: plan.unitId, plan: { action: plan.action, steps: plan.steps } });
     if (r.ok) { plan = null; drag = null; ctx.render(); }
   }
@@ -84,7 +124,7 @@ window.SYR_MOVEUI = (function () {
         if (e.shiftKey) {
           const ld = lastTurnDir();
           if (ld === dir && lastTurn().deg < 45) { trimTurn(5); ctx.render(); }
-          else if (ld && ld !== dir) { if (lastTurn().deg <= 5) undoStep(); else { trimTurn(-5); ctx.render(); } }
+          else if (ld && ld !== dir) { if (lastTurn().deg <= 5 && !strict()) undoStep(); else { trimTurn(-5); ctx.render(); } }
           else push({ t: "turn", dir, deg: 5 });
         } else push({ t: "turn", dir, deg: 45 });
       } else if (sim && sim.unit) {
@@ -173,8 +213,11 @@ window.SYR_MOVEUI = (function () {
           body += specials.includes(by) ? `<p class="muted">${label} used.</p>` : `<div class="choice"><span>${label}</span>${opts.map(([m, l]) => `<button class="small" data-mv="special" data-by="${by}" data-move="${m}">${l}</button>`).join("")}</div>`;
         });
       }
-      const lt = lastTurn();
-      if (lt) body += `<div class="choice"><span>Last turn: <b>${lt.deg || 45}°</b></span><button class="small" data-mv="trim" data-by="-5" ${(lt.deg || 45) <= 5 ? "disabled" : ""}>−5°</button><button class="small" data-mv="trim" data-by="5" ${(lt.deg || 45) >= 45 ? "disabled" : ""}>+5°</button></div>`;
+      const lt = lastTurn(), ltd = lt ? (lt.deg != null ? lt.deg : 45) : 0, strictOn = strict();
+      if (lt) body += `<div class="choice"><span>Last turn: <b>${ltd}°</b></span><button class="small" data-mv="trim" data-by="-5" ${ltd <= (strictOn ? 0 : 5) ? "disabled" : ""}>−5°</button><button class="small" data-mv="trim" data-by="5" ${ltd >= 45 ? "disabled" : ""}>+5°</button></div>`;
+      const lf = strictOn && closed && plan.steps[plan.steps.length - 1];
+      if (lf && lf.t === "fwd") body += `<div class="choice"><span>Forward: <b>${f1(lf.d)}″</b></span><button class="small" data-mv="fwdtrim" data-by="-0.25" ${lf.d <= 0.5 ? "disabled" : ""}>−¼″</button><button class="small" data-mv="fwdtrim" data-by="0.25">+¼″</button></div>`;
+      if (strictOn) body += `<p class="muted"><b>Strict movement</b>: begun steps can't be taken back; only the current step can be edited.</p>`;
       const ls = lastShift();
       if (ls) { const mx = shiftMax(ls), dd = ls.d != null ? ls.d : mx; body += `<div class="choice"><span>${ls.by === "musician" ? "Musician" : "Commander"} move: <b>${f1(dd)}″</b> (up to ${mx}″)</span><button class="small" data-mv="shift" data-by="-0.25" ${dd <= 0.25 ? "disabled" : ""}>−¼″</button><button class="small" data-mv="shift" data-by="0.25" ${dd >= mx ? "disabled" : ""}>+¼″</button></div>`; }
       sim.notes.forEach(n => { body += `<div class="kv muted">${esc(n)}</div>`; });
@@ -184,7 +227,8 @@ window.SYR_MOVEUI = (function () {
       if (sim.pathErrors.length) body += `<ul class="probs">${sim.pathErrors.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
       if (sim.endIssues.length) body += `<div class="pending"><b>Before you finish</b><ul>${sim.endIssues.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
       if (sim.ok) body += `<p class="good">Legal move.</p>`;
-      body += `<p><button class="primary" data-mv="finish" ${sim.ok ? "" : `disabled title="${esc(sim.errors.join("; "))}"`}>Finish (Enter)</button> <button data-mv="undo" ${plan.steps.length ? "" : "disabled"}>Undo step</button> <button data-mv="cancel">Cancel (Esc)</button></p>`;
+      if (strictOn && closed && !sim.ok && plan.steps.length) body += `<div class="pending">If these steps can't end legally whatever you edit, the move is undone (#59): <button data-mv="restart">Return to start and end the Movement Step</button></div>`;
+      body += `<p><button class="primary" data-mv="finish" ${sim.ok ? "" : `disabled title="${esc(sim.errors.join("; "))}"`}>Finish (Enter)</button> <button data-mv="undo" ${plan.steps.length && !strictOn ? "" : "disabled"}>Undo step</button> <button data-mv="cancel" ${strictOn && plan.steps.length ? "disabled" : ""}>Cancel (Esc)</button></p>`;
       body += `<p class="muted">Steps: ${plan.steps.length ? plan.steps.map(describeStep).join(" → ") : "none yet"}</p>`;
     }
     el.innerHTML = body;
@@ -194,7 +238,9 @@ window.SYR_MOVEUI = (function () {
   function lastTurn() { const l = plan && plan.steps[plan.steps.length - 1]; return l && (l.t === "turn" || (l.t === "special" && /^turn/.test(l.move))) ? l : null; }
   function lastTurnDir() { const l = lastTurn(); return !l ? null : l.t === "turn" ? l.dir : l.move === "turnL" ? "L" : "R"; }
   // Make the last turn bigger (+) or smaller (-), 5° to 45°.
-  function trimTurn(by) { const l = lastTurn(); if (!l) return false; l.deg = Math.max(5, Math.min(45, (l.deg || 45) + by)); return true; }
+  function trimTurn(by) { const l = lastTurn(); if (!l) return false; l.deg = Math.max(strict() ? 0 : 5, Math.min(45, (l.deg != null ? l.deg : 45) + by)); return true; }
+  // Strict: the current forward move's distance can be edited, never below the 0.5" minimum.
+  function trimForward(by) { const l = plan.steps[plan.steps.length - 1]; if (!l || l.t !== "fwd") return false; l.d = Math.max(0.5, Math.round((l.d + by) * 100) / 100); return true; }
   // The last step, if it is a Musician or Commander shift (up to 1", #54): its distance can be trimmed.
   function lastShift() { const l = plan && plan.steps[plan.steps.length - 1]; return l && l.t === "special" && !/^turn/.test(l.move) ? l : null; }
   function shiftMax(l) { const s = st(), u = unit(); return l.by === "musician" && SYR_CARDS.trumpets(s, u) ? 2 : 1; }
@@ -223,6 +269,8 @@ window.SYR_MOVEUI = (function () {
       case "open": push({ t: "open" }); break;
       case "special": push({ t: "special", by: d.by, move: d.move, deg: 45 }); break;
       case "trim": if (trimTurn(+d.by)) ctx.render(); break;
+      case "fwdtrim": if (trimForward(+d.by)) ctx.render(); break;
+      case "restart": returnToStart(); break;
       case "shift": if (trimShift(+d.by)) ctx.render(); break;
       case "finish": finish(); break;
       case "undo": undoStep(); break;

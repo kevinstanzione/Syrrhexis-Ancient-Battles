@@ -280,6 +280,11 @@ window.SYR_SETUP = (function () {
   const inStep = (s, ...steps) => need(steps.includes(s.setup.step), `Not allowed during ${STEP_TITLES[s.setup.step] || s.setup.step}`);
 
   const handlers = {
+    // Game options, chosen before setup begins. strictMoves: no takebacks while moving (#59-#61).
+    "game/options"(s, p) {
+      inStep(s, "armies");
+      s.options = Object.assign({}, s.options, { strictMoves: !!p.strictMoves });
+    },
     // Lock both lists and decide the First Player from the points bids (roll-off on a tie).
     "setup/begin"(s) {
       inStep(s, "armies");

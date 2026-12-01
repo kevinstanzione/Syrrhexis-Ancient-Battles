@@ -251,7 +251,7 @@ window.SYR_MOVE = (function () {
           const f = G.forward(pose.facing); pose = { x: pose.x + f.x * st.d, y: pose.y + f.y * st.d, facing: pose.facing };
           leg += st.d; sinceTurn += st.d;
         } else if (st.t === "turn") {
-          const deg = Math.min(45, Math.max(0, +st.deg || 45));
+          const deg = Math.min(45, Math.max(0, st.deg != null ? +st.deg : 45));   // 0° still costs and counts as a turn (#61 d)
           if (about) r.errors.add("About Face is the unit's only turn this activation");
           if (action === "run" && turns >= 1) r.errors.add("A Running Closed Order unit may only turn once");
           if (lastTurn && lastTurn !== st.dir && sinceTurn < 1 - EPS) r.errors.add("Move forward at least 1″ before turning the other way");
@@ -383,7 +383,7 @@ window.SYR_MOVE = (function () {
           const sw = hull(startPoly.concat(trayPoly(u, np))); checkSweep(state, u, sw, r, action, !onBoard(state, startPoly));   // may bring it back on (#59) r.sweepsExtra = (r.sweepsExtra || []).concat([sw]);
           u.x = np.x; u.y = np.y;
         } else if (s.move === "turnL" || s.move === "turnR") {
-          const deg = Math.min(45, Math.max(0, +s.deg || 45)), dir = s.move === "turnL" ? "L" : "R";
+          const deg = Math.min(45, Math.max(0, s.deg != null ? +s.deg : 45)), dir = s.move === "turnL" ? "L" : "R";
           const swT = sweepTurn(u, u, dir, deg);
           swT.forEach(p => { checkSweep(state, u, p, r, action, true); r.sweepsExtra = (r.sweepsExtra || []).concat([p]); });
           Object.assign(u, turnPose(u, u, dir, deg));

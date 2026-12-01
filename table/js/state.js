@@ -45,6 +45,7 @@ window.SYR_STATE = (function () {
         p1: { id: "p1", name: "Player 1", color: "#9b3b2a", edge: "bottom", army: null },
         p2: { id: "p2", name: "Player 2", color: "#2d5a7b", edge: "top", army: null }
       },
+      options: { strictMoves: false },   // game options chosen before setup begins
       units: {},               // by unit id
       unitOrder: [],           // unit ids in import order, for stable iteration
       setup: {

@@ -1063,6 +1063,20 @@
     return F;
   });
 
+  test("#61 Strict movement is a game option (off by default); a 0° turn still costs and counts", ok => {
+    const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: 206 });
+    ok(!(S.state.options && S.state.options.strictMoves), "off by default");
+    const r = S.dispatch("game/options", { strictMoves: true });
+    ok(r.ok && S.state.options.strictMoves, "can be turned on before setup begins", r.error);
+    const F = fight(206, F => pose(F, "p1-u1", 24, 30, 0), { p1: "p1-u1" });
+    turnOf(F, "p1");
+    const t0 = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "run", steps: [{ t: "turn", dir: "L", deg: 0 }] });
+    const two = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "run", steps: [{ t: "turn", dir: "L", deg: 0 }, { t: "fwd", d: 1 }, { t: "turn", dir: "L", deg: 10 }] });
+    ok(t0.spent >= 1 && Math.abs(t0.unit.facing) < 0.01, "a 0° turn spends its 1″ (plus Unwieldy)", t0.spent);
+    ok(!two.ok && two.errors.some(e => /only turn once/.test(e)), "and counts as the Run's one turn", two.errors.join("; "));
+    return F;
+  });
+
   test("#54 Musician Special Moves are up to 1″ and the turn up to 45°", ok => {
     const F = fight(195, F => { pose(F, "p1-u1", 24, 30, 0); grant(F, "p1-u1", { chars: ["Musician"] }); }, { p1: "p1-u1" });
     turnOf(F, "p1");

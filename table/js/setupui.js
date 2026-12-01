@@ -22,7 +22,12 @@ window.SYR_SETUPUI = (function () {
 
     if (step === "armies") {
       const ok = s.players.p1.army && s.players.p2.army;
-      body = `<p>Import both armies, then begin. The lists lock once setup starts.</p>${btn("Begin setup", "begin", {}, "primary")}${ok ? "" : `<p class="muted">Waiting for ${!s.players.p1.army ? name("p1") : name("p2")}’s list.</p>`}`;
+      const strict = !!(s.options && s.options.strictMoves);
+      body = `<p>Import both armies, then begin. The lists lock once setup starts.</p>`
+        + `<div class="who"><b>Strict movement</b>: ${strict ? "<b>on</b>" : "off"}. ${strict
+          ? "Moves are committed as on a real table (RULINGS #59 to #61): a begun step can't be taken back, only the current step's angle or distance can be edited, a forward move goes at least ½″, and a Closed Order move that can't end legally goes back to its start. Open Order models are final once another model moves."
+          : "Players may take back and redo steps freely while planning a move."} ${btn(strict ? "Turn off" : "Turn on", "strict", { v: strict ? "0" : "1" }, "small")}</div>`
+        + btn("Begin setup", "begin", {}, "primary") + `${ok ? "" : `<p class="muted">Waiting for ${!s.players.p1.army ? name("p1") : name("p2")}’s list.</p>`}`;
     } else {
       const b = su.bids;
       body += `<p class="muted">Bids: ${name("p1")} ${b.p1}, ${name("p2")} ${b.p2}${su.rollOff.length ? ` · roll-off ${su.rollOff.map(r => `${r.p1}–${r.p2}`).join(", ")}` : ""}. <b>${name(fp)}</b> is the First Player.</p>`;
@@ -110,6 +115,7 @@ window.SYR_SETUPUI = (function () {
     ctx.store.crumb("click", { setup: d.su, player: d.player || null });
     switch (d.su) {
       case "begin": ctx.act("setup/begin", {}); break;
+      case "strict": ctx.act("game/options", { strictMoves: d.v === "1" }); break;
       case "major": ctx.act("setup/major", { player: d.player, what: d.what, value: d.value }); break;
       case "hand": openScreen(d.player, "hand"); break;
       case "tpass": ctx.act("terrain/pass", { player: d.player }); break;
