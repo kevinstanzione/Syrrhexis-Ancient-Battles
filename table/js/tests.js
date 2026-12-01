@@ -1649,6 +1649,21 @@
     return null;
   });
 
+  test("Rolling Wagons: released at the start of an Activation Phase, they crash into the enemy", ok => {
+    const F = fight(236, F => {
+      pose(F, "p2-u2", 24, 26, 180);
+      const W = SYR_TERRAIN.FEATURES["rolling-wagons"];
+      [20.5, 24, 27.5].forEach((x, k) => F.S.state.terrain.features.push(Object.assign({}, W, { id: `w${k}`, cardId: "rolling-wagons", owner: "p1", x, y: 42, facing: 0 })));
+    });
+    const b0 = F.u("p2-u2").tokens.break;
+    const r = F.d("cards/releaseWagons", { player: "p1" });
+    const log = (F.st().wagonLog || []).slice(-1)[0], hits = log ? log.wagons.filter(w => w.target === "p2-u2") : [];
+    ok(r.ok && !F.st().terrain.features.some(f => f.cardId === "rolling-wagons"), "released: every wagon is removed afterwards", r.error);
+    ok(hits.length >= 1 && F.u("p2-u2").tokens.break >= b0 + hits.length && hits.every(w => w.attack.accuracy === (w.fear.pass ? 5 : 9) && w.attack.attacks === 2), "a wagon that hits the Karaš: Fear Test, Break Token, 2 attacks at Accuracy 9 (5 if it passed)", hits.length);
+    ok(!F.S.dispatch("cards/releaseWagons", { player: "p1" }).ok, "once per game");
+    return F;
+  });
+
   test("Caltrops and Sound the Recall", ok => {
     const F = atRoundStart(230, F => { deal(F, "p1", ["caltrops"]); tok(F, "p1-u1", { action: "hold" }); pose(F, "p1-u1", 24, 30, 0); });
     F.d("cards/battle", { player: "p1", slot: 0, targets: ["p1-u1"] });

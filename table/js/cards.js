@@ -517,6 +517,46 @@ window.SYR_CARDS = (function () {
       }
       s.turn.windows.shift();
     },
+    // Rolling Wagons: once per game, at the start of any Activation Phase, release them. Each wagon
+    // moves directly forward up to 18" until it touches a unit or impassable terrain. An enemy unit
+    // takes a Fear Test and a Break Token, then 2 attacks at Accuracy 9, Strength 7 (Accuracy 5 if
+    // it passed). The wagon is then removed; one that touches a friendly unit or impassable terrain,
+    // or travels 18", is removed without effect.
+    "cards/releaseWagons"(s, p) {
+      need(s.phase === "activation" && s.turn && !s.turn.activating && ["p1", "p2"].every(q => s.turn.orders[q].next === 1 && !s.turn.orders[q].passesUsed), "Release the wagons at the start of an Activation Phase");
+      const wagons = s.terrain.features.filter(f => f.cardId === "rolling-wagons" && f.owner === p.player);
+      need(wagons.length, "No wagons to release");
+      need(!(s.players[p.player].wagonsReleased), "The wagons are released once per game");
+      s.players[p.player].wagonsReleased = s.round;
+      const rec = { kind: "wagons", player: p.player, round: s.round, wagons: [] };
+      wagons.forEach(f => {
+        const v = G.forward(f.facing || 0), base = SYR_TERRAIN.corners(f);
+        const others = () => s.terrain.features.filter(o => o !== f && o.cardId !== "rolling-wagons" && !SYR_TERRAIN.isGround(o) && o.cardId !== "lilia" && o.kind !== "wall");   // the wagons roll together
+        let hit = null, moved = 0;
+        for (let t = 0.05; t <= 18 + 1e-9; t = Math.round((t + 0.05) * 100) / 100) {
+          const poly = base.map(q => ({ x: q.x + v.x * t, y: q.y + v.y * t }));
+          if (!poly.every(q => q.x >= -1e-6 && q.y >= -1e-6 && q.x <= s.board.w + 1e-6 && q.y <= s.board.h + 1e-6)) { hit = { edge: true }; break; }
+          const u = onTable(s).find(o => U.footprints(o).some(z => G.polyDistance(z, poly) <= 0.02));
+          if (u) { hit = { unit: u.id }; moved = t; break; }
+          const o = others().find(o2 => G.polysOverlap(SYR_TERRAIN.corners(o2), poly) || G.polyDistance(SYR_TERRAIN.corners(o2), poly) <= 0.02);
+          if (o) { hit = { terrain: o.name }; break; }
+          moved = t;
+        }
+        const w = { wagon: f.id, moved };
+        const t = hit && hit.unit && s.units[hit.unit];
+        if (t && t.owner !== p.player) {
+          const fear = SYR_PSYCH.fearTest(s, t);
+          t.tokens.break += 1;
+          const r = SYR_COMBAT.attack(s, { kind: "melee", attacks: 2, accuracy: fear.pass ? 5 : 9, strength: 7, profileStrength: 7, target: t });
+          r.result = SYR_COMBAT.applyDamage(s, t, r.damage, "Rolling Wagons");
+          Object.assign(w, { target: t.id, fear, attack: r });
+        } else w.noEffect = t ? `touched ${t.name} (friendly)` : hit && hit.terrain ? `touched ${hit.terrain}` : "travelled 18″ or reached the board edge";
+        rec.wagons.push(w);
+      });
+      s.terrain.features = s.terrain.features.filter(f => !(f.cardId === "rolling-wagons" && f.owner === p.player));
+      s.cardLog = s.cardLog || []; s.cardLog.push({ cardId: "rolling-wagons", player: p.player, round: s.round, notes: rec.wagons.map(x => x.target ? `a wagon hits ${s.units[x.target].name}: Fear Test ${x.fear.pass ? "passed" : "failed"}, +1 Break Token, ${x.attack.hits} hits, ${x.attack.damage} Damage` : `a wagon ${x.noEffect}`) });
+      s.wagonLog = (s.wagonLog || []).concat([rec]);
+    },
     "unit/fidelitas"(s, p) {
       const u = s.units[p.unit];
       need(u && u.status === "table" && custom(u, "Fidēlitās") && hasChar(u, "Commander") && !u.fidelitasUsed, "Fidēlitās: needs the unit with its Commander, once per game");
