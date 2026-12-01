@@ -6,6 +6,10 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.49.0 — 2026-12-01
+
+- Command cards now print as cut-out cards at Magic card size (63 × 88 mm), so they fit standard card sleeves (e.g. in front of a basic land). One card per copy in the deck, on their own page after the list, with dashed cut lines. Long rules text shrinks to fit the card.
+
 ## 0.48.0 — 2026-12-01
 
 - Army List: the printed list now ends with a Command Cards section giving each card in your deck (flavor text, rules, and ×2 or ×3 for multiple copies). It's on by default; untick **Command cards** above the list to leave it out. Copy list as text includes it too.

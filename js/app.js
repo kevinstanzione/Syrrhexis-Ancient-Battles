@@ -502,6 +502,28 @@
     return rf ? `${rf.ranks} × ${rf.files} ${noun} (${n})` : `${n} ${noun}`;
   }
 
+  function mcard(c) {
+    const side = c.armies ? (c.armies.includes(army().id) ? army().name : "Faction") : "Generic";
+    const lim = limitOf(c) > 1 ? `Up to ${limitOf(c)} per deck` : "1 per deck";
+    return `<div class="mcard"><div class="mc-frame">
+      <div class="mc-name">${esc(c.name)}</div>
+      <div class="mc-tag">${esc(side)} · ${lim}</div>
+      <div class="mc-body"><div class="mc-fit"><p>${esc(c.text)}</p>${c.note ? `<p class="mc-note">${esc(c.note)}</p>` : ""}</div></div>
+      ${c.flavor ? `<div class="mc-flavor">${esc(c.flavor)}</div>` : ""}
+      <div class="mc-foot">Syrrhēxis: Ancient Battles</div>
+    </div></div>`;
+  }
+  // Shrinks a card's rules text until it fits the card (long cards get smaller type, never cut off).
+  function fitCards() {
+    document.querySelectorAll(".mcard .mc-body").forEach(box => {
+      const t = box.firstElementChild; let pt = 8.5;
+      t.style.fontSize = pt + "pt";
+      while (t.scrollHeight > box.clientHeight + 0.5 && pt > 5) { pt -= 0.25; t.style.fontSize = pt + "pt"; }
+    });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitCards());
+  window.addEventListener("beforeprint", fitCards);
+
   function renderSheet(sum) {
     const used = rulesUsed(sum);
     const m = sum.morale;
@@ -516,7 +538,8 @@
     if (toggles.army && (used.model.length || used.weapon.length)) app += `<div class="appendix"><h3>Special Rules</h3>${dl(used.model, R.model)}${used.weapon.length ? `<h3 style="margin-top:12px">Weapon Rules</h3>${dl(used.weapon, R.weapon)}` : ""}</div>`;
     if (toggles.chars && used.chars.length) app += `<div class="appendix"><h3>Character Abilities</h3>${dl(used.chars, R.chars)}</div>`;
     if (toggles.types && used.types.length) app += `<div class="appendix"><h3>Unit Type Rules</h3>${dl(used.types, R.types)}</div>`;
-    if (showCmds() && deck().length) app += `<div class="appendix cmd-print"><h3>Command Cards</h3><dl>${deckUnique().map(c => `<div><dt>${esc(c.name)}${copiesOf(c.id) > 1 ? ` ×${copiesOf(c.id)}` : ""}</dt><dd>${c.flavor ? `<i class="flavor">${esc(c.flavor)}</i><br>` : ""}${esc(c.text)}${c.note ? `<br><span class="sub">${esc(c.note)}</span>` : ""}</dd></div>`).join("")}</dl></div>`;
+    // Command cards as cut-out cards (63 × 88 mm, Magic card size, so they fit standard sleeves). One per copy in the deck.
+    if (showCmds() && deck().length) app += `<section class="mcards-print"><h3>Command Cards <span class="label">cut along the gray lines · 63 × 88 mm, fits standard card sleeves</span></h3><div class="mcards">${deck().map(mcard).join("")}</div></section>`;
 
     $("#view").innerHTML = `
       <div class="toggles">
@@ -524,7 +547,7 @@
         ${t("army", "Special rules from the rulebook")}
         ${t("chars", "Character abilities")}
         ${t("types", "Unit type rules")}
-        <label class="check"><input type="checkbox" id="tg-cmds" data-act="toggle" data-k="cmds" ${showCmds() ? "checked" : ""}> Command cards</label>
+        <label class="check"><input type="checkbox" id="tg-cmds" data-act="toggle" data-k="cmds" ${showCmds() ? "checked" : ""}> Command cards <span class="label">to cut out</span></label>
       </div>
       ${sum.armyWarn.length ? `<div class="warnbox">${sum.armyWarn.map(esc).join("<br>")}</div>` : ""}
       <article class="sheet" id="sheet">
@@ -584,7 +607,7 @@
     $("#tab-build").setAttribute("aria-selected", tab === "build");
     $("#tab-sheet").setAttribute("aria-selected", tab === "sheet");
     $("#tab-cmd").setAttribute("aria-selected", tab === "cmd");
-    if (tab === "build") renderBuild(sum); else if (tab === "cmd") renderCmd(); else renderSheet(sum);
+    if (tab === "build") renderBuild(sum); else if (tab === "cmd") renderCmd(); else { renderSheet(sum); fitCards(); }
     render.sum = sum;
   }
 

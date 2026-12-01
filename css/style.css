@@ -226,5 +226,22 @@ img { max-width: 100%; }
 .saves.files .label { margin-right: 4px; }
 label.btn { cursor: pointer; }
 @media print { .saves.files { display: none; } }
-.cmd-print .flavor { color: var(--muted); }
-.cmd-print dl > div { break-inside: avoid; }
+/* Command cards to cut out: Magic card size (63 x 88 mm). Fixed light colors so they print the same in dark mode. */
+.mcards-print { border-top: 2px solid var(--ink); margin-top: 14px; padding-top: 12px; }
+.mcards-print h3 { font-size: 18px; margin-bottom: 8px; }
+.mcards { display: flex; flex-wrap: wrap; gap: 0; }
+.mcard { width: 63mm; height: 88mm; padding: 2.5mm; background: #fff; border: 0.3mm dashed #9a9a9a; margin: 0 -0.3mm -0.3mm 0; break-inside: avoid; color: #1c2320;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.mc-frame { height: 100%; border: 0.6mm solid #96601f; border-radius: 2.5mm; padding: 3mm 3.2mm 2.2mm; display: flex; flex-direction: column; background: #fbf6ec; }
+.mc-name { font-family: var(--display); font-size: 12.5pt; line-height: 1.1; color: #1c2320; }
+.mc-tag { font-size: 5.6pt; letter-spacing: .08em; text-transform: uppercase; color: #96601f; margin: 1.2mm 0 1.6mm; padding-bottom: 1.4mm; border-bottom: 0.3mm solid #c9a878; }
+.mc-body { flex: 1; min-height: 0; overflow: hidden; }
+.mc-fit { font-size: 8.5pt; line-height: 1.32; }
+.mc-fit p { margin: 0 0 0.5em; }
+.mc-note { color: #5d6862; font-style: italic; }
+.mc-flavor { font-style: italic; font-size: 6.8pt; line-height: 1.3; color: #5d6862; border-top: 0.3mm solid #c9a878; padding-top: 1.4mm; margin-top: 1mm; }
+.mc-foot { font-size: 5pt; letter-spacing: .1em; text-transform: uppercase; color: #a08a6a; text-align: center; margin-top: 1.4mm; }
+@media print {
+  .mcards-print { break-before: page; border-top: 0; padding-top: 0; margin-top: 0; }
+  .mcards-print h3 .label { display: none; }
+}
