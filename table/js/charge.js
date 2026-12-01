@@ -536,7 +536,9 @@ window.SYR_CHARGE = (function () {
     order.forEach(({ m, i }) => {
       const from = { x: m.x, y: m.y, facing: m.facing }, origin = (origins && origins[i]) || from;
       const cands = slots.filter(sl => !sl.used).map(sl => ({ sl, dist: Math.hypot(sl.x - m.x, sl.y - m.y) })).sort((a, b) => a.dist - b.dist);
-      const c = cands.find(c2 => c2.dist <= maxMove + EPS && free(c2.sl.x, c2.sl.y, Object.assign({}, m, { facing: face })));
+      // A contact spot must keep the unit in Cohesion: within 1" of a model that has already piled in.
+      const keeps = (x, y) => { const poly = G.rectCorners(x, y, m.w, m.d, face); return !done.length || done.some(o => G.polyDistance(o.poly, poly) <= 1 - 0.01); };
+      const c = cands.find(c2 => c2.dist <= maxMove + EPS && free(c2.sl.x, c2.sl.y, Object.assign({}, m, { facing: face })) && keeps(c2.sl.x, c2.sl.y));
       if (c) { c.sl.used = true; m.x = c.sl.x; m.y = c.sl.y; m.facing = face; }
       else {
         // Can't reach a spot in contact: as close as it can while keeping Cohesion.

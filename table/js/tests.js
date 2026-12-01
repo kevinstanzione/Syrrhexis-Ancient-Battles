@@ -251,6 +251,21 @@
     return F;
   });
 
+  test("Open Order Pile In keeps Cohesion when the side is split by another unit already in contact", ok => {
+    // From a playtest: Toxótai in contact with the middle of the chariots' rear; the Psiloí charge the
+    // rear too and must not send a model round to the far gap.
+    const F = fight(197, F => {
+      pose(F, "p2-u3", 33, 12.37, 0);
+      pose(F, "p1-u3", 33, 12.37 + F.u("p2-u3").tray.d / 2 + F.u("p1-u3").tray.d / 2, 0);
+      poseOpen(F, "p1-u4", 39.5, 25.8, 0);
+    }, { p1: "p1-u4" });
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u4", target: "p2-u3" });
+    const c = F.st().chargeLog.slice(-1)[0];
+    ok(c && c.ok, "the Charge goes in", c && c.fail);
+    ok(SYR_SETUP.cohesion(F.u("p1-u4")), "the Psiloí stay in Cohesion", F.u("p1-u4").models.map(m => `${m.x.toFixed(1)},${m.y.toFixed(1)}`).join(" "));
+    return F;
+  });
+
   test("Failed charge: moves up, stops more than 1\" away, Run token, Army Morale", ok => {
     const F = fight(108, F => { pose(F, "p1-u1", 38, 36, 0); pose(F, "p2-u2", 38, 36 - F.u("p1-u1").tray.d / 2 - 15 - F.u("p2-u2").tray.d / 2, 180); }, { p1: "p1-u1", p2: "p2-u2" });
     const m0 = F.st().players.p2.army.morale;
