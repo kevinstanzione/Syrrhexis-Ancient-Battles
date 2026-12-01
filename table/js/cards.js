@@ -86,6 +86,7 @@ window.SYR_CARDS = (function () {
     "changping": { round: true },
     "trumpets-of-the-divisions": { round: true },
     "bow-of-the-kushite-king": { pick: 2, ok: (u, s) => { const w = windowOpen(s), t = w && s.units[w.ctx.target]; return !!t && /P[ḏd]tyw/i.test(u.name) && !SYR_CHARGE.locked(s, u) && dist(u, t) <= 12 + EPS; } },
+    "impetus": { round: true },
     "brq": { round: true }, "all-of-mankind": { round: true }, "caturanga": { round: true },
     "favorable-omens": { ongoing: true },
     "death-whistle": {},
@@ -782,6 +783,7 @@ window.SYR_CARDS = (function () {
   // Trumpets of the Divisions (#52): a Musician's Special Move even on Hold (keeping the token), up to 2".
   const trumpets = (s, u) => !!eff(s, "trumpets-of-the-divisions", u.owner) && hasChar(u, "Musician");
   const riposte = (s, u) => chose(s, "riposte", u) && holding(s, u);
-  return { changping, trumpets, riposte, recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
+  const impetus = (s, u) => !!eff(s, "impetus", u.owner);
+  return { impetus, changping, trumpets, riposte, recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
     REACTIVE, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
 })();

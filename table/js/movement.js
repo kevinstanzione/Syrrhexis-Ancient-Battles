@@ -207,7 +207,8 @@ window.SYR_MOVE = (function () {
     const mv = moveValue(u) + mbo.bonus;
     const fam = family(u.type);
     r.move = mv;
-    let base = action === "run" ? mv * 2 : action === "hold" ? 0 : mv;
+    // Testūdō: the Hold action, moving up to half the Move (the unit keeps its Hold token).
+    let base = action === "run" ? mv * 2 : action === "hold" ? 0 : action === "testudo" ? mv / 2 : mv;
     mbo.notes.forEach(n => r.notes.push(n));
     if (window.SYR_CARDS && state.turn && SYR_CARDS.bribed(state, u0) && action !== "hold") base = 0;
 
@@ -431,7 +432,11 @@ window.SYR_MOVE = (function () {
       const u = s.units[p.unit]; need(u && u.status === "table", "That unit is not on the table");
       const reserveMove = s.phase === "reserves" && s.turn && s.turn.reserves && s.turn.reserves.moving === u.id;
       need(reserveMove || (s.phase === "activation" && s.turn && s.turn.activating === u.id), s.phase === "activation" ? "Only the unit whose Order Token was flipped can activate" : "Units activate in the Activation Phase");
-      need(["standard", "run", "hold"].includes(p.plan && p.plan.action), "Choose Standard Move, Run or Hold");
+      need(["standard", "run", "hold", "testudo"].includes(p.plan && p.plan.action), "Choose Standard Move, Run or Hold");
+      if (p.plan.action === "testudo") {
+        need(u.stats.custom && u.stats.custom["Testūdō"], `${u.name} doesn't have Testūdō`);
+        need(!groundsUnder(s, u).has("Marsh"), "Testūdō cannot be used within a Marsh");
+      }
       need(!reserveMove || p.plan.action === "standard", "A unit arriving from Reserve makes a Standard Move");
       need(u.tokens.action !== "flee", "A Fleeing unit cannot choose an action");
       need(!(u.rtdChild && p.plan.action === "hold"), "Stampede: it cannot Hold");
@@ -443,7 +448,8 @@ window.SYR_MOVE = (function () {
       const v = r.unit;
       u.order = v.order; u.x = v.x; u.y = v.y; u.facing = v.facing;
       u.models.forEach((m, i) => { m.x = v.models[i].x; m.y = v.models[i].y; m.facing = v.models[i].facing; });
-      u.tokens.action = r.effects.tokens || (p.plan.action === "standard" ? null : p.plan.action);
+      u.tokens.action = r.effects.tokens || (p.plan.action === "standard" ? null : p.plan.action === "testudo" ? "hold" : p.plan.action);
+      if (p.plan.action === "testudo") u.testudo = true;   // shots at it: -2 Accuracy until its next activation
       u.tokens.break += r.effects.breakTokens;
       // Hits from terrain (Stony Plain, Līlia) are rolled now: wound, save, Damage. No Suppression.
       r.effects.hits.forEach(h => SYR_COMBAT.resolveHits(s, u, h.n, h.strength, h.why));
@@ -451,7 +457,7 @@ window.SYR_MOVE = (function () {
       const steps = p.plan.steps || [];
       const moved = steps.some(x => ["fwd", "model", "group", "about", "open"].includes(x.t) || (x.t === "special" && !/^turn/.test(x.move)));
       const turned = steps.some(x => x.t === "turn" || x.t === "face" || x.t === "about" || (x.t === "special" && /^turn/.test(x.move)));
-      u.lastMove = { action: p.plan.action, spent: r.spent, modelSpent: u.order === "open" ? r.modelSpent : undefined, allowance: r.allowance, notes: r.notes, round: s.round, reserve: reserveMove || undefined, moved: moved || turned && u.order === "closed", turned };
+      u.lastMove = { action: p.plan.action === "testudo" ? "hold" : p.plan.action, testudo: p.plan.action === "testudo" || undefined, spent: r.spent, modelSpent: u.order === "open" ? r.modelSpent : undefined, allowance: r.allowance, notes: r.notes, round: s.round, reserve: reserveMove || undefined, moved: moved || turned && u.order === "closed", turned };
       if (!reserveMove) u.activatedRound = s.round;
       if (p.plan.action === "run") SYR_CARDS.scorch(s, u, "Runs");
       SYR_SPECIAL.raidCheck(s, u);

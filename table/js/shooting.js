@@ -60,7 +60,7 @@ window.SYR_SHOOT = (function () {
     if (md && md.kind === "locked" && !throwing) return "only Throwing Weapons while Locked in Combat";
     if (md && md.kind === "goaded" && !throwing && !platformUnit) return "goaded: only weapons with no penalty for moving (Throwing Weapons)";
     if (SYR_CARDS.bribed(s, u)) return "Bribed Mercenaries: cannot shoot this round";
-    const free = md && (md.kind === "parthian" || md.kind === "bow");   // Bow of the Kushite King: tokens don't stop it
+    const free = md && (md.kind === "parthian" || md.kind === "bow" || md.kind === "pila");   // Bow of the Kushite King: tokens don't stop it
     if ((t === "run" || t === "flee") && !big && !free) return "cannot shoot with a Run or Flee Action Token";
     if (t === "charge" && !(md && md.kind === "goaded") && !free) return "cannot shoot with a Charge Action Token";
     if (/Wide Attack/.test(w.ability) && u.order === "closed") return "Wide Attack weapons can't be used in Closed Order";
@@ -219,6 +219,7 @@ window.SYR_SHOOT = (function () {
     const lof = lockedThrow ? { cover: 0, why: [], from: U.centre(u), to: U.centre(target) } : lineOfFire(s, u, target, volley);
     const parthian = md && md.kind === "parthian";
     if (md && md.kind === "bow" && target.id !== md.target) { r.fail = "Bow of the Kushite King: only at the attacker"; return r; }
+    if (md && md.kind === "pila" && target.id !== md.target) { r.fail = "Iacite Pīla: only at the unit it charges"; return r; }
     if (!lockedThrow && !inFiringArc(u, target, parthian)) { r.fail = arcRule(u) === "Mounted Fire" ? "inside its rear arc (Mounted Fire: 45° from the tray's rear corners)" : "outside the firing arc (45° from the tray's front corners)"; return r; }
     if (parthian && u.order === "closed") r.notes.push("Parthian Shot ignores Firing Angle");
     // Shooting Platform: targets within half the printed range ignore On the Move. A goaded unit may
@@ -268,6 +269,8 @@ window.SYR_SHOOT = (function () {
     if (volley) add(r.strMods, "Volley", -1);
     add(r.strMods, "Health penalty", u.tokens.strPen || 0);
     if (target.tokens.action === "flee") add(r.strMods, "Target is Fleeing", 1);
+    if (target.testudo) add(r.mods, "Testūdō", -2);
+    if (md && md.kind === "pila" && !SYR_CARDS.impetus(s, u)) add(r.mods, "Iacite Pīla", -2);
     if (/Direct Fire/.test(w.ability) && !cm.noDirectFire && dist <= w.range * (/Recurve Bow/.test(w.ability) ? 0.5 : 0.25) + EPS) add(r.strMods, "Direct Fire", 1);
     cm.str.forEach(m => add(r.strMods, m.label, m.v));
     r.strength = (+w.strength || 0) + r.strMods.reduce((a, m) => a + m.v, 0);
@@ -296,7 +299,7 @@ window.SYR_SHOOT = (function () {
     if (/Suppression from 1 to the enemy.s Training/i.test(w.ability)) sup = target.stats.training;
     if (cm.suppSet != null) sup = cm.suppSet;   // Scythicon Poison: base Suppression = the target's Training
     if (target.type === "Elephant") { sup *= 2; r.notes.push("Anxious: double Suppression against Elephants"); }
-    r.suppressionPerHit = Math.max(0, sup + cm.supp);
+    r.suppressionPerHit = Math.max(0, sup + cm.supp + (md && md.kind === "pila" && SYR_CARDS.impetus(s, u) ? 1 : 0));
     r.visa = !!cm.visa;
     r.noGain = !!u.isWarmachine;
     r.weapon = w;

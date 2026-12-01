@@ -1098,14 +1098,13 @@
     return F;
   });
 
-  test("Chariots of the Storm-God: +1 Accuracy for the Chariots; cards the table can't automate are still played", ok => {
-    const F = fight(201, F => deal(F, "p2", ["chariots-of-the-storm-god", "impetus"]));
+  test("Chariots of the Storm-God: +1 Accuracy for the Chariots; army-building cards aren't played in battle", ok => {
+    const F = fight(201, F => deal(F, "p2", ["chariots-of-the-storm-god", "supplemental-mercenaries"]));
     holdRest(F);
     F.d("cards/battle", { player: "p2", slot: 0 });
     ok(SYR_CARDS.accuracyMods(F.st(), F.u("p2-u3")).some(m => m.v === 1) && !SYR_CARDS.accuracyMods(F.st(), F.u("p2-u2")).length, "+1 Accuracy for the chariots only");
     F.d("cards/battle", { player: "p2", slot: 1 });
-    const last = F.st().cardLog.slice(-1)[0];
-    ok(last && last.cardId === "impetus" && last.manual, "Impetus is played and shown for the players to resolve");
+    ok(F.refused.some(r => /building the army/.test(r)), "an army-building card (Supplemental Mercenaries) can't be played in battle", F.refused.join("; "));
     return F;
   });
 
@@ -1449,6 +1448,28 @@
     const y0 = G2.u("p1-u1").y;
     G2.d("unit/activate", { unit: "p1-u1", plan: { action: "hold", steps: [{ t: "special", by: "musician", move: "fwd" }] } });
     ok(Math.abs((y0 - G2.u("p1-u1").y) - 2) < 0.01 && G2.u("p1-u1").tokens.action === "hold", "Trumpets: 2″ forward on Hold, keeping the Hold token", G2.refused.join("; ") || (y0 - G2.u("p1-u1").y).toFixed(2));
+    return null;
+  });
+
+  // The Hoplîtai stand in as Legionaries: Testūdō, Iacite Pīla and a Pīlum.
+  const legion = F => { const u = F.u("p1-u1"); u.stats.custom = Object.assign({}, u.stats.custom, { "Testūdō": "…", "Iacite Pīla": "…" }); u.stats.weapons["Pīlum"] = { length: "6”", accuracy: "5", strength: "6", ability: "Throwing Weapon, Sunder (2)" }; };
+  test("Testūdō, Iacite Pīla and Impetus", ok => {
+    const F = fight(235, F => { legion(F); pose(F, "p1-u1", 24, 34, 0); pose(F, "p2-u3", 24, 22, 180); }, { p1: "p1-u1" });
+    turnOf(F, "p1");
+    const y0 = F.u("p1-u1").y;
+    F.d("unit/activate", { unit: "p1-u1", plan: { action: "testudo", steps: [{ t: "fwd", d: 2 }] } });
+    const u = F.u("p1-u1");
+    ok(Math.abs(y0 - u.y - 2) < 0.01 && u.tokens.action === "hold" && u.testudo, "Testūdō: moved half its Move (2″) and kept its Hold token", F.refused.join("; "));
+    const sim = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "testudo", steps: [{ t: "fwd", d: 2.5 }] });
+    ok(!sim.ok, "not more than half its Move");
+    ok(SYR_MELEE.usable(F.st(), u).some(w => /Testūdō/.test(w.name) && w.length === 6), "on Hold it may use its Pīlum in Melee (Length 6)");
+    // Iacite Pīla with Impetus.
+    const G2 = fight(236, F => { legion(F); deal(F, "p1", ["impetus"]); pose(F, "p1-u1", 24, 28, 0); pose(F, "p2-u2", 24, 28 - F.u("p1-u1").tray.d / 2 - 3 - F.u("p2-u2").tray.d / 2, 180); }, { p1: "p1-u1" });
+    turnOf(G2, "p1");
+    G2.d("unit/charge", { unit: "p1-u1", target: "p2-u2", pila: true });
+    let pr = (G2.st().combatLog || []).find(x => x.pila);
+    ok(pr && pr.plan && pr.plan.mods.some(m => m.label === "Iacite Pīla" && m.v === -2), "Iacite Pīla: a shot at -2 before the charge", pr && (pr.failed || JSON.stringify(pr.plan.mods)));
+    ok(lastCharge(G2) && lastCharge(G2).target === "p2-u2", "then the charge goes on");
     return null;
   });
 

@@ -746,6 +746,19 @@ window.SYR_CHARGE = (function () {
       need(!pre.refuse && (pre.ok || pre.failPose || pre.failModels || pre.failDistance != null), pre.fail || "Cannot Charge");
       // Trumpeting Charge: when an Elephant declares a Charge, before it moves (response window).
       if (!p.afterWindow && u.type === "Elephant" && SYR_CARDS.trigger(s, u.owner, ["trumpeting-charge"], { target: target.id, resume: { kind: "charge", payload: p } })) return;
+      // Iacite Pīla: it may first make a Shooting attack against the unit it charges, at -2 Accuracy.
+      if (p.pila && u.stats.custom && u.stats.custom["Iacite Pīla"]) {
+        const w = SYR_SHOOT.rangedWeapons(u).find(x => /P[īi]lum/i.test(x.name)) || SYR_SHOOT.rangedWeapons(u)[0];
+        u.shotMode = { round: s.round, kind: "pila", target: target.id };
+        const sp = w && SYR_SHOOT.plan(s, u, target, w.name, {});
+        if (sp && sp.ok) {
+          const r0 = C.attack(s, { kind: "shoot", attacks: sp.attacks, accuracy: sp.accuracy, strength: sp.strength, profileStrength: +w.strength, hitDieMod: sp.hitDieMod, sunder: sp.sunder, saveMods: sp.saveMods, extraHitsPerHit: sp.piercing, suppressionPerHit: sp.suppressionPerHit, target, noGain: sp.noGain });
+          if (r0.suppression) SYR_ROUNDS.loseMorale(s, target.owner, r0.suppression, `Suppression on ${target.name}`);
+          r0.result = C.applyDamage(s, target, r0.damage, `Iacite Pīla (${u.name})`);
+          s.combatLog = s.combatLog || []; s.combatLog.push(Object.assign({ round: s.round, shooter: u.id, target: target.id, weapon: w.name, pila: true, plan: { mods: sp.mods, strMods: sp.strMods, accuracy: sp.accuracy, strength: sp.strength, attacks: sp.attacks } }, r0));
+        } else { s.combatLog = s.combatLog || []; s.combatLog.push({ round: s.round, shooter: u.id, target: target.id, weapon: w ? w.name : "Pīlum", pila: true, failed: sp ? sp.fail : "no Pīlum" }); }
+        u.shotMode = null;
+      }
       if (u.tokens.action === "hold") u.tokens.action = null;
       // Skirmish Captain: before measuring, the defender may take a Fear test and fall back.
       let fb = null;

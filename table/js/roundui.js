@@ -63,7 +63,7 @@ window.SYR_ROUNDUI = (function () {
         if (chg.unit === u.id) body += chargePanel(s, u);
         else {
           const why = u.arrivedRound === s.round ? "can't Charge the round it arrives from Reserve" : u.isWarmachine ? "Warmachines can't Charge" : null;
-          body += `<p>Choose its action:</p><div class="choice">${btn("Standard Move", "act", { action: "standard" }, "primary")}${btn("Run", "act", { action: "run" })}${u.rtdChild ? "" : btn("Hold", "act", { action: "hold" })}${why ? "" : btn("Charge", "charge", {})}</div>${why ? `<p class="muted">${esc(u.name)} ${why}.</p>` : ""}`;
+          body += `<p>Choose its action:</p><div class="choice">${btn("Standard Move", "act", { action: "standard" }, "primary")}${btn("Run", "act", { action: "run" })}${u.rtdChild ? "" : btn("Hold", "act", { action: "hold" })}${u.stats.custom && u.stats.custom["Testūdō"] ? btn("Testūdō (Hold, move ½)", "act", { action: "testudo" }) : ""}${why ? "" : btn("Charge", "charge", {})}</div>${why ? `<p class="muted">${esc(u.name)} ${why}.</p>` : ""}`;
           const gt = SYR_SPECIAL.guardTargets(s, u);
           if (gt.length) body += `<div class="who"><b>Guard</b> <span class="muted">(instead of activating now: swap Order Tokens with a friendly unit within 12″ that hasn’t activated; ${esc(u.name)} loses its Hold token)</span><div class="choice">${gt.map(g => btn(`Swap with ${esc(g.name)}`, "guard", { with: g.id }, "small")).join("")}</div></div>`;
         }
@@ -142,6 +142,7 @@ window.SYR_ROUNDUI = (function () {
       + (chg.feign ? `<p class="muted">${chg.feign === "retreat" ? "Feign Retreat" : "Feign Charge"}: allowance is its Move. On contact the enemy loses Army Morale equal to its Unit Strength and takes size and Terrify Break Tokens; then it moves away and gets a Run token${chg.feign === "retreat" ? ", and tries to goad the enemy" : ""}.</p>` : "");
     const sc = t && (t.stats.chars || []).includes("Skirmish Captain") && !SYR_CHARGE.locked(s, t);
     if (sc) h += `<div class="choice"><span><b>${name(t.owner)}</b>: ${esc(t.name)} has a Skirmish Captain. Fall back before the charge is measured (Fear test)?</span><button class="small ${chg.fallBack === true ? "primary" : ""}" data-ro="cfall" data-v="1">Try to fall back</button><button class="small ${chg.fallBack === false ? "primary" : ""}" data-ro="cfall" data-v="0">Stand</button></div>`;
+    if (u.stats.custom && u.stats.custom["Iacite Pīla"]) h += `<div class="choice"><label class="tick"><input type="checkbox" data-chg="pila" ${chg.pila ? "checked" : ""}> Iacite Pīla: throw the Pīlum at the target first (-2 Accuracy${SYR_CARDS.impetus(s, u) ? ", ignored with Impetus" : ""})</label></div>`;
     const ready = t && (!sc || chg.fallBack != null);
     h += `<p><button class="primary" data-ro="chargego" ${ready ? "" : "disabled"}>${chg.feign === "retreat" ? "Feign Retreat!" : chg.feign ? "Feign Charge!" : "Charge!"}</button> <button data-ro="chargeback">Back</button></p>`;
     return h;
@@ -362,7 +363,7 @@ window.SYR_ROUNDUI = (function () {
       case "carc": chg.arc = d.arc; break;
       case "cfeign": chg.feign = d.k || null; break;
       case "cfall": chg.fallBack = d.v === "1"; break;
-      case "chargego": { const r = ctx.act("unit/charge", { unit: chg.unit, target: chg.target, align: chg.align, arc: chg.arc, feign: chg.feign || null, fallBack: chg.fallBack === true }); if (r.ok) chg = { unit: null, target: null, align: null, arc: null }; break; }
+      case "chargego": { const r = ctx.act("unit/charge", { unit: chg.unit, target: chg.target, align: chg.align, arc: chg.arc, feign: chg.feign || null, fallBack: chg.fallBack === true, pila: !!chg.pila }); if (r.ok) chg = { unit: null, target: null, align: null, arc: null }; break; }
       case "goad": ctx.act("unit/goad", { unit: s.turn.goad.unit, accept: d.v === "1" }); break;
       case "guard": ctx.act("unit/guardSwap", { unit: s.turn.activating, with: d.with }); break;
       case "musician": ctx.act("musician/choose", { player: d.player, choice: d.choice }); break;
@@ -433,6 +434,7 @@ window.SYR_ROUNDUI = (function () {
     $("#setup").addEventListener("change", e => {
       const dd = e.target.dataset || {};
       if (dd.cmv === "follow") { cmv.follow = e.target.checked; return; }
+      if (dd.chg === "pila") { chg.pila = e.target.checked; return; }
       if (dd.chg === "target") { chg.target = e.target.value || null; chg.arc = null; chg.fallBack = null; if (chg.target) ctx.select(chg.target); ctx.render(); return; }
       if (dd.mel === "split") {
         const m = mchoice[dd.melee] = mchoice[dd.melee] || {}, c = m[dd.unit] = m[dd.unit] || {}, s = st(), u = s.units[dd.unit];

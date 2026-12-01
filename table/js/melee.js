@@ -41,7 +41,15 @@ window.SYR_MELEE = (function () {
     if (/can only be used with a Hold Action Token/i.test(w.ability) && u.tokens.action !== "hold") return "only with a Hold Action Token";
     return null;
   }
-  const usable = (s, u) => meleeWeapons(u).map(w => Object.assign(w, { problem: weaponProblem(s, u, w) }));
+  // Testūdō: on Hold the unit may use its Pīlum in Melee (Length 6, -1 Strength, no Sunder).
+  function testudoPilum(s, u) {
+    if (!(u.stats.custom && u.stats.custom["Testūdō"]) || !SYR_CARDS.holding(s, u) || M.groundsUnder(s, u).has("Marsh")) return [];
+    const e = Object.entries(u.stats.weapons || {}).find(([n]) => /P[īi]lum/i.test(n) && !/Test/.test(n));
+    if (!e || (u.stats.weapons[`${e[0]} (Testūdō)`])) return [];
+    const [n, w] = e;
+    return [{ name: `${n} (Testūdō)`, length: 6, accuracy: w.accuracy, strength: String((+w.strength || 0) - 1), ability: (w.ability || "").replace(/,?\s*Sunder \(\d+\)/i, "").replace(/Throwing Weapon,?\s*/i, "") }];
+  }
+  const usable = (s, u) => meleeWeapons(u).concat(testudoPilum(s, u)).map(w => Object.assign(w, { problem: weaponProblem(s, u, w) }));
   // Weapons that strike alongside the chosen one ("May be used in conjunction with ...").
   function conjunctionWith(s, u, chosen) {
     return meleeWeapons(u).filter(w => w.name !== chosen && !weaponProblem(s, u, w) && (() => { const m = /in conjunction with (?:the )?([^.]+)/i.exec(w.ability || ""); return m && m[1].split(/\s+or\s+|,\s*/).map(x => x.trim()).includes(chosen); })());

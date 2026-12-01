@@ -302,7 +302,7 @@
       case "deploy/chooseFirst": return `${pn(p.first)} goes first`;
       case "deploy/bye": return `${pn(p.player)} used a Bye`;
       case "deploy/confirm": return `${pn(p.player)} confirmed a deployment`;
-      case "unit/activate": return `${n}: ${{ standard: "Standard Move", run: "Run", hold: "Hold" }[p.plan.action]}${p.plan.steps.length ? ` (${p.plan.steps.length} step${p.plan.steps.length > 1 ? "s" : ""})` : ""}`;
+      case "unit/activate": return `${n}: ${{ standard: "Standard Move", run: "Run", hold: "Hold", testudo: "Testūdō" }[p.plan.action]}${p.plan.steps.length ? ` (${p.plan.steps.length} step${p.plan.steps.length > 1 ? "s" : ""})` : ""}`;
       case "unit/shoot": return `${n} shoots at ${unitById(p.target) ? unitById(p.target).name : p.target} with ${p.weapon}${p.aim ? " (Aim)" : ""}${p.volley ? " (Volley)" : ""}`;
       case "unit/holdFire": return `${n} does not shoot`;
       case "unit/charge": return `${n} ${p.feign === "retreat" ? "Feign Retreat at" : p.feign ? "Feign Charge at" : "charges"} ${unitById(p.target) ? unitById(p.target).name : p.target}`;

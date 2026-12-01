@@ -149,7 +149,7 @@ window.SYR_MOVEUI = (function () {
       const hasMus = u.stats.chars.includes("Musician");
       const cmd = s.unitOrder.map(id => s.units[id]).some(o => o.owner === u.owner && o.status === "table" && o.stats.chars.includes("Commander"));
       const specials = plan.steps.filter(x => x.t === "special").map(x => x.by);
-      body += `<p><b>${esc(u.name)}</b>: ${{ standard: "Standard Move", run: "Run", hold: "Hold" }[plan.action]}</p>`;
+      body += `<p><b>${esc(u.name)}</b>: ${{ standard: "Standard Move", run: "Run", hold: "Hold", testudo: "Testūdō (Hold, up to half its Move)" }[plan.action]}</p>`;
       body += `<div class="meter-row"><span>Allowance <b>${f1(sim.allowance || 0)}″</b></span><span>Spent <b>${closed ? f1(sim.spent || 0) : f1(Math.max(0, ...(sim.modelSpent || [0])) + (sim.flags.leftTray ? sim.spent : 0))}″</b></span><span>Left <b>${f1(sim.remaining || 0)}″</b></span></div>`;
       if (plan.action !== "hold") {
         body += closed

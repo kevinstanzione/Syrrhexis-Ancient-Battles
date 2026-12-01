@@ -205,6 +205,7 @@ window.SYR_ROUNDS = (function () {
 
   // A flipped unit's activation begins (also after a Guard swap).
   function beginActivation(s, player, u, token, opts) {
+    if (!(opts && opts.windowDone)) u.testudo = false;   // Testūdō's -2 lasts until its next activation
     const id = u.id, big = ["Chariot", "Elephant"].includes(SYR_MOVE.family(u.type));
     // Response window at the start of the activation: Disengage (Locked in Combat), Flaming Ammunition.
     if (!(opts && opts.windowDone) && u.tokens.action !== "flee") {
