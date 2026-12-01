@@ -202,7 +202,7 @@ window.SYR_MELEE = (function () {
         if (/Hooking/.test(p.ability) && ["Cavalry", "Chariot"].includes(fam(t.type))) { saveMods += 1; saveNotes.push("Hooking -1"); }
         // Parrying Blade: +1 Armor in melee for a defender holding with it as its chosen weapon.
         const tChoice = (choices && choices[t.id]) || {}, tW = meleeWeapons(t).find(x => x.name === (tChoice.weapon || defaultWeapon(s, t)));
-        const parry = (tW && /Parrying Blade/.test(tW.ability) && t.tokens.action === "hold" ? 1 : 0) + (SYR_CARDS.setSpears(s, t) ? 1 : 0);
+        const parry = (tW && /Parrying Blade/.test(tW.ability) && t.tokens.action === "hold" ? 1 : 0) + (SYR_CARDS.setSpears(s, t) ? 1 : 0) + SYR_CARDS.armorBonus(s, t);
         const r = C.attack(s, { kind: "melee", attacks, accuracy: acc, strength: str, profileStrength: +p.strength,
           hitDieMod: CH.phalanxActive(s, t) ? 1 : 0, sunder: numRule(p, "Sunder"), saveMods, armorBonus: parry, armorBonusWhy: "Parrying Blade on Hold",
           suppressionPerHit: Math.max(0, (/Melee Suppression/.test(p.ability) ? 1 : 0) + cmm.supp), target: t, noGainHit: g.noGainHit, noGainWound: g.noGainWound, noGain: !!u.isWarmachine });

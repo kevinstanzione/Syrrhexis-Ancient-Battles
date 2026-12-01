@@ -1317,6 +1317,25 @@
     return F;
   });
 
+  test("Triplex Acies, Synaspismos and Scythicon Poison", ok => {
+    const F = fight(225, F => { deal(F, "p1", ["triplex-acies", "synaspismos", "scythicon-poison"]); pose(F, "p1-u3", 24, 30, 0); pose(F, "p2-u2", 24, 24, 180); });
+    holdRest(F);
+    const u = F.u("p1-u1"), h = u.stats.health;
+    SYR_COMBAT.applyDamage(F.st(), u, h.hp - h.weakened, "test");
+    const d0 = F.u("p1-u1").damage, m0 = F.st().players.p1.army.morale;
+    F.d("cards/battle", { player: "p1", slot: 0, targets: ["p1-u1"] });
+    const v = F.u("p1-u1");
+    ok(v.damage === Math.max(0, d0 - Math.floor(h.hp / 3)) && v.healthCat === "full" && F.st().players.p1.army.morale > m0, "Triplex Acies: a third of its Health back, up to full, Army Morale regained", `${v.damage} ${v.healthCat}`);
+    F.u("p1-u3").stats.armor.parts.push({ name: "Makedonikḗ Aspís", v: 0, grants: [] }); F.u("p1-u3").name = "Sakā test";
+    (F.st().roundEffects = F.st().roundEffects || []).push({ cardId: "synaspismos", owner: "p1", round: F.st().round, targets: [] });   // a start-of-round card
+    F.u("p1-u3").tokens.action = "hold";
+    ok(SYR_CARDS.armorBonus(F.st(), F.u("p1-u3")) === 1, "Synaspismos: +1 Armor on Hold");
+    F.d("cards/battle", { player: "p1", slot: 2, targets: ["p1-u3"] });
+    const pl = SYR_SHOOT.plan(F.st(), F.u("p1-u3"), F.u("p2-u2"), "Tóxon");
+    ok(pl.strMods.some(m => m.label === "Scythicon Poison") && pl.suppressionPerHit === F.u("p2-u2").stats.training, "Scythicon Poison: -1 Strength, Suppression = the target's Training", pl.fail || pl.suppressionPerHit);
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

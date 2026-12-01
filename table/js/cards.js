@@ -69,6 +69,10 @@ window.SYR_CARDS = (function () {
     "battle-net-of-ningirsu": { round: true },
     "ipsus": { ongoing: true, pick: 1, ok: u => u.type === "Elephant" },
     "horses-of-piye": { round: true },
+    "scythicon-poison": { round: true, pick: 2, ok: u => /Sak|Scythian/i.test(u.name) },
+    "sweeping-flood": { round: true },
+    "synaspismos": { round: true },
+    "triplex-acies": { pick: 1, ok: u => u.order === "closed" },
     "brq": { round: true }, "all-of-mankind": { round: true }, "caturanga": { round: true },
     "favorable-omens": { ongoing: true },
     "death-whistle": {},
@@ -314,6 +318,22 @@ window.SYR_CARDS = (function () {
           if (!f.pass) { t.noChargeRound = s.round; break; }
         }
         rec.targets = chosen.slice();
+      } else if (cid === "triplex-acies") {
+        // Recover a third of its starting Health and remove 2 Break Tokens; moving up the Health table
+        // swaps the penalties and regains 25% of its Contribution per category. Removed models stay gone.
+        const u = s.units[chosen[0]], h = u.stats.health, CATS = SYR_COMBAT.CATS, from = CATS.indexOf(u.healthCat);
+        const heal = Math.min(u.damage || 0, Math.floor(h.hp / 3));
+        u.damage = (u.damage || 0) - heal; u.tokens.break = Math.max(0, u.tokens.break - 2);
+        const to = Math.min(from, CATS.indexOf(SYR_COMBAT.categoryFor(u, h.hp - u.damage)));
+        rec.targets = [u.id]; rec.notes.push(`${u.name} recovers ${heal} Health and removes 2 Break Tokens`);
+        if (to < from) {
+          const PEN = { full: [0, 0], weakened: [-1, -1], half: [-1, -1], mass: [-2, -2] };
+          u.healthCat = CATS[to]; [u.tokens.accPen, u.tokens.strPen] = PEN[u.healthCat];
+          const back = (from - to) * Math.ceil((u.stats.contribution || 0) * 0.25), a = s.players[p.player].army;
+          u.moraleLost = Math.max(0, (u.moraleLost || 0) - back); a.morale += back;
+          s.moraleLog.push({ player: p.player, amount: back, why: `Triplex Acies (${u.name})`, round: s.round, phase: s.phase });
+          rec.notes.push(`It moves up to ${u.healthCat === "full" ? "full Health" : u.healthCat} and regains ${back} Army Morale`);
+        }
       } else if (cid === "change-of-orders") {
         const [a, b] = chosen.map(id => s.units[id]), o = s.turn.orders[p.player];
         const ta = o.assign[a.id], tb = o.assign[b.id];
@@ -500,8 +520,15 @@ window.SYR_CARDS = (function () {
     if (eff(s, "blot-out-the-sun", u.owner) && (ctx.volley || ctx.dist > w.range / 2 + EPS)) out.supp += 1;
     if (eff(s, "ten-thousand-crossbows", u.owner) && /Braced Shot/.test(a)) { out.noBraced = true; out.sunder += 1; }
     if (ong(s, "in-the-shade", t.owner) && t.stats.rules.includes("Phalanx")) out.supp -= 1;
+    if (chose(s, "scythicon-poison", u)) { out.str.push({ label: "Scythicon Poison", v: -1 }); out.suppSet = t.stats.training; }
     return out;
   }
+  // Synaspismos: units with the Makedonikḗ Aspís get +1 Armor on Hold (and can't Charge or Run).
+  const aspis = u => (u.stats.armor.parts || []).some(pp => /Makedonik/i.test(pp.name));
+  const synaspismos = (s, u) => !!eff(s, "synaspismos", u.owner) && aspis(u);
+  const armorBonus = (s, t) => (synaspismos(s, t) && t.tokens.action === "hold" ? 1 : 0);
+  // Sweeping Flood: the Mugerri Šarri Retinue's Spearhead reaches 24".
+  const spearheadRange = (s, o) => (eff(s, "sweeping-flood", o.owner) && /Mugerri/i.test(o.name) ? 24 : 12);
   // Storm of Javelins: Volley with a Throwing Weapon after the Hold action.
   const volleyThrow = (s, u) => chose(s, "storm-of-javelins", u);
   // Melee: modifiers for u attacking t with weapon w.
@@ -510,6 +537,8 @@ window.SYR_CARDS = (function () {
     if (chose(s, "cut-them-down", u) && u.tokens.action === "charge" && /Cleaving Blade/.test(a) && SYR_COMBAT.armorNow(t, { kind: "melee", strength: +w.strength }).value <= 1) out.acc.push({ label: "Cut Them Down", v: 1 });
     if (eff(s, "lead-from-the-front", u.owner) && hasChar(u, "Commander")) out.str.push({ label: "Lead from the Front", v: 1 });
     if (chose(s, "single-combat", u)) out.acc.push({ label: "Single Combat", v: 1 });
+    if (chose(s, "scythicon-poison", u)) out.str.push({ label: "Scythicon Poison", v: -1 });
+    if (u.sweepRound === s.round && u.tokens.action === "charge") out.str.push({ label: "Sweeping Flood", v: 1 });
     if (chose(s, "blood-for-huitzilopochtli", u)) out.str.push({ label: "Blood for Huitzilopochtli", v: 1 });
     const bd = eff(s, "barditus", u.owner); if (bd && bd.roll >= 4 && u.tokens.action === "charge") out.str.push({ label: "Barditus", v: 1 });
     if (eff(s, "trampling-the-nine-bows", u.owner) && fam(u.type) === "Chariot" && (t.tokens.break > 0 || t.tokens.action === "flee")) out.str.push({ label: "Trampling the Nine Bows", v: 1 });
@@ -624,6 +653,6 @@ window.SYR_CARDS = (function () {
   function onBreakFail(s, u) { if (ong(s, "in-the-shade", u.owner) && u.stats.rules.includes("Phalanx")) discard(s, "in-the-shade", u.owner, "a Phalanx unit failed a Break test"); onFlee(s, u); }
   function endOfRoundDiscards(s) { ["p1", "p2"].forEach(p => { if (s.eagleCharged && s.eagleCharged[p] === s.round) discard(s, "follow-the-eagle", p, "one of your units declared a Charge this round"); }); }
 
-  return { noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
+  return { synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
     REACTIVE, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
 })();

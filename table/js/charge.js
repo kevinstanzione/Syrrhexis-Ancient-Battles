@@ -93,7 +93,8 @@ window.SYR_CHARGE = (function () {
   // Spearhead: +1 Move (+2 for Cavalry, Chariots, Elephants) for a unit that starts its activation
   // within 12" of a friendly unit with Spearhead and a Charge Action Token.
   function spearhead(s, u) {
-    const sp = onTable(s).find(o => o.owner === u.owner && o.id !== u.id && o.stats.rules.includes("Spearhead") && o.tokens.action === "charge" && minDist(U.footprints(o), U.footprints(u)) <= 12 + EPS);
+    const sp = onTable(s).find(o => o.owner === u.owner && o.id !== u.id && o.stats.rules.includes("Spearhead") && o.tokens.action === "charge" && minDist(U.footprints(o), U.footprints(u)) <= SYR_CARDS.spearheadRange(s, o) + EPS);
+    if (sp && SYR_CARDS.spearheadRange(s, sp) > 12) u.sweepRound = s.round;   // Sweeping Flood: +1 Strength on the Charge
     return sp ? (["Cavalry", "Chariot", "Elephant"].includes(fam(u.type)) ? 2 : 1) : 0;
   }
 
@@ -124,6 +125,7 @@ window.SYR_CHARGE = (function () {
     const mv = M.moveValue(u) + mb.bonus;
     mb.notes.forEach(n => r.notes.push(n));
     if (SYR_CARDS.bribed(s, u)) { r.fail = "Bribed Mercenaries: it cannot move this round"; r.refuse = true; return r; }
+    if (SYR_CARDS.synaspismos(s, u)) { r.fail = "Synaspismos: it cannot Charge this round"; r.refuse = true; return r; }
     const lim = SYR_CARDS.rangeLimit(s);
     if (lim && minDist(U.footprints(u), U.footprints(target)) > lim + EPS) { r.fail = `Weather: no Charge against a unit more than ${lim}″ away`; r.refuse = true; return r; }
     // Feign Charge / Feign Retreat: declared before measuring; only its Move as allowance, so it
