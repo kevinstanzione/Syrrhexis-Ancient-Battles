@@ -2,7 +2,7 @@
 
 Every rules question that came up while building the digital table (`table/`), in one place for review. Each entry says what the rule question was, what was decided, and what the table does. Section 1 is decided by Kevin. Kevin is collecting rulings here and the rulebook is not edited until he says so; section 2 lists choices the table made where the rulebook is silent, which still need a yes or a change; section 3 is still open; section 4 lists the rulebook text that should change as a result.
 
-Last updated 2026-11-30 (after Milestone 6, psychology; rulings #6, #14, #15, #19 to #29 from Kevin's rulebook review).
+Last updated 2026-11-30 (after Milestone 6, psychology; rulings #6, #14, #15, #19 to #31 from Kevin's rulebook review).
 
 ## 1. Decided
 
@@ -37,6 +37,8 @@ Last updated 2026-11-30 (after Milestone 6, psychology; rulings #6, #14, #15, #1
 | 27 | Is the 1" from enemies checked along the move or only at its end? | Only where the move ends, not along the way or at a pause to turn or use an ability. A move still cannot pass through an enemy unit, and slipping between the models of an enemy Open Order unit counts as passing through it (the Bump rule treats a loose formation as one body). | 2026-11-30 |
 | 28 | War engine bases ("As Needed" in the base size table). | By class: Light 40×40 mm, Heavy 60×60 mm, Massive 60×80 mm (the elephant base). A profile may override it for an unusual model: Carroballista 40×60 mm (mule cart). | 2026-11-30 |
 | 29 | Is the 1" gap between impassable features meant to be passable? | Yes, deliberately: an Open Order model may pass through any gap its base fits through (20 mm infantry, 25 mm round, or a cavalry base lengthwise), and a Closed Order tray cannot. | 2026-11-30 |
+| 30 | Firing arcs for Closed Order Cavalry, Chariots and Elephants (all Closed Order units shot only into the front arc). | Two new named unit-type rules, listed with the type like Evasion and Toughness. **Mounted Fire** (Cavalry and Chariots): in Closed Order the unit may shoot at any target outside its rear arc, the area behind its tray between lines at 45° from its rear corners (the front arc mirrored). **Elevated Crew** (Elephants): the unit ignores Firing Angle. Formed infantry keep the front arc. A modest buff to chariot archers, Closed Order cavalry shooters and elephants: watch in playtesting before repricing. Names to confirm. | 2026-11-30 |
+| 31 | Parthian Shot on a Closed Order unit: after Feign Retreat the target is behind the unit, outside any firing arc. | Parthian Shot's attacks ignore Firing Angle, so with Mounted Fire (#30) the rear arc is exactly what it adds. Its -2 Accuracy does not stack with On the Move's -1: the -2 is the penalty for shooting while running away. | 2026-11-30 |
 
 ## 2. Choices the table makes: to confirm or change
 
@@ -61,10 +63,7 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 
 ## 3. Open questions
 
-| # | Question | Options | Recommendation |
-|---|---|---|---|
-| D | Parthian Shot on a Closed Order unit (the Sakā are Light Cavalry and may deploy Closed): Feign Retreat turns the tray 180° and moves it away, so the unit it retreated from is behind it, outside its firing arc, and Parthian Shot can never be used. | (a) These shots ignore Firing Angle. (b) For these shots the firing arc is taken from the rear edge: the target must be at least partly within the arc behind the tray (45° lines from the rear corners). (c) Leave it: Parthian Shot only works in Open Order. | (b): it is the literal Parthian shot, over the horse's rump, and the retreat leaves the target behind the unit almost every time, while it still can't shoot sideways. Also settle whether On the Move's -1 stacks with Parthian Shot's -2; suggested: no, the -2 already is the penalty for shooting while running away. |
-| E | Firing arcs for Closed Order Cavalry, Chariots and Elephants. Today every Closed Order unit shoots only into the front arc (between lines at 45° from its front corners), the same as formed infantry. | (a) Keep the front arc for everyone. (b) Cavalry and Chariots shoot into the front and both flanks: everything except the rear arc (between lines at 45° from the rear corners, the front arc mirrored); Elephants ignore Firing Angle like Open Order units. (c) All three ignore Firing Angle. | (b). Riders and chariot crews shot to the side as they rode past, and a crew in a howdah or tower is up high and can face any way. The rear stays closed, so Parthian Shot keeps a job: with (b), D becomes (a), "these shots ignore Firing Angle". Affects chariot archer armies (Egypt, Hittites, Assyria, Persia, Qin, Mauryans, Sumer), the Asabārā, Ša Pētḫalli, Sakā and Gajs Srə in Closed Order, and every elephant; a modest buff, watch it in playtesting. |
+None right now. Add new ones as a table: | # | Question | Options | Recommendation |
 
 ## 4. Rulebook text that should change
 
@@ -80,5 +79,6 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 - Terrain: hazards apply on forced moves and Closed Order turns, listed (#25); Placing Terrain says the 1" gap is meant for Open Order models (#29).
 - Movement: Open Order models may pass through their own unit (#26); the 1" from enemies is checked only at the end of a move, and a move may not slip between an enemy Open Order unit's models (#27).
 - Model Characteristics: war engine base sizes by class, with the Carroballista override shown on its profile (#28).
+- Unit Types and Shooting (Firing Angle): new Mounted Fire (Cavalry, Chariots) and Elevated Crew (Elephants) rules (#30), also in the builder's rule glossary (js/rules.js) and the Army Book Quick Reference; Parthian Shot ignores Firing Angle and its -2 replaces On the Move (#31). Maybe a Firing Angle diagram showing the three arcs.
 - Reserves: where an arriving unit is placed (#17); Initiative bonuses only count on the battlefield (#16).
 - Terrain hazards apply to all movement (#7).
