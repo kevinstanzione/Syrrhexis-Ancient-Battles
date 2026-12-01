@@ -1652,6 +1652,7 @@
   test("Rolling Wagons: released at the start of an Activation Phase, they crash into the enemy", ok => {
     const F = fight(236, F => {
       pose(F, "p2-u2", 24, 26, 180);
+      F.S.state.terrain.major = null;   // the Quick battle's Stony Plain would stop them (#67)
       const W = SYR_TERRAIN.FEATURES["rolling-wagons"];
       [20.5, 24, 27.5].forEach((x, k) => F.S.state.terrain.features.push(Object.assign({}, W, { id: `w${k}`, cardId: "rolling-wagons", owner: "p1", x, y: 42, facing: 0 })));
     });
@@ -1661,6 +1662,16 @@
     ok(r.ok && !F.st().terrain.features.some(f => f.cardId === "rolling-wagons"), "released: every wagon is removed afterwards", r.error);
     ok(hits.length >= 1 && F.u("p2-u2").tokens.break >= b0 + hits.length && hits.every(w => w.attack.accuracy === (w.fear.pass ? 5 : 9) && w.attack.attacks === 2), "a wagon that hits the Karaš: Fear Test, Break Token, 2 attacks at Accuracy 9 (5 if it passed)", hits.length);
     ok(!F.S.dispatch("cards/releaseWagons", { player: "p1" }).ok, "once per game");
+    // #67: Crumbled Ruins (Stony Plain) in the way stop them, with no effect.
+    const F2 = fight(237, F => {
+      pose(F, "p2-u2", 24, 26, 180); F.S.state.terrain.major = null;
+      F.S.state.terrain.features.push(Object.assign({}, SYR_TERRAIN.FEATURES["crumbled-ruins"], { id: "ruins", cardId: "crumbled-ruins", owner: "p2", x: 24, y: 34, facing: 0, w: 14, d: 3 }));
+      F.S.state.terrain.features.push(Object.assign({}, SYR_TERRAIN.FEATURES["rolling-wagons"], { id: "w0", cardId: "rolling-wagons", owner: "p1", x: 24, y: 42, facing: 0 }));
+    });
+    const b2 = F2.u("p2-u2").tokens.break;
+    F2.d("cards/releaseWagons", { player: "p1" });
+    const l2 = (F2.st().wagonLog || []).slice(-1)[0];
+    ok(l2 && !l2.wagons[0].target && F2.u("p2-u2").tokens.break === b2, "#67: a Stony Plain in the way stops the wagon (removed, no effect)", l2 && l2.wagons[0].noEffect);
     return F;
   });
 

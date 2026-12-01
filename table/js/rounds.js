@@ -194,6 +194,8 @@ window.SYR_ROUNDS = (function () {
       u.tokens.order = null; u.tokens.orderUp = false;
     });
     if (s.round >= LAST_ROUND) {
+      // #66: each still-abandoned war engine costs its owner what is left of its unit's Contribution.
+      (s.terrain.features || []).filter(f => f.abandoned && s.units[f.fromUnit]).forEach(f => { const u = s.units[f.fromUnit]; if ((u.stats.contribution || 0) > (u.moraleLost || 0)) loseRestOfContribution(s, u, "war engine still abandoned at the end of the game"); });
       const pct = p => { const a = s.players[p].army; return a.startMorale ? a.morale / a.startMorale : 0; };
       const a = pct("p1"), b = pct("p2");
       endGame(s, Math.abs(a - b) < 1e-9 ? { draw: true, why: `Equal Morale % after round ${LAST_ROUND}` } : { winner: a > b ? "p1" : "p2", why: `Higher Morale % after round ${LAST_ROUND}` });

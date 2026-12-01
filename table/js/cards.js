@@ -531,7 +531,11 @@ window.SYR_CARDS = (function () {
       const rec = { kind: "wagons", player: p.player, round: s.round, wagons: [] };
       wagons.forEach(f => {
         const v = G.forward(f.facing || 0), base = SYR_TERRAIN.corners(f);
-        const others = () => s.terrain.features.filter(o => o !== f && o.cardId !== "rolling-wagons" && !SYR_TERRAIN.isGround(o) && o.cardId !== "lilia" && o.kind !== "wall");   // the wagons roll together
+        // #67: a wagon stops where a Chariot couldn't go or would be hurt: walls, the Fossa, impassable
+        // terrain, Līlia, and Marsh, Stony Plain, Woodland or Caltrops ground (Sand doesn't stop it).
+        const others = () => s.terrain.features.filter(o => o !== f && o.cardId !== "rolling-wagons" && !SYR_TERRAIN.isGround(o) && !(o.kind === "marker" && o.cardId !== "lilia"));   // the wagons roll together
+        const asChariot = { type: "Chariot", owner: p.player, stats: { rules: [], custom: {} } };
+        const badGround = poly => [...M.terrainTouched(s, [poly], asChariot)].find(g => ["Marsh", "Stony Plain", "Woodland", "Caltrops"].includes(g));
         let hit = null, moved = 0;
         for (let t = 0.05; t <= 18 + 1e-9; t = Math.round((t + 0.05) * 100) / 100) {
           const poly = base.map(q => ({ x: q.x + v.x * t, y: q.y + v.y * t }));
@@ -540,6 +544,8 @@ window.SYR_CARDS = (function () {
           if (u) { hit = { unit: u.id }; moved = t; break; }
           const o = others().find(o2 => G.polysOverlap(SYR_TERRAIN.corners(o2), poly) || G.polyDistance(SYR_TERRAIN.corners(o2), poly) <= 0.02);
           if (o) { hit = { terrain: o.name }; break; }
+          const g = badGround(poly);
+          if (g) { hit = { terrain: g }; break; }
           moved = t;
         }
         const w = { wagon: f.id, moved };
