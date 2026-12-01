@@ -229,7 +229,7 @@ window.SYR_SHOOT = (function () {
     // Cover, then Pavise, Aim and Volley adjust it by steps.
     let cover = lof.cover;
     lof.why.forEach(x => r.notes.push(x));
-    if (target.order === "closed" && target.tokens.action === "hold" && (target.stats.armor.parts || []).some(p => p.grants.includes("Pavise")) && !M.negatedIn(s, target, "Pavise") && arcOf(target, U.centre(u)) === "front") { cover = Math.min(3, cover + 1); r.notes.push("Pavise planted: one step more Cover from the front"); }
+    if (target.order === "closed" && SYR_CARDS.holding(s, target) && (target.stats.armor.parts || []).some(p => p.grants.includes("Pavise")) && !M.negatedIn(s, target, "Pavise") && arcOf(target, U.centre(u)) === "front") { cover = Math.min(3, cover + 1); r.notes.push("Pavise planted: one step more Cover from the front"); }
     if (aim || volley) cover = Math.max(0, cover - 1);
     r.cover = cover;
 
@@ -244,7 +244,7 @@ window.SYR_SHOOT = (function () {
     const uw = numRule(w, "Unwieldy");
     if (uw && u.order === "open" && (moved || turned)) add(r.mods, `Unwieldy (${uw}) in Open Order`, -uw);
     if (dist <= w.range / 2 + EPS) add(r.mods, "Close Range", 1);
-    if (u.tokens.action === "hold" && !inDifficult(s, u)) add(r.mods, "Hold Action Token", 1);
+    if (SYR_CARDS.holding(s, u) && !inDifficult(s, u)) add(r.mods, u.tokens.action === "hold" ? "Hold Action Token" : "Othismos (counts as Hold)", 1);
     if (aim) add(r.mods, "Aim", 1);
     if (volley && !cm.noVolleyPenalty) add(r.mods, "Volley", -1);
     const big = ["Chariot", "Elephant"].includes(family(u.type));
@@ -255,7 +255,7 @@ window.SYR_SHOOT = (function () {
     const tEvasion = target.order === "open" && M.hasRule(target, "Evasion") && target.tokens.action === "run" && !/Ignores Evasion/i.test(w.ability);
     const inMarsh = M.negatedIn(s, target, "Evasion");
     if (tEvasion && !inMarsh) { add(r.mods, "Evasion", -1); if (/Cumbersome/.test(w.ability)) add(r.mods, "Cumbersome against Evasion", -1); }
-    if (target.tokens.action === "hold" && target.stats.rules.includes("Shieldwall") && !M.negatedIn(s, target, "Shieldwall")) add(r.mods, "Shieldwall", -1);
+    if (SYR_CARDS.holding(s, target) && target.stats.rules.includes("Shieldwall") && !M.negatedIn(s, target, "Shieldwall")) add(r.mods, "Shieldwall", -1);
     if (/at -1 Accuracy/i.test(w.ability)) add(r.mods, "Weapon: -1 Accuracy", -1);
     add(r.mods, "Health penalty", u.tokens.accPen || 0);
     SYR_CARDS.accuracyMods(s, u).forEach(m => add(r.mods, m.label, m.v));

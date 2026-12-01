@@ -1336,6 +1336,18 @@
     return F;
   });
 
+  test("Othismos and Crossing the Orontes", ok => {
+    const F = fight(226, F => { deal(F, "p1", ["othismos"]); deal(F, "p2", ["crossing-the-orontes"]); });
+    holdRest(F);
+    const h = F.u("p1-u1"); h.tokens.action = "charge";
+    F.d("cards/battle", { player: "p1", slot: 0 });
+    ok(SYR_CARDS.holding(F.st(), h) && SYR_PSYCH.breakMods(F.st(), h).some(m => m.label === "Hold"), "Othismos: a Phalanx unit with a Charge token counts as on Hold (+1 to Break tests)", F.refused.join("; "));
+    F.d("cards/battle", { player: "p2", slot: 0 });
+    const set = SYR_CARDS.dropMarsh(F.st(), F.u("p2-u3"), new Set(["Marsh", "Stony Plain"]));
+    ok(!set.has("Marsh") && set.has("Stony Plain"), "Crossing the Orontes: Marsh no longer limits moves or causes hazards for non-Mercenaries");
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

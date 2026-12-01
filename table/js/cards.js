@@ -73,6 +73,8 @@ window.SYR_CARDS = (function () {
     "sweeping-flood": { round: true },
     "synaspismos": { round: true },
     "triplex-acies": { pick: 1, ok: u => u.order === "closed" },
+    "othismos": { round: true },
+    "crossing-the-orontes": { round: true },
     "brq": { round: true }, "all-of-mankind": { round: true }, "caturanga": { round: true },
     "favorable-omens": { ongoing: true },
     "death-whistle": {},
@@ -653,6 +655,11 @@ window.SYR_CARDS = (function () {
   function onBreakFail(s, u) { if (ong(s, "in-the-shade", u.owner) && u.stats.rules.includes("Phalanx")) discard(s, "in-the-shade", u.owner, "a Phalanx unit failed a Break test"); onFlee(s, u); }
   function endOfRoundDiscards(s) { ["p1", "p2"].forEach(p => { if (s.eagleCharged && s.eagleCharged[p] === s.round) discard(s, "follow-the-eagle", p, "one of your units declared a Charge this round"); }); }
 
-  return { synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
+  // Othismos: Phalanx units with a Charge token also count as having a Hold token.
+  const holding = (s, u) => u.tokens.action === "hold" || (u.tokens.action === "charge" && u.stats.rules.includes("Phalanx") && !!eff(s, "othismos", u.owner));
+  // Crossing the Orontes: non-Mercenary units treat Marsh as Difficult Terrain only (no Move limit, no Marsh hazards).
+  const orontes = (s, u) => !!eff(s, "crossing-the-orontes", u.owner) && !u.stats.rules.includes("Mercenary");
+  const dropMarsh = (s, u, set) => { if (!orontes(s, u)) return set; const o = new Set(set); o.delete("Marsh"); return o; };
+  return { holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
     REACTIVE, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
 })();

@@ -85,7 +85,7 @@ window.SYR_CHARGE = (function () {
 
   // Terrain that limits the whole Charge to Move (same exemptions as moving).
   function terrainCap(s, u, polys) {
-    const touched = M.terrainTouched(s, polys, u), openW = fam(u.type) === "Warrior" && u.order === "open", cap = [];
+    const touched = SYR_CARDS.dropMarsh(s, u, M.terrainTouched(s, polys, u)), openW = fam(u.type) === "Warrior" && u.order === "open", cap = [];
     touched.forEach(g => { if ((g === "Stony Plain" || g === "Woodland") && !openW && !M.surefooted(u, g)) cap.push(g); if (g === "Marsh") cap.push(g); });
     return cap;
   }

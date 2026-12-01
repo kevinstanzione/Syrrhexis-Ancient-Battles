@@ -151,7 +151,10 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 
 (D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37, P by #46, Q to T by #47 to #50.)
 
-None right now. Add new ones as a table: | # | Question | Options | Recommendation |
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| U | Changping: "Until the end of the phase [the Combat Phase], enemy units in base contact with 2 or more friendly units take Break Tests at -1 and cannot be Rallied." Break tests and Rallies don't happen in the Combat Phase, so as written it does nothing. | (a) Until the end of the round. (b) Until the end of the next Morale Phase. | (b): it covers the Break tests that follow those Melees, and units still in base contact then. |
+| V | Trumpets of the Divisions: a unit with a Musician may make its Special Move "even while they have a Hold Action Token". Does it keep the Hold token (a Hold token is normally removed when the unit moves)? | (a) Keeps it. (b) Loses it. | (a): otherwise the card gains little over moving normally. |
 
 ## 4. Rulebook text that should change
 

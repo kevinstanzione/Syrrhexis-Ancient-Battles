@@ -39,7 +39,7 @@ window.SYR_PSYCH = (function () {
   function breakMods(s, u) {
     const m = [];
     if (u.tokens.break > 1) m.push({ label: `${u.tokens.break - 1} more Break Token${u.tokens.break > 2 ? "s" : ""}`, v: -(u.tokens.break - 1) });
-    if (u.tokens.action === "hold") m.push({ label: "Hold", v: 1 });
+    if (SYR_CARDS.holding(s, u)) m.push({ label: "Hold", v: 1 });
     if (hasChar(u, "Rear Captain")) m.push({ label: "Rear Captain", v: 1 });
     const mon = s.terrain.features.find(f => f.cardId === "monument" && f.owner === u.owner && minDist(U.footprints(u), [T.corners(f)]) <= 6 + EPS);
     if (mon) m.push({ label: "Monument", v: 2 });
@@ -78,7 +78,7 @@ window.SYR_PSYCH = (function () {
   function fearTest(s, u) {
     const mods = [];
     if (u.tokens.break) mods.push({ label: `${u.tokens.break} Break Token${u.tokens.break > 1 ? "s" : ""}`, v: -u.tokens.break });
-    if (u.tokens.action === "hold") mods.push({ label: "Hold", v: 1 });
+    if (SYR_CARDS.holding(s, u)) mods.push({ label: "Hold", v: 1 });
     if (laager(s, u)) mods.push({ label: "Wagon Laager", v: 1 });
     SYR_CARDS.fearMods(s, u).forEach(x => mods.push(x));
     const die = d6(s), total = die + trainingNow(u) + sum(mods);
@@ -367,7 +367,7 @@ window.SYR_PSYCH = (function () {
     // Difficult ground on the way limits the whole move to the Move value, as for a Run.
     if (pl.route && pl.route.travelled > mv + EPS) {
       const sw = pl.closed ? traySweeps(u, pl.route.path) : pl.route.path.slice(1).map((p, i) => pl.polys.map(q => M.hull(movePoly(q, pl.route.path[i].off).concat(movePoly(q, p.off))))).flat();
-      const touched = M.terrainTouched(s, sw, u), openWarrior = M.family(u.type) === "Warrior" && u.order === "open";
+      const touched = SYR_CARDS.dropMarsh(s, u, M.terrainTouched(s, sw, u)), openWarrior = M.family(u.type) === "Warrior" && u.order === "open";
       const cap = [...touched].filter(g => g === "Marsh" || ((g === "Stony Plain" || g === "Woodland") && !openWarrior && !M.surefooted(u, g)));
       if (cap.length) { D = mv; rec.notes.push(`${cap.join(" and ")}: Flee limited to Move ${mv}″`); pl = plan(D); }
     }

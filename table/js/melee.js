@@ -57,7 +57,7 @@ window.SYR_MELEE = (function () {
     else if ((m = /^(\d+) Attacks?(?! Shooting)\b/i.exec(a))) n = +m[1];
     else if (/attack per Crewman/i.test(a)) n = (u.crew && u.crew.crew) || 1;
     else if (/Attack per Rider/i.test(a)) n = 1 + ((u.crew && u.crew.riders) || 0);
-    if (/plus 1 if (?:the )?unit has (?:a )?Hold Token/i.test(a) && u.tokens.action === "hold") n += 1;
+    if (/plus 1 if (?:the )?unit has (?:a )?Hold Token/i.test(a) && SYR_CARDS.holding(s, u)) n += 1;
     if ((m = /(\d+) extra attacks? on Charge/i.exec(a)) && chargeActive(s, u)) n += +m[1];
     return n;
   }
@@ -202,7 +202,7 @@ window.SYR_MELEE = (function () {
         if (/Hooking/.test(p.ability) && ["Cavalry", "Chariot"].includes(fam(t.type))) { saveMods += 1; saveNotes.push("Hooking -1"); }
         // Parrying Blade: +1 Armor in melee for a defender holding with it as its chosen weapon.
         const tChoice = (choices && choices[t.id]) || {}, tW = meleeWeapons(t).find(x => x.name === (tChoice.weapon || defaultWeapon(s, t)));
-        const parry = (tW && /Parrying Blade/.test(tW.ability) && t.tokens.action === "hold" ? 1 : 0) + (SYR_CARDS.setSpears(s, t) ? 1 : 0) + SYR_CARDS.armorBonus(s, t);
+        const parry = (tW && /Parrying Blade/.test(tW.ability) && SYR_CARDS.holding(s, t) ? 1 : 0) + (SYR_CARDS.setSpears(s, t) ? 1 : 0) + SYR_CARDS.armorBonus(s, t);
         const r = C.attack(s, { kind: "melee", attacks, accuracy: acc, strength: str, profileStrength: +p.strength,
           hitDieMod: CH.phalanxActive(s, t) ? 1 : 0, sunder: numRule(p, "Sunder"), saveMods, armorBonus: parry, armorBonusWhy: "Parrying Blade on Hold",
           suppressionPerHit: Math.max(0, (/Melee Suppression/.test(p.ability) ? 1 : 0) + cmm.supp), target: t, noGainHit: g.noGainHit, noGainWound: g.noGainWound, noGain: !!u.isWarmachine });
@@ -227,9 +227,9 @@ window.SYR_MELEE = (function () {
   function meleeAccMods(s, u, t) {
     const out = [];
     if (u.tokens.accPen) out.push({ label: "Health penalty", v: u.tokens.accPen });
-    if (u.tokens.action === "hold" && !inDifficult(s, u)) out.push({ label: "Hold Action Token", v: 1 });
+    if (SYR_CARDS.holding(s, u) && !inDifficult(s, u)) out.push({ label: u.tokens.action === "hold" ? "Hold Action Token" : "Othismos (counts as Hold)", v: 1 });
     SYR_CARDS.accuracyMods(s, u).forEach(m => out.push(m));
-    if (t.tokens.action === "hold" && t.stats.rules.includes("Shieldwall") && !M.negatedIn(s, t, "Shieldwall")) out.push({ label: "Shieldwall", v: -1 });
+    if (SYR_CARDS.holding(s, t) && t.stats.rules.includes("Shieldwall") && !M.negatedIn(s, t, "Shieldwall")) out.push({ label: "Shieldwall", v: -1 });
     return out;
   }
   function meleeStrMods(s, u, t) {
@@ -238,7 +238,7 @@ window.SYR_MELEE = (function () {
     if (u.tokens.action === "run") out.push({ label: "Run Action Token", v: -1 });
     if (t.tokens.action === "flee") out.push({ label: "Target is Fleeing", v: 1 });
     // Pavise planted: no Charge Strength bonuses against its front.
-    const pavise = t.order === "closed" && t.tokens.action === "hold" && (t.stats.armor.parts || []).some(p => p.grants.includes("Pavise")) && !M.negatedIn(s, t, "Pavise") && SH.arcOf(t, U.centre(u)) === "front";
+    const pavise = t.order === "closed" && SYR_CARDS.holding(s, t) && (t.stats.armor.parts || []).some(p => p.grants.includes("Pavise")) && !M.negatedIn(s, t, "Pavise") && SH.arcOf(t, U.centre(u)) === "front";
     if (chargeActive(s, u) && !pavise) {
       out.push({ label: "Charge", v: 1 });
       if (["Cavalry", "Chariot", "Elephant"].includes(fam(u.type)) && !M.negatedIn(s, u, "Momentum")) out.push({ label: "Momentum", v: 1 });

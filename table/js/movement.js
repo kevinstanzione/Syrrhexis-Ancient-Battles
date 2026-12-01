@@ -182,7 +182,7 @@ window.SYR_MOVE = (function () {
   function applyHazards(s, u, before, after, why) {
     if (!["Chariot", "Elephant", "Warmachine", "Cavalry"].includes(family(u.type))) return null;
     const polys = before.map((p, i) => hull(p.concat(after[i] || p)));
-    const touched = terrainTouched(s, polys, u);
+    const touched = window.SYR_CARDS && s.turn ? SYR_CARDS.dropMarsh(s, u, terrainTouched(s, polys, u)) : terrainTouched(s, polys, u);
     const lilia = ["Cavalry", "Chariot", "Elephant"].includes(family(u.type)) && s.terrain.features.some(f => f.cardId === "lilia" && polys.some(p => G.polysOverlap(p, T.corners(f))));
     const hz = hazards(u, touched, lilia);
     if (!hz.breakTokens && !hz.hits.length) return null;
@@ -210,7 +210,7 @@ window.SYR_MOVE = (function () {
     // Marsh at the start of the activation (Elephants, Chariots, Warmachines).
     const startPolys = U.footprints(u);
     const whollyIn = (type) => startPolys.every(p => samples(p).every(pt => groundAt(state, pt, u) === type));
-    if (["Elephant", "Chariot", "Warmachine"].includes(fam) && !surefooted(u, "Marsh") && whollyIn("Marsh")) {
+    if (["Elephant", "Chariot", "Warmachine"].includes(fam) && !surefooted(u, "Marsh") && whollyIn("Marsh") && !(window.SYR_CARDS && state.turn && SYR_CARDS.orontes(state, u))) {
       r.effects.breakTokens += 2; r.notes.push("Began wholly in a Marsh: 2 Break Tokens");
       if (fam === "Elephant") { base /= 2; r.notes.push("Marsh: Move halved"); }
       else {
@@ -291,7 +291,7 @@ window.SYR_MOVE = (function () {
 
     spent += leg; modelLeg.forEach((L, i) => { if (L) modelSpent[i] += L.d; });   // the last part is exact
     // Allowance: terrain first (whole move limited to Move), then walls and trenches halve it.
-    const touched = terrainTouched(state, sweepPolys, u);
+    const touched = window.SYR_CARDS && state.turn ? SYR_CARDS.dropMarsh(state, u, terrainTouched(state, sweepPolys, u)) : terrainTouched(state, sweepPolys, u);
     let allowance = base;
     const openWarrior = fam === "Warrior" && u.order === "open";
     const capBy = [];
@@ -325,7 +325,8 @@ window.SYR_MOVE = (function () {
 
     // Terrain hazards for big units: the whole move, including turns in place, an About Face and
     // Commander or Musician special moves (ruling #25).
-    const hz = hazards(u, terrainTouched(state, sweepPolys.concat(r.sweepsExtra || []), u), r.flags.lilia);
+    const tAll = terrainTouched(state, sweepPolys.concat(r.sweepsExtra || []), u);
+    const hz = hazards(u, window.SYR_CARDS && state.turn ? SYR_CARDS.dropMarsh(state, u, tAll) : tAll, r.flags.lilia);
     r.effects.breakTokens += hz.breakTokens; r.effects.hits.push(...hz.hits);
 
     endChecks(state, u, r, action, plan);
