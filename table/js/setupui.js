@@ -6,6 +6,7 @@ window.SYR_SETUPUI = (function () {
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let ctx = null;
   let screen = null;   // { player, mode: "hand" | "notice", stage: "cover" | "open", pick: [], play: { slot, targets } , notice }
+  const online = () => !!(window.SYR_NET && SYR_NET.online()), mySeat = () => (window.SYR_NET ? SYR_NET.seat() : null);
 
   const st = () => ctx.st();
   const name = p => esc(st().players[p].name);
@@ -40,8 +41,8 @@ window.SYR_SETUPUI = (function () {
         : `<p><b>${name(who)}</b> chooses either the Major Terrain’s type or its location.</p>${row("type")}${row("location")}`;
     }
     if (step === "hands") {
-      body += `<p>Each player secretly picks 3 of their 6 Command cards. Hand the device over for each.</p>`;
-      ["p1", "p2"].forEach(p => { body += s.players[p].cards.hand ? `<p class="muted">${name(p)} has chosen.</p>` : `<p>${btn(`${name(p)}: choose your hand`, "hand", { player: p }, "primary")}</p>`; });
+      body += `<p>Each player secretly picks 3 of their 6 Command cards.${online() ? " Each of you picks on your own screen." : " Hand the device over for each."}</p>`;
+      ["p1", "p2"].forEach(p => { body += s.players[p].cards.hand ? `<p class="muted">${name(p)} has chosen.</p>` : (online() && p !== mySeat() ? `<p class="muted">Waiting for ${name(p)} to choose.</p>` : `<p>${btn(online() ? "Choose your hand" : `${name(p)}: choose your hand`, "hand", { player: p }, "primary")}</p>`); });
     }
     if (step === "terrain") {
       const t = su.terrainTurn;
@@ -144,7 +145,7 @@ window.SYR_SETUPUI = (function () {
 
   // ---------- Hot-seat screen ----------
   function openScreen(player, mode, notice) {
-    screen = { player, mode, stage: "cover", pick: [], play: null, notice: notice || null };
+    screen = { player, mode, stage: online() ? "open" : "cover", pick: [], play: null, notice: notice || null };   // online: no hand-over screen
     renderScreen();
   }
   function closeScreen() { screen = null; renderScreen(); ctx.render(); }

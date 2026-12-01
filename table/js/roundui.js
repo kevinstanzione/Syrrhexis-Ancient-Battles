@@ -7,6 +7,7 @@ window.SYR_ROUNDUI = (function () {
   const pct = v => `${Math.round(v * 100)}%`;
   let ctx = null;
   let screen = null;   // { player, stage: "cover" | "open", order: [unit ids] }
+  const online = () => !!(window.SYR_NET && SYR_NET.online()), mySeat = () => (window.SYR_NET ? SYR_NET.seat() : null);
 
   const st = () => ctx.st();
   const name = p => esc(st().players[p].name);
@@ -57,7 +58,7 @@ window.SYR_ROUNDUI = (function () {
     }
     if (win) {
       const names = win.cards.map(id => esc((SYR_SETUP.card(id) || { name: id }).name)).join(" or ");
-      body += `<div class="who respond"><b>${name(win.player)}</b> may respond: their deck has ${names}, which can be played now. Pass the device so they can check their hand (the pause doesn’t show whether it is in their hand).<p><button class="primary" data-su="hand" data-player="${win.player}">${name(win.player)}: open your hand</button></p></div>`;
+      body += `<div class="who respond"><b>${name(win.player)}</b> may respond: their deck has ${names}, which can be played now. ${online() ? (win.player === mySeat() ? "Check your hand: play it or pass" : `Waiting for ${name(win.player)} to check their hand`) : "Pass the device so they can check their hand"} (the pause doesn’t show whether it is in their hand).${online() && win.player !== mySeat() ? "" : `<p><button class="primary" data-su="hand" data-player="${win.player}">${online() ? "Open your hand" : `${name(win.player)}: open your hand`}</button></p>`}</div>`;
       body += cardsPanel(s);
       el.innerHTML = body;
       return true;
@@ -78,7 +79,7 @@ window.SYR_ROUNDUI = (function () {
       body += `<p>Each player secretly gives every unit on the table an Order Token: 1 activates first, 2 second, and so on.</p>`;
       ["p1", "p2"].forEach(p => {
         const o = t.orders[p];
-        body += `<div class="who"><b>${name(p)}</b>: ${o.count} unit${o.count === 1 ? "" : "s"}${o.passes ? `, ${o.passes} Pass Token${o.passes > 1 ? "s" : ""}` : ""}<br>${o.assign ? `<span class="muted">Order Tokens placed.</span>` : btn(`Place ${name(p)}’s Order Tokens`, "orders", { player: p }, "primary")}</div>`;
+        body += `<div class="who"><b>${name(p)}</b>: ${o.count} unit${o.count === 1 ? "" : "s"}${o.passes ? `, ${o.passes} Pass Token${o.passes > 1 ? "s" : ""}` : ""}<br>${o.assign ? `<span class="muted">Order Tokens placed.</span>` : online() && p !== mySeat() ? `<span class="muted">Waiting for ${name(p)} to place their Order Tokens.</span>` : btn(online() ? "Place your Order Tokens" : `Place ${name(p)}’s Order Tokens`, "orders", { player: p }, "primary")}</div>`;
       });
     }
     if (s.phase === "activation") {
@@ -141,7 +142,8 @@ window.SYR_ROUNDUI = (function () {
   // ---------- Command cards ----------
   function cardsPanel(s) {
     const cn = id => esc((SYR_SETUP.card(id) || { name: id }).name);
-    let h = `<div class="who"><b>Command cards</b> <button class="small" data-su="hand" data-player="p1">${name("p1")}’s hand</button> <button class="small" data-su="hand" data-player="p2">${name("p2")}’s hand</button>`;
+    let h = online() && mySeat() ? `<div class="who"><b>Command cards</b> <button class="small" data-su="hand" data-player="${mySeat()}">Your hand</button>`
+      : `<div class="who"><b>Command cards</b> <button class="small" data-su="hand" data-player="p1">${name("p1")}’s hand</button> <button class="small" data-su="hand" data-player="p2">${name("p2")}’s hand</button>`;
     const inPlay = [];
     if (s.weather) inPlay.push(`${cn(s.weather.cardId)} <small class="muted">(Weather, ${name(s.weather.owner)}, round ${s.weather.round})</small>`);
     (s.ongoing || []).filter(o => s.players[o.owner]).forEach(o => inPlay.push(`${cn(o.cardId)} <small class="muted">(Ongoing, ${name(o.owner)})</small> <button class="small" data-ro="discard" data-card="${esc(o.cardId)}" data-player="${o.owner}">Discard</button>`));
@@ -467,7 +469,9 @@ window.SYR_ROUNDUI = (function () {
   // ---------- Secret Order Token screen ----------
   function openScreen(player) {
     const s = st();
-    screen = { player, stage: "cover", order: R.onTable(s, player).map(u => u.id) };
+    // Online each player places their own tokens on their own screen: no hand-over screen.
+    if (online() && player !== mySeat()) { ctx.toast(`${name(player)} places their Order Tokens on their screen`, true); return; }
+    screen = { player, stage: online() ? "open" : "cover", order: R.onTable(s, player).map(u => u.id) };
     renderScreen();
   }
   function closeScreen() { screen = null; renderScreen(); ctx.render(); }

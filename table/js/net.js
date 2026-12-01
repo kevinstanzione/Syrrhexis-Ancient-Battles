@@ -36,29 +36,69 @@ window.SYR_NET = (function () {
   }
   const newCode = () => Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
 
+  // The last online game, so a reload or a dropped connection can carry on with the same code.
+  const MEMO = "syrrhexis-table-online";
+  const remember = () => { try { localStorage.setItem(MEMO, JSON.stringify({ role, code, seat })); } catch (_) { /* no storage */ } };
+  const memo = () => { try { return JSON.parse(localStorage.getItem(MEMO) || "null"); } catch (_) { return null; } };
+  const forget = () => { try { localStorage.removeItem(MEMO); } catch (_) { /* no storage */ } };
+  let retryTimer = null, retries = 0;
+
   function wire(c) {
     c.on("data", m => { try { receive(m); } catch (e) { ctx.store.recordError(e, { where: "net.receive", msg: m && m.t }); } });
-    c.on("close", () => { if (conn === c) { status = "disconnected"; conn = null; ctx.toast("The other player disconnected. Your game is kept; host again or rejoin to carry on.", true); changed(); } });
+    c.on("close", () => {
+      if (conn !== c) return;
+      conn = null;
+      if (role === "host") {
+        // Keep hosting with the same code: the other player can come straight back.
+        status = "waiting"; waiting = null;
+        ctx.toast(`${name(other(seat))} dropped out. They can rejoin with code ${code}; your game is kept.`, true);
+      } else if (role === "guest") {
+        status = "reconnecting"; retries = 0; scheduleRejoin();
+        ctx.toast("Lost the host: trying to reconnect…", true);
+      }
+      changed();
+    });
     c.on("error", e => ctx.toast(`Connection problem: ${e.message || e}`, true));
+  }
+  // Guest: try the same code again every few seconds for about half a minute.
+  function scheduleRejoin() {
+    clearTimeout(retryTimer);
+    if (role !== "guest" || live()) return;
+    if (retries++ >= 10) { status = "disconnected"; ctx.toast(`Couldn't reach the host. Rejoin with code ${code} when they are back.`, true); changed(); return; }
+    retryTimer = setTimeout(() => {
+      if (role !== "guest" || live() || !peer) return;
+      if (peer.disconnected) { try { peer.reconnect(); } catch (_) { /* tried */ } }
+      connectToHost();
+      retryTimer = setTimeout(() => { if (!live()) scheduleRejoin(); }, 2500);
+    }, 3000);
+  }
+  function connectToHost() {
+    const c = peer.connect(PREFIX + code, { reliable: true });
+    conn = c; wire(c);
+    c.on("open", () => { clearTimeout(retryTimer); status = "connected"; wrapGuest(); send({ t: "hello" }); remember(); changed(); });
   }
   const send = m => { if (live()) conn.send(m); };
 
   // ---------- Hosting and joining ----------
-  async function host(mySeat) {
+  // reuse: host again with the same code (after a reload), so the other player rejoins as before.
+  async function host(mySeat, reuse) {
     leave(true);
     role = "host"; seat = mySeat === "p2" ? "p2" : "p1"; status = "loading"; changed();
     try { await loadPeerJS(); } catch (e) { fail(e); return; }
     const tryOpen = attempts => {
-      code = newCode();
+      code = reuse && attempts < 6 ? reuse : newCode();
       peer = new Peer(PREFIX + code);
-      peer.on("open", () => { status = "waiting"; changed(); });
+      peer.on("open", () => { status = "waiting"; remember(); changed(); });
+      peer.on("disconnected", () => { if (role === "host" && peer && !peer.destroyed) { try { peer.reconnect(); } catch (_) { /* tried */ } } });
       peer.on("connection", c => {
         if (live()) { c.on("open", () => { c.send({ t: "busy" }); setTimeout(() => c.close(), 500); }); return; }
         conn = c; wire(c);
         c.on("open", () => { status = "connected"; wrapHost(); sendSync(); ctx.toast(`Connected: the other player is ${name(other(seat))}`); changed(); });
       });
       peer.on("error", e => {
-        if (e.type === "unavailable-id" && attempts < 3) { peer.destroy(); tryOpen(attempts + 1); return; }
+        // The old code can stay taken for a little while after a reload: wait and try it again.
+        if (e.type === "unavailable-id" && attempts < 8) { peer.destroy(); setTimeout(() => tryOpen(attempts + 1), reuse ? 3000 : 0); return; }
+        if (e.type === "network" || e.type === "server-error" || e.type === "socket-error") { ctx.toast("Connection to the PeerJS service lost: reconnecting…", true); return; }
         fail(e);
       });
     };
@@ -71,15 +111,16 @@ window.SYR_NET = (function () {
     role = "guest"; code = c0; status = "loading"; changed();
     try { await loadPeerJS(); } catch (e) { fail(e); return; }
     peer = new Peer();
-    peer.on("open", () => {
-      status = "connecting"; changed();
-      const c = peer.connect(PREFIX + code, { reliable: true });
-      conn = c; wire(c);
-      c.on("open", () => { status = "connected"; wrapGuest(); send({ t: "hello" }); changed(); });
+    peer.on("open", () => { status = "connecting"; changed(); connectToHost(); });
+    peer.on("disconnected", () => { if (role === "guest" && peer && !peer.destroyed) { try { peer.reconnect(); } catch (_) { /* tried */ } } });
+    peer.on("error", e => {
+      if (status === "reconnecting") return;   // the retries carry on
+      fail(e.type === "peer-unavailable" ? new Error(`No game is being hosted with code ${code}`) : e);
     });
-    peer.on("error", e => fail(e.type === "peer-unavailable" ? new Error(`No game is being hosted with code ${code}`) : e));
   }
   function leave(quiet) {
+    clearTimeout(retryTimer);
+    if (!quiet) forget();   // leaving on purpose: no "rejoin" offer next time
     unwrap();
     try { if (conn) conn.close(); } catch (_) { /* already closed */ }
     try { if (peer) peer.destroy(); } catch (_) { /* already gone */ }
@@ -213,11 +254,19 @@ window.SYR_NET = (function () {
   function renderPanel() {
     const btn = document.querySelector("#btn-online"), el = document.querySelector("#net");
     const w = role === "host" ? (waiting && { type: waiting.type, from: waiting.from }) : remoteWaiting;
-    if (btn) btn.textContent = status === "connected" ? (w ? (w.from === seat ? `Waiting for ${name(other(seat))}` : `${name(w.from)} is ready to ${stepName(w.type)}`) : `Online: you are ${name(seat)}`) : status === "waiting" ? `Online: code ${code}` : "Play online";
+    if (btn && status === "reconnecting") { btn.textContent = "Online: reconnecting…"; }
+    else if (btn) btn.textContent = status === "connected" ? (w ? (w.from === seat ? `Waiting for ${name(other(seat))}` : `${name(w.from)} is ready to ${stepName(w.type)}`) : `Online: you are ${name(seat)}`) : status === "waiting" ? `Online: code ${code}` : "Play online";
     if (!el) return;
     el.hidden = !open;
     if (!open) return;
     let h = `<h3>Play online</h3>`;
+    const last = memo();
+    if ((status === "offline" || status === "disconnected") && last && last.code) {
+      h += last.role === "host"
+        ? `<p>Your last online game: <button class="primary" data-net="rehost" data-seat="${esc(last.seat)}" data-code="${esc(last.code)}">Host again with code ${esc(last.code)}</button></p>`
+        : `<p>Your last online game: <button class="primary" data-net="rejoin" data-code="${esc(last.code)}">Rejoin game ${esc(last.code)}</button></p>`;
+    }
+    if (status === "reconnecting") h += `<p>Lost the host: trying to reconnect to game <b>${esc(code)}</b>…</p><p><button data-net="leave">Stop</button></p>`;
     if (status === "offline" || status === "disconnected") {
       h += `<p>Peer-to-peer: the two browsers connect directly through the free PeerJS service. No account needed.</p>
         <p><b>Host</b> this game (your current game is kept) and sit as <button data-net="host" data-seat="p1">${esc(name("p1"))}</button> <button data-net="host" data-seat="p2">${esc(name("p2"))}</button></p>
@@ -232,6 +281,8 @@ window.SYR_NET = (function () {
     const b = e.target.closest("[data-net]"); if (!b) return;
     const d = b.dataset;
     if (d.net === "host") host(d.seat);
+    else if (d.net === "rehost") host(d.seat, d.code);
+    else if (d.net === "rejoin") join(d.code);
     else if (d.net === "join") join((document.querySelector("#net-code") || {}).value);
     else if (d.net === "leave") leave();
     else if (d.net === "copy") { try { navigator.clipboard.writeText(code); ctx.toast("Code copied"); } catch (_) { /* no clipboard */ } }
