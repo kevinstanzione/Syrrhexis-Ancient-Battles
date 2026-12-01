@@ -7,34 +7,75 @@ Status: planned 2026-12-01. **Don't start building until Rulebook 1.1 is out.** 
 - It runs in the browser, works offline and costs nothing per game.
 
 ## No perfect ranging
-- The AI can read every exact distance from the game state, but players have to judge distances by eye, so the AI must not plan with true distances. It plans with **estimated** distances: true distance plus a random error that grows with distance (for example about ±10%, so ±1” at 10” and ±2.4” at 24”). The error is re-rolled for each decision.
+- No distance may be measured before a rule calls for it (Golden Rules), and players judge distances by eye. The AI can read every exact distance from the game state, so it must not plan with true distances. It plans with **estimated** distances: true distance plus a random error that grows with distance (for example about ±10%, so ±1” at 10” and ±2.4” at 24”). The error is re-rolled for each decision.
 - The error scale can set the difficulty later: a smaller error makes a sharper opponent.
 - The real distance is still used to resolve what happens, so a misjudged charge fails or a shot falls short exactly as a player's would.
 - This also keeps the "slow down near a faster enemy" behaviour honest: the AI guesses the enemy's charge reach as well.
+- Its own unit's Move, ranges and the enemy's profiles are known exactly (they are printed on the cards). Only distances are guessed.
+- **Safety margin.** A cautious unit treats a guessed distance as shorter for threats and longer for its own reach. A bold unit does the opposite. This setting comes from the profile.
 
 ## Where it plugs in
 - The AI takes the place of the other player. Online play already waits on "the other seat". The AI fills that seat in the same place (shared steps, the defender's choices, Command card response windows).
 - What the table code needs before then: (1) list every legal action for a unit in a given game state, and (2) apply one action. New table work before AI mode should keep these two separate from the on-screen controls where it's cheap to do so.
-- Defender choices need simple defaults: the Skirmish Captain fall back, the Bump side, the Collision target, the Charge Leader and Focus, and Half Strength models.
+- Defender choices need simple defaults (see Choices it must make).
+
+## How a move is chosen
+For each unit the AI may activate:
+1. **Make candidates.** List legal actions: Standard Move, Run, Charge, Hold, shooting and Command orders. Each movement action gets a handful of end positions, not every possible one: toward the best target, toward the nearest friendly leader, onto the nearest good terrain, the flank of the nearest enemy, straight back, and staying put.
+2. **Score each candidate** as a weighted sum of terms. The profile sets the weights.
+   - *Damage dealt*: expected hits and wounds from a charge or shot, using the guessed distance to decide whether it can reach.
+   - *Damage taken*: the enemy's likely reply next activation. Can a faster enemy charge it (guessed reach), and will it be caught with a Run token (−1 Strength)?
+   - *Position*: flank or rear on an enemy is good; showing its own flank is bad; good terrain is good; Difficult Terrain on the path is bad.
+   - *Cohesion*: distance to friendly units and to the leaders that matter for that unit.
+   - *Morale*: the Army Morale at stake (unit value, Lord, Standard Bearer, Musician), weighed against the Army Morale it could take from the enemy.
+   - *Objective*: progress toward the mission, such as the center if the anti-stall rule is adopted.
+3. **Pick.** Take the best score, but sometimes take a close second (within about 10%) so play varies.
+
+**Activation order:** activate units that can charge or shoot right away first, then units under threat, then the rest. This should be enough for a first version.
 
 ## Behaviour by unit type
-Each unit gets a profile from its unit type and weapons. Profiles are weights the scorer uses, not separate AIs.
+Profiles are weights for the scorer, not separate AIs. A unit's profile is built from its type (Warrior, Light Warrior, Skirmishing Warrior, Cavalry, Light Cavalry, Skirmishing Cavalry, Chariot, Elephant, Light Warmachine), then adjusted for its weapons and special rules.
 
-- **Melee infantry**: Runs toward the best charge target until it judges it can charge next activation. Slows down (Move instead of Run, or holds back) when Running would leave it within charge reach of a faster enemy while it carries a Run token. It prefers targets it beats in the fight and avoids charging into a unit's front when that unit has the advantage.
-- **Ranged infantry**: Runs until it's in range, then shoots. If it has Volley or something similar that pays off for standing still, it Holds and uses it instead of closing in. It keeps its distance from melee threats and falls back when charged, if it can.
-- **Hybrid infantry** (throwing weapons plus melee): shoots on the way in. It charges when the target is weakened or Suppressed, and otherwise acts as ranged.
-- **Retinue**: Stays close to the units its characters buff (Army Standard Bearer, Musician and so on). It is committed late, to a fight that's already going, or against a breaking unit. It avoids risky fights early because it's worth a lot of Army Morale.
-- **Heavy vs light** (applies on top of the role above): heavy units hold the line, take frontal fights and keep formation. Light units screen, harass, go for flanks and avoid fair frontal fights.
-- **Levy and mercenary units**: want to be deployed and kept near Lords or higher-leadership mercenary characters where possible, to stay within reach of their Leadership for Break and Rally tests. They score staying close to a leader highly.
-- Still to define: cavalry (flank charges, Feign Retreat), chariots, skirmishers (screening, Evasion), elephants and war machines, and units in Reserve.
+**Role from weapons**
+- **Melee**: Runs toward the best charge target until it judges it can charge next activation (Charge is up to twice Move). Slows down (a Standard Move, or Hold) when Running would leave it within charge reach of a faster enemy while it carries a Run token. Prefers targets it beats in the fight, and avoids charging into a unit's front when that unit has the advantage.
+- **Ranged**: Runs until it judges it's in range, then shoots. A Run means it can't shoot that activation, so once roughly in range it makes a Standard Move and shoots instead. If it has Volley, a Volleymaster or Bowmaster, or anything else that rewards Hold, it Holds and shoots instead of closing in. Keeps away from melee threats and falls back when charged, if it can.
+- **Hybrid** (throwing weapons plus melee): Shoots on the way in and charges when the target is weakened or Suppressed. Otherwise it acts as ranged. If it Holds while charged, it uses its Throwing Weapons.
 
-Things every profile shares: protect the flanks, keep Army Morale (the mission is won on Morale %), Rally when it's sensible, and contest the center if the anti-stall rule is adopted.
+**By unit type**
+- **Warriors** (Closed Order): hold the battle line. They advance as a block with neighbours, keep their flanks covered and prefer frontal fights they can win. They are slow to turn, so they avoid ending where an enemy can reach their flank or rear.
+- **Light Warriors**: second line and flank guard. They fill gaps, take rough terrain and chase weakened units. They avoid frontal fights with Warriors.
+- **Skirmishing Warriors**: screen in front of the line, shoot and get out of the way. They never want a fair melee, and they fall back behind friendly lines before the main lines meet.
+- **Cavalry**: hammer. Held back until an enemy flank or rear opens, or a unit is Broken or Suppressed, then they charge. They avoid frontal charges into steady Warriors and keep out of Difficult Terrain.
+- **Light Cavalry and Skirmishing Cavalry**: harass and hunt. They shoot from range, threaten flanks to pull enemy units out of line, chase fleeing units and kill skirmishers and Warmachines. They use Feign Retreat when charged by anything they can't beat.
+- **Chariots**: shock on open ground. They charge for impact, avoid all terrain, and don't stay in long melee if they can get out.
+- **Elephants**: battering ram aimed at the enemy's strongest block. They stay away from their own units when they might Stampede, and from enemies with Fear or anti-elephant tricks.
+- **Light Warmachines**: stay back on a good firing line and shoot the biggest target in range. They keep a friendly unit between themselves and fast enemies.
+
+**Modifiers**
+- **Heavy vs light** sits on top of the role. Heavy units hold the line, take frontal fights and keep formation. Light units screen, harass, go for flanks and avoid fair frontal fights.
+- **Levy and Mercenary units**: when Army Morale drops low, they automatically fail Break tests and can't be Rallied. A Mercenary unit can only be Rallied by a Noble unit or a Mercenary unit with greater base Training. So they are deployed and kept within reach of a Noble or a higher-Training Mercenary unit where possible, and score staying close to one highly. Check the Levy Rally rule when building this.
+- **Units with valuable characters** (Lord, Standard Bearer, Musician, Commander and other Retinue characters): high Army Morale value, so they take fewer risks. The Retinue stays close to the units it buffs (a Commander orders within 6”, or 18” for a unit with a Standard Bearer). It is committed late, to a fight that's already going, or against a breaking unit.
+- **Low Training**: more cautious, because Break tests are more likely to fail.
+
+## Deployment
+Rules of thumb in order, each placement made with guessed distances like everything else:
+1. Battle line of Warriors in the center, the strongest blocks opposite the enemy's strongest (or the middle if the enemy hasn't deployed yet).
+2. Levy and Mercenary units next to the Nobles or higher-Training Mercenaries that can Rally them.
+3. Retinue behind the center, within its order range of the most units.
+4. Cavalry and Chariots on the wings with open ground in front, Light Cavalry on the far flanks.
+5. Skirmishers in front of the line, Warmachines behind it with a clear line of fire.
+6. Reserves: hold back fast units if the army has any and the mission allows it.
+
+## Choices it must make
+- **Defender choices**: Skirmish Captain fall back (away from the charger, toward friends), Bump side (the side away from more enemies), Collision target (the weakest unit in reach), Charge Leader and Focus (the weakest-armoured target), Half Strength models (keep the characters).
+- **Break and Rally**: Rally when the unit is out of combat and worth saving. Otherwise let it flee toward a Rally source.
+- **Command cards**: first version plays only obvious cards: a reactive card when it saves a unit or wins a combat, Weather and Ongoing cards when they hurt the enemy more. It holds the rest.
 
 ## First version scope
 - One difficulty level. The AI plays one side and uses a premade army list.
-- Later: building its own list, more difficulty levels, two AI players (useful for automated test games), and Command card play beyond the obvious cards.
+- Later: building its own list, more difficulty levels (range error, less randomness, deeper look-ahead), two AI players (useful for automated test games), and better Command card play.
 
 ## Open questions
-- Deployment needs its own simple planner (leaders placed first, then levies and mercenaries around them, heavy units in the center, light units on the wings and as a screen).
-- Is the unit type enough to set the profile, or should the Army Book data carry an AI hint per unit?
+- Is the unit type enough to set the profile, or should the Army Book data carry an AI hint per unit (for example "anchor", "flanker", "screen")?
 - How far ahead should it look? Probably one activation, plus a check on the enemy's likely reply (the Run token case above).
+- Starting weights will need tuning in AI-vs-AI test games. Two AI players would make that much faster, so they may be worth building early.
