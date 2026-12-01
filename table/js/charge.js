@@ -214,7 +214,8 @@ window.SYR_CHARGE = (function () {
       const prob = sweeps.map((p, k) => M.sweepProblems(s, u, p, "charge", k < sweeps.length - 1).errors).flat().filter(e => !e.includes(target.name));
       if (prob.length) { r.fail = `Alignment turn: ${prob[0]}`; return r; }
       pose = M.turnPose(u, pose, dir, deg);
-      spent += 1 + M.unwieldy(u);
+      const freeAlign = SYR_CARDS.custom(u, "Rhombus") || (SYR_CARDS.custom(u, "Right Wheel") && dir === "R");   // Rhombus, Right Wheel
+      spent += freeAlign ? 0 : 1 + M.unwieldy(u);
       r.align = { dir, deg };
     }
     const f = G.forward(pose.facing);

@@ -61,7 +61,8 @@ window.SYR_ROUNDUI = (function () {
       const iv = p => (ini.val ? ini.val[p] : ini.bonus[p].length), sg = v => (v ? `${v > 0 ? "+" : ""}${v}` : "");
       body += `<p class="muted">Initiative: ${ini.rolls.map(r => `${name("p1")} ${r.p1}${sg(iv("p1"))} vs ${name("p2")} ${r.p2}${sg(iv("p2"))}${(r.notes || []).length ? ` (${esc(r.notes.join("; "))})` : ""}`).join(", then ")}. <b>${name(ini.order[0])}</b> goes first.${bonusText(ini.bonus)}</p>`;
       const a = t.active, o = t.orders[a];
-      if (t.goad) body += goadPanel(s, t.goad);
+      if (t.concursatio) { const cu = s.units[t.concursatio.unit]; body += `<div class="who"><b>Concursatio</b>: ${esc(cu.name)} may move up to 2″ directly away from its target.<div class="choice"><button class="small primary" data-ro="concursatio" data-d="2">Move away 2″</button><button class="small" data-ro="concursatio" data-d="1">1″</button><button class="small" data-ro="concursatio" data-d="0">Stay</button></div></div>`; }
+      else if (t.goad) body += goadPanel(s, t.goad);
       else if (t.activating) {
         const u = s.units[t.activating];
         body += `<p><b>${name(a)}</b> flipped Order Token ${u.tokens.order}: <b>${esc(u.name)}</b> activates.</p>`;
@@ -381,6 +382,7 @@ window.SYR_ROUNDUI = (function () {
       case "recall": ctx.act("melee/recall", { melee: s.turn.combat.recall.melee, unit: d.unit || null }); break;
       case "mallet": ctx.act("unit/mallet", { player: SYR_CARDS.windowOpen(s).player, remove: d.v === "1" }); break;
       case "runners": ctx.act("unit/runners", { unit: d.unit, target: d.target || null }); break;
+      case "concursatio": ctx.act("unit/concursatio", { unit: s.turn.concursatio.unit, dist: +d.d }); break;
       case "discard": ctx.act("cards/discard", { player: d.player, cardId: d.card }); break;
       case "resolve": ctx.act("melee/resolve", { melee: d.melee, choices: mchoice[d.melee] || {} }); break;
       case "cdist": cmv.dist = +d.v; break;

@@ -60,6 +60,8 @@ window.SYR_SHOOT = (function () {
     if (md && md.kind === "locked" && !throwing) return "only Throwing Weapons while Locked in Combat";
     if (md && md.kind === "goaded" && !throwing && !platformUnit) return "goaded: only weapons with no penalty for moving (Throwing Weapons)";
     if (SYR_CARDS.bribed(s, u)) return "Bribed Mercenaries: cannot shoot this round";
+    const pn = SYR_CARDS.panoplia(u, w); if (pn) return pn;
+    if (u.stats.custom && u.stats.custom["Mule Cart"] && u.lastMove && u.lastMove.round === s.round && u.lastMove.action === "run") return "Mule Cart: cannot shoot in a round it Runs";
     const free = md && (md.kind === "parthian" || md.kind === "bow" || md.kind === "pila");   // Bow of the Kushite King: tokens don't stop it
     if ((t === "run" || t === "flee") && !big && !free) return "cannot shoot with a Run or Flee Action Token";
     if (t === "charge" && !(md && md.kind === "goaded") && !free) return "cannot shoot with a Charge Action Token";
@@ -313,7 +315,10 @@ window.SYR_SHOOT = (function () {
   const fmt = v => (Math.round(v * 10) / 10).toString();
 
   // ---------- Handlers ----------
-  function finishShooting(s, u) {
+  function finishShooting(s, u, shot) {
+    if (shot && u.stats.custom && u.stats.custom["Concursatio"] && /Soliferr/i.test(shot.weapon) && !SYR_CHARGE.locked(s, u) && u.status === "table") {
+      s.turn.concursatio = { unit: u.id, target: shot.target };
+    }
     // Throwing from Hold while Locked in Combat: the Hold token is then removed.
     const md = shotMode(s, u);
     if (md && md.kind === "locked" && u.tokens.action === "hold") u.tokens.action = null;
@@ -349,7 +354,20 @@ window.SYR_SHOOT = (function () {
       // Bow of the Kushite King: after an enemy resolves a Shooting attack against a friendly unit.
       SYR_CARDS.trigger(s, target.owner, ["bow-of-the-kushite-king"], { attacker: u.id, target: target.id });
       u.lastShot = { round: s.round, target: target.id, weapon: w.name };
-      finishShooting(s, u);
+      finishShooting(s, u, { weapon: w.name, target: target.id });
+    },
+    // Concursatio: move up to 2" directly away from the target (or stay).
+    "unit/concursatio"(s, p) {
+      const c = s.turn && s.turn.concursatio; need(c && c.unit === p.unit, "No Concursatio move to make");
+      const u = s.units[c.unit], t = s.units[c.target];
+      if (p.dist > 0 && t) {
+        const a = U.centre(t), b = U.centre(u), l = Math.hypot(b.x - a.x, b.y - a.y) || 1, v = { x: (b.x - a.x) / l, y: (b.y - a.y) / l };
+        const before = U.footprints(u), d = SYR_SPECIAL.furthest(s, u, v, Math.min(2, +p.dist), {});
+        if (u.order === "closed") { u.x += v.x * d; u.y += v.y * d; } else { u.models.forEach(m => { if (m.x != null) { m.x += v.x * d; m.y += v.y * d; } }); const cc = U.centre(u); u.x = cc.x; u.y = cc.y; }
+        M.applyHazards(s, u, before, U.footprints(u), "Concursatio");
+        c.moved = d;
+      }
+      s.turn.concursatio = null;
     },
     "unit/holdFire"(s, p) {
       need(s.phase === "activation" && s.turn && s.turn.shooting === p.unit, "Only the unit in its Shooting Step can skip it");

@@ -444,6 +444,11 @@ window.SYR_SETUP = (function () {
         const got = revealUnpicked(s, other(u.owner), 2);
         s.setup.birdmaster.push({ unit: u.id, player: u.owner, revealed: got });
       }
+      // Little Mouse: deployed as a Scout, the opponent shows 1 card they did not pick.
+      if (s.setup.step === "scout" && u.stats.custom && u.stats.custom["Little Mouse"]) {
+        const got = revealUnpicked(s, other(u.owner), 1);
+        s.setup.birdmaster.push({ unit: u.id, player: u.owner, revealed: got, littleMouse: true });
+      }
       const n = nextDeployer(s, s.setup.step, p.player);
       if (n) s.setup.turn = n; else advanceFromDeploy(s, s.setup.step);
     },

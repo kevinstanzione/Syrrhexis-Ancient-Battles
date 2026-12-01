@@ -1506,6 +1506,29 @@
     return F;
   });
 
+  test("Rhombus, Kikkuli's Horses, Panoplía and Concursatio", ok => {
+    const F = fight(239, F => {
+      giveCustom(F, "p1-u5", "Rhombus"); giveCustom(F, "p2-u3", "Kikkuli's Horses"); giveCustom(F, "p1-u4", "Panoplía"); giveCustom(F, "p1-u3", "Concursatio");
+      F.u("p1-u3").stats.weapons["Soliferreum"] = { length: "12”", accuracy: "5", strength: "5", ability: "" };
+      pose(F, "p1-u5", 10, 30, 0); pose(F, "p2-u3", 40, 14, 180); pose(F, "p1-u3", 24, 30, 0); pose(F, "p2-u2", 24, 22, 180);
+    }, { p1: "p1-u3" });
+    const st = F.st();
+    const rh = SYR_MOVE.simulate(st, "p1-u5", { action: "standard", steps: [{ t: "turn", dir: "L", deg: 45 }] });
+    ok(rh.ok && rh.spent < 0.01, "Rhombus: the first turn costs nothing", rh.spent);
+    const kk = SYR_MOVE.simulate(st, "p2-u3", { action: "standard", steps: [{ t: "turn", dir: "L", deg: 45 }, { t: "turn", dir: "L", deg: 45 }] });
+    ok(!kk.errors.some(e => /Wheeled Vehicle/.test(e)), "Kikkuli's Horses: no Wheeled Vehicle limit on turning", kk.errors.join("; "));
+    const ps = SYR_SHOOT.usableWeapons(st, F.u("p1-u4"));
+    ok(ps.some(w => /Ak/.test(w.name) && !w.problem), "Panoplía: the Akóntion without a Hold or Charge token");
+    turnOf(F, "p1");
+    F.d("unit/activate", { unit: "p1-u3", plan: { action: "hold", steps: [] } });
+    F.d("unit/shoot", { unit: "p1-u3", target: "p2-u2", weapon: "Soliferreum" });
+    ok(F.st().turn.concursatio && F.st().turn.concursatio.unit === "p1-u3", "Concursatio: after shooting the Soliferreum it may move away", F.refused.join("; "));
+    const y0 = F.u("p1-u3").y;
+    F.d("unit/concursatio", { unit: "p1-u3", dist: 2 });
+    ok(F.u("p1-u3").y > y0 + 1.9, "it moves 2″ directly away from the target", (F.u("p1-u3").y - y0).toFixed(2));
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

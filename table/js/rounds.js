@@ -319,7 +319,7 @@ window.SYR_ROUNDS = (function () {
     "activation/flip"(s, p) {
       need(s.phase === "activation", "Not the Activation Phase");
       need(s.turn.active === p.player, "Not your turn");
-      need(!s.turn.activating && !s.turn.shooting && !s.turn.goad, "Finish the activating unit first");
+      need(!s.turn.activating && !s.turn.shooting && !s.turn.goad && !s.turn.concursatio, "Finish the activating unit first");
       const o = s.turn.orders[p.player]; need(o.next <= o.count, "No Order Tokens left");
       const id = Object.keys(o.assign).find(k => o.assign[k] === o.next);
       const u = s.units[id];

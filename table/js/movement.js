@@ -251,13 +251,18 @@ window.SYR_MOVE = (function () {
           if (about) r.errors.add("About Face is the unit's only turn this activation");
           if (action === "run" && turns >= 1) r.errors.add("A Running Closed Order unit may only turn once");
           if (lastTurn && lastTurn !== st.dir && sinceTurn < 1 - EPS) r.errors.add("Move forward at least 1″ before turning the other way");
-          if (fam === "Chariot" && lastTurn) {
+          // Wheeled Vehicle (Mule Cart turns as a Chariot; Kikkuli's Horses ignore it).
+          const cust = k => !!(u.stats.custom && u.stats.custom[k]);
+          if ((fam === "Chariot" || cust("Mule Cart")) && !cust("Kikkuli's Horses") && lastTurn) {
             const need = chariotGap(lastTurn === st.dir);
             if (sinceTurn < need - EPS) r.errors.add(`Wheeled Vehicle: move ${need}″ between ${lastTurn === st.dir ? "turns in the same direction" : "turns in alternate directions"}`);
           }
           const sw = sweepTurn(u, pose, st.dir, deg); sw.forEach((p, k) => { checkSweep(state, u, p, r, action, k < sw.length - 1); sweepPolys.push(p); });
           pose = turnPose(u, pose, st.dir, deg);
-          endLeg(); spent += 1 + unwieldy(u); turns++; lastTurn = st.dir; sinceTurn = 0;
+          // Rhombus: the first turn each activation is free; Right Wheel: the first turn is free if it's to the right.
+          const freeTurn = turns === 0 && ((u.stats.custom && u.stats.custom["Rhombus"]) || (u.stats.custom && u.stats.custom["Right Wheel"] && st.dir === "R"));
+          endLeg(); spent += freeTurn ? 0 : 1 + unwieldy(u); turns++; lastTurn = st.dir; sinceTurn = 0;
+          if (freeTurn) r.notes.push(u.stats.custom["Rhombus"] ? "Rhombus: the first turn is free" : "Right Wheel: the first turn to the right is free");
         } else if (st.t === "about") {
           if (turns) r.errors.add("About Face is the unit's only turn this activation");
           if (action === "run") { /* Run allows one turn; About Face counts as it */ }

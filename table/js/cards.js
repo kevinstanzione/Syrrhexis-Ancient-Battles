@@ -609,6 +609,12 @@ window.SYR_CARDS = (function () {
   // Hastyadhyakṣa with a Commander Rallies Elephants within 18".
   const rallyRange = (s, by, t) => (t.type === "Elephant" && custom(by, "Hastyadhyakṣa") && hasChar(by, "Commander") ? 18 : 12);
   const tenThousand = u => custom(u, "The Ten Thousand");
+  // Panoplía: only the Lónchē on Hold, only the Xíphos on Charge, only the Akóntion otherwise.
+  function panoplia(u, w) {
+    if (!custom(u, "Panoplía")) return null;
+    const want = u.tokens.action === "hold" ? /L[óo]nch/i : u.tokens.action === "charge" ? /X[íi]phos/i : /Ak[óo]ntion/i;
+    return want.test(w.name) ? null : `Panoplía: ${u.tokens.action === "hold" ? "only the Lónchē on Hold" : u.tokens.action === "charge" ? "only the Xíphos on Charge" : "only the Akóntion without a Hold or Charge token"}`;
+  }
   const cannotHold = (s, u) => custom(u, "Naked Fury") ? "Naked Fury: it cannot take the Hold action" : (custom(u, "Crimisus") && M.inDifficult(s, u) ? "Crimisus: it cannot Hold in Difficult Terrain" : null);
   const crimisus = (s, u) => custom(u, "Crimisus") && M.inDifficult(s, u);
   // Melee and shooting modifiers from unit rules.
@@ -845,6 +851,6 @@ window.SYR_CARDS = (function () {
   const trumpets = (s, u) => !!eff(s, "trumpets-of-the-divisions", u.owner) && hasChar(u, "Musician");
   const riposte = (s, u) => chose(s, "riposte", u) && holding(s, u);
   const impetus = (s, u) => !!eff(s, "impetus", u.owner);
-  return { furorUp, furorPen, custom, ruleRallyBlock, rallyRange, tenThousand, cannotHold, impetus, changping, trumpets, riposte, recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
+  return { panoplia, furorUp, furorPen, custom, ruleRallyBlock, rallyRange, tenThousand, cannotHold, impetus, changping, trumpets, riposte, recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
     REACTIVE, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
 })();

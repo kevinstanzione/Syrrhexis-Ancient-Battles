@@ -36,6 +36,7 @@ window.SYR_MELEE = (function () {
   // broken by a wall or the Fossa.)
   function chargeActive(s, u) { return u.tokens.action === "charge" && !inDifficult(s, u) && !(u.chargeBroken && u.chargeBroken.round === s.round); }
   function weaponProblem(s, u, w) {
+    const pn = SYR_CARDS.panoplia(u, w); if (pn) return pn;
     if (/can only (?:use|be used) on Charge/i.test(w.ability) && !chargeActive(s, u)) return "only on the Charge";
     if (/cannot be used on Charge/i.test(w.ability) && u.tokens.action === "charge") return "not on the Charge";
     if (/can only be used with a Hold Action Token/i.test(w.ability) && u.tokens.action !== "hold") return "only with a Hold Action Token";
