@@ -75,6 +75,7 @@ window.SYR_CARDS = (function () {
     "triplex-acies": { pick: 1, ok: u => u.order === "closed" },
     "othismos": { round: true },
     "crossing-the-orontes": { round: true },
+    "visa": { round: true, pick: 2, ok: u => /[ĀA]ṭavika|Atavika/i.test(u.name) },
     "brq": { round: true }, "all-of-mankind": { round: true }, "caturanga": { round: true },
     "favorable-omens": { ongoing: true },
     "death-whistle": {},
@@ -402,7 +403,28 @@ window.SYR_CARDS = (function () {
           const u = s.units[x.unit], moved = disengage(s, u);
           u.noChargeRound = s.round;
           rec.notes.push(`${u.name} moves back ${Math.round(moved * 10) / 10}″ and is no longer Locked in Combat; it may not Charge this round`);
-        } else rec.manual = true;   // Bow of the Kushite King, Flaming Ammunition: the players resolve the text
+        } else if (cid === "bow-of-the-kushite-king") {
+          // Up to 2 Pḏtyw units within 12" of the friendly unit that was shot, not Locked in Combat,
+          // with a line of fire to the attacker, each shoot it at -2 Accuracy; their tokens don't change.
+          const att = s.units[x.attacker], tgt = s.units[x.target];
+          const bows = onTable(s, p.player).filter(o => /P[ḏd]tyw/i.test(o.name) && !SYR_CHARGE.locked(s, o) && dist(o, tgt) <= 12 + EPS)
+            .sort((a2, b2) => dist(a2, att) - dist(b2, att));
+          let n = 0;
+          for (const o of bows) {
+            if (n >= 2 || att.status !== "table") break;
+            o.shotMode = { round: s.round, kind: "bow", target: att.id };
+            const w = SYR_SHOOT.rangedWeapons(o)[0];
+            const pl = w && SYR_SHOOT.plan(s, o, att, w.name, {});
+            if (!pl || !pl.ok) { rec.notes.push(`${o.name} can't shoot ${att.name}${pl ? `: ${pl.fail}` : ""}`); o.shotMode = null; continue; }
+            const r = SYR_COMBAT.attack(s, { kind: "shoot", attacks: pl.attacks, accuracy: pl.accuracy, strength: pl.strength, profileStrength: +w.strength, hitDieMod: pl.hitDieMod, sunder: pl.sunder, saveMods: pl.saveMods, extraHitsPerHit: pl.piercing, suppressionPerHit: pl.suppressionPerHit, target: att, noGain: pl.noGain });
+            if (r.suppression) R().loseMorale(s, att.owner, r.suppression, `Suppression on ${att.name}`);
+            r.result = SYR_COMBAT.applyDamage(s, att, r.damage, `shot by ${o.name}`);
+            s.combatLog = s.combatLog || []; s.combatLog.push(Object.assign({ round: s.round, shooter: o.id, target: att.id, weapon: w.name, plan: { mods: pl.mods, strMods: pl.strMods, accuracy: pl.accuracy, strength: pl.strength, attacks: pl.attacks }, bow: true }, r));
+            rec.notes.push(`${o.name} shoots ${att.name} at -2 Accuracy: ${r.hits} hits, ${r.damage} Damage`);
+            o.shotMode = null; n++;
+          }
+          if (!n && !rec.notes.length) rec.notes.push("No Pḏtyw unit within 12″ can shoot back");
+        } else rec.manual = true;   // Flaming Ammunition: the players resolve the text
         rec.answer = REACTIVE[cid];
       } else rec.manual = true;   // the table doesn't automate this card: the players resolve its text
       if (tm.kind === "weather") { s.weather = { cardId: cid, owner: p.player, round: s.round + 1 }; rec.notes.push("Weather for the next round"); }
@@ -523,6 +545,7 @@ window.SYR_CARDS = (function () {
     if (eff(s, "ten-thousand-crossbows", u.owner) && /Braced Shot/.test(a)) { out.noBraced = true; out.sunder += 1; }
     if (ong(s, "in-the-shade", t.owner) && t.stats.rules.includes("Phalanx")) out.supp -= 1;
     if (chose(s, "scythicon-poison", u)) { out.str.push({ label: "Scythicon Poison", v: -1 }); out.suppSet = t.stats.training; }
+    if (chose(s, "visa", u)) { out.str.push({ label: "Visa", v: -1 }); out.visa = true; }
     return out;
   }
   // Synaspismos: units with the Makedonikḗ Aspís get +1 Armor on Hold (and can't Charge or Run).
@@ -540,6 +563,7 @@ window.SYR_CARDS = (function () {
     if (eff(s, "lead-from-the-front", u.owner) && hasChar(u, "Commander")) out.str.push({ label: "Lead from the Front", v: 1 });
     if (chose(s, "single-combat", u)) out.acc.push({ label: "Single Combat", v: 1 });
     if (chose(s, "scythicon-poison", u)) out.str.push({ label: "Scythicon Poison", v: -1 });
+    if (chose(s, "visa", u)) { out.str.push({ label: "Visa", v: -1 }); out.visa = true; }
     if (u.sweepRound === s.round && u.tokens.action === "charge") out.str.push({ label: "Sweeping Flood", v: 1 });
     if (chose(s, "blood-for-huitzilopochtli", u)) out.str.push({ label: "Blood for Huitzilopochtli", v: 1 });
     const bd = eff(s, "barditus", u.owner); if (bd && bd.roll >= 4 && u.tokens.action === "charge") out.str.push({ label: "Barditus", v: 1 });

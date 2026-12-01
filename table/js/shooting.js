@@ -60,8 +60,9 @@ window.SYR_SHOOT = (function () {
     if (md && md.kind === "locked" && !throwing) return "only Throwing Weapons while Locked in Combat";
     if (md && md.kind === "goaded" && !throwing && !platformUnit) return "goaded: only weapons with no penalty for moving (Throwing Weapons)";
     if (SYR_CARDS.bribed(s, u)) return "Bribed Mercenaries: cannot shoot this round";
-    if ((t === "run" || t === "flee") && !big && !(md && md.kind === "parthian")) return "cannot shoot with a Run or Flee Action Token";
-    if (t === "charge" && !(md && md.kind === "goaded")) return "cannot shoot with a Charge Action Token";
+    const free = md && (md.kind === "parthian" || md.kind === "bow");   // Bow of the Kushite King: tokens don't stop it
+    if ((t === "run" || t === "flee") && !big && !free) return "cannot shoot with a Run or Flee Action Token";
+    if (t === "charge" && !(md && md.kind === "goaded") && !free) return "cannot shoot with a Charge Action Token";
     if (/Wide Attack/.test(w.ability) && u.order === "closed") return "Wide Attack weapons can't be used in Closed Order";
     if (/can only be used with a Hold Action Token/i.test(w.ability) && t !== "hold") return "only with a Hold Action Token";
     if (u.isWarmachine) {
@@ -217,6 +218,7 @@ window.SYR_SHOOT = (function () {
     // Throwing at an enemy it is in base contact with needs no firing arc or line of fire.
     const lof = lockedThrow ? { cover: 0, why: [], from: U.centre(u), to: U.centre(target) } : lineOfFire(s, u, target, volley);
     const parthian = md && md.kind === "parthian";
+    if (md && md.kind === "bow" && target.id !== md.target) { r.fail = "Bow of the Kushite King: only at the attacker"; return r; }
     if (!lockedThrow && !inFiringArc(u, target, parthian)) { r.fail = arcRule(u) === "Mounted Fire" ? "inside its rear arc (Mounted Fire: 45° from the tray's rear corners)" : "outside the firing arc (45° from the tray's front corners)"; return r; }
     if (parthian && u.order === "closed") r.notes.push("Parthian Shot ignores Firing Angle");
     // Shooting Platform: targets within half the printed range ignore On the Move. A goaded unit may
@@ -250,6 +252,7 @@ window.SYR_SHOOT = (function () {
     const big = ["Chariot", "Elephant"].includes(family(u.type));
     if (big && (u.tokens.action === "run" || u.tokens.action === "flee")) add(r.mods, "Stable Firing", -2);
     else if (md && md.kind === "parthian") add(r.mods, "Parthian Shot", -2);
+    if (md && md.kind === "bow") add(r.mods, "Bow of the Kushite King", -2);
     if (lockedThrow) add(r.mods, "Throwing while Locked in Combat", -3);
     add(r.mods, COVER[cover], [0, -1, -2, -2][cover]);
     const tEvasion = target.order === "open" && M.hasRule(target, "Evasion") && target.tokens.action === "run" && !/Ignores Evasion/i.test(w.ability);
@@ -293,6 +296,7 @@ window.SYR_SHOOT = (function () {
     if (cm.suppSet != null) sup = cm.suppSet;   // Scythicon Poison: base Suppression = the target's Training
     if (target.type === "Elephant") { sup *= 2; r.notes.push("Anxious: double Suppression against Elephants"); }
     r.suppressionPerHit = Math.max(0, sup + cm.supp);
+    r.visa = !!cm.visa;
     r.noGain = !!u.isWarmachine;
     r.weapon = w;
     if (/No Wound roll|bonus Melee attack|even if not in base contact|On hit(?!, increase the amount of Morale)/i.test(w.ability)) r.notes.push(`Not automated yet: "${w.ability}"`);
@@ -329,6 +333,7 @@ window.SYR_SHOOT = (function () {
         hitDieMod: pl.hitDieMod, sunder: pl.sunder, saveMods: pl.saveMods, extraHitsPerHit: pl.piercing, suppressionPerHit: pl.suppressionPerHit, target, noGain: pl.noGain });
       Object.assign(rec, res);
       if (res.suppression) SYR_ROUNDS.loseMorale(s, target.owner, res.suppression, `Suppression on ${target.name}`);
+      if (pl.visa && res.damage) { target.tokens.break += res.damage; rec.visa = res.damage; }   // Visa: a Break Token per damaging Hit
       rec.result = C.applyDamage(s, target, res.damage, `shot by ${u.name}`);
       s.combatLog.push(rec);
       // Bow of the Kushite King: after an enemy resolves a Shooting attack against a friendly unit.

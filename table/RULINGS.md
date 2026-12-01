@@ -139,6 +139,8 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 - Single Combat: the challenged player answers on the shared screen (accepting or refusing is not secret). The +1 Accuracy applies to the winner's melee attacks for the rest of the round.
 - Fire Brands: the Hits ignore Shield armor by lowering the save by the Shield's Armor bonus; Models in base contact: an Open Order unit's touching models, or a Closed Order unit's front rank. Burning Obstacles are not automated.
 - Druidic Curse: the enemy units are tested in the order the player picks them.
+- Bow of the Kushite King: the table picks the Pḏtyw units (up to 2, nearest to the attacker first) and each shoots with its first ranged weapon, ignoring its own Action Token, only at the attacker.
+- Visa: "each Hit that causes damage" is counted as each point of Damage (each unsaved wound).
 - Ipsus: an enemy Cavalry or Chariot move that would end within 6" of the chosen Elephant is refused, unless it is a Charge against it.
 - The Eclipse: each Retinue unit's Fear test happens as the round starts; a unit that fails can't give Commander orders or the Army Musician's choice this round, and doesn't count for cards that require its Special Character's unit.
 - Paired weapon cards (Mark the Officers, Cut Them Down and the others): both chosen units must use the weapon and be within 3" of each other when the card is played.

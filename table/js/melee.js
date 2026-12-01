@@ -208,6 +208,7 @@ window.SYR_MELEE = (function () {
           suppressionPerHit: Math.max(0, (/Melee Suppression/.test(p.ability) ? 1 : 0) + cmm.supp), target: t, noGainHit: g.noGainHit, noGainWound: g.noGainWound, noGain: !!u.isWarmachine });
         Object.assign(r, { unit: u.id, target: t.id, weapon: p.name, length: p.length, firstBlood: g.firstBlood || 0, accMods, strMods, saveNotes, phalanx: CH.phalanxActive(s, t) });
         if (r.suppression) SYR_ROUNDS.loseMorale(s, t.owner, r.suppression, `Melee Suppression on ${t.name}`);
+        if (cmm.visa && r.damage) { t.tokens.break += r.damage; r.visa = r.damage; }   // Visa
         rec.strikes.push(r);
         dmg[t.id] += r.damage;
       });

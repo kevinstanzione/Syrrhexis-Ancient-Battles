@@ -1348,6 +1348,18 @@
     return F;
   });
 
+  test("Bow of the Kushite King: Pḏtyw shoot back at the attacker", ok => {
+    const F = fight(227, F => { deal(F, "p1", ["bow-of-the-kushite-king"]); F.u("p1-u3").name = "Pḏtyw test"; pose(F, "p1-u3", 30, 34, 0); pose(F, "p1-u1", 24, 34, 0); poseOpen(F, "p2-u4", 24, 28, 180); }, { p2: "p2-u4" });
+    turnOf(F, "p2"); F.d("unit/activate", { unit: "p2-u4", plan: { action: "hold", steps: [] } });
+    F.d("unit/shoot", { unit: "p2-u4", target: "p1-u1", weapon: Object.keys(F.u("p2-u4").stats.weapons)[0] });
+    const w = SYR_CARDS.windowOpen(F.st());
+    ok(w && w.cards.includes("bow-of-the-kushite-king"), "a window after the enemy shot", F.refused.join("; "));
+    F.d("cards/battle", { player: "p1", slot: 0 });
+    const sh = (F.st().combatLog || []).find(x => x.bow);
+    ok(sh && sh.shooter === "p1-u3" && sh.target === "p2-u4" && sh.plan.mods.some(m => m.v === -2), "the Pḏtyw shoot the attacker at -2", JSON.stringify(F.st().cardLog.slice(-1)[0].notes));
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;
