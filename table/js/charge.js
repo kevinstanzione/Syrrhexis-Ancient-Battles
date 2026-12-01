@@ -137,7 +137,8 @@ window.SYR_CHARGE = (function () {
     if (opts.align && opts.align.deg > 0) {
       const deg = Math.min(45, opts.align.deg), dir = opts.align.dir === "L" ? "L" : "R";
       M.sweepTurn(u, pose, dir, deg).forEach(p => { sweeps.push(p); });
-      const prob = sweeps.map(p => M.sweepProblems(s, u, p, "charge").errors).flat().filter(e => !e.includes(target.name));
+      // The turn may swing past the board edge if it ends on the board (#39).
+      const prob = sweeps.map((p, k) => M.sweepProblems(s, u, p, "charge", k < sweeps.length - 1).errors).flat().filter(e => !e.includes(target.name));
       if (prob.length) { r.fail = `Alignment turn: ${prob[0]}`; return r; }
       pose = M.turnPose(u, pose, dir, deg);
       spent += 1 + M.unwieldy(u);

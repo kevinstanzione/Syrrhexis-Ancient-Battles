@@ -120,7 +120,7 @@ window.SYR_SPECIAL = (function () {
       for (let deg = Math.min(45, Math.round(Math.abs(d))); deg >= 1; deg--) {
         const sw = M.sweepTurn(u, u, dir, deg);
         const end = Object.assign(clone(u), M.turnPose(u, u, dir, deg));
-        const bad = sw.some(p => M.sweepProblems(s, u, p, "charge").errors.length) || onTable(s).some(o => o.id !== u.id && minDist(U.footprints(end), U.footprints(o)) <= EPS);
+        const bad = sw.some((p, k) => M.sweepProblems(s, u, p, "charge", k < sw.length - 1).errors.length) || onTable(s).some(o => o.id !== u.id && minDist(U.footprints(end), U.footprints(o)) <= EPS);
         if (!bad) { Object.assign(u, M.turnPose(u, u, dir, deg)); turned = dir === "R" ? deg : -deg; break; }
       }
       rec.turned = turned;

@@ -125,10 +125,10 @@ window.SYR_PSYCH = (function () {
   const shrink = p => { const c = p.reduce((a, q) => ({ x: a.x + q.x / p.length, y: a.y + q.y / p.length }), { x: 0, y: 0 }); return p.map(q => ({ x: q.x + (c.x - q.x) * 0.004, y: q.y + (c.y - q.y) * 0.004 })); };
 
   // Does moving from polygons pa to pb (same order) cross anything a fleeing unit can't?
-  function stepBlocked(s, u, pa, pb) {
+  function stepBlocked(s, u, pa, pb, edgeOk) {
     const sw = pa.map((p, i) => M.hull(shrink(p).concat(shrink(pb[i]))));
     const W = s.board.w, H = s.board.h;
-    if (sw.some(p => p.some(q => q.x < -EPS || q.y < -EPS || q.x > W + EPS || q.y > H + EPS))) return "edge";
+    if (!edgeOk && sw.some(p => p.some(q => q.x < -EPS || q.y < -EPS || q.x > W + EPS || q.y > H + EPS))) return "edge";
     const fam = M.family(u.type);
     for (const o of onTable(s)) if (o.id !== u.id && o.owner !== u.owner && M.pathBody(o, u).some(z => sw.some(p => G.polysOverlap(p, z)))) return "enemy";
     for (const f of s.terrain.features) {
@@ -213,7 +213,7 @@ window.SYR_PSYCH = (function () {
     const chariot = M.family(u.type) === "Chariot", horses = ((u.crew || {}).horses || 0) >= 3;
     const gapSame = chariot ? (horses ? 2 : 1) : 0, gapOpp = chariot ? (horses ? 3 : 2) : 1;
     const tray = q => G.rectCorners(q.x, q.y, u.tray.w, u.tray.d, q.facing);
-    const blocked = (a, b) => !!stepBlocked(s, u, [tray(a)], [tray(b)]);
+    const blocked = (a, b, edgeOk) => !!stepBlocked(s, u, [tray(a)], [tray(b)], edgeOk);
     const n180 = d => { d = G.norm(d); return d > 180 ? d - 360 : d; };
     const about = G.forward(u.facing).x * e.x + G.forward(u.facing).y * e.y < -EPS;
     const start = { x: u.x, y: u.y, facing: about ? G.norm(u.facing + 180) : u.facing, spent: 0, fwd: 0 };
@@ -229,7 +229,8 @@ window.SYR_PSYCH = (function () {
         let prev = pose;
         for (let a = Math.min(5, deg); ; a = Math.min(deg, a + 5)) {
           const q = Object.assign(M.turnPose(u, pose, dir, a), { spent: from.spent + cost, fwd: from.fwd, mid: true });
-          if (blocked(prev, q)) return null;
+          // Mid-turn the tray may swing past the board edge; it must end the turn on the board (#39).
+          if (blocked(prev, q, true) || (a >= deg && blocked(q, q))) return null;
           poses.push(q); prev = q;
           if (a >= deg) break;
         }

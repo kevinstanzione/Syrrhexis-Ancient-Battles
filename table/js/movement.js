@@ -125,8 +125,10 @@ window.SYR_MOVE = (function () {
     const pts = U.footprints(o).flat();
     return pts.length ? [hull(pts)] : [];
   }
-  function checkSweep(state, u, poly, r, action) {
-    if (!onBoard(state, poly)) r.errors.add("would leave the board");
+  // edgeOk: part of a turn that may swing past the board edge, as long as the turn ends wholly on
+  // the board (ruling #39). Units and impassable terrain still block it.
+  function checkSweep(state, u, poly, r, action, edgeOk) {
+    if (!edgeOk && !onBoard(state, poly)) r.errors.add("would leave the board");
     const hit = others(state, u).find(o => pathBody(o, u).some(z => G.polysOverlap(poly, z)));
     if (hit) r.errors.add(`would move through ${hit.name}`);
     state.terrain.features.forEach(f => {
@@ -244,7 +246,7 @@ window.SYR_MOVE = (function () {
             const need = chariotGap(lastTurn === st.dir);
             if (sinceTurn < need - EPS) r.errors.add(`Wheeled Vehicle: move ${need}″ between ${lastTurn === st.dir ? "turns in the same direction" : "turns in alternate directions"}`);
           }
-          const sw = sweepTurn(u, pose, st.dir, deg); sw.forEach(p => { checkSweep(state, u, p, r, action); sweepPolys.push(p); });
+          const sw = sweepTurn(u, pose, st.dir, deg); sw.forEach((p, k) => { checkSweep(state, u, p, r, action, k < sw.length - 1); sweepPolys.push(p); });
           pose = turnPose(u, pose, st.dir, deg);
           endLeg(); spent += 1 + unwieldy(u); turns++; lastTurn = st.dir; sinceTurn = 0;
         } else if (st.t === "about") {
@@ -269,7 +271,7 @@ window.SYR_MOVE = (function () {
           if (!m) { r.errors.add(`No model ${i}`); return; }
           const d = Math.hypot(to.x - a.x, to.y - a.y);
           const b = { x: to.x, y: to.y, facing: a.facing };
-          const sw = sweepModel(m, a, b); checkSweep(state, u, sw, r, action); sweepPolys.push(sw);
+          const sw = sweepModel(m, a, b); checkSweep(state, u, sw, r, action, !onBoard(state, modelPoly(m, a))); sweepPolys.push(sw);
           // A straight continuation (same direction, no turn in between) is the same part of the move.
           const dir = d > EPS ? { x: (to.x - a.x) / d, y: (to.y - a.y) / d } : null, L = modelLeg[i];
           if (dir && L && !L.broken && L.dir && Math.abs(L.dir.x * dir.y - L.dir.y * dir.x) < 1e-6 && L.dir.x * dir.x + L.dir.y * dir.y > 0) L.d += d;
@@ -358,7 +360,8 @@ window.SYR_MOVE = (function () {
           u.x = np.x; u.y = np.y;
         } else if (s.move === "turnL" || s.move === "turnR") {
           const deg = Math.min(45, Math.max(0, +s.deg || 45)), dir = s.move === "turnL" ? "L" : "R";
-          sweepTurn(u, u, dir, deg).forEach(p => { checkSweep(state, u, p, r, action); r.sweepsExtra = (r.sweepsExtra || []).concat([p]); });
+          const swT = sweepTurn(u, u, dir, deg);
+          swT.forEach((p, k) => { checkSweep(state, u, p, r, action, k < swT.length - 1); r.sweepsExtra = (r.sweepsExtra || []).concat([p]); });
           Object.assign(u, turnPose(u, u, dir, deg));
         } else r.errors.add(`Unknown special move ${s.move}`);
       } else {
@@ -438,7 +441,7 @@ window.SYR_MOVE = (function () {
   };
 
   // For charges: the same path and terrain checks as an ordinary move.
-  function sweepProblems(state, u, poly, action) { const r = { errors: new Set(), flags: {} }; checkSweep(state, u, poly, r, action); return { errors: [...r.errors], flags: r.flags }; }
+  function sweepProblems(state, u, poly, action, edgeOk) { const r = { errors: new Set(), flags: {} }; checkSweep(state, u, poly, r, action, edgeOk); return { errors: [...r.errors], flags: r.flags }; }
 
   return { pathBody, simulate, moveValue, unwieldy, groundAt, family, turnPose, trayPoly, hasRule, cost, handlers, sweepProblems, terrainTouched, surefooted, hull, sweepForward, sweepTurn, hazards, applyHazards, groundsUnder, inDifficult, negatedIn };
 })();

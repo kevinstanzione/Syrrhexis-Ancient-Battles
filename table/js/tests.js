@@ -891,6 +891,37 @@
     return null;
   });
 
+  test("#39 A turn may swing past the board edge if it ends on the board", ok => {
+    const on = p => p.every(q => q.x >= -1e-6 && q.y >= -1e-6 && q.x <= 48 + 1e-6 && q.y <= 48 + 1e-6);
+    const F = fight(189, F => pose(F, "p1-u1", 2.8, 24, 45), { p1: "p1-u1" });
+    turnOf(F, "p1");
+    const u = F.u("p1-u1"), sw = SYR_MOVE.sweepTurn(u, u, "L", 45);
+    ok(sw.slice(0, -1).some(q => !on(q)) && on(sw[sw.length - 1]), "the tray swings past the edge mid-turn and ends on the board");
+    const r = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "standard", steps: [{ t: "turn", dir: "L", deg: 45 }] });
+    ok(r.ok, "the turn is allowed", r.errors.join("; "));
+    // A Closed Order turn that ends partly off the board is still refused.
+    pose(F, "p1-u1", 2.4, 24, 0);
+    ok(!on(SYR_MOVE.sweepTurn(F.u("p1-u1"), F.u("p1-u1"), "R", 45).slice(-1)[0]), "(facing straight ahead 2.4″ from the edge, a 45° right turn ends partly off the board)");
+    const r2 = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "standard", steps: [{ t: "turn", dir: "R", deg: 45 }] });
+    ok(!r2.ok && r2.errors.some(e => /board/.test(e)), "a turn that ends partly off the board is refused", r2.errors.join("; "));
+    return F;
+  });
+
+  test("#39 An Open Order model may poke past the edge while turning only if it moves back on", ok => {
+    const F = fight(190, F => {
+      poseOpen(F, "p1-u4", 10, 30, 0);
+      const minX = Math.min(...F.u("p1-u4").models.map(m => m.x - m.w / 2));
+      poseOpen(F, "p1-u4", 10 - minX + 0.02, 30, 0);
+    }, { p1: "p1-u4" });
+    turnOf(F, "p1");
+    const ms = F.u("p1-u4").models, i = ms.reduce((b, m, k) => (m.x < ms[b].x ? k : b), 0), m = ms[i];
+    const moved = SYR_MOVE.simulate(F.st(), "p1-u4", { action: "standard", steps: [{ t: "face", i, facing: 45 }, { t: "model", i, x: m.x + 0.4, y: m.y - 1.2 }] });
+    ok(moved.ok, "turn (a corner past the edge), then move back wholly onto the board: allowed", moved.errors.join("; "));
+    const held = SYR_MOVE.simulate(F.st(), "p1-u4", { action: "hold", steps: [{ t: "face", i, facing: 45 }] });
+    ok(!held.ok && held.errors.some(e => /off the board/.test(e)), "a Hold turn that leaves a corner off the board is refused", held.errors.join("; "));
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;
