@@ -2,7 +2,7 @@
 
 Every rules question that came up while building the digital table (`table/`), in one place for review. Each entry says what the rule question was, what was decided, and what the table does. Section 1 is decided by Kevin. Kevin is collecting rulings here and the rulebook is not edited until he says so; section 2 lists choices the table made where the rulebook is silent, which still need a yes or a change; section 3 is still open; section 4 lists the rulebook text that should change as a result.
 
-Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #37 from Kevin's rulebook review).
+Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #38 from Kevin's rulebook review).
 
 **For the table session: rulings decided but not built into the table yet.** Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
@@ -65,6 +65,7 @@ Already matching the table: #21, #22, #32, #33, #36.
 | 35 | Does a failed or attempted Rally stop a fleeing Chariot or Elephant from shooting (Stable Firing)? (was H) | Yes, any attempt stops it, as Psychology says ("a unit that attempted to Rally ... may not Shoot"). Rallying is optional, so each activation the player chooses: try to Rally, or shoot. Shooting's "Rallied itself or another unit" should say "attempted to Rally". | 2026-11-30 |
 | 36 | A Fleeing unit that wins "must Withdraw as far back as possible": is that the winner's one Combat Move? (was I) | Yes. Every Fleeing unit on the winning side withdraws and no other Combat Move is made: the rout wastes the win. | 2026-11-30 |
 | 37 | Characters whose loss gives the opponent Army Morale (Lord, Musician, Standard Bearer, Army Standard Bearer, Army Musician, Commander): several on one unit, and can it go above Starting Army Morale? (was J) | Each character counts, but the opponent's Army Morale can't rise above its Starting Army Morale (with the draft 6-round ending, Morale % decides the game). | 2026-11-30 |
+| 38 | Fleeing takes "the shortest route" to the edge: how exact must players be? | A judgment by eye, not a calculation. The controlling player moves the unit along what looks like the shortest way to its Friendly board edge, around anything it can't cross. If the players disagree, roll off and the winner picks the route (suggested, to confirm). The table computes the route exactly, which is fine. | 2026-11-30 |
 
 ## 2. Choices the table makes: to confirm or change
 
@@ -114,7 +115,7 @@ None right now. (D was answered by #30 and #31, K by the #15 amendment, E to J b
 - Breaking step: a unit with a Flee token takes no Break test; Break tokens it gains while fleeing count against its Rally (#20).
 - Use "destroyed" for any removal and keep "Eradicated" as the Health category (#22): Special Characters (Musician, Standard Bearers and others say "eliminated"), Fleeing.
 - Break test: "Locked in Combat" means at any point this round (#12).
-- Fleeing step: a free About Face at the start if it turns the unit toward its edge, any other turn paid for as normal out of the flee distance (#14); not ending within 1" of an enemy (#15). The Fleeing and Rallying diagram's caption still says a fleeing unit loses Army Morale equal to its Unit Strength (now 25% of its Contribution each Fleeing Step, and whatever is left when it runs off the board).
+- Fleeing step: a free About Face at the start if it turns the unit toward its edge, any other turn paid for as normal out of the flee distance (#14); the shortest route is judged by eye, with a roll-off if players disagree (#38); not ending within 1" of an enemy (#15). The Fleeing and Rallying diagram's caption still says a fleeing unit loses Army Morale equal to its Unit Strength (now 25% of its Contribution each Fleeing Step, and whatever is left when it runs off the board).
 - Shooting: On the Move applies to turning only for Closed Order units (#23).
 - Open Order Turning: a turn may not break Cohesion or overlap another model, with a new appendix diagram (#24).
 - Terrain: hazards apply on forced moves and Closed Order turns, listed (#25); Placing Terrain says the 1" gap is meant for Open Order models (#29).
