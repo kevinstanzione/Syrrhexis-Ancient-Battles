@@ -60,6 +60,10 @@ window.SYR_COMBAT = (function () {
     const wDice = roll(s, wn), wounds = wDice.filter(d => d >= w.need).length;
     Object.assign(rec, { woundTable: w, woundDice: wDice, wounds });
     const arm = armorNow(o.target, { kind: o.kind, strength: o.profileStrength != null ? o.profileStrength : o.strength });
+    // Mixed units whose 1st Rank carries the shields (Guru, Pavise...): attacks from a flank or the
+    // rear use the other ranks' Armor (the builder works it out: "Flanks and rear: Armor N").
+    const restM = o.from && o.target.order === "closed" && /Flanks and rear: Armor (\d+)/.exec((o.target.stats.armor || {}).mixedNote || "");
+    if (restM && SYR_SHOOT.arcOf(o.target, o.from) !== "front") { arm.value = +restM[1]; arm.notes = (arm.notes || []).concat([`from the ${SYR_SHOOT.arcOf(o.target, o.from)}: the other ranks' Armor ${restM[1]}`]); }
     const eff = arm.value + (o.armorBonus || 0) - (o.sunder || 0) - (o.saveMods || 0);
     if (o.armorBonus) arm.notes.push(`+${o.armorBonus} (${o.armorBonusWhy || "bonus"})`);
     const need = saveNeed(eff);
@@ -146,8 +150,10 @@ window.SYR_COMBAT = (function () {
       const drop = new Set(order.slice(0, n).map(o => o.m));
       u.models = u.models.filter(m => !drop.has(m));
     } else {
-      // The tray keeps its size; models leave from the back of the models list (rear ranks).
-      u.models = u.models.slice(0, Math.max(0, u.models.length - n));
+      // The tray keeps its size; models leave from the back of the models list (rear ranks), or from
+      // the front rank first with Guru (which then has no shields left: it loses Shieldwall).
+      if (u.stats.custom && u.stats.custom["Guru"]) { u.models = u.models.slice(n); if (n >= (u.files || n)) { u.guruNoShields = true; u.stats.rules = u.stats.rules.filter(r => r !== "Shieldwall"); } }
+      else u.models = u.models.slice(0, Math.max(0, u.models.length - n));
     }
     return n;
   }

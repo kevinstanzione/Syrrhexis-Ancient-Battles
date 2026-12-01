@@ -159,6 +159,8 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 - Furor: a failed Charge still counts as the unit Charging (its token flips after Combat); a Feign Charge or Retreat doesn't.
 - Runners: the bonus attacks are offered as the Combat Phase starts, before the Army Musician's choice; the player picks the target or none.
 - Fidēlitās: its once-per-game sacrifice (1 Damage and losing the Commander to recover a used Command card) is not automated.
+- Fidēlitās: "lose the Army Morale the Commander added" is three times the unit's Training; the opponent gains nothing (it isn't destroyed). Played when a card could be played (between activations, or at the start or end of a Phase).
+- Guru: after Half Strength removes its front rank, the next rank's spearmen still don't count as a new front rank for attacks.
 - Ipsus: an enemy Cavalry or Chariot move that would end within 6" of the chosen Elephant is refused, unless it is a Charge against it.
 - The Eclipse: each Retinue unit's Fear test happens as the round starts; a unit that fails can't give Commander orders or the Army Musician's choice this round, and doesn't count for cards that require its Special Character's unit.
 - Paired weapon cards (Mark the Officers, Cut Them Down and the others): both chosen units must use the weapon and be within 3" of each other when the card is played.

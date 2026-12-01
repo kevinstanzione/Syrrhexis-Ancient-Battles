@@ -112,6 +112,11 @@ window.SYR_ROUNDUI = (function () {
     (s.ongoing || []).filter(o => s.players[o.owner]).forEach(o => inPlay.push(`${cn(o.cardId)} <small class="muted">(Ongoing, ${name(o.owner)})</small> <button class="small" data-ro="discard" data-card="${esc(o.cardId)}" data-player="${o.owner}">Discard</button>`));
     (s.cardLog || []).filter(r => r.round === s.round && !s.ongoing?.some(o => o.cardId === r.cardId) && !(s.weather && s.weather.cardId === r.cardId)).forEach(r => inPlay.push(`${cn(r.cardId)} <small class="muted">(${name(r.player)}, this round)</small>`));
     if (inPlay.length) h += `<div class="kv">In play: ${inPlay.join(" · ")}</div>`;
+    // Fidēlitās: once per game, recover a played card.
+    R.onTable(s).filter(u => SYR_CARDS.custom(u, "Fidēlitās") && u.stats.chars.includes("Commander") && !u.fidelitasUsed).forEach(u => {
+      const c = s.players[u.owner].cards; if (!c.played.length) return;
+      h += `<div class="choice"><span>${esc(u.name)} (Fidēlitās, ${name(u.owner)}): 1 Damage and lose the Commander to recover</span>${c.played.map(x => `<button class="small" data-ro="fidelitas" data-unit="${u.id}" data-slot="${x.slot}">${cn(x.cardId)}</button>`).join("")}</div>`;
+    });
     const last = (s.cardLog || []).slice(-1)[0];
     if (last && last.round === s.round) {
       const k = SYR_SETUP.card(last.cardId) || {};
@@ -369,7 +374,7 @@ window.SYR_ROUNDUI = (function () {
       case "charge": chg = { unit: s.turn.activating, target: null, align: null, arc: null }; break;
       case "chargeback": chg = { unit: null, target: null, align: null, arc: null }; break;
       case "calign": chg.align = d.dir ? { dir: d.dir, deg: 45 } : null; break;
-      case "cdeg": if (chg.align) chg.align.deg = Math.max(5, Math.min(45, chg.align.deg + +d.d)); break;
+      case "cdeg": if (chg.align) chg.align.deg = Math.max(5, Math.min(SYR_CARDS.custom(s.units[chg.unit], "Rhombus") ? 90 : 45, chg.align.deg + +d.d)); break;
       case "carc": chg.arc = d.arc; break;
       case "cfeign": chg.feign = d.k || null; break;
       case "cfall": chg.fallBack = d.v === "1"; break;
@@ -383,6 +388,7 @@ window.SYR_ROUNDUI = (function () {
       case "mallet": ctx.act("unit/mallet", { player: SYR_CARDS.windowOpen(s).player, remove: d.v === "1" }); break;
       case "runners": ctx.act("unit/runners", { unit: d.unit, target: d.target || null }); break;
       case "concursatio": ctx.act("unit/concursatio", { unit: s.turn.concursatio.unit, dist: +d.d }); break;
+      case "fidelitas": ctx.act("unit/fidelitas", { unit: d.unit, slot: +d.slot }); break;
       case "discard": ctx.act("cards/discard", { player: d.player, cardId: d.card }); break;
       case "resolve": ctx.act("melee/resolve", { melee: d.melee, choices: mchoice[d.melee] || {} }); break;
       case "cdist": cmv.dist = +d.v; break;

@@ -500,6 +500,22 @@ window.SYR_CARDS = (function () {
       }
       s.turn.windows.shift();
     },
+    "unit/fidelitas"(s, p) {
+      const u = s.units[p.unit];
+      need(u && u.status === "table" && custom(u, "Fidēlitās") && hasChar(u, "Commander") && !u.fidelitasUsed, "Fidēlitās: needs the unit with its Commander, once per game");
+      const c = s.players[u.owner].cards, i = c.played.findIndex(x => x.slot === p.slot);
+      need(i >= 0, "Choose a Command card you have played");
+      need(!["setup", "ready", "over", "end"].includes(s.phase) && quiet(s), "Between activations, or at the start or end of a Phase");
+      u.fidelitasUsed = true;
+      c.played.splice(i, 1);
+      s.ongoing = (s.ongoing || []).filter(o => !(o.owner === u.owner && o.cardId === c.deck[p.slot]));
+      SYR_COMBAT.applyDamage(s, u, 1, "Fidēlitās (no save)");
+      u.stats.chars = u.stats.chars.filter(x => x !== "Commander");
+      u.stats.rules = u.stats.rules.filter(r => r !== "Disciplined");
+      const loss = 3 * u.stats.training;   // the Army Morale the Commander added
+      R().loseMorale(s, u.owner, loss, `Fidēlitās: ${u.name}'s Commander leaves`);
+      (s.cardLog = s.cardLog || []).push({ player: u.owner, cardId: c.deck[p.slot], round: s.round, notes: [`Fidēlitās: ${u.name} suffers 1 Damage and gives up its Commander (-${loss} Army Morale) to recover ${(card(c.deck[p.slot]) || {}).name || "a card"}`] });
+    },
     // Single Combat: the challenged player accepts or refuses.
     "cards/challenge"(s, p) {
       const w = windowOpen(s); need(w && w.ctx.challenge && w.player === p.player, "No challenge to answer");

@@ -102,7 +102,8 @@ window.SYR_MELEE = (function () {
     if (u.chargeBroken && u.chargeBroken.round === s.round) return 0;
     if (M.negatedIn(s, u, "Collision")) return 0;
     const ranks = rankCounts(u), contributing = w ? (SYR_CARDS.setSpears(s, u) ? 1 : 1 + reachOf(w, s, u)) : 0;
-    return ranks.filter((c, k) => k >= contributing && c === u.files).length;
+    const guruFront = u.stats.custom && u.stats.custom["Guru"] && !u.guruNoShields && contributing > 0 && ranks[0] === u.files ? 1 : 0;   // Guru: the front rank makes no Melee attacks
+    return ranks.filter((c, k) => k >= contributing && c === u.files).length + guruFront;
   }
 
   // One "model's worth" of Damage, for First Blood.
@@ -219,7 +220,7 @@ window.SYR_MELEE = (function () {
         const parry = (tW && /Parrying Blade/.test(tW.ability) && SYR_CARDS.holding(s, t) ? 1 : 0) + (SYR_CARDS.setSpears(s, t) ? 1 : 0) + SYR_CARDS.armorBonus(s, t);
         const r = C.attack(s, { kind: "melee", attacks, accuracy: acc, strength: str, profileStrength: +p.strength,
           hitDieMod: CH.phalanxActive(s, t) ? 1 : 0, sunder: numRule(p, "Sunder"), saveMods, armorBonus: parry, armorBonusWhy: "Parrying Blade on Hold",
-          suppressionPerHit: Math.max(0, (/Melee Suppression/.test(p.ability) ? 1 : 0) + cmm.supp), target: t, noGainHit: g.noGainHit, noGainWound: g.noGainWound, noGain: !!u.isWarmachine });
+          suppressionPerHit: Math.max(0, (/Melee Suppression/.test(p.ability) ? 1 : 0) + cmm.supp), target: t, from: U.centre(u), noGainHit: g.noGainHit, noGainWound: g.noGainWound, noGain: !!u.isWarmachine });
         Object.assign(r, { unit: u.id, target: t.id, weapon: p.name, length: p.length, firstBlood: g.firstBlood || 0, accMods, strMods, saveNotes, phalanx: CH.phalanxActive(s, t) });
         if (r.suppression) SYR_ROUNDS.loseMorale(s, t.owner, r.suppression, `Melee Suppression on ${t.name}`);
         if (cmm.visa && r.damage) { t.tokens.break += r.damage; r.visa = r.damage; }   // Visa

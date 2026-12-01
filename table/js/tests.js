@@ -1529,6 +1529,28 @@
     return F;
   });
 
+  test("Guru, Rhombus's two turns, Fidēlitās", ok => {
+    const F = fight(240, F => {
+      deal(F, "p1", ["hold-the-line"]);
+      const k = F.u("p2-u2"); giveCustom(F, "p2-u2", "Guru"); k.stats.armor.parts = [{ name: "Heavy Shield", v: 2, melee: 0, shoot: 0, hold: 1, holdShoot: 0, runflee: -1, vsMin: null, grants: [] }]; k.stats.armor.mixedNote = "Front arc uses the 1st Rank: Armor 2 (5+). Flanks and rear: Armor 0 (–).";
+      giveCustom(F, "p1-u5", "Rhombus"); giveCustom(F, "p1-u1", "Fidēlitās"); F.u("p1-u1").stats.chars.push("Commander");
+      pose(F, "p2-u2", 24, 20, 180); pose(F, "p1-u5", 10, 34, 0);
+    });
+    const k = F.u("p2-u2");
+    const front = SYR_COMBAT.attack(F.st(), { kind: "melee", givenHits: 0, strength: 5, profileStrength: 5, target: k, from: { x: 24, y: 26 } });
+    const rear = SYR_COMBAT.attack(F.st(), { kind: "melee", givenHits: 0, strength: 5, profileStrength: 5, target: k, from: { x: 24, y: 14 } });
+    ok(front.armor === 2 && rear.armor === 0, "Guru: the 1st Rank's Armor 2 from the front, the other ranks' Armor 0 from the rear", `${front.armor} / ${rear.armor}`);
+    const pl = SYR_CHARGE.plan(F.st(), "p1-u5", "p2-u2", { align: { dir: "R", deg: 90 } });
+    ok(pl.align && pl.align.deg === 90, "Rhombus: an Alignment of two turns (90°)", pl.fail);
+    holdRest(F);
+    F.d("cards/battle", { player: "p1", slot: 0 });
+    const m0 = F.st().players.p1.army.morale;
+    F.d("unit/fidelitas", { unit: "p1-u1", slot: 0 });
+    const u = F.u("p1-u1");
+    ok(!F.st().players.p1.cards.played.length && !u.stats.chars.includes("Commander") && u.damage === 1 && m0 - F.st().players.p1.army.morale >= 3 * u.stats.training, "Fidēlitās: 1 Damage, the Commander gone, the card back in hand", F.refused.join("; "));
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

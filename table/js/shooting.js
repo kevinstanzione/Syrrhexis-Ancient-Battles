@@ -341,7 +341,7 @@ window.SYR_SHOOT = (function () {
       const rec = { round: s.round, shooter: u.id, target: target.id, weapon: w.name, aim: !!p.aim, volley: !!p.volley, plan: strip(pl) };
       s.combatLog = s.combatLog || [];
       if (!pl.ok) { rec.failed = pl.fail; s.combatLog.push(rec); finishShooting(s, u); return; }
-      const res = C.attack(s, { kind: "shoot", armorBonus: SYR_CARDS.armorBonus(s, target), armorBonusWhy: "Synaspismos", attacks: pl.attacks, accuracy: pl.accuracy, strength: pl.strength, profileStrength: +w.strength,
+      const res = C.attack(s, { kind: "shoot", from: U.centre(u), armorBonus: SYR_CARDS.armorBonus(s, target), armorBonusWhy: "Synaspismos", attacks: pl.attacks, accuracy: pl.accuracy, strength: pl.strength, profileStrength: +w.strength,
         hitDieMod: pl.hitDieMod, sunder: pl.sunder, saveMods: pl.saveMods, extraHitsPerHit: pl.piercing, suppressionPerHit: pl.suppressionPerHit, target, noGain: pl.noGain });
       Object.assign(rec, res);
       if (res.suppression) SYR_ROUNDS.loseMorale(s, target.owner, res.suppression, `Suppression on ${target.name}`);

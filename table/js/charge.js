@@ -208,14 +208,18 @@ window.SYR_CHARGE = (function () {
     const sweeps = [];
     // Step 2: one Alignment turn (1" plus Unwieldy).
     if (opts.align && opts.align.deg > 0) {
-      const deg = Math.min(45, opts.align.deg), dir = opts.align.dir === "L" ? "L" : "R";
-      M.sweepTurn(u, pose, dir, deg).forEach(p => { sweeps.push(p); });
+      // Rhombus: it may make two turns (up to 90°, the first free).
+      const rhombus = SYR_CARDS.custom(u, "Rhombus");
+      const deg = Math.min(rhombus ? 90 : 45, opts.align.deg), dir = opts.align.dir === "L" ? "L" : "R";
+      if (deg > 45) { M.sweepTurn(u, pose, dir, 45).forEach(p => { sweeps.push(p); }); M.sweepTurn(u, M.turnPose(u, pose, dir, 45), dir, deg - 45).forEach(p => { sweeps.push(p); }); }
+      else M.sweepTurn(u, pose, dir, deg).forEach(p => { sweeps.push(p); });
       // The turn may swing past the board edge if it ends on the board (#39).
       const prob = sweeps.map((p, k) => M.sweepProblems(s, u, p, "charge", k < sweeps.length - 1).errors).flat().filter(e => !e.includes(target.name));
       if (prob.length) { r.fail = `Alignment turn: ${prob[0]}`; return r; }
-      pose = M.turnPose(u, pose, dir, deg);
-      const freeAlign = SYR_CARDS.custom(u, "Rhombus") || (SYR_CARDS.custom(u, "Right Wheel") && dir === "R");   // Rhombus, Right Wheel
-      spent += freeAlign ? 0 : 1 + M.unwieldy(u);
+      pose = deg > 45 ? M.turnPose(u, M.turnPose(u, pose, dir, 45), dir, deg - 45) : M.turnPose(u, pose, dir, deg);
+      const freeAlign = rhombus || (SYR_CARDS.custom(u, "Right Wheel") && dir === "R");   // Rhombus, Right Wheel
+      spent += (freeAlign ? 0 : 1 + M.unwieldy(u)) + (deg > 45 ? 1 + M.unwieldy(u) : 0);
+      if (deg > 45) r.notes.push("Rhombus: two Alignment turns, the first free");
       r.align = { dir, deg };
     }
     const f = G.forward(pose.facing);
