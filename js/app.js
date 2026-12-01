@@ -60,6 +60,8 @@
   const limitOf = c => c.limit || 1;
   // "Name, Name ×2" for the sheet and copied text, in deck order.
   const deckNames = () => { const seen = []; deck().forEach(c => { if (!seen.includes(c)) seen.push(c); }); return seen.map(c => c.name + (copiesOf(c.id) > 1 ? ` ×${copiesOf(c.id)}` : "")); };
+  const deckUnique = () => { const seen = []; deck().forEach(c => { if (!seen.includes(c)) seen.push(c); }); return seen; };
+  const showCmds = () => toggles.cmds !== false; // on unless turned off (older saved settings lack the key)
   const mercIds = () => state.units.filter(s => s.src === "mercs").map(s => s.unitId);
   const summarizeState = () => NHB.summarize(army(), state.units, state.size, { pools: { mercs: MERCS }, mercSlots: mercSlots() });
   const save = () => store.set("nhb-current", state);
@@ -514,6 +516,7 @@
     if (toggles.army && (used.model.length || used.weapon.length)) app += `<div class="appendix"><h3>Special Rules</h3>${dl(used.model, R.model)}${used.weapon.length ? `<h3 style="margin-top:12px">Weapon Rules</h3>${dl(used.weapon, R.weapon)}` : ""}</div>`;
     if (toggles.chars && used.chars.length) app += `<div class="appendix"><h3>Character Abilities</h3>${dl(used.chars, R.chars)}</div>`;
     if (toggles.types && used.types.length) app += `<div class="appendix"><h3>Unit Type Rules</h3>${dl(used.types, R.types)}</div>`;
+    if (showCmds() && deck().length) app += `<div class="appendix cmd-print"><h3>Command Cards</h3><dl>${deckUnique().map(c => `<div><dt>${esc(c.name)}${copiesOf(c.id) > 1 ? ` ×${copiesOf(c.id)}` : ""}</dt><dd>${c.flavor ? `<i class="flavor">${esc(c.flavor)}</i><br>` : ""}${esc(c.text)}${c.note ? `<br><span class="sub">${esc(c.note)}</span>` : ""}</dd></div>`).join("")}</dl></div>`;
 
     $("#view").innerHTML = `
       <div class="toggles">
@@ -521,6 +524,7 @@
         ${t("army", "Special rules from the rulebook")}
         ${t("chars", "Character abilities")}
         ${t("types", "Unit type rules")}
+        <label class="check"><input type="checkbox" id="tg-cmds" data-act="toggle" data-k="cmds" ${showCmds() ? "checked" : ""}> Command cards</label>
       </div>
       ${sum.armyWarn.length ? `<div class="warnbox">${sum.armyWarn.map(esc).join("<br>")}</div>` : ""}
       <article class="sheet" id="sheet">
@@ -568,6 +572,7 @@
     if (toggles.army) { sec("Special Rules", used.model, R.model); sec("Weapon Rules", used.weapon, R.weapon); }
     if (toggles.chars) sec("Character Abilities", used.chars, R.chars);
     if (toggles.types) sec("Unit Type Rules", used.types, R.types);
+    if (showCmds() && deck().length) { L.push("", "COMMAND CARDS"); deckUnique().forEach(c => L.push(`${c.name}${copiesOf(c.id) > 1 ? ` ×${copiesOf(c.id)}` : ""}: ${c.text}${c.note ? ` (${c.note})` : ""}`)); }
     return L.join("\n");
   }
 

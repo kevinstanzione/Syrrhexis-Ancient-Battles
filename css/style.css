@@ -226,3 +226,5 @@ img { max-width: 100%; }
 .saves.files .label { margin-right: 4px; }
 label.btn { cursor: pointer; }
 @media print { .saves.files { display: none; } }
+.cmd-print .flavor { color: var(--muted); }
+.cmd-print dl > div { break-inside: avoid; }
