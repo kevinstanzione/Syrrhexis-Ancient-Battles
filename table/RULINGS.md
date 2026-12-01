@@ -2,10 +2,13 @@
 
 Every rules question that came up while building the digital table (`table/`), in one place for review. Each entry says what the rule question was, what was decided, and what the table does. Section 1 is decided by Kevin. Kevin is collecting rulings here and the rulebook is not edited until he says so; section 2 lists choices the table made where the rulebook is silent, which still need a yes or a change; section 3 is still open; section 4 lists the rulebook text that should change as a result.
 
-Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #50 from Kevin's rulebook review).
+Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #52 from Kevin's rulebook review).
 
 **For the table session: rulings decided but not built into the table yet.** All built 2026-11-30 (58 scenarios pass); see the notes on each. Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
+- [ ] #51 Changping lasts until the end of the Morale Phase (check contact at each Break test or Rally).
+- [ ] #52 Trumpets of the Divisions: the unit keeps its Hold token.
+- [ ] Bow of the Kushite King: the player picks the (up to 2) Pḏtyw units, not the table.
 - [x] #49 Bribed Mercenaries: no Collision Hits; Rally to the Standard and Ndr do not lift Mass Panic (the table currently does both the other way). Built: a bribed unit makes no Collision Hits; Rally to the Standard and Ndr no longer lift Mass Panic.
 - [x] #48 Scorching Heat: Elephants count as Armor Value 1. Built.
 - [x] #41 Stampede: Feign moves don't trigger the split; an Elephant charging a friendly unit tramples it one-sided (attacks and Collision Hits, Break tokens, no strikes back, Army Morale lost as normal), then is placed 1" away; no Melee. Built: Feign moves never mark a unit for Stampede; a Stampeding Elephant targets the closest unit it can see, friend or foe, and on a friend makes its attacks (and any Collision Hits) one-sided with the Break tokens of a charge, then is placed 1" back the way it came. #42 and #43 already matched the table; #44 waits for the card.
@@ -83,6 +86,8 @@ Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out th
 | 48 | Downpour and Scorching Heat (was R). | Downpour: Chariots get only the Difficult Terrain effects (no Hold or Charge bonus), not the Move limit, which belongs to Stony Plain, Marsh and Woodland. Scorching Heat: reword "Elephants count their crew's armor instead" to "Elephants count as Armor Value 1" (no profile records crew armor). | 2026-11-30 |
 | 49 | Bribed Mercenaries and Collision; Rally to the Standard, Ndr and Mass Panic (was S). | A bribed unit causes no Collision Hits: they are attacks, and it "makes no melee attacks". "May be Rallied by any of your units" does not lift Mass Panic's ban: only a Noble does that. | 2026-11-30 |
 | 50 | Change of Orders ("at the end of the Orders Phase") and Brq ("before the Initiative roll") in hot-seat play (was T). | A short end-of-Orders-Phase step before the Initiative roll, offered only when a deck (public) still has such a card, like the response windows (#46). | 2026-11-30 |
+| 51 | Changping (was U) lasts "until the end of the phase", the Combat Phase, where no Break tests or Rallies happen. | It lasts until the end of the Morale Phase; reword the card. Contact with 2 or more friendly units is checked at each Break test or Rally, since Combat Moves may have separated the units. | 2026-11-30 |
+| 52 | Trumpets of the Divisions (was V): does a unit that makes its Musician Special Move while holding keep its Hold token? | Yes, as Shields of Lagash says; reword the card to say "It keeps its Hold Action Token". | 2026-11-30 |
 
 ## 2. Choices the table makes: to confirm or change
 
@@ -157,12 +162,9 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 
 ## 3. Open questions
 
-(D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37, P by #46, Q to T by #47 to #50.)
+(D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37, P by #46, Q to T by #47 to #50, U and V by #51 and #52.)
 
-| # | Question | Options | Recommendation |
-|---|---|---|---|
-| U | Changping: "Until the end of the phase [the Combat Phase], enemy units in base contact with 2 or more friendly units take Break Tests at -1 and cannot be Rallied." Break tests and Rallies don't happen in the Combat Phase, so as written it does nothing. | (a) Until the end of the round. (b) Until the end of the next Morale Phase. | (b): it covers the Break tests that follow those Melees, and units still in base contact then. |
-| V | Trumpets of the Divisions: a unit with a Musician may make its Special Move "even while they have a Hold Action Token". Does it keep the Hold token (a Hold token is normally removed when the unit moves)? | (a) Keeps it. (b) Loses it. | (a): otherwise the card gains little over moving normally. |
+None right now. Add new ones as a table: | # | Question | Options | Recommendation |
 
 ## 4. Rulebook text that should change
 
@@ -184,6 +186,7 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 - Melee: dividing attacks freely among the enemies the unit touches (#42). Walls: no Collision across a wall; Open Order defenders (#43). Mallet and Chisel card: say Stampede (#44).
 - Command cards (builder data and Army Book): The Running Stele "friendly Warrior, Light Warrior and Skirmishing Warrior units gain +1 Move" (#47); Scorching Heat "Elephants count as Armor Value 1" (#48).
 - Cover: "Core Rules · Version 0.3.18" should say the current version (COVER_VERSION in tools/rulebook-pdf/build.py; the Update History already says 1.0).
+- Command cards: Changping "until the end of the Morale Phase" (#51); Trumpets of the Divisions "It keeps its Hold Action Token" (#52).
 - Model Characteristics: war engine base sizes by class, with the Carroballista override shown on its profile (#28).
 - Unit Types and Shooting (Firing Angle): new Mounted Fire (Cavalry, Chariots) and Elevated Crew (Elephants) rules (#30), also in the builder's rule glossary (js/rules.js) and the Army Book Quick Reference; Parthian Shot ignores Firing Angle and its -2 replaces On the Move (#31). Maybe a Firing Angle diagram showing the three arcs.
 - Reserves: where an arriving unit is placed (#17); Initiative bonuses only count on the battlefield (#16).
