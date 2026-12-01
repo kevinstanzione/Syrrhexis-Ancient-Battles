@@ -2,7 +2,7 @@
 
 Every rules question that came up while building the digital table (`table/`), in one place for review. Each entry says what the rule question was, what was decided, and what the table does. Section 1 is decided by Kevin. Kevin is collecting rulings here and the rulebook is not edited until he says so; section 2 lists choices the table made where the rulebook is silent, which still need a yes or a change; section 3 is still open; section 4 lists the rulebook text that should change as a result.
 
-Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #31 from Kevin's rulebook review).
+Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #37 from Kevin's rulebook review).
 
 **Rulings not built into the table yet** (the table is paused until the firing arcs settle): #14 free turns along the Flee route, #15 amendment (a fleeing unit may end touching a friend), #20 (no Break tests while Fleeing), #21 (the table already gives a Rally only its own modifiers), #22 (character Army Morale on any removal: the table already does this), #23 to #31.
 
@@ -41,6 +41,12 @@ Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, 
 | 29 | Is the 1" gap between impassable features meant to be passable? | Yes, deliberately: an Open Order model may pass through any gap its base fits through (20 mm infantry, 25 mm round, or a cavalry base lengthwise), and a Closed Order tray cannot. | 2026-11-30 |
 | 30 | Firing arcs for Closed Order Cavalry, Chariots and Elephants (all Closed Order units shot only into the front arc). | Two new named unit-type rules, listed with the type like Evasion and Toughness. **Mounted Fire** (Cavalry and Chariots): in Closed Order the unit may shoot at any target outside its rear arc, the area behind its tray between lines at 45° from its rear corners (the front arc mirrored). **Elevated Crew** (Elephants): the unit ignores Firing Angle. Formed infantry keep the front arc. A modest buff to chariot archers, Closed Order cavalry shooters and elephants: watch in playtesting before repricing. Names to confirm. | 2026-11-30 |
 | 31 | Parthian Shot on a Closed Order unit: after Feign Retreat the target is behind the unit, outside any firing arc. | Parthian Shot's attacks ignore Firing Angle, so with Mounted Fire (#30) the rear arc is exactly what it adds. Its -2 Accuracy does not stack with On the Move's -1: the -2 is the penalty for shooting while running away. | 2026-11-30 |
+| 32 | Feign Charge / Retreat by an Open Order unit (no Pile In): what do the models other than the Leader do? (was E) | They move with the Leader as a block, by the same vector (as #10), then all move away. | 2026-11-30 |
+| 33 | A Feign move away that can't get clear: does the unit stay in contact? (was F) | Yes: the feint went wrong and it stays in the Melee. It can't be ruled out in advance, since a Charge is declared without measuring. | 2026-11-30 |
+| 34 | A goaded unit that hasn't activated "cannot move or Run": may it still Hold or Charge? (was G) | No action at all; it keeps its Charge token. It may shoot only weapons it can use without penalty while moving: Throwing Weapons, and Shooting Platform units at targets within half range (not only Throwing Weapons, as the table first had it). | 2026-11-30 |
+| 35 | Does a failed or attempted Rally stop a fleeing Chariot or Elephant from shooting (Stable Firing)? (was H) | Yes, any attempt stops it, as Psychology says ("a unit that attempted to Rally ... may not Shoot"). Rallying is optional, so each activation the player chooses: try to Rally, or shoot. Shooting's "Rallied itself or another unit" should say "attempted to Rally". | 2026-11-30 |
+| 36 | A Fleeing unit that wins "must Withdraw as far back as possible": is that the winner's one Combat Move? (was I) | Yes. Every Fleeing unit on the winning side withdraws and no other Combat Move is made: the rout wastes the win. | 2026-11-30 |
+| 37 | Characters whose loss gives the opponent Army Morale (Lord, Musician, Standard Bearer, Army Standard Bearer, Army Musician, Commander): several on one unit, and can it go above Starting Army Morale? (was J) | Each character counts, but the opponent's Army Morale can't rise above its Starting Army Morale (with the draft 6-round ending, Morale % decides the game). | 2026-11-30 |
 
 ## 2. Choices the table makes: to confirm or change
 
@@ -62,12 +68,12 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 **Unit special rules (Milestone 7)**
 - Feign Charge / Feign Retreat, Open Order: with no Pile In, the Leader alone would be in contact and the rest left behind, so the rest of the unit moves with the Leader by the same vector (as in ruling #10) if it has room. Otherwise the unit can end out of Cohesion. See question E.
 - Feign move away: if the unit can't get clear at all it stays where it is, still in contact (so it is in the Melee). See question F.
-- Goading: the chasing unit's turn toward the goader is free, at most 45° (an Alignment turn). A goaded unit that hasn't activated takes no action when it does (keeps its Charge token, no Hold); it may only shoot Throwing Weapons. See question G.
-- Skirmish Captain: the fall back is always as far as possible (up to its Move), directly away from the charging unit's centre. If the charger can no longer reach it, the table always takes the "may charge the first enemy in its path" option when that Charge would succeed.
+- Goading: the chasing unit's turn toward the goader is free, at most 45° (an Alignment turn). A goaded unit that hasn't activated takes no action when it does (keeps its Charge token, no Hold). It may shoot only weapons usable without penalty while moving (#34): Throwing Weapons, and Shooting Platform units at targets within half range. The table needs the Shooting Platform part.
+- Skirmish Captain: the fall back is always as far as possible (up to its Move), directly away from the charging unit's centre. If the charger can no longer reach it, the table always takes the "may charge the first enemy in its path" option when that Charge would succeed. Later: make it the charging player's choice.
 - Throwing while Locked: the Hold token is removed at the unit's activation whether or not it throws (a Hold token lasts until the next activation).
-- A Fleeing Chariot or Elephant may shoot (Stable Firing) unless it Rallied itself this activation: a failed or impossible Rally attempt still allows the shot. See question H.
+- A Fleeing Chariot or Elephant may shoot (Stable Firing) unless it attempted to Rally this activation (#35): the table must change, since it now lets a failed attempt shoot.
 - A Fleeing winner's forced Withdraw is that Melee's Combat Move: every Fleeing unit on the winning side withdraws, and no other Combat Move is made. Open Order units withdraw directly away from the enemies they touch. See question I.
-- Characters' Army Morale for the opponent: each such character on the unit gives its Training, with no cap at Starting Army Morale (any removal counts, as #22 says).
+- Characters' Army Morale for the opponent: each such character on the unit gives its Training, capped so the opponent never rises above its Starting Army Morale (#37; the table needs the cap). Any removal counts, as #22 says.
 - Suicidal: a unit Eradicated after the Combat Phase (for example by terrain while Fleeing) stays until the end of the next Combat Phase.
 - Army Musician: offered at the start of the Combat Phase even when there are no Melees (it still changes Hold tokens for the next round).
 - A unit Locked in Combat can't Rally another unit (it "takes no action").
@@ -79,22 +85,14 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 
 ## 3. Open questions
 
-Add new ones to this table. (D, Parthian Shot and the firing arc, was answered by #30 and #31; K, touching a friend while fleeing, by the #15 amendment.)
-
-| # | Question | Options | Recommendation |
-|---|---|---|---|
-| E | Feign Charge / Retreat by an Open Order unit: with no Pile In, what do the models other than the Leader do? | (a) Move with the Leader as a block. (b) Stay put, then all move away (likely out of Cohesion, gaining a Flee token later). (c) Only the Leader moves in and out. | (a), which the table does. |
-| F | A Feign move away that can't get clear (blocked behind): does the unit stay in contact? | (a) Yes, it stays in the Melee. (b) The Feign Charge can't be declared unless it can get away. | (a), which the table does. |
-| G | A goaded unit that hasn't activated "cannot move or Run": may it still Hold, or Charge? | (a) No action at all; it keeps its Charge token. (b) It may Hold (no movement). | (a), which the table does: Hold would remove the Charge token the goading gave it. |
-| H | A Fleeing Chariot or Elephant "may still shoot", but a unit that "Rallied itself" can't shoot. Does a failed Rally attempt stop the shot? | (a) Only a successful Rally stops it. (b) Any attempt stops it, so it can only shoot when it can't try to Rally (Half Strength or worse). | (a), which the table does. |
-| I | A Fleeing unit that wins "must Withdraw as far back as possible". Is that the winner's one Combat Move, or extra? | (a) It is the Combat Move. (b) Extra: the winner may also make a normal Combat Move with another unit. | (a), which the table does. |
-| J | Characters' Army Morale (#22): several such characters on one unit, and can it take Army Morale above the Starting Army Morale? | (a) Each character counts, no cap. (b) Once per unit, capped at Starting Army Morale. | (a), which the table does, as the literal reading. |
+None right now. (D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37.) Add new ones as a table: | # | Question | Options | Recommendation |
 
 ## 4. Rulebook text that should change
 
 - **Divided moves** (#5), a rules change, not just a clarification. Movement: Standard Move, Open Order turning and the opening paragraph; Game Round: Activation. Today's text ("each part of the move is rounded up to the nearest inch", with the 0.8" example) reads as if every part, including the last, rounds up.
 - Measuring Distances: one line that "within" is inclusive and means any part (#1, #2), with the Muriq-Tidnim and Līlia exception on their cards (#3).
-- Rallying: a roll of 1 always fails (#13); a Rally uses only its own modifiers (#21).
+- Rallying: a roll of 1 always fails (#13); a Rally uses only its own modifiers (#21). Shooting, Cannot shoot: "attempted to Rally" instead of "Rallied" (#35).
+- Feign Charge and Feign Retreat: Open Order models move with the Leader (#32); a blocked feint stays in contact (#33). Goading: which weapons a goaded unit may shoot (#34). Fleeing winner's Withdraw is the Combat Move (#36). Special Characters: each counts, capped at Starting Army Morale (#37).
 - Breaking step: a unit with a Flee token takes no Break test; Break tokens it gains while fleeing count against its Rally (#20).
 - Use "destroyed" for any removal and keep "Eradicated" as the Health category (#22): Special Characters (Musician, Standard Bearers and others say "eliminated"), Fleeing.
 - Break test: "Locked in Combat" means at any point this round (#12).
