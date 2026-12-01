@@ -222,3 +222,7 @@ img { max-width: 100%; }
 .subtabs button { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 6px 14px; font-size: 14px; color: var(--muted); cursor: pointer; }
 .subtabs button[aria-selected=true] { border-color: var(--bronze); color: var(--ink); }
 .site-foot a { color: inherit; text-decoration: underline; }
+.saves.files { align-items: center; }
+.saves.files .label { margin-right: 4px; }
+label.btn { cursor: pointer; }
+@media print { .saves.files { display: none; } }

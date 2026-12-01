@@ -6,6 +6,15 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.47.0 — 2026-12-01
+
+Lists can now be saved to a file, so they survive clearing browser data and can move between computers.
+
+- **Export this list** downloads the current list as a `.json` file.
+- **Back up all saved lists** downloads every saved list in one file.
+- **Import from file** adds the lists in a file to your saved lists and opens the first one. A name already in use gets a number added rather than overwriting.
+- If a file (or an older saved list) mentions a unit, option, character or Command card that no longer exists, the builder skips just that part and says what it skipped.
+
 ## 0.46.4 — 2026-12-01
 
 - Add a unit: the unit picker no longer shows pronunciations, only the short description (e.g. "Kaška hill tribesmen"). Pronunciations still show on the unit cards in your list.

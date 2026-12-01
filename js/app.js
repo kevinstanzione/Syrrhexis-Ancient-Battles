@@ -64,6 +64,70 @@
   const summarizeState = () => NHB.summarize(army(), state.units, state.size, { pools: { mercs: MERCS }, mercSlots: mercSlots() });
   const save = () => store.set("nhb-current", state);
 
+  // ---------- List files (export / import) ----------
+  const FILE_FORMAT = "syrrhexis-lists";
+  // Checks a list against the current army data. Anything that no longer exists (a unit, an option choice,
+  // a character, a Command card) is dropped and named in the returned notes, so old files still open.
+  function sanitize(raw) {
+    const notes = [];
+    const a = DATA.armies.find(x => x.id === raw.armyId);
+    if (!a) return { list: null, notes: [`Unknown army “${raw.armyId}”.`] };
+    const l = { name: String(raw.name || "").trim(), armyId: a.id, size: raw.size === 1250 ? 1250 : 2000, units: [], commands: [], example: false };
+    (Array.isArray(raw.units) ? raw.units : []).forEach(su => {
+      const pool = su && su.src === "mercs" ? MERCS : a;
+      const u = su && pool.units.find(x => x.id === su.unitId);
+      if (!u) { notes.push(`unit “${su && su.unitId}” no longer exists`); return; }
+      const opts = u.opts || [], groups = u.chars || [];
+      const n = { unitId: u.id, swaps: {}, adds: {}, chars: {} };
+      if (su.src === "mercs") n.src = "mercs";
+      if (u.range) n.count = Math.min(u.range[1], Math.max(u.range[0], +su.count || u.range[0]));
+      else n.comp = (+su.comp >= 0 && +su.comp < u.comps.length) ? +su.comp : 0;
+      Object.entries(su.swaps || {}).forEach(([k, v]) => { const o = opts[k]; if (o && o.kind === "swap" && o.choices[v]) n.swaps[k] = +v; else notes.push(`an option on ${u.name}`); });
+      Object.entries(su.adds || {}).forEach(([k, v]) => { const o = opts[k]; if (o && o.kind !== "swap") n.adds[k] = !!v; else if (v) notes.push(`an upgrade on ${u.name}`); });
+      Object.entries(su.counts || {}).forEach(([k, v]) => { if (opts[k]) { n.counts = n.counts || {}; n.counts[k] = +v || 0; } });
+      Object.entries(su.chars || {}).forEach(([k, v]) => { if (!v) return; const g = groups[k]; if (g && g.one.some(o => o[0] === v)) n.chars[k] = v; else notes.push(`${v} on ${u.name}`); });
+      if (su.loyal) n.loyal = true;
+      l.units.push(n);
+    });
+    const ok = COMMANDS.filter(c => !c.armies || c.armies.includes(a.id)).map(c => c.id);
+    (Array.isArray(raw.commands) ? raw.commands : []).forEach(id => { if (ok.includes(id)) l.commands.push(id); else notes.push(`Command card “${id}”`); });
+    return { list: withUids(l), notes };
+  }
+  function exportLists(arr, fileName) {
+    const clean = arr.map(l => { const c = JSON.parse(JSON.stringify(l)); delete c.example; c.units.forEach(u => delete u.uid); return c; });
+    const data = { format: FILE_FORMAT, version: 1, builder: DATA.meta.version, exported: new Date().toISOString(), lists: clean };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const a = document.createElement("a"); a.href = url; a.download = fileName;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  const fileSafe = n => (n || "list").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "list";
+  function importFile(file) {
+    const r = new FileReader();
+    r.onload = () => {
+      let data;
+      try { data = JSON.parse(r.result); } catch (e) { toast = "That file isn’t a Syrrhēxis list (not valid JSON)."; render(); return; }
+      const raws = data && data.format === FILE_FORMAT && Array.isArray(data.lists) ? data.lists : (data && data.armyId ? [data] : null);
+      if (!raws || !raws.length) { toast = "No Syrrhēxis lists found in that file."; render(); return; }
+      const added = [], dropped = [];
+      raws.forEach(raw => {
+        const { list, notes } = sanitize(raw);
+        if (!list) { dropped.push(...notes); return; }
+        let name = list.name || "Imported list", base = name, k = 2;
+        while (lists[name]) name = `${base} (${k++})`;
+        list.name = name; lists[name] = JSON.parse(JSON.stringify(list));
+        added.push(name);
+        notes.forEach(t => dropped.push(raws.length > 1 ? `${name}: ${t}` : t));
+      });
+      store.set("nhb-lists", lists);
+      if (added.length) { state = withUids(JSON.parse(JSON.stringify(lists[added[0]]))); save(); tab = "build"; }
+      toast = (added.length ? `Imported ${added.length === 1 ? `“${added[0]}”` : `${added.length} lists`}${added.length > 1 ? `, opened “${added[0]}”` : ""}.` : "Nothing imported.")
+        + (dropped.length ? ` Skipped (no longer in the builder): ${dropped.join("; ")}.` : "");
+      render();
+    };
+    r.readAsText(file);
+  }
+
   // ---------- Tally ----------
   function renderTally(sum) {
     const pct = Math.min(100, (sum.pts / sum.limit) * 100);
@@ -111,6 +175,12 @@
             <select id="saved"><option value="">Open a saved list…</option>${names.map(n => `<option>${esc(n)}</option>`).join("")}</select></div>` : ""}
           <button class="btn" data-act="new">New list</button>
           ${lists[state.name] ? `<button class="btn ghost danger" data-act="delete">Delete</button>` : ""}
+        </div>
+        <div class="saves files full">
+          <span class="label">List files</span>
+          <button class="btn" data-act="export" ${state.units.length ? "" : "disabled"}>Export this list</button>
+          ${names.length ? `<button class="btn" data-act="export-all">Back up all saved lists</button>` : ""}
+          <label class="btn">Import from file<input id="import-file" type="file" accept=".json,application/json" hidden></label>
         </div>
         ${confirmHtml}
         ${toast ? `<div class="toast full">${esc(toast)}</div>` : ""}
@@ -576,6 +646,8 @@
         render(); break;
       case "confirm-yes": if (pending) { pending.run(); pending = null; save(); render(); } break;
       case "confirm-no": pending = null; render(); break;
+      case "export": exportLists([state], `syrrhexis-${fileSafe(state.name || army().name)}.json`); break;
+      case "export-all": exportLists(Object.values(lists), `syrrhexis-lists-${new Date().toISOString().slice(0, 10)}.json`); toast = `Saved ${Object.keys(lists).length} lists to a file.`; render(); break;
       case "print": window.print(); break;
       case "copy": {
         const text = listText(render.sum);
@@ -597,9 +669,14 @@
       } else { state = fresh(target, state.size); save(); render(); }
       return;
     }
+    if (el.id === "import-file") { const f = el.files && el.files[0]; el.value = ""; if (f) importFile(f); return; }
     if (el.id === "saved") {
       const l = lists[el.value]; if (!l) return;
-      state = withUids(JSON.parse(JSON.stringify(l))); save(); tab = "build"; render(); return;
+      const { list, notes } = sanitize(l);
+      if (!list) { toast = notes.join(" "); render(); return; }
+      state = list; save(); tab = "build";
+      toast = notes.length ? `Skipped (no longer in the builder): ${notes.join("; ")}.` : "";
+      render(); return;
     }
     if (el.id === "listname") { state.name = el.value.trim(); save(); return; }
     const act = el.dataset.act; if (!act) return;
