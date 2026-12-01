@@ -4,26 +4,26 @@ Every rules question that came up while building the digital table (`table/`), i
 
 Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #39 from Kevin's rulebook review).
 
-**For the table session: rulings decided but not built into the table yet.** Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
+**For the table session: rulings decided but not built into the table yet.** All built 2026-11-30 (56 scenarios pass); see the notes on each. Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
-- [ ] #14 Fleeing: keep the table's free About Face at the start (when it turns the unit toward its edge). Any other turn costs Move as normal (Turn Template, 1" each) out of the flee distance; check that the route never slides a Closed Order tray sideways or turns it for free.
-- [ ] #15 Fleeing: may end touching a friendly unit, never overlapping one, never within 1" of an enemy; destroyed only if there is no such place.
-- [ ] #20 A unit with a Flee token takes no Break test; Break tokens gained while fleeing count against its Rally.
-- [ ] #23 On the Move: an Open Order unit that only turns takes no penalty.
-- [ ] #24 Open Order turning may not leave a model out of Cohesion or overlapping another model.
-- [ ] #25 Terrain hazards on every forced move (Flee, Bump, Push, Withdraw, Feign Retreat, Commander and Musician moves) and on a Closed Order turn in place; Stony Plain, Marsh, Woodland and terrain following their rules.
-- [ ] #26 Open Order models may pass through models of their own unit (not end overlapping).
-- [ ] #27 The 1" from enemies is checked only where a move ends; no path through an enemy unit, including between the models of an enemy Open Order unit.
-- [ ] #28 War engine bases by class: Light 40×40, Heavy 60×60, Massive 60×80 mm; Carroballista 40×60 mm.
-- [ ] #29 An Open Order model may pass through a gap between impassable features if its base fits; a Closed Order tray may not.
-- [ ] #30 Firing arcs: Mounted Fire (Cavalry, Chariots in Closed Order shoot at anything outside the rear arc, the front arc mirrored) and Elevated Crew (Elephants ignore Firing Angle).
-- [ ] #31 Parthian Shot ignores Firing Angle; its -2 replaces On the Move.
-- [ ] #34 A goaded unit may also shoot Shooting Platform weapons at targets within half range.
-- [ ] #35 A Fleeing Chariot or Elephant that attempted a Rally (failed or not) may not shoot that activation.
+- [x] #14 Fleeing: keep the table's free About Face at the start (when it turns the unit toward its edge). Any other turn costs Move as normal (Turn Template, 1" each) out of the flee distance; check that the route never slides a Closed Order tray sideways or turns it for free. Built: a Closed Order flee route is now made only of straight-forward legs and Turn Template turns (45° at most, 1" + Unwieldy each, the normal turning rules incl. Wheeled Vehicle), paid out of the flee distance, with the divided-move rounding (#5). The free About Face happens only if it turns the unit toward its edge. (The Milestone 6 route used to slide trays diagonally; that is gone.)
+- [x] #15 Fleeing: may end touching a friendly unit, never overlapping one, never within 1" of an enemy; destroyed only if there is no such place. Built.
+- [x] #20 A unit with a Flee token takes no Break test; Break tokens gained while fleeing count against its Rally. Built.
+- [x] #23 On the Move: an Open Order unit that only turns takes no penalty. Already so: turning only counts as moving for Closed Order units (Unwieldy still counts an Open Order turn, as its own rule says).
+- [x] #24 Open Order turning may not leave a model out of Cohesion or overlapping another model. Already so: Cohesion and models overlapping are checked where every move ends, Hold included.
+- [x] #25 Terrain hazards on every forced move (Flee, Bump, Push, Withdraw, Feign Retreat, Commander and Musician moves) and on a Closed Order turn in place; Stony Plain, Marsh, Woodland and terrain following their rules. Built: an About Face and Commander or Musician special moves now count too; Flee, Bump, Push, Withdraw and the Feign move away already did.
+- [x] #26 Open Order models may pass through models of their own unit (not end overlapping). Already so.
+- [x] #27 The 1" from enemies is checked only where a move ends; no path through an enemy unit, including between the models of an enemy Open Order unit. Built: an enemy Open Order unit blocks paths across the whole area its models cover (for moves, charges, Bumps, Flees and Feign moves). The 1" was already checked only at the end.
+- [x] #28 War engine bases by class: Light 40×40, Heavy 60×60, Massive 60×80 mm; Carroballista 40×60 mm. Built.
+- [x] #29 An Open Order model may pass through a gap between impassable features if its base fits; a Closed Order tray may not. Already so: the geometry lets a base through any gap it fits.
+- [x] #30 Firing arcs: Mounted Fire (Cavalry, Chariots in Closed Order shoot at anything outside the rear arc, the front arc mirrored) and Elevated Crew (Elephants ignore Firing Angle). Built: the Shooting Step names the rule that applies.
+- [x] #31 Parthian Shot ignores Firing Angle; its -2 replaces On the Move. Built.
+- [x] #34 A goaded unit may also shoot Shooting Platform weapons at targets within half range. Built, and Shooting Platform's own rule (no On the Move within half range) is now applied everywhere; it was missing.
+- [x] #35 A Fleeing Chariot or Elephant that attempted a Rally (failed or not) may not shoot that activation. Built: a Fleeing Chariot or Elephant that can shoot gets a Shooting Step with a "Try to Rally itself" button; any attempt ends its activation. Other Fleeing units still try to Rally automatically.
 - [ ] #39 A Closed Order turn may swing past the board edge mid-turn if the unit ends wholly on the board (only the board edge: not through units or impassable terrain). An Open Order model may poke past the edge while turning only if it moves back wholly onto the board in the same move; nothing may end partly off the board (a Hold turn must stay on it).
-- [ ] #37 Character Army Morale for the opponent: each character counts, capped at the opponent's Starting Army Morale.
+- [x] #37 Character Army Morale for the opponent: each character counts, capped at the opponent's Starting Army Morale. Built.
 
-Already matching the table: #21, #22, #32, #33, #36.
+Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out the route exactly).
 
 ## 1. Decided
 
@@ -89,16 +89,15 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 **Unit special rules (Milestone 7)**
 - Feign Charge / Feign Retreat, Open Order: with no Pile In, the Leader alone would be in contact and the rest left behind, so the rest of the unit moves with the Leader by the same vector (as in ruling #10) if it has room. Otherwise the unit can end out of Cohesion. See question E.
 - Feign move away: if the unit can't get clear at all it stays where it is, still in contact (so it is in the Melee). See question F.
-- Goading: the chasing unit's turn toward the goader is free, at most 45° (an Alignment turn). A goaded unit that hasn't activated takes no action when it does (keeps its Charge token, no Hold). It may shoot only weapons usable without penalty while moving (#34): Throwing Weapons, and Shooting Platform units at targets within half range. The table needs the Shooting Platform part.
+- Goading: the chasing unit's turn toward the goader is free, at most 45° (an Alignment turn). A goaded unit that hasn't activated takes no action when it does (keeps its Charge token, no Hold). It may shoot only weapons usable without penalty while moving (#34): Throwing Weapons, and Shooting Platform units at targets within half range.
 - Skirmish Captain: the fall back is always as far as possible (up to its Move), directly away from the charging unit's centre. If the charger can no longer reach it, the table always takes the "may charge the first enemy in its path" option when that Charge would succeed. Later: make it the charging player's choice.
 - Throwing while Locked: the Hold token is removed at the unit's activation whether or not it throws (a Hold token lasts until the next activation).
-- A Fleeing Chariot or Elephant may shoot (Stable Firing) unless it attempted to Rally this activation (#35): the table must change, since it now lets a failed attempt shoot.
+- A Fleeing Chariot or Elephant chooses each activation: try to Rally itself, or shoot (Stable Firing) (#35).
 - A Fleeing winner's forced Withdraw is that Melee's Combat Move: every Fleeing unit on the winning side withdraws, and no other Combat Move is made. Open Order units withdraw directly away from the enemies they touch. See question I.
-- Characters' Army Morale for the opponent: each such character on the unit gives its Training, capped so the opponent never rises above its Starting Army Morale (#37; the table needs the cap). Any removal counts, as #22 says.
+- Characters' Army Morale for the opponent: each such character on the unit gives its Training, capped so the opponent never rises above its Starting Army Morale (#37). Any removal counts, as #22 says.
 - Suicidal: a unit Eradicated after the Combat Phase (for example by terrain while Fleeing) stays until the end of the next Combat Phase.
 - Army Musician: offered at the start of the Combat Phase even when there are no Melees (it still changes Hold tokens for the next round).
 - A unit Locked in Combat can't Rally another unit (it "takes no action").
-- Parthian Shot: the table still applies the firing arc (before #30 and #31); Open Order units can use it.
 
 **Shooting (Milestone 4)**
 - The table removes the rearmost Open Order models at Half Strength (the rules let the player choose).

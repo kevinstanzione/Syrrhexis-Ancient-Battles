@@ -119,17 +119,18 @@ window.SYR_PSYCH = (function () {
   // edge (ruling, 2026-11-30). Open Order models keep their formation, and stray models rejoin it.
   const edgeDir = (s, u) => (s.players[u.owner].edge === "bottom" ? { x: 0, y: 1 } : { x: 0, y: -1 });
   const rot = (v, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), si = Math.sin(a); return { x: v.x * c - v.y * si, y: v.x * si + v.y * c }; };
+  const facingOf = v => G.norm(Math.atan2(v.x, -v.y) * 180 / Math.PI);
   const movePoly = (p, o) => p.map(q => ({ x: q.x + o.x, y: q.y + o.y }));
   // Slightly smaller copy, so a unit that starts touching something can move away from it.
   const shrink = p => { const c = p.reduce((a, q) => ({ x: a.x + q.x / p.length, y: a.y + q.y / p.length }), { x: 0, y: 0 }); return p.map(q => ({ x: q.x + (c.x - q.x) * 0.004, y: q.y + (c.y - q.y) * 0.004 })); };
 
-  // Does moving polys from offset a to offset b cross anything a fleeing unit can't?
-  function stepBlocked(s, u, polys, a, b) {
-    const sw = polys.map(p => M.hull(movePoly(shrink(p), a).concat(movePoly(shrink(p), b))));
+  // Does moving from polygons pa to pb (same order) cross anything a fleeing unit can't?
+  function stepBlocked(s, u, pa, pb) {
+    const sw = pa.map((p, i) => M.hull(shrink(p).concat(shrink(pb[i]))));
     const W = s.board.w, H = s.board.h;
     if (sw.some(p => p.some(q => q.x < -EPS || q.y < -EPS || q.x > W + EPS || q.y > H + EPS))) return "edge";
     const fam = M.family(u.type);
-    for (const o of onTable(s)) if (o.id !== u.id && o.owner !== u.owner && U.footprints(o).some(z => sw.some(p => G.polysOverlap(p, z)))) return "enemy";
+    for (const o of onTable(s)) if (o.id !== u.id && o.owner !== u.owner && M.pathBody(o, u).some(z => sw.some(p => G.polysOverlap(p, z)))) return "enemy";
     for (const f of s.terrain.features) {
       if (T.isGround(f) || f.cardId === "lilia" || !sw.some(p => G.polysOverlap(p, T.corners(f)))) continue;
       if (f.kind === "trench" && !["Cavalry", "Chariot", "Elephant", "Warmachine"].includes(fam)) continue;
@@ -138,28 +139,33 @@ window.SYR_PSYCH = (function () {
     return null;
   }
   const touchesEdge = (s, u, polys) => { const y = s.players[u.owner].edge === "bottom" ? s.board.h : 0; return polys.some(p => p.some(q => Math.abs(q.y - y) <= TOUCH)); };
-  // A legal place to stop: not touching or overlapping any other unit (and, if ruled, 1" from enemies).
+  // A legal place to stop (#15): never overlapping any unit, touching a friendly unit is fine, and
+  // never within 1" of an enemy (inclusive).
   function endClear(s, u, polys, ignore) {
     for (const o of onTable(s)) {
       if (o.id === u.id || (ignore && ignore.has(o.id))) continue;
-      const d = minDist(polys, U.footprints(o));
+      const fo = U.footprints(o);
+      if (o.owner === u.owner) { if (polys.some(p => fo.some(q => G.polysOverlap(p, q)))) return false; continue; }
+      const d = minDist(polys, fo);
       if (d <= TOUCH) return false;
-      if (FLEE_KEEP_1IN && o.owner !== u.owner && d <= 1 + EPS) return false;
+      if (FLEE_KEEP_1IN && d <= 1 + EPS) return false;
     }
     return true;
   }
-  // Best route for a rigid set of polygons: one straight leg at angle th from the edge direction,
-  // then straight on toward the edge. Returns the end offset with the most progress toward the edge.
-  function bestRoute(s, u, polys, D, okEnd) {
+  // Best route for Open Order models (they slide, keeping their formation): one straight leg at
+  // angle th from the edge direction, then straight on toward the edge. Returns the end offset with
+  // the most progress toward the edge.
+  function bestRoute(s, u, polys, D, okEnd, shape) {
     const e = edgeDir(s, u), STEP = 0.1;
+    shape = shape || ((off) => polys.map(p => movePoly(p, off)));
     // Furthest legal distance along direction v from offset o, up to len (stops at the friendly edge).
     const along = (o, v, len, pts) => {
       let t = 0;
       while (t < len - EPS) {
         const n = Math.min(len, t + STEP), a = { x: o.x + v.x * t, y: o.y + v.y * t }, b = { x: o.x + v.x * n, y: o.y + v.y * n };
-        if (stepBlocked(s, u, polys, a, b)) break;
-        t = n; pts.push({ off: b, len: 0 });
-        if (touchesEdge(s, u, polys.map(p => movePoly(p, b)))) return { t, edge: true };
+        if (stepBlocked(s, u, shape(a, v), shape(b, v))) break;
+        t = n; pts.push({ off: b, dir: v, len: 0 });
+        if (touchesEdge(s, u, shape(b, v))) return { t, edge: true };
       }
       return { t, edge: false };
     };
@@ -167,7 +173,7 @@ window.SYR_PSYCH = (function () {
     const consider = (path, th) => {
       // Walk back from the end of the path to the furthest point that is a legal place to stop.
       for (let i = path.length - 1; i >= 0; i--) {
-        const pt = path[i], end = polys.map(p => movePoly(p, pt.off));
+        const pt = path[i], end = shape(pt.off, pt.dir);
         const edge = touchesEdge(s, u, end);
         if (!edge && !(endClear(s, u, end) && (!okEnd || okEnd(end)))) continue;
         const prog = pt.off.x * e.x + pt.off.y * e.y;
@@ -181,7 +187,7 @@ window.SYR_PSYCH = (function () {
       pts.forEach((p, i) => { p.travelled = startTravel + Math.min(len, (i + 1) * STEP); });
       return { pts, t: r.t, edge: r.edge };
     };
-    const start = { off: { x: 0, y: 0 }, travelled: 0 };
+    const start = { off: { x: 0, y: 0 }, travelled: 0, dir: e };
     for (const th of [0, -15, 15, -30, 30, -45, 45, -60, 60, -75, 75, -90, 90]) {
       if (best && (best.edge || best.prog >= D - 1e-3)) break;      // can't do better than that
       const v = rot(e, th), first = leg(start.off, v, D, 0);
@@ -196,11 +202,112 @@ window.SYR_PSYCH = (function () {
     }
     return best;
   }
+  // Closed Order flee route (ruling #14, corrected): a free About Face at the start if that turns
+  // the unit toward its Friendly board edge, then only real moves: straight forward, and Turn
+  // Template turns (at most 45° each, 1" + Unwieldy each, the normal turning rules) paid out of
+  // the flee distance. A tray never slides sideways or turns for free. A part before a turn
+  // rounds up to the inch; the last part is exact (#5). Tries one leg at an angle from the edge
+  // direction, then a turn back toward the edge, and keeps the most progress toward the edge.
+  function closedRoute(s, u, D) {
+    const e = edgeDir(s, u), eF = facingOf(e), turnCost = 1 + M.unwieldy(u), STEP = 0.1;
+    const chariot = M.family(u.type) === "Chariot", horses = ((u.crew || {}).horses || 0) >= 3;
+    const gapSame = chariot ? (horses ? 2 : 1) : 0, gapOpp = chariot ? (horses ? 3 : 2) : 1;
+    const tray = q => G.rectCorners(q.x, q.y, u.tray.w, u.tray.d, q.facing);
+    const blocked = (a, b) => !!stepBlocked(s, u, [tray(a)], [tray(b)]);
+    const n180 = d => { d = G.norm(d); return d > 180 ? d - 360 : d; };
+    const about = G.forward(u.facing).x * e.x + G.forward(u.facing).y * e.y < -EPS;
+    const start = { x: u.x, y: u.y, facing: about ? G.norm(u.facing + 180) : u.facing, spent: 0, fwd: 0 };
+    if (blocked(start, start)) return null;
+    // Turn Template turns toward delta degrees. Returns the poses swept (only the last is a place to stop).
+    const turnSeq = (from, delta, lastDir, since) => {
+      const dir = delta > 0 ? "R" : "L", poses = [];
+      let rem = Math.abs(delta), pose = from, cost = 0, n = 0;
+      while (rem > 0.01) {
+        if (lastDir && lastDir !== dir && since < gapOpp - EPS) return null;
+        if (chariot && lastDir === dir && since < gapSame - EPS) return null;
+        const deg = Math.min(45, rem);
+        let prev = pose;
+        for (let a = Math.min(5, deg); ; a = Math.min(deg, a + 5)) {
+          const q = Object.assign(M.turnPose(u, pose, dir, a), { spent: from.spent + cost, fwd: from.fwd, mid: true });
+          if (blocked(prev, q)) return null;
+          poses.push(q); prev = q;
+          if (a >= deg) break;
+        }
+        pose = Object.assign(M.turnPose(u, pose, dir, deg), { fwd: from.fwd });
+        cost += turnCost; rem -= deg; lastDir = dir; since = 0; n++;
+        pose.spent = from.spent + cost;
+        poses[poses.length - 1] = Object.assign({}, pose);
+      }
+      return { pose, poses, cost, lastDir, n };
+    };
+    // Straight forward from `from`, up to len, in 0.1" steps. spent counts the forward part exactly.
+    const forward = (from, len) => {
+      const f = G.forward(from.facing), poses = [];
+      let t = 0, prev = from, edge = false;
+      while (t < len - EPS) {
+        const nt = Math.min(len, t + STEP), at = d => ({ x: from.x + f.x * d, y: from.y + f.y * d, facing: from.facing, spent: from.spent + d, fwd: from.fwd + d }), q = at(nt);
+        const why = stepBlocked(s, u, [tray(prev)], [tray(q)]);
+        if (why) {
+          // Stepping past the Friendly board edge: stop exactly touching it (it then runs off).
+          const H = s.players[u.owner].edge === "bottom" ? s.board.h : 0, fy = f.y;
+          if (why === "edge" && Math.abs(fy) > EPS) {
+            const g = Math.min(...tray(prev).map(c => (H - c.y) / fy).filter(v => v >= -EPS));
+            if (isFinite(g) && t + g <= nt + EPS && t + g <= len + EPS && !stepBlocked(s, u, [tray(prev)], [tray(at(t + g))])) { const qe = at(t + g); poses.push(qe); t += g; edge = touchesEdge(s, u, [tray(qe)]); }
+          }
+          break;
+        }
+        poses.push(q); prev = q; t = nt;
+        if (touchesEdge(s, u, [tray(q)])) { edge = true; break; }
+      }
+      return { poses, t, edge };
+    };
+    let best = null;
+    const prog = q => (q.x - start.x) * e.x + (q.y - start.y) * e.y;
+    const consider = (path, turns, th) => {
+      for (let i = path.length - 1; i >= 0; i--) {
+        const q = path[i];
+        if (q.mid) continue;
+        const edge = touchesEdge(s, u, [tray(q)]);
+        if (!edge && !endClear(s, u, [tray(q)])) continue;
+        const c = { pose: q, path: path.slice(0, i + 1), prog: prog(q), edge, travelled: q.spent, moved: q.fwd, turns, th, aboutFace: about };
+        if (!best || c.prog > best.prog + 1e-3 || (Math.abs(c.prog - best.prog) <= 1e-3 && (c.turns < best.turns || (c.turns === best.turns && c.travelled < best.travelled)))) best = c;
+        return;
+      }
+    };
+    for (const th of [0, -15, 15, -30, 30, -45, 45, -60, 60, -75, 75, -90, 90]) {
+      if (best && (best.edge || best.prog >= D - 1e-3)) break;
+      const h1 = G.norm(eF + th);
+      const s1 = turnSeq(start, n180(h1 - start.facing), null, Infinity);
+      if (!s1) continue;
+      if (s1.cost > D + EPS) continue;
+      const leg1 = forward(s1.pose, D - s1.cost);
+      const head = [start].concat(s1.poses);
+      consider(head.concat(leg1.poses), s1.n, th);
+      if (Math.abs(n180(eF - h1)) < 0.01 || leg1.edge) continue;
+      // Turn back toward the edge after each half inch of the first leg.
+      for (let k = 5; k <= leg1.poses.length; k += 5) {
+        const p1 = leg1.poses[k - 1], t1 = p1.fwd - s1.pose.fwd;
+        const at = Object.assign({}, p1, { spent: s1.cost + Math.ceil(t1 - EPS) });   // the part before a turn rounds up
+        const s2 = turnSeq(at, n180(eF - h1), s1.lastDir || null, s1.n ? t1 : Infinity);
+        if (!s2) continue;
+        const rest = D - s2.pose.spent;
+        if (rest < -EPS) continue;
+        if (best && prog(s2.pose) + Math.max(0, rest) <= best.prog + 1e-3) continue;
+        const leg2 = forward(s2.pose, Math.max(0, rest));
+        consider(head.concat(leg1.poses.slice(0, k), [at], s2.poses, leg2.poses), s1.n + s2.n, th);
+      }
+    }
+    return best;
+  }
+  const traySweeps = (u, path) => path.slice(1).map((q, i) => M.hull(G.rectCorners(path[i].x, path[i].y, u.tray.w, u.tray.d, path[i].facing).concat(G.rectCorners(q.x, q.y, u.tray.w, u.tray.d, q.facing))));
+
   // Friendly units the fleeing unit moved through on its way (each gains a Break Token).
-  function movedThrough(s, u, polys, path) {
+  function movedThrough(s, u, polys, path, shape) {
     const out = new Set();
+    shape = shape || ((off) => polys.map(p => movePoly(p, off)));
     for (let i = 1; i < path.length; i++) {
-      const sw = polys.map(p => M.hull(movePoly(shrink(p), path[i - 1].off).concat(movePoly(shrink(p), path[i].off))));
+      const A = shape(path[i - 1].off, path[i].dir || path[i - 1].dir), B = shape(path[i].off, path[i].dir);
+      const sw = A.map((p, k) => M.hull(shrink(p).concat(shrink(B[k]))));
       onTable(s, u.owner).forEach(o => { if (o.id !== u.id && U.footprints(o).some(z => sw.some(p => G.polysOverlap(p, z)))) out.add(o.id); });
     }
     return [...out];
@@ -225,12 +332,7 @@ window.SYR_PSYCH = (function () {
     let D = 2 * mv;
     const before = U.footprints(u).map(p => p.slice());
     const plan = Dlim => {
-      if (u.order === "closed") {
-        const f = G.forward(u.facing), e = edgeDir(s, u);
-        const facing = f.x * e.x + f.y * e.y < -EPS ? G.norm(u.facing + 180) : u.facing;
-        const polys = [G.rectCorners(u.x, u.y, u.tray.w, u.tray.d, facing)];
-        return { polys, facing, about: facing !== u.facing, route: bestRoute(s, u, polys, Dlim) };
-      }
+      if (u.order === "closed") return { closed: true, route: closedRoute(s, u, Dlim) };
       const groups = cohesionGroups(u), body = groups[0];
       const polys = body.map(i => { const m = u.models[i]; return G.rectCorners(m.x, m.y, m.w, m.d, m.facing); });
       const route = bestRoute(s, u, polys, Dlim);
@@ -252,7 +354,7 @@ window.SYR_PSYCH = (function () {
     let pl = plan(D);
     // Difficult ground on the way limits the whole move to the Move value, as for a Run.
     if (pl.route && pl.route.travelled > mv + EPS) {
-      const sw = pl.route.path.slice(1).map((p, i) => pl.polys.map(q => M.hull(movePoly(q, pl.route.path[i].off).concat(movePoly(q, p.off))))).flat();
+      const sw = pl.closed ? traySweeps(u, pl.route.path) : pl.route.path.slice(1).map((p, i) => pl.polys.map(q => M.hull(movePoly(q, pl.route.path[i].off).concat(movePoly(q, p.off))))).flat();
       const touched = M.terrainTouched(s, sw, u), openWarrior = M.family(u.type) === "Warrior" && u.order === "open";
       const cap = [...touched].filter(g => g === "Marsh" || ((g === "Stony Plain" || g === "Woodland") && !openWarrior && !M.surefooted(u, g)));
       if (cap.length) { D = mv; rec.notes.push(`${cap.join(" and ")}: Flee limited to Move ${mv}″`); pl = plan(D); }
@@ -263,18 +365,21 @@ window.SYR_PSYCH = (function () {
       rec.destroyed = why; u.status = "removed"; u.removedWhy = `Destroyed while Fleeing (${why})`;
       R().loseRestOfContribution(s, u, "destroyed while Fleeing");
     };
-    if (!r || (r.travelled < 1 - EPS && !r.edge)) { destroy(!r ? "no clear place to stop" : "could not move 1″"); return rec; }
+    if (!r || ((r.moved != null ? r.moved : r.travelled) < 1 - EPS && !r.edge)) { destroy(!r ? "no clear place to stop" : "could not move 1″"); return rec; }
     if (u.order === "open" && pl.strays.some(x => !x.route)) {
       rec.ranOff = "could not regain Cohesion"; u.status = "removed"; u.removedWhy = "Ran off the board (could not regain Cohesion while Fleeing)";
       R().loseRestOfContribution(s, u, "ran off the board"); return rec;
     }
     // Friendly units it ran through gain a Break Token each.
-    const through = movedThrough(s, u, pl.polys, r.path);
+    const through = pl.closed ? (() => { const sw = traySweeps(u, r.path).map(shrink); return onTable(s, u.owner).filter(o => o.id !== u.id && U.footprints(o).some(z => sw.some(p => G.polysOverlap(p, z)))).map(o => o.id); })() : movedThrough(s, u, pl.polys, r.path);
     (pl.strays || []).forEach(x => movedThrough(s, u, [G.rectCorners(u.models[x.i].x, u.models[x.i].y, u.models[x.i].w, u.models[x.i].d, u.models[x.i].facing)], x.route.path).forEach(id => { if (!through.includes(id)) through.push(id); }));
     through.forEach(id => { s.units[id].tokens.break += 1; });
     rec.through = through;
     // Move it.
-    if (u.order === "closed") { u.facing = pl.facing; u.x += r.off.x; u.y += r.off.y; rec.aboutFace = pl.about; }
+    if (u.order === "closed") {
+      rec.aboutFace = r.aboutFace; rec.turns = r.turns;
+      u.x = r.pose.x; u.y = r.pose.y; u.facing = r.pose.facing;
+    }
     else {
       pl.body.forEach(i => { u.models[i].x += r.off.x; u.models[i].y += r.off.y; });
       pl.strays.forEach(x => { u.models[x.i].x += x.route.off.x; u.models[x.i].y += x.route.off.y; });
@@ -306,7 +411,8 @@ window.SYR_PSYCH = (function () {
   const handlers = {
     "morale/break"(s) {
       need(s.phase === "morale" && s.turn.morale && s.turn.morale.step === "breaking", "Not the Breaking step");
-      const list = byInitiative(s).filter(u => u.tokens.break > 0);
+      // A unit with a Flee token takes no Break test (#20); its Break tokens count against its Rally.
+      const list = byInitiative(s).filter(u => u.tokens.break > 0 && u.tokens.action !== "flee");
       s.turn.morale.tests = list.map(u => (u.status === "table" ? breakTest(s, u) : null)).filter(Boolean);
       s.turn.morale.step = "fleeing";
     },
@@ -320,7 +426,8 @@ window.SYR_PSYCH = (function () {
     "unit/rally"(s, p) {
       need(s.phase === "activation" && s.turn && s.turn.shooting === p.unit, "Only the unit in its Shooting Step can Rally");
       const by = s.units[p.unit], t = s.units[p.target];
-      need(t && t.id !== by.id, "Choose a Fleeing friendly unit");
+      const md = by.shotMode && by.shotMode.round === s.round ? by.shotMode : null;
+      need(t && (t.id !== by.id || (md && md.kind === "fleeing" && md.canRally)), "Choose a Fleeing friendly unit");
       const why = rallyBlock(s, by, t); need(!why, `${by.name} cannot Rally ${t ? t.name : "that"}: ${why}`);
       const rec = rallyTest(s, by, t);
       by.lastRally = { round: s.round, target: t.id, pass: rec.pass };

@@ -56,7 +56,9 @@ window.SYR_SHOOT = (function () {
     const t = u.tokens.action, md = shotMode(s, u);
     const big = ["Chariot", "Elephant"].includes(family(u.type));
     const throwing = /Throwing Weapon/.test(w.ability || "");
-    if (md && (md.kind === "locked" || md.kind === "goaded") && !throwing) return md.kind === "locked" ? "only Throwing Weapons while Locked in Combat" : "goaded: only weapons with no penalty for moving (Throwing Weapons)";
+    const platformUnit = !!(u.stats.custom && u.stats.custom["Shooting Platform"]);
+    if (md && md.kind === "locked" && !throwing) return "only Throwing Weapons while Locked in Combat";
+    if (md && md.kind === "goaded" && !throwing && !platformUnit) return "goaded: only weapons with no penalty for moving (Throwing Weapons)";
     if ((t === "run" || t === "flee") && !big && !(md && md.kind === "parthian")) return "cannot shoot with a Run or Flee Action Token";
     if (t === "charge" && !(md && md.kind === "goaded")) return "cannot shoot with a Charge Action Token";
     if (/Wide Attack/.test(w.ability) && u.order === "closed") return "Wide Attack weapons can't be used in Closed Order";
@@ -100,9 +102,20 @@ window.SYR_SHOOT = (function () {
 
   // Firing Angle: a Closed Order unit only shoots at targets at least partly inside the area
   // between lines at 45° out from its front corners.
-  function inFiringArc(u, target) {
-    if (u.order !== "closed") return true;
+  // Firing Angle. Closed Order infantry: targets at least partly inside the front arc (45° lines
+  // from the front corners). Mounted Fire (#30, Closed Order Cavalry and Chariots): any target not
+  // wholly inside the rear arc (the front arc mirrored). Elevated Crew (Elephants) and Parthian
+  // Shot (#31) ignore Firing Angle.
+  function arcRule(u) { const fm = family(u.type); return fm === "Elephant" ? "Elevated Crew" : (fm === "Cavalry" || fm === "Chariot") ? "Mounted Fire" : null; }
+  function inFiringArc(u, target, ignore) {
+    if (u.order !== "closed" || ignore) return true;
+    const rule = arcRule(u);
+    if (rule === "Elevated Crew") return true;
     const c = G.rectCorners(u.x, u.y, u.tray.w, u.tray.d, u.facing), f = G.forward(u.facing), r = G.right(u.facing), far = 200;
+    if (rule === "Mounted Fire") {
+      const rear = [c[3], c[2], { x: c[2].x + (-f.x + r.x) * far, y: c[2].y + (-f.y + r.y) * far }, { x: c[3].x + (-f.x - r.x) * far, y: c[3].y + (-f.y - r.y) * far }];
+      return U.footprints(target).some(p => p.some(q => !G.pointInPoly(q, rear)));
+    }
     const arc = [c[0], c[1], { x: c[1].x + (f.x + r.x) * far, y: c[1].y + (f.y + r.y) * far }, { x: c[0].x + (f.x - r.x) * far, y: c[0].y + (f.y - r.y) * far }];
     return U.footprints(target).some(p => G.polysOverlap(p, arc) || p.some(q => G.pointInPoly(q, arc)));
   }
@@ -200,7 +213,13 @@ window.SYR_SHOOT = (function () {
     if (dist > reach + EPS) { r.fail = `out of range (${fmt(dist)}″, range ${fmt(reach)}″)`; return r; }
     // Throwing at an enemy it is in base contact with needs no firing arc or line of fire.
     const lof = lockedThrow ? { cover: 0, why: [], from: U.centre(u), to: U.centre(target) } : lineOfFire(s, u, target, volley);
-    if (!lockedThrow && !inFiringArc(u, target)) { r.fail = "outside the firing arc (45° from the tray's front corners)"; return r; }
+    const parthian = md && md.kind === "parthian";
+    if (!lockedThrow && !inFiringArc(u, target, parthian)) { r.fail = arcRule(u) === "Mounted Fire" ? "inside its rear arc (Mounted Fire: 45° from the tray's rear corners)" : "outside the firing arc (45° from the tray's front corners)"; return r; }
+    if (parthian && u.order === "closed") r.notes.push("Parthian Shot ignores Firing Angle");
+    // Shooting Platform: targets within half the printed range ignore On the Move. A goaded unit may
+    // only shoot weapons with no penalty for moving: Throwing Weapons, or these at half range (#34).
+    const platform = !!(u.stats.custom && u.stats.custom["Shooting Platform"]) && dist <= w.range / 2 + EPS;
+    if (md && md.kind === "goaded" && !throwing && !platform) { r.fail = "goaded: only Throwing Weapons, or Shooting Platform weapons within half range"; return r; }
     r.lof = lof;
     if (!lof || lof.blocked) { r.fail = `no line of fire: ${lof ? lof.blocked : "blocked"}`; return r; }
 
@@ -214,7 +233,8 @@ window.SYR_SHOOT = (function () {
     const add = (list, label, v) => { if (v) list.push({ label, v }); };
     const moved = u.lastMove && u.lastMove.round === s.round && u.lastMove.moved;
     const turned = u.lastMove && u.lastMove.round === s.round && u.lastMove.turned;
-    if (moved && !throwing) add(r.mods, "On the Move", -1);
+    if (moved && !throwing && !platform && !parthian) add(r.mods, "On the Move", -1);
+    else if (moved && platform && !throwing && !parthian) r.notes.push("Shooting Platform: no On the Move penalty within half range");
     if (/Braced Shot/.test(w.ability) && (moved || turned)) add(r.mods, "Braced Shot (moved)", -1);
     const uw = numRule(w, "Unwieldy");
     if (uw && u.order === "open" && (moved || turned)) add(r.mods, `Unwieldy (${uw}) in Open Order`, -uw);
@@ -314,5 +334,5 @@ window.SYR_SHOOT = (function () {
   const strip = pl => ({ fail: pl.fail, distance: pl.distance, range: pl.range, cover: pl.cover, mods: pl.mods, strMods: pl.strMods, notes: pl.notes, accuracy: pl.accuracy, strength: pl.strength, attacks: pl.attacks, models: pl.models,
     lof: pl.lof ? { from: pl.lof.from, to: pl.lof.to, blocked: pl.lof.blocked } : null });
 
-  return { handlers, shotMode, parseLR, rangedWeapons, usableWeapons, canShoot, plan, perModel, modelsWith, inFiringArc, lineOfFire, arcOf, COVER };
+  return { handlers, shotMode, arcRule, parseLR, rangedWeapons, usableWeapons, canShoot, plan, perModel, modelsWith, inFiringArc, lineOfFire, arcOf, COVER };
 })();

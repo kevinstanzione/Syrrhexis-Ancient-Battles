@@ -625,8 +625,8 @@
       ok(F.refused.some(r => /Parthian/.test(r)), `seed ${seed}: can't shoot another unit`);
       F.d("unit/shoot", { unit: "p1-u3", target: "p2-u2", weapon: "Tóxon" });
       const sh = F.st().combatLog.slice(-1)[0];
-      // Open rules question: the About Face leaves the target behind a Closed Order unit, outside its firing arc.
-      ok(sh && sh.shooter === "p1-u3" && /firing arc/.test(sh.failed || ""), `seed ${seed}: Closed Order: after its About Face the target is outside its firing arc (rules question)`, sh && sh.failed);
+      // Ruling #31: Parthian Shot ignores Firing Angle (the target is behind it after the About Face), and its -2 replaces On the Move.
+      ok(sh && sh.shooter === "p1-u3" && !sh.failed && sh.plan.mods.some(m => m.label === "Parthian Shot" && m.v === -2) && !sh.plan.mods.some(m => m.label === "On the Move"), `seed ${seed}: shoots it behind itself at -2, no On the Move`, sh && (sh.failed || sh.plan.mods.map(m => `${m.label} ${m.v}`).join(", ")));
       if (chase) {
         const kp = { x: k.x, y: k.y };
         until(F, () => F.u("p2-u2").activatedRound === F.st().round);
@@ -731,15 +731,130 @@
     return null;
   });
 
-  test("Eliminating a Commander gives the opponent Army Morale", ok => {
-    const F = fight(175, F => pose(F, "p2-u1", 24, 3, 180));
-    toMorale(F, F => tok(F, "p2-u1", { action: "flee" }));
-    const m1 = moraleOf(F, "p1");
+  test("Destroying a Commander gives the opponent Army Morale, up to its Starting Army Morale", ok => {
+    [[20, 7], [3, 3], [0, 0]].forEach(([down, want]) => {
+      const F = fight(175, F => pose(F, "p2-u1", 24, 3, 180));
+      toMorale(F, F => tok(F, "p2-u1", { action: "flee" }));
+      F.st().players.p1.army.morale -= down;   // p1 has already lost this much
+      const m1 = moraleOf(F, "p1");
+      F.d("morale/break", {}); F.d("morale/flee", {});
+      ok(F.u("p2-u1").status === "removed", `${down} below Starting: the Mešedi Retinue fled off the board`, F.u("p2-u1").removedWhy);
+      ok(moraleOf(F, "p1") - m1 === want, `${down} below Starting: p1 gains ${want} (Training 7, capped at Starting Army Morale)`, moraleOf(F, "p1") - m1);
+    });
+    return null;
+  });
+
+  // ---------- Rulings #14 to #37 from the rulebook review ----------
+  test("#14 A fleeing Closed Order unit pays for turns other than its free About Face", ok => {
+    // Facing sideways: an About Face wouldn't turn it toward its edge, so it turns on the Turn Template and pays.
+    const F = fight(180, F => pose(F, "p1-u1", 24, 24, 90));
+    toMorale(F, F => tok(F, "p1-u1", { action: "flee" }));
+    const u0 = JSON.parse(JSON.stringify(F.u("p1-u1"))), tc = 1 + SYR_MOVE.unwieldy(u0);
     F.d("morale/break", {}); F.d("morale/flee", {});
-    ok(F.u("p2-u1").status === "removed", "the Mešedi Retinue fled off the board", F.u("p2-u1").removedWhy);
-    ok(moraleOf(F, "p1") - m1 === F.u("p2-u1").stats.training, "p1 gains Army Morale equal to its Training (Commander)", moraleOf(F, "p1") - m1);
+    const u = F.u("p1-u1"), r = F.st().turn.morale.flees[0];
+    ok(r && !r.aboutFace && r.turns >= 1, "no free About Face; it turned on the Turn Template", r && `turns ${r.turns}`);
+    ok(r && r.travelled <= 4 + 0.01, "turns and moves together fit in its 4″ (Move, in the Stony Plain)", r && r.travelled);
+    const back = u.y - u0.y;
+    ok(back <= 4 - r.turns * tc + 1.5, `each turn cost ${tc}″, so it got less far than 4″ (${back.toFixed(2)}″ toward its edge)`);
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
     return F;
   });
+
+  test("#14 A fleeing tray only moves straight forward or turns: never sideways", ok => {
+    const F = fight(188, F => { pose(F, "p1-u1", 24, 24, 0); pose(F, "p2-u2", 24, 31, 180); });
+    toMorale(F, F => tok(F, "p1-u1", { action: "flee" }));
+    F.d("morale/break", {}); F.d("morale/flee", {});
+    const r = F.st().turn.morale.flees[0], u = F.u("p1-u1");
+    // Its centre ends on the line straight back from where it started, or it turned.
+    ok(r && (r.turns > 0 || Math.abs(u.x - 24) < 0.01), "no sideways slide", r && `x ${u.x.toFixed(2)}, turns ${r.turns}`);
+    ok(r && r.aboutFace && dist(u, F.u("p2-u2")) > 1, "free About Face, then back until more than 1″ from the enemy", r && dist(u, F.u("p2-u2")).toFixed(2));
+    return F;
+  });
+
+  test("#15 A fleeing unit may end touching a friendly unit", ok => {
+    const F = fight(181, F => { pose(F, "p1-u1", 24, 24, 180); const a = F.u("p1-u1"), b = F.u("p1-u2"); pose(F, "p1-u2", 24, 24 + a.tray.d / 2 + 4 + b.tray.d / 2, 0); });
+    toMorale(F, F => tok(F, "p1-u1", { action: "flee" }));
+    F.d("morale/break", {}); F.d("morale/flee", {});
+    const r = F.st().turn.morale.flees[0];
+    ok(r && Math.abs(r.travelled - 4) < 0.01 && touching(F.u("p1-u1"), F.u("p1-u2")), "fled the full 4″ and ends touching the Retinue", r && r.travelled);
+    ok(!audit(F.st()).length, "without overlapping it", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("#20 A Fleeing unit takes no Break test", ok => {
+    const F = fight(182, F => pose(F, "p1-u1", 24, 24, 180));
+    toMorale(F, F => tok(F, "p1-u1", { action: "flee", break: 2 }));
+    F.d("morale/break", {});
+    ok(!F.st().turn.morale.tests.some(t => t.unit === "p1-u1"), "no Break test for the Fleeing unit");
+    return F;
+  });
+
+  test("#25 An About Face in a Stony Plain gives a Chariot its terrain hazards", ok => {
+    const F = fight(183, F => pose(F, "p2-u3", 24, 20, 180), { p2: "p2-u3" });
+    turnOf(F, "p2");
+    const b0 = F.u("p2-u3").tokens.break;
+    F.d("unit/activate", { unit: "p2-u3", plan: { action: "standard", steps: [{ t: "about" }] } });
+    ok(F.u("p2-u3").tokens.break > b0, "a Break Token for turning in the Stony Plain", `${b0} → ${F.u("p2-u3").tokens.break}`);
+    return F;
+  });
+
+  test("#27 A move can't slip between the models of an enemy Open Order unit", ok => {
+    const F = fight(184, F => {
+      poseOpen(F, "p2-u4", 24, 20, 180);
+      // Open a 3" gap in the middle of the skirmish line.
+      F.u("p2-u4").models.forEach((m, i) => { if (m.x > 24) F.d("model/setPose", { unit: "p2-u4", model: i, manual: true, x: m.x + 3, y: m.y, facing: m.facing }); });
+      poseOpen(F, "p1-u4", 25.5, 26, 0);
+    }, { p1: "p1-u4" });
+    turnOf(F, "p1");
+    const m = F.u("p1-u4").models[0], gapX = 25.5;
+    const r = SYR_MOVE.simulate(F.st(), "p1-u4", { action: "run", steps: [{ t: "model", i: 0, x: m.x, y: 14 }] });
+    ok(r.errors.some(e => /move through/.test(e)), "refused: it would move through the Šukur.Tur", r.errors.join("; "));
+    return F;
+  });
+
+  test("#28 War engine bases by class", ok => {
+    const A = { name: "t", armyId: "alexander", size: 1000, commands: [], units: [{ unitId: "oxybeleis", comp: 0, chars: {} }] };
+    const army = SYR_UNITS.buildArmy(A, "p1"), u = army.units[0], e = u.models.find(x => x.kind === "engine");
+    ok(e && Math.abs(e.w - 40 * G.MM) < 1e-3 && Math.abs(e.d - 40 * G.MM) < 1e-3, "a Light war engine stands on 40×40 mm", e && `${(e.w / G.MM).toFixed(0)}×${(e.d / G.MM).toFixed(0)}`);
+    return null;
+  });
+
+  test("#30 Firing arcs: Mounted Fire, Elevated Crew, infantry front arc", ok => {
+    const F = fight(185, F => { pose(F, "p1-u5", 24, 24, 0); pose(F, "p1-u1", 10, 24, 0); pose(F, "p2-u2", 36, 24, 180); pose(F, "p2-u1", 24, 36, 180); });
+    const st = F.st(), cav = F.u("p1-u5"), inf = F.u("p1-u1"), side = F.u("p2-u2"), behind = F.u("p2-u1");
+    ok(SYR_SHOOT.inFiringArc(cav, side), "Closed Order cavalry can shoot to its flank");
+    ok(!SYR_SHOOT.inFiringArc(cav, behind), "but not into its rear arc");
+    const infSide = Object.assign(JSON.parse(JSON.stringify(inf)), { x: 24, y: 24 });
+    ok(!SYR_SHOOT.inFiringArc(infSide, side), "Closed Order infantry can't shoot to its flank");
+    const eleph = Object.assign(JSON.parse(JSON.stringify(cav)), { type: "Elephant" });
+    ok(SYR_SHOOT.inFiringArc(eleph, behind), "an Elephant (Elevated Crew) can shoot behind it");
+    return null;
+  });
+
+  test("#34 A goaded Shooting Platform unit may shoot within half range", ok => {
+    const F = fight(186, F => { pose(F, "p1-u3", 24, 30, 0); pose(F, "p2-u2", 18, 22, 180); pose(F, "p2-u1", 31, 12, 180); });
+    const st = F.st(), u = F.u("p1-u3");
+    u.stats.custom = Object.assign({}, u.stats.custom, { "Shooting Platform": "Shooting attacks against targets within half of the weapon's printed range ignore the On the Move penalty." });
+    u.tokens.action = "charge"; u.shotMode = { round: st.round, kind: "goaded" };
+    u.lastMove = { action: "goaded", round: st.round, moved: true };
+    const near = SYR_SHOOT.plan(st, u, F.u("p2-u2"), "Tóxon"), far = SYR_SHOOT.plan(st, u, F.u("p2-u1"), "Tóxon");
+    ok(near.ok && !near.mods.some(m => m.label === "On the Move"), "within half range: it may shoot, with no On the Move", near.fail || near.mods.map(m => m.label).join(", "));
+    ok(!far.ok && /goaded/.test(far.fail || ""), "beyond half range: it may not", far.fail);
+    return null;
+  });
+
+  test("#35 A Fleeing Chariot chooses: try to Rally, or shoot", ok => {
+    const F = fight(187, F => { F.u("p2-u3").stats.weapons["Test bow"] = { length: "24”", accuracy: "5", strength: "4", ability: "" }; pose(F, "p2-u3", 24, 14, 180); tok(F, "p2-u3", { action: "flee" }); }, { p2: "p2-u3" });
+    if (!ok(SYR_SHOOT.rangedWeapons(F.u("p2-u3")).length, "the chariots have a ranged weapon", Object.keys(F.u("p2-u3").stats.weapons).join(","))) return null;
+    until(F, () => F.st().turn.shooting === "p2-u3");
+    const md = F.u("p2-u3").shotMode;
+    ok(F.st().turn.shooting === "p2-u3" && md && md.kind === "fleeing" && md.canRally, "a Shooting Step with the choice to Rally itself");
+    F.d("unit/rally", { unit: "p2-u3", target: "p2-u3" });
+    const r = (F.st().rallyLog || []).find(x => x.unit === "p2-u3" && x.self);
+    ok(r && !F.st().turn.shooting, "it tried to Rally, and so can't shoot", r && `${r.die} → ${r.total}`);
+    return F;
+  });
+
 
   test("Suicidal: an Eradicated unit stays until the end of the Combat Phase", ok => {
     const F = fight(176, F => { grant(F, "p2-u2", { rules: ["Suicidal"] }); });

@@ -118,9 +118,16 @@ window.SYR_MOVE = (function () {
   const onBoard = (s, poly) => poly.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS);
 
   // Checks one swept polygon. Collects blockers into r.errors and crossings into r.flags.
+  // What a path may not cross: a unit's bases, and for an enemy Open Order unit the whole area of
+  // its formation, so a move can't slip between its models (ruling #27).
+  function pathBody(o, mover) {
+    if (o.order === "closed" || !mover || o.owner === mover.owner) return U.footprints(o);
+    const pts = U.footprints(o).flat();
+    return pts.length ? [hull(pts)] : [];
+  }
   function checkSweep(state, u, poly, r, action) {
     if (!onBoard(state, poly)) r.errors.add("would leave the board");
-    const hit = others(state, u).find(o => U.footprints(o).some(z => G.polysOverlap(poly, z)));
+    const hit = others(state, u).find(o => pathBody(o, u).some(z => G.polysOverlap(poly, z)));
     if (hit) r.errors.add(`would move through ${hit.name}`);
     state.terrain.features.forEach(f => {
       if (T.isGround(f) || !G.polysOverlap(poly, T.corners(f))) return;
@@ -245,7 +252,7 @@ window.SYR_MOVE = (function () {
           if (action === "run") { /* Run allows one turn; About Face counts as it */ }
           about = true; turns++;
           const p2 = { x: pose.x, y: pose.y, facing: G.norm(pose.facing + 180) };
-          checkSweep(state, u, trayPoly(u, p2), r, action);
+          checkSweep(state, u, trayPoly(u, p2), r, action); sweepPolys.push(trayPoly(u, p2));
           endLeg(); pose = p2; spent += Math.ceil(mv / 2 - EPS);
         } else if (st.t === "open") {
           if (!u.canChooseOrder) { r.errors.add(`${u.name} cannot leave its tray`); continue; }
@@ -290,9 +297,6 @@ window.SYR_MOVE = (function () {
     if (r.flags.wall || r.flags.trench) { allowance /= 2; r.notes.push(`Crossing ${r.flags.wall || r.flags.trench}: Move Allowance halved`); }
     r.allowance = allowance;
 
-    // Terrain hazards for big units.
-    const hz = hazards(u, touched, r.flags.lilia);
-    r.effects.breakTokens += hz.breakTokens; r.effects.hits.push(...hz.hits);
     if (touched.has("Woodland") && fam === "Warmachine") r.errors.add("Warmachines cannot enter a Woodland");
 
     // Spend against allowance.
@@ -312,6 +316,11 @@ window.SYR_MOVE = (function () {
 
     // Special moves (Musician, Commander) after the Movement Step.
     if (special) applySpecials(state, u, plan, r, action);
+
+    // Terrain hazards for big units: the whole move, including turns in place, an About Face and
+    // Commander or Musician special moves (ruling #25).
+    const hz = hazards(u, terrainTouched(state, sweepPolys.concat(r.sweepsExtra || []), u), r.flags.lilia);
+    r.effects.breakTokens += hz.breakTokens; r.effects.hits.push(...hz.hits);
 
     endChecks(state, u, r, action, plan);
     r.sweeps = sweepPolys;
@@ -349,13 +358,13 @@ window.SYR_MOVE = (function () {
           u.x = np.x; u.y = np.y;
         } else if (s.move === "turnL" || s.move === "turnR") {
           const deg = Math.min(45, Math.max(0, +s.deg || 45)), dir = s.move === "turnL" ? "L" : "R";
-          sweepTurn(u, u, dir, deg).forEach(p => checkSweep(state, u, p, r, action));
+          sweepTurn(u, u, dir, deg).forEach(p => { checkSweep(state, u, p, r, action); r.sweepsExtra = (r.sweepsExtra || []).concat([p]); });
           Object.assign(u, turnPose(u, u, dir, deg));
         } else r.errors.add(`Unknown special move ${s.move}`);
       } else {
         if (s.move !== "toward" && s.move !== "away") { r.errors.add("Open Order units shift 1″ toward or away from the enemy side"); return; }
         const dy = (s.move === "toward" ? 1 : -1) * enemyEdgeDir;
-        u.models.forEach(m => { const a = { x: m.x, y: m.y, facing: m.facing }, b = { x: m.x, y: m.y + dy, facing: m.facing }; checkSweep(state, u, sweepModel(m, a, b), r, action); m.y += dy; });
+        u.models.forEach(m => { const a = { x: m.x, y: m.y, facing: m.facing }, b = { x: m.x, y: m.y + dy, facing: m.facing }, sw = sweepModel(m, a, b); checkSweep(state, u, sw, r, action); r.sweepsExtra = (r.sweepsExtra || []).concat([sw]); m.y += dy; });
         const c = U.centre(u); u.x = c.x; u.y = c.y;
       }
     });
@@ -431,5 +440,5 @@ window.SYR_MOVE = (function () {
   // For charges: the same path and terrain checks as an ordinary move.
   function sweepProblems(state, u, poly, action) { const r = { errors: new Set(), flags: {} }; checkSweep(state, u, poly, r, action); return { errors: [...r.errors], flags: r.flags }; }
 
-  return { simulate, moveValue, unwieldy, groundAt, family, turnPose, trayPoly, hasRule, cost, handlers, sweepProblems, terrainTouched, surefooted, hull, sweepForward, sweepTurn, hazards, applyHazards, groundsUnder, inDifficult, negatedIn };
+  return { pathBody, simulate, moveValue, unwieldy, groundAt, family, turnPose, trayPoly, hasRule, cost, handlers, sweepProblems, terrainTouched, surefooted, hull, sweepForward, sweepTurn, hazards, applyHazards, groundsUnder, inDifficult, negatedIn };
 })();

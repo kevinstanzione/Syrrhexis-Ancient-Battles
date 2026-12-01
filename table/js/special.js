@@ -40,7 +40,7 @@ window.SYR_SPECIAL = (function () {
         for (const o of onTable(s)) {
           if (o.id === u.id || ign.has(o.id)) continue;
           if (o.owner === u.owner && opts.throughFriends) continue;
-          if (U.footprints(o).some(p => G.polysOverlap(sw, p))) return false;
+          if (M.pathBody(o, u).some(p => G.polysOverlap(sw, p))) return false;
         }
         // Terrain: the same rules as a charge (no walls; impassable pieces block; the Fossa stops mounted units).
         // (Unit errors are ignored here: the check above already handled units.)
@@ -179,10 +179,13 @@ window.SYR_SPECIAL = (function () {
     if (u.charMoraleGiven) return 0;
     const cs = (u.stats.chars || []).filter(c => GIVES_MORALE.includes(c));
     if (!cs.length) return 0;
-    const gain = cs.length * (u.stats.training || 0), opp = u.owner === "p1" ? "p2" : "p1";
-    u.charMoraleGiven = gain;
+    const opp = u.owner === "p1" ? "p2" : "p1", a = s.players[opp].army;
+    // Each character counts, but never above the opponent's Starting Army Morale (#37).
+    const gain = Math.max(0, Math.min(cs.length * (u.stats.training || 0), a.startMorale - a.morale));
+    u.charMoraleGiven = gain || -1;
+    if (!gain) return 0;
     s.players[opp].army.morale += gain;
-    s.moraleLog.push({ player: opp, amount: gain, why: `${u.name} eliminated (${cs.join(", ")})`, round: s.round, phase: s.phase });
+    s.moraleLog.push({ player: opp, amount: gain, why: `${u.name} destroyed (${cs.join(", ")})`, round: s.round, phase: s.phase });
     return gain;
   }
 

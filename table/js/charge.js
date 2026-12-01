@@ -223,7 +223,7 @@ window.SYR_CHARGE = (function () {
     if (wall) return `${wall.name} is in the way (charging across walls comes later)`;
     if (terr.some(f => f.kind === "trench")) { if (["Cavalry", "Chariot", "Elephant"].includes(fam(u.type))) return "cannot cross the Fossa"; r.broken = "Fossa"; r.notes.push("Crossing the Fossa: the Charge is broken (no +1 Strength, no Collision)"); }
     if (!sweep.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS)) return "would leave the board";
-    const inPath = onTable(s).filter(o => o.id !== u.id && o.id !== target.id && U.footprints(o).some(p => G.polysOverlap(p, sweep)));
+    const inPath = onTable(s).filter(o => o.id !== u.id && o.id !== target.id && M.pathBody(o, u).some(p => G.polysOverlap(p, sweep)));
     if (!inPath.length) return null;
     if (inPath.length > 1) return `more than one unit in the way (${inPath.map(o => o.name).join(", ")})`;
     const b = inPath[0], friendly = b.owner === u.owner;

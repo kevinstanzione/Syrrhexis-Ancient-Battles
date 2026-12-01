@@ -7,7 +7,13 @@ window.SYR_UNITS = (function () {
 
   // Base sizes in mm (width across the front x depth), from Physical Aspects of a Model.
   // These match trays/make_trays.py. Open Order models use the same square or rectangular bases.
-  const ENGINE_MM = [50, 50];   // war engines are "as needed"; placeholder footprint
+  // War engine bases by class (ruling #28): Light 40×40, Heavy 60×60, Massive 60×80 mm;
+  // a profile may override it (Carroballista 40×60, a mule cart).
+  const ENGINE_BY_PROFILE = { carroballista: [40, 60] };
+  function engineMM(unit) {
+    if (ENGINE_BY_PROFILE[unit.profileId]) return ENGINE_BY_PROFILE[unit.profileId];
+    return /Massive/.test(unit.type) ? [60, 80] : /Heavy/.test(unit.type) ? [60, 60] : [40, 40];
+  }
   function baseMM(u) {
     const t = u.type;
     if (t === "Elephant" || (t === "Chariot" && ((u.crew || {}).horses || 0) >= 4)) return [60, 80];
@@ -148,7 +154,7 @@ window.SYR_UNITS = (function () {
   function openModels(unit) {
     const ms = [];
     for (let i = 0; i < unit.modelCount; i++) ms.push({ i, kind: unit.isWarmachine ? "engineer" : "model", w: unit.base.w, d: unit.base.d, x: null, y: null, facing: 0 });
-    if (unit.isWarmachine) ms.unshift({ i: -1, kind: "engine", w: G.round(ENGINE_MM[0] * G.MM, 4), d: G.round(ENGINE_MM[1] * G.MM, 4), x: null, y: null, facing: 0 });
+    if (unit.isWarmachine) ms.unshift({ i: -1, kind: "engine", w: G.round(engineMM(unit)[0] * G.MM, 4), d: G.round(engineMM(unit)[1] * G.MM, 4), x: null, y: null, facing: 0 });
     return ms;
   }
 

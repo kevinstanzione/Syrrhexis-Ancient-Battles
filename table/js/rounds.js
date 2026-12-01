@@ -190,10 +190,16 @@ window.SYR_ROUNDS = (function () {
     // Fleeing Step. A Fleeing Chariot or Elephant that didn't Rally may still shoot (Stable Firing, -2).
     if (u.tokens.action === "flee") {
       const why = SYR_PSYCH.rallyBlock(s, u, u);
+      u.activatedRound = s.round;
+      // A Fleeing Chariot or Elephant chooses: try to Rally itself, or shoot (Stable Firing, -2).
+      // Any Rally attempt, failed or not, means it can't shoot this activation (#35).
+      if (big && SYR_SHOOT.canShoot(s, u)) {
+        u.shotMode = { round: s.round, kind: "fleeing", canRally: !why };
+        s.turn.log.push({ player, token, unit: id, skipped: why ? `Fleeing, cannot Rally itself (${why}); may shoot at -2 (Stable Firing)` : "Fleeing: may try to Rally itself, or shoot at -2 (Stable Firing)" });
+        s.turn.shooting = id; return;
+      }
       const rec = why ? null : SYR_PSYCH.rallyTest(s, u, u);
       s.turn.log.push({ player, token, unit: id, rally: rec, skipped: why ? `Fleeing, cannot Rally itself: ${why}` : rec.pass ? "Rallied itself (no other action)" : "Fleeing: failed to Rally itself" });
-      u.activatedRound = s.round;
-      if (big && (!rec || !rec.pass) && SYR_SHOOT.canShoot(s, u)) { s.turn.shooting = id; return; }
       nextTurn(s, player); return;
     }
     // A unit Locked in Combat takes no action. With a Hold token it may first throw Throwing
