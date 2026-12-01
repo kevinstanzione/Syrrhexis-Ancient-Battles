@@ -603,6 +603,8 @@
   // ---------- Start ----------
   SYR_SETUPUI.init({ store, act, toast, render, fail, st });
   if (window.SYR_NET) SYR_NET.init({ store, toast, render });
+  // The Reference menu closes after picking a link or clicking elsewhere.
+  document.addEventListener("click", e => { const m = document.querySelector(".refmenu"); if (m && m.open && (!m.contains(e.target) || e.target.closest(".refmenu-list a"))) m.open = false; });
   SYR_MOVEUI.init({ store, act, toast, render, fail, st, selection: () => selection });
   SYR_ROUNDUI.init({ store, act, toast, render, fail, st, select: id => { selection = id; render(); }, selection: () => selection });
   store.subscribe(() => {

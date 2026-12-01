@@ -217,6 +217,8 @@ Rounds (Orders, Activation, Combat, Morale) come in Milestone 3; movement rules 
 
 ## Game state and events
 
+**Reference menu** (top bar): the Rulebook and Army Book PDFs, the Army Book's Quick Reference and Rules Reference, and the list builder, each in a new tab.
+
 ### Online play (peer-to-peer)
 
 **Play online** (top bar) connects two browsers. The host clicks Host, picks their seat, and gives the other player the 5-character code; the other player types it under Join and takes the other seat. The host's current game is kept and sent to the guest.
