@@ -399,9 +399,9 @@ window.SYR_CHARGE = (function () {
     };
     let best = 0;
     for (let t = Math.floor(maxT * 20 + 1e-6) / 20; t > 0; t = Math.round((t - 0.05) * 100) / 100) if (ok(t)) { best = t; break; }
-    if (!ok(0)) best = 0;
-    // An Alignment turn that left it partly off the board must be followed by a move back on (#39).
-    if (r.startOff && !ok(best)) { r.fail = `Alignment turn: the Charge would fail (${r.fail}) and end partly off the board`; r.refuse = true; return r; }
+    if (!r.startOff && !ok(0)) best = 0;   // (a turn that left it partly off the board: moving back on is the point)
+    // An Alignment turn that left it partly off the board and can't get back on: the handler
+    // undoes the turn (#57).
     r.failPose = shift(pose, f, best); r.failDistance = best; r.ok = false;
     return r;
   }
@@ -619,7 +619,7 @@ window.SYR_CHARGE = (function () {
   // ---------- Apply a charge (reducer) ----------
   function apply(s, pl) {
     const u = s.units[pl.attacker], t = s.units[pl.target];
-    const res = { attacker: u.id, target: t.id, ok: pl.ok, fail: pl.fail || null, notes: pl.notes.slice(), breakTokens: {}, morale: [] };
+    const res = { attacker: u.id, target: t.id, ok: pl.ok, fail: pl.fail || null, notes: pl.notes.slice(), breakTokens: {}, morale: [], undoneTurn: pl.undoneTurn || null };
     const fpU = U.footprints(u), fpT = U.footprints(t);
     // Terrain hazards apply to every move: the charge, a Bump, and each side's Pile In.
     const hazard = (unit, before, why) => { const h = M.applyHazards(s, unit, before, U.footprints(unit), why); if (h) res.notes.push(`${unit.name}: ${h.breakTokens ? `+${h.breakTokens} Break Token${h.breakTokens > 1 ? "s" : ""}` : ""}${h.hits.length ? `${h.breakTokens ? ", " : ""}${h.hits.map(x => `${x.n} hits at Strength ${x.strength} (${x.why})`).join(", ")}` : ""} for moving through terrain (${why})`); };
@@ -842,6 +842,21 @@ window.SYR_CHARGE = (function () {
         else pl.noMoraleLoss = true;
       }
       need(pl.ok || pl.failPose || pl.failModels || pl.failDistance != null, pl.fail || "Cannot Charge");
+      // #57: turns that left the tray partly off the board are kept only if the unit ends wholly on
+      // the board after Pile In; otherwise they are undone and the Charge goes straight ahead from
+      // the original facing (it nearly always fails).
+      if (pl.startOff && pl.align) {
+        const trial = clone(s), tu = trial.units[u.id];
+        apply(trial, clone(pl));
+        const onB = U.footprints(tu).every(q => q.every(c => c.x >= -EPS && c.y >= -EPS && c.x <= s.board.w + EPS && c.y <= s.board.h + EPS));
+        if (tu.status === "table" && !onB) {
+          const pl0 = plan(s, p.unit, pl.target, Object.assign({}, opts, { align: null, arc: null }));
+          need(pl0.ok || pl0.failPose || pl0.failModels || pl0.failDistance != null, pl0.fail || "Cannot Charge");
+          pl0.notes.unshift(`The turn would have left ${u.name} partly off the board: undone, so the Charge goes straight ahead from its original facing (#57)`);
+          pl0.undoneTurn = pl.align; if (pl.noMoraleLoss) pl0.noMoraleLoss = true;
+          pl = pl0;
+        }
+      }
       const tgt0 = s.units[pl.target], hadHold = tgt0.tokens.action === "hold";
       if (SYR_CARDS.custom(u, "Hammer of Cannae")) u.cannae = { round: s.round, ids: onTable(s).filter(o => o.owner !== u.owner && locked(s, o)).map(o => o.id) };
       pl.hammer = SYR_CARDS.hammer(s, u, tgt0);

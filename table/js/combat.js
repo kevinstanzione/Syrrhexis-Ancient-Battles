@@ -91,7 +91,8 @@ window.SYR_COMBAT = (function () {
   // Subtract Damage from a unit and apply every category it enters: Break Tokens, Accuracy and
   // Strength penalties, removing half its models at Half Strength, and 25% of its Contribution in
   // Army Morale for each category entered. Returns what happened, for the log.
-  function applyDamage(s, u, dmg, why) {
+  // opts.noBreak: no Break Tokens for the breakpoints crossed (Dāça's self-destroyed chariots, #55).
+  function applyDamage(s, u, dmg, why, opts) {
     const out = { unit: u.id, damage: dmg, entered: [], removedModels: 0, moraleLost: 0, why };
     if (!dmg || u.status !== "table") return out;
     u.damage += dmg;
@@ -105,7 +106,7 @@ window.SYR_COMBAT = (function () {
       if (cat === "eradicated") continue;
       out.moraleLost += cost;
       u.moraleLost = (u.moraleLost || 0) + cost;
-      u.tokens.break += BREAK_ON_ENTER[cat] || 0;
+      if (!(opts && opts.noBreak)) u.tokens.break += BREAK_ON_ENTER[cat] || 0;
       if (cat === "half") {
         const undo = { models: JSON.parse(JSON.stringify(u.models)), alive: u.alive != null ? u.alive : u.modelCount, breakTokens: BREAK_ON_ENTER.half || 0 };
         out.removedModels = removeHalf(u);

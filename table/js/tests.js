@@ -328,7 +328,7 @@
     const r = F.d("unit/shoot", { unit: "p1-u4", target: "p2-u2", weapon: "Kamanda" });
     const sh = F.st().combatLog.slice(-1)[0];
     ok(r.ok && sh && sh.noWound && !(sh.woundDice || []).length, "no Wound roll for the Kamanda", r.error || (sh && sh.failed));
-    ok(!sh.hits || (sh.bonus && sh.bonus.attacks === sh.hits && sh.bonus.accuracy === 5), "one bonus Akīnakah Kamna attack per hit, at Accuracy 6 - 1", sh.bonus && `${sh.bonus.attacks} at ${sh.bonus.accuracy}`);
+    ok(!sh.hits || (sh.bonus && sh.bonus.attacks === sh.hits && sh.bonus.accMods.some(m => m.label === "Kamanda" && m.v === -1) && sh.bonus.accuracy === 6 + sh.bonus.accMods.reduce((a, m) => a + m.v, 0)), "one bonus Akīnakah Kamna attack per hit, at -1 with the usual Melee modifiers", sh.bonus && `${sh.bonus.attacks} at ${sh.bonus.accuracy}`);
     return F;
   });
 
@@ -1038,6 +1038,25 @@
     const r2 = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "standard", steps: [{ t: "special", by: "musician", move: "turnR", deg: 20 }] });
     ok(r2.ok && Math.abs(r2.unit.facing - 20) < 0.01, "a 20° Musician turn", r2.errors.join("; "));
     return F;
+  });
+
+  test("#57 A Charge whose turn left it partly off the board: kept if it ends back on, undone if not", ok => {
+    const on = u => U.footprints(u).every(p => p.every(q => q.x >= -1e-6 && q.y >= -1e-6 && q.x <= 48 + 1e-6 && q.y <= 48 + 1e-6));
+    // Falls short, but its failed-Charge move brings it back on: the turn is kept.
+    const F = fight(201, F => {
+      pose(F, "p1-u1", 2.4, 30, 0);
+      const u = F.u("p1-u1"), t = SYR_MOVE.turnPose(u, { x: u.x, y: u.y, facing: 0 }, "R", 45), f = G.forward(45);
+      pose(F, "p2-u2", t.x + f.x * 20, t.y + f.y * 20, 225);
+    }, { p1: "p1-u1" });
+    turnOf(F, "p1");
+    const r = F.d("unit/charge", { unit: "p1-u1", target: "p2-u2", align: { dir: "R", deg: 45 } }), c = (F.st().chargeLog || []).slice(-1)[0];
+    ok(r.ok && c && !c.ok && !c.undoneTurn && Math.abs(F.u("p1-u1").facing - 45) < 0.01 && on(F.u("p1-u1")), "falls short, keeps its turn, ends wholly on the board", r.error || (c && c.fail));
+    // Can't get back on (Move 2: after the turn only 2" is left, and it needs about 3.1"): the turn is undone, straight ahead instead.
+    const F2 = fight(202, F => { pose(F, "p1-u1", 2.4, 30, 0); pose(F, "p2-u2", 6, 8, 180); F.u("p1-u1").stats.move = 2; }, { p1: "p1-u1" });
+    turnOf(F2, "p1");
+    const r2 = F2.d("unit/charge", { unit: "p1-u1", target: "p2-u2", align: { dir: "R", deg: 45 } }), c2 = (F2.st().chargeLog || []).slice(-1)[0];
+    ok(r2.ok && c2 && c2.undoneTurn && Math.abs(F2.u("p1-u1").facing) < 0.01 && on(F2.u("p1-u1")), "the turn is undone and the Charge goes straight ahead", r2.error || (c2 && `${c2.fail}; facing ${F2.u("p1-u1").facing}; ${F2.refused.join("; ")}`));
+    return F2;
   });
 
   test("Charged Open Order models pile in without overlapping the charger; an overlapping unit can still Flee", ok => {

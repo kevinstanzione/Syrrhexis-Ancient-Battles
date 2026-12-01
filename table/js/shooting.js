@@ -349,8 +349,11 @@ window.SYR_SHOOT = (function () {
       // Kamanda: for each hit, a bonus Melee attack with the named weapon at -1 Accuracy, even if not in base contact.
       const bw = pl.lasso && res.hits && (u.stats.weapons || {})[pl.lasso.trim()];
       if (bw) {
-        const r2 = C.attack(s, { kind: "melee", attacks: res.hits, accuracy: (+bw.accuracy || 0) - 1, strength: +bw.strength, profileStrength: +bw.strength, sunder: numRule(bw, "Sunder"), target, from: U.centre(u), noGain: false });
-        rec.bonus = Object.assign(r2, { weapon: pl.lasso.trim() });
+        // #56: normal Melee attacks (the attacker's Melee modifiers, Gain/Lose; the target saves as in Melee), not First Blood.
+        const am = SYR_MELEE.meleeAccMods(s, u, target).concat({ label: "Kamanda", v: -1 }), sm = SYR_MELEE.meleeStrMods(s, u, target);
+        const r2 = C.attack(s, { kind: "melee", attacks: res.hits, accuracy: (+bw.accuracy || 0) + am.reduce((a, m) => a + m.v, 0), strength: (+bw.strength || 0) + sm.reduce((a, m) => a + m.v, 0), profileStrength: +bw.strength,
+          sunder: numRule(bw, "Sunder"), target, from: U.centre(u), armorBonus: SYR_CARDS.armorBonus(s, target), armorBonusWhy: "Synaspismos", noGain: !!u.isWarmachine });
+        rec.bonus = Object.assign(r2, { weapon: pl.lasso.trim(), accMods: am, strMods: sm });
         res.damage += r2.damage; rec.damage = res.damage;
       }
       if (res.suppression) SYR_ROUNDS.loseMorale(s, target.owner, res.suppression, `Suppression on ${target.name}`);

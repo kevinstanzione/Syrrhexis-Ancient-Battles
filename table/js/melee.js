@@ -220,7 +220,8 @@ window.SYR_MELEE = (function () {
           rec.fear = rec.fear || {};
           if (!rec.fear[u.id]) { rec.fear[u.id] = {}; units.filter(o => o.owner !== u.owner).forEach(o => { rec.fear[u.id][o.id] = SYR_PSYCH.fearTest(s, o); }); }
           const f = rec.fear[u.id][t.id];
-          if (f && f.pass) { baseAcc = accPass; accMods.push({ label: `${t.name} passed its Fear Test: ${p.name} at Accuracy ${accPass}`, v: 0 }); }
+          if (f && f.pass) { baseAcc = accPass; accMods.push({ label: `${t.name} passed its Fear Test (${f.total}): ${p.name} at Accuracy ${accPass}`, v: 0 }); }
+          else if (f) accMods.push({ label: `${t.name} failed its Fear Test (${f.total}): ${p.name} keeps Accuracy ${p.accuracy} (no other effect)`, v: 0 });
         }
         // "Destroy model after resolving Wounds": the models that attacked with it are lost afterwards.
         if (/Destroy model after resolving Wounds/i.test(p.ability || "")) selfLoss[u.id] = (selfLoss[u.id] || 0) + Math.ceil(g.attacks / Math.max(1, perModel(s, u, p)));
@@ -264,7 +265,7 @@ window.SYR_MELEE = (function () {
     rec.damage = dmg;
     const sideDmg = { p1: 0, p2: 0 }; units.forEach(u => { sideDmg[u.owner] += dmg[u.id]; });
     // Dāça: the chariots that used it are destroyed (not counted as Damage in this Melee's result).
-    Object.entries(selfLoss).forEach(([id, n]) => { const uu = s.units[id]; if (uu.status !== "table") return; const r = C.applyDamage(s, uu, n * perModelHealth(uu), "destroyed after attacking (Dāça)"); r.selfDestroyed = n; rec.results.push(r); });
+    Object.entries(selfLoss).forEach(([id, n]) => { const uu = s.units[id]; if (uu.status !== "table") return; const r = C.applyDamage(s, uu, n * perModelHealth(uu), "destroyed after attacking (Dāça)", { noBreak: true }); r.selfDestroyed = n; rec.results.push(r); });   // Army Morale as normal, no Break Tokens (#55)
     rec.sideDamage = sideDmg;
     rec.winner = sideDmg.p1 < sideDmg.p2 ? "p1" : sideDmg.p2 < sideDmg.p1 ? "p2" : s.turn.initiative.order[0];
     rec.tieBroken = sideDmg.p1 === sideDmg.p2;
@@ -481,5 +482,5 @@ window.SYR_MELEE = (function () {
     const w = usable(s, u).find(x => x.name === wname && !x.problem);
     return w ? attackers(s, u, w) * perModel(s, u, w) + u.stats.chars.filter(c => ["Lead Captain", "Tribal Leader"].includes(c)).length : 0;
   }
-  return { modelsInContact, trample, mainAttacks, findMelees, resolve, handlers, meleeWeapons, usable, defaultWeapon, attackers, perModel, collisionHits, conjunctionWith, chargeActive, engagedFlankOrRear, trainingNow };
+  return { meleeAccMods, meleeStrMods, modelsInContact, trample, mainAttacks, findMelees, resolve, handlers, meleeWeapons, usable, defaultWeapon, attackers, perModel, collisionHits, conjunctionWith, chargeActive, engagedFlankOrRear, trainingNow };
 })();
