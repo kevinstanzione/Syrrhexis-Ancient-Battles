@@ -325,7 +325,7 @@ window.SYR_SPECIAL = (function () {
   // Chariots and Elephants are not affected.
   function musicianQueue(s) {
     const order = (s.turn.initiative && s.turn.initiative.order) || R().priorOrder(s);
-    return order.filter(p => onTable(s).some(u => u.owner === p && hasChar(u, "Army Musician")));
+    return order.filter(p => onTable(s).some(u => u.owner === p && hasChar(u, "Army Musician") && !SYR_CARDS.retinueOff(s, u)));
   }
 
   const handlers = {

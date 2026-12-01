@@ -20,6 +20,11 @@ window.SYR_ROUNDUI = (function () {
     let body = `<h2>${s.round ? `Round ${s.round} of ${R.LAST_ROUND}` : "Battle"} <small>${PHASES[s.phase] || s.phase}</small></h2>`;
     // A response window holds the game: the player may answer with a card from their hand.
     const win = SYR_CARDS.windowOpen(s);
+    if (win && win.ctx.challenge) {
+      const c = win.ctx.challenge;
+      body += `<div class="who respond"><b>Single Combat</b>: ${esc(s.units[c.a].name)} challenges ${esc(s.units[c.b].name)}. <b>${name(win.player)}</b>: accept (each rolls 1d6 + Training; the winner gets +1 Accuracy in this Combat, the loser a Break Token) or refuse (lose ${2 * s.units[c.b].stats.training} Army Morale)?<p><button class="primary" data-ro="challenge" data-v="1">Accept</button> <button data-ro="challenge" data-v="0">Refuse</button></p></div>` + cardsPanel(s);
+      el.innerHTML = body; return true;
+    }
     if (win) {
       const names = win.cards.map(id => esc((SYR_SETUP.card(id) || { name: id }).name)).join(" or ");
       body += `<div class="who respond"><b>${name(win.player)}</b> may respond: their deck has ${names}, which can be played now. Pass the device so they can check their hand (the pause doesn’t show whether it is in their hand).<p><button class="primary" data-su="hand" data-player="${win.player}">${name(win.player)}: open your hand</button></p></div>`;
@@ -48,7 +53,8 @@ window.SYR_ROUNDUI = (function () {
     }
     if (s.phase === "activation") {
       const ini = t.initiative;
-      body += `<p class="muted">Initiative: ${ini.rolls.map(r => `${name("p1")} ${r.p1}${ini.bonus.p1.length ? `+${ini.bonus.p1.length}` : ""} vs ${name("p2")} ${r.p2}${ini.bonus.p2.length ? `+${ini.bonus.p2.length}` : ""}`).join(", then ")}. <b>${name(ini.order[0])}</b> goes first.${bonusText(ini.bonus)}</p>`;
+      const iv = p => (ini.val ? ini.val[p] : ini.bonus[p].length), sg = v => (v ? `${v > 0 ? "+" : ""}${v}` : "");
+      body += `<p class="muted">Initiative: ${ini.rolls.map(r => `${name("p1")} ${r.p1}${sg(iv("p1"))} vs ${name("p2")} ${r.p2}${sg(iv("p2"))}${(r.notes || []).length ? ` (${esc(r.notes.join("; "))})` : ""}`).join(", then ")}. <b>${name(ini.order[0])}</b> goes first.${bonusText(ini.bonus)}</p>`;
       const a = t.active, o = t.orders[a];
       if (t.goad) body += goadPanel(s, t.goad);
       else if (t.activating) {
@@ -352,6 +358,7 @@ window.SYR_ROUNDUI = (function () {
       case "goad": ctx.act("unit/goad", { unit: s.turn.goad.unit, accept: d.v === "1" }); break;
       case "guard": ctx.act("unit/guardSwap", { unit: s.turn.activating, with: d.with }); break;
       case "musician": ctx.act("musician/choose", { player: d.player, choice: d.choice }); break;
+      case "challenge": ctx.act("cards/challenge", { player: SYR_CARDS.windowOpen(s).player, accept: d.v === "1" }); break;
       case "discard": ctx.act("cards/discard", { player: d.player, cardId: d.card }); break;
       case "resolve": ctx.act("melee/resolve", { melee: d.melee, choices: mchoice[d.melee] || {} }); break;
       case "cdist": cmv.dist = +d.v; break;

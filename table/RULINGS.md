@@ -6,8 +6,8 @@ Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, 
 
 **For the table session: rulings decided but not built into the table yet.** All built 2026-11-30 (58 scenarios pass); see the notes on each. Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
-- [ ] #49 Bribed Mercenaries: no Collision Hits; Rally to the Standard and Ndr do not lift Mass Panic (the table currently does both the other way).
-- [ ] #48 Scorching Heat: Elephants count as Armor Value 1.
+- [x] #49 Bribed Mercenaries: no Collision Hits; Rally to the Standard and Ndr do not lift Mass Panic (the table currently does both the other way). Built: a bribed unit makes no Collision Hits; Rally to the Standard and Ndr no longer lift Mass Panic.
+- [x] #48 Scorching Heat: Elephants count as Armor Value 1. Built.
 - [x] #41 Stampede: Feign moves don't trigger the split; an Elephant charging a friendly unit tramples it one-sided (attacks and Collision Hits, Break tokens, no strikes back, Army Morale lost as normal), then is placed 1" away; no Melee. Built: Feign moves never mark a unit for Stampede; a Stampeding Elephant targets the closest unit it can see, friend or foe, and on a friend makes its attacks (and any Collision Hits) one-sided with the Break tokens of a charge, then is placed 1" back the way it came. #42 and #43 already matched the table; #44 waits for the card.
 - [x] #40 Rename Run Them Down to Stampede in the table (rule name and messages). Built with Milestone 8, which also automates Stampede and Furious. The army data (data/armies.js) and js/rules.js still say Run Them Down, so the table reads either name and always shows Stampede.
 - [x] #14 Fleeing: keep the table's free About Face at the start (when it turns the unit toward its edge). Any other turn costs Move as normal (Turn Template, 1" each) out of the flee distance; check that the route never slides a Closed Order tray sideways or turns it for free. Built: a Closed Order flee route is now made only of straight-forward legs and Turn Template turns (45° at most, 1" + Unwieldy each, the normal turning rules incl. Wheeled Vehicle), paid out of the flee distance, with the divided-move rounding (#5). The free About Face happens only if it turns the unit toward its edge. (The Milestone 6 route used to slide trays diagonally; that is gone.)
@@ -27,7 +27,7 @@ Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, 
 - [x] #39 A Closed Order turn may swing past the board edge mid-turn if the unit ends wholly on the board (only the board edge: not through units or impassable terrain). An Open Order model may poke past the edge while turning only if it moves back wholly onto the board in the same move; nothing may end partly off the board (a Hold turn must stay on it). Built: Closed Order turns (activation moves, Commander and Musician turns, a Charge's Alignment turn, a goaded unit's turn, flee turns) may swing past the edge mid-turn but must end the turn on the board; an Open Order model that turned with a corner past the edge may move back on; ending partly off the board is refused, Hold included.
 - [x] #37 Character Army Morale for the opponent: each character counts, capped at the opponent's Starting Army Morale. Built.
 
-Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out the route exactly).
+Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out the route exactly). Also built: #47 (Running Stele is a flat +1 Move for Warrior, Light Warrior and Skirmishing Warrior units) and #50 (the end-of-Orders pause, shown like a response window).
 
 ## 1. Decided
 
@@ -135,13 +135,12 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 - Disengage moves a Closed Order unit straight back up to 2" (an Open Order model directly away from the closest enemy it touches), as far as it can end clear of every unit.
 
 **Command cards, second pass**
-- "+1 Move" from a card (Sound the Advance, Follow the Eagle, Running Stele) raises the Move value, so a Run or Charge (twice the Move) gains +2. See question Q.
-- Running Stele's "+2 Move while they have a Run Action Token" is applied when the unit Runs.
-- Downpour: "treat the whole battlefield as Difficult Terrain" for Chariots means no +1 Accuracy from Hold and no Charge bonus; it does not limit their move to their Move value. See question R.
-- Scorching Heat: Armor Value without the unit type's bonus; Elephants (no crew armor in the table) use their Armor Value. See question R.
-- Bribed Mercenaries: no melee attacks, but its Collision Hits still happen (they are hits, not attacks). See question S.
-- Rally to the Standard and Ndr: "may be Rallied by any of your units" also lifts the Mass Panic ban on Rallying them. See question S.
-- Change of Orders ("at the end of the Orders Phase"): the table rolls Initiative as soon as both players have placed their Order Tokens, so only the player who placed theirs first can play it. See question T.
+- Scorching Heat: Armor Value without the unit type's bonus (Elephants: 1, #48).
+- Single Combat: the challenged player answers on the shared screen (accepting or refusing is not secret). The +1 Accuracy applies to the winner's melee attacks for the rest of the round.
+- Fire Brands: the Hits ignore Shield armor by lowering the save by the Shield's Armor bonus; Models in base contact: an Open Order unit's touching models, or a Closed Order unit's front rank. Burning Obstacles are not automated.
+- Druidic Curse: the enemy units are tested in the order the player picks them.
+- Ipsus: an enemy Cavalry or Chariot move that would end within 6" of the chosen Elephant is refused, unless it is a Charge against it.
+- The Eclipse: each Retinue unit's Fear test happens as the round starts; a unit that fails can't give Commander orders or the Army Musician's choice this round, and doesn't count for cards that require its Special Character's unit.
 - Paired weapon cards (Mark the Officers, Cut Them Down and the others): both chosen units must use the weapon and be within 3" of each other when the card is played.
 
 **Shooting (Milestone 4)**

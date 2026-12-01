@@ -93,7 +93,7 @@ window.SYR_PSYCH = (function () {
     if (!target || target.status !== "table" || target.tokens.action !== "flee") return "not Fleeing";
     if (target.owner !== by.owner) return "not friendly";
     const self = by.id === target.id;
-    if (self && (target.healthCat === "half" || target.healthCat === "mass")) return "cannot Rally itself at Half Strength or worse";
+    if (self && (target.healthCat === "half" || target.healthCat === "mass") && !SYR_CARDS.piye(s, target)) return "cannot Rally itself at Half Strength or worse";
     if (self && SYR_CARDS.bribed(s, by)) return "Bribed Mercenaries: it cannot Rally this round";
     const anyone = SYR_CARDS.rallyAnyone(s, target);   // Rally to the Standard, Ndr
     if (!self) {
@@ -104,7 +104,7 @@ window.SYR_PSYCH = (function () {
       if (has(by, "Mercenary") && !has(target, "Mercenary")) return "Mercenaries can only Rally Mercenaries";
       if (!anyone && has(target, "Mercenary") && !(has(by, "Noble") || (has(by, "Mercenary") && by.stats.training > target.stats.training))) return "a Mercenary can only be Rallied by a Noble, or a Mercenary with higher Training";
     }
-    if (massPanic(s, target.owner) && mercLevy(target) && !nobleNear(s, target) && !anyone) return "Mass Panic: Mercenary and Levy units cannot be Rallied (no Noble within 24″)";
+    if (massPanic(s, target.owner) && mercLevy(target) && !nobleNear(s, target)) return "Mass Panic: Mercenary and Levy units cannot be Rallied (no Noble within 24″)";
     return null;
   }
   const rallyTargets = (s, by) => onTable(s, by.owner).filter(t => t.id !== by.id && !rallyBlock(s, by, t));
@@ -337,6 +337,7 @@ window.SYR_PSYCH = (function () {
 
   function flee(s, u) {
     const rec = { kind: "flee", unit: u.id, round: s.round, notes: [] };
+    if (SYR_CARDS.netted(s, u)) { rec.held = true; rec.moraleLost = 0; rec.notes.push("Battle Net of Ningirsu: it stays Locked in Combat and keeps its Flee token"); rec.travelled = 0; return rec; }
     rec.moraleLost = loseQuarter(s, u, "Fleeing");
     SYR_CARDS.scorch(s, u, "Flees");
     const mv = M.moveValue(u);

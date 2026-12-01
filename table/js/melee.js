@@ -146,11 +146,11 @@ window.SYR_MELEE = (function () {
           }
         }
         // Bribed Mercenaries make no melee attacks; Close the Distance adds Length.
-        if (SYR_CARDS.bribed(s, u)) return;
+        if (SYR_CARDS.noMeleeAttacks(s, u)) return;
         shares.filter(([, n]) => n > 0).forEach(([tid, n]) => groups.push({ unit: u.id, target: tid, weapon: p.name, length: p.length + SYR_CARDS.lengthBonus(s, u, p), attacks: n, profile: p, noGainHit, noGainWound }));
       });
       // Collision: a Strength 5 strike at Length 0 against an enemy in front.
-      const coll = collisionHits(s, u, w);
+      const coll = SYR_CARDS.bribed(s, u) ? 0 : collisionHits(s, u, w);   // ruling #49: no Collision Hits either
       if (coll) {
         const front = enemies.find(e => CH.sideTouched(u, e) === "front");
         const ct = front && (target.id === front.id || CH.sideTouched(u, target) === "front") ? target : front;
@@ -289,7 +289,7 @@ window.SYR_MELEE = (function () {
       s.combatLog = s.combatLog || [];
       s.combatLog.push(Object.assign({ kind: "melee" }, rec));
       // A Fleeing unit that wins must Withdraw as far back as possible: that is the winner's Combat Move.
-      const fleeing = m.units.map(id => s.units[id]).filter(u => u.status === "table" && u.owner === rec.winner && u.tokens.action === "flee" && CH.enemiesInContact(s, u).length);
+      const fleeing = m.units.map(id => s.units[id]).filter(u => u.status === "table" && u.owner === rec.winner && u.tokens.action === "flee" && CH.enemiesInContact(s, u).length && !SYR_CARDS.netted(s, u));
       if (fleeing.length) {
         cb.lastMove = { kind: "withdraw", forced: true, moves: [] };
         fleeing.forEach(u => {
@@ -324,6 +324,7 @@ window.SYR_MELEE = (function () {
         const want = p.dist == null ? 2 : Math.max(0, Math.min(2, +p.dist));
         need(isFinite(want), "Choose a distance up to 2″");
         if (p.kind === "withdraw") {
+          need(!SYR_CARDS.netted(s, u), "Battle Net of Ningirsu: it cannot Withdraw");
           const t = Math.min(want, slide(s, u, back, 2, [], [])); moveBy(u, back, t);
           cb.lastMove = { kind: "withdraw", unit: u.id, dist: t, chose: want };
         } else {
@@ -374,6 +375,11 @@ window.SYR_MELEE = (function () {
 
   // A Stampeding Elephant trampling a friendly unit (ruling #41): its attacks and Collision Hits,
   // one-sided, no strikes back, no Melee. Returns the strikes; Damage is applied here.
+  // Models of u in base contact with t (a Closed Order unit's front rank if it touches t).
+  function modelsInContact(s, u, t) {
+    if (u.order === "open") return u.models.filter(m => m.x != null && U.footprints(t).some(p => G.polyDistance(p, G.rectCorners(m.x, m.y, m.w, m.d, m.facing)) <= TOUCH)).length;
+    return CH.touching(u, t) ? Math.min(u.files || alive(u), alive(u)) : 0;
+  }
   function trample(s, u, t) {
     const ws = usable(s, u), d = defaultWeapon(s, u), w = d ? ws.find(x => x.name === d) : null;
     const profiles = w ? [w].concat(conjunctionWith(s, u, w.name)) : [];
@@ -403,5 +409,5 @@ window.SYR_MELEE = (function () {
     const w = usable(s, u).find(x => x.name === wname && !x.problem);
     return w ? attackers(s, u, w) * perModel(s, u, w) + u.stats.chars.filter(c => ["Lead Captain", "Tribal Leader"].includes(c)).length : 0;
   }
-  return { trample, mainAttacks, findMelees, resolve, handlers, meleeWeapons, usable, defaultWeapon, attackers, perModel, collisionHits, conjunctionWith, chargeActive, engagedFlankOrRear, trainingNow };
+  return { modelsInContact, trample, mainAttacks, findMelees, resolve, handlers, meleeWeapons, usable, defaultWeapon, attackers, perModel, collisionHits, conjunctionWith, chargeActive, engagedFlankOrRear, trainingNow };
 })();

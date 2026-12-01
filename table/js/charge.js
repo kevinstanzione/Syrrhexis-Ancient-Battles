@@ -118,7 +118,7 @@ window.SYR_CHARGE = (function () {
     if (!target || target.status !== "table" || (target.owner === u.owner && !opts.friendly)) { r.fail = "Choose an enemy unit to Charge"; return r; }
     if (u.arrivedRound === s.round) { r.fail = "A unit cannot Charge in the round it arrives from Reserve"; return r; }
     if (locked(s, u)) { r.fail = "A unit Locked in Combat cannot Charge"; return r; }
-    if (u.noChargeRound === s.round) { r.fail = "It Disengaged this round and may not Charge"; r.refuse = true; return r; }
+    if (u.noChargeRound === s.round) { r.fail = "It may not Charge this round (Disengage or Druidic Curse)"; r.refuse = true; return r; }
     if (u.isWarmachine) { r.fail = "Warmachines cannot Charge"; return r; }
     const mb = SYR_CARDS.moveBonus(s, u, "charge");
     const mv = M.moveValue(u) + mb.bonus;
@@ -302,7 +302,8 @@ window.SYR_CHARGE = (function () {
     if (b.stats.rules.includes("Disciplined")) return `${b.name} is Disciplined and cannot be Bumped`;
     if (locked(s, b)) return `${b.name} is Locked in Combat and cannot be Bumped`;
     let can;
-    if (u.order === "closed") can = friendly ? (b.order === "open" ? true : `cannot pass through ${b.name}`) : (b.order === "closed" ? US(u) >= 2 * US(b) : US(u) >= US(b));
+    const usU = US(u) * SYR_CARDS.usMult(s, u);   // Embolon: double for Bumping
+    if (u.order === "closed") can = friendly ? (b.order === "open" ? true : `cannot pass through ${b.name}`) : (b.order === "closed" ? usU >= 2 * US(b) : usU >= US(b));
     else can = b.order === "closed" ? `cannot pass through ${b.name}` : US(u) >= 2 * US(b);
     if (can !== true) return typeof can === "string" ? can : `${b.name} is too big to Bump (Unit Strength ${US(u)} vs ${US(b)})`;
     const bump = b.order === "closed" ? bumpClosed(s, u, b, sweep, endPoly) : bumpOpen(s, u, b, endPoly, dirV);
@@ -667,7 +668,9 @@ window.SYR_CHARGE = (function () {
     const frenzy = t.stats.rules.includes("Frenzy");
     const ratio = US(t) > 0 ? Math.floor(US(u) / US(t)) : 0;
     const calm = SYR_CARDS.noTerrify(s, t);   // Purification before Amun
-    if (!frenzy && !calm && ratio >= 2) addBreak(t, ratio - 1, `charged by a unit ${ratio}× its Unit Strength`, res);
+    const ratioE = US(t) > 0 ? Math.floor(US(u) * SYR_CARDS.usMult(s, u) / US(t)) : 0;   // Embolon doubles it
+    if (ratioE !== ratio) res.notes.push(`Embolon: counts double Unit Strength (${ratioE}×)`);
+    if (!frenzy && !calm && ratioE >= 2) addBreak(t, ratioE - 1, `charged by a unit ${ratioE}× its Unit Strength`, res);
     if (!frenzy && !calm && (terrifies(u, t) || SYR_CARDS.terrifyAll(s, u))) addBreak(t, 1, `Terrify (${u.name})`, res);
     // Hammer and Anvil: into an enemy already Locked with a friend, it counts as a flank charge.
     const hammered = pl.hammer;

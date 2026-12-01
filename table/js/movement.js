@@ -346,7 +346,7 @@ window.SYR_MOVE = (function () {
       if (s.by === "musician" && !u.stats.chars.includes("Musician")) { r.errors.add(`${u.name} has no Musician`); return; }
       if (s.by === "musician" && SYR_CARDS.specialMoveBlocked(state, u)) { r.errors.add("Din of Battle: no Musician Special Moves within 12″ of the enemy Army Musician"); return; }
       if (s.by === "commander") {
-        const cmd = state.unitOrder.map(id => state.units[id]).find(o => o.owner === u.owner && o.status === "table" && o.stats.chars.includes("Commander"));
+        const cmd = state.unitOrder.map(id => state.units[id]).find(o => o.owner === u.owner && o.status === "table" && o.stats.chars.includes("Commander") && !SYR_CARDS.retinueOff(state, o));
         if (!cmd) { r.errors.add("No Commander on the table"); return; }
         if (SYR_CARDS.specialMoveBlocked(state, u)) { r.errors.add("Din of Battle: no Commander or Musician Special Moves within 12″ of the enemy Army Musician"); return; }
         const range = (u.stats.chars.includes("Standard Bearer") ? 18 : 6) * SYR_CARDS.cmdRange(state);
@@ -398,6 +398,8 @@ window.SYR_MOVE = (function () {
       if (near) end.add(`would end within 1″ of ${near.name}`);
     }
     if (u.order === "open" && !SYR_SETUP.cohesion(u)) end.add("models would be out of 1″ Cohesion");
+    const ip = window.SYR_CARDS && state.turn && SYR_CARDS.ipsusBlock(state, u);
+    if (ip) end.add(`Ipsus: may not end within 6″ of ${ip.name} unless it charges it`);
     // Turning square bases in place can swing their corners into each other.
     if (u.order === "open") {
       const ms = u.models.filter(m => m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing));

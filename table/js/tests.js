@@ -1099,13 +1099,13 @@
   });
 
   test("Chariots of the Storm-God: +1 Accuracy for the Chariots; cards the table can't automate are still played", ok => {
-    const F = fight(201, F => deal(F, "p2", ["chariots-of-the-storm-god", "fire-brands"]));
+    const F = fight(201, F => deal(F, "p2", ["chariots-of-the-storm-god", "riposte"]));
     holdRest(F);
     F.d("cards/battle", { player: "p2", slot: 0 });
     ok(SYR_CARDS.accuracyMods(F.st(), F.u("p2-u3")).some(m => m.v === 1) && !SYR_CARDS.accuracyMods(F.st(), F.u("p2-u2")).length, "+1 Accuracy for the chariots only");
     F.d("cards/battle", { player: "p2", slot: 1 });
     const last = F.st().cardLog.slice(-1)[0];
-    ok(last && last.cardId === "fire-brands" && last.manual, "Fire Brands is played and shown for the players to resolve");
+    ok(last && last.cardId === "riposte" && last.manual, "Riposte is played and shown for the players to resolve");
     return F;
   });
 
@@ -1130,7 +1130,7 @@
     ok(!SYR_CARDS.windowOpen(F.st()) && !SYR_CHARGE.locked(F.st(), u), "Disengage: it backs off and is no longer Locked", F.refused.slice(-1).join(""));
     ok(F.st().turn.activating === "p1-u1", "then activates as normal");
     F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
-    ok(F.refused.some(r => /Disengaged/.test(r)), "but may not Charge this round");
+    ok(F.refused.some(r => /may not Charge this round/.test(r)), "but may not Charge this round");
     return F;
   });
 
@@ -1258,6 +1258,62 @@
     holdRest(F);
     F.d("cards/battle", { player: "p2", slot: 0, targets: ["p2-u1", "p2-u2"] });
     ok(F.refused.some(r => /within 3″/.test(r)), "refused when they are far apart", F.refused.join("; "));
+    return F;
+  });
+
+  test("#50 End of the Orders Phase: a pause for Change of Orders before Initiative", ok => {
+    const F = atRoundStart(220, F => deal(F, "p2", ["change-of-orders", "brq"]));
+    orderAll(F);
+    const w = SYR_CARDS.windowOpen(F.st());
+    ok(F.st().phase === "orders" && w && w.player === "p2" && !F.st().turn.initiative, "both placed their tokens: p2 (whose deck has the cards) may play one before Initiative");
+    F.d("cards/battle", { player: "p2", slot: 1 });
+    ok(F.st().phase === "activation" && F.st().turn.initiative, "after Brq, Initiative is rolled", F.refused.join("; "));
+    ok(F.st().turn.initiative.bonus.p2.some(b => /Brq/.test(b)) || !SYR_ROUNDS.onTable(F.st(), "p2").some(u => u.tokens.action === "hold"), "Brq adds to p2's roll (if it has units on Hold)");
+    return F;
+  });
+  test("The Eclipse: Initiative bonuses become penalties", ok => {
+    const F = atRoundStart(221, F => {});
+    F.st().weather = { cardId: "the-eclipse", owner: "p1", round: F.st().round };
+    orderAll(F);
+    const ini = F.st().turn.initiative;
+    ok(ini.val.p2 === -SYR_ROUNDS.initiativeBonus(F.st(), "p2").length && ini.val.p2 < 0, "the Commander's +1 is a -1", JSON.stringify(ini.val));
+    return F;
+  });
+  test("Single Combat: the opponent accepts or refuses", ok => {
+    const F = fight(222, F => { deal(F, "p1", ["single-combat", "single-combat"]); pose(F, "p2-u1", 24, 20, 180); pose(F, "p1-u1", 24, 20 + F.u("p2-u1").tray.d / 2 + F.u("p1-u1").tray.d / 2 + 0.005, 0); });
+    holdRest(F);
+    F.d("cards/battle", { player: "p1", slot: 0, targets: ["p1-u1", "p2-u1"] });
+    const w = SYR_CARDS.windowOpen(F.st());
+    ok(w && w.ctx.challenge && w.player === "p2", "p2 must answer the challenge", F.refused.join("; "));
+    const m0 = F.st().players.p2.army.morale;
+    F.d("cards/challenge", { player: "p2", accept: false });
+    ok(m0 - F.st().players.p2.army.morale === 2 * F.u("p2-u1").stats.training, "refused: p2 loses twice the Mešedi's Training");
+    return F;
+  });
+  test("Fire Brands: Strength 6 hits and 2 Break Tokens on a Chariot in contact", ok => {
+    const F = fight(223, F => { deal(F, "p1", ["fire-brands"]); pose(F, "p2-u3", 24, 20, 180); pose(F, "p1-u1", 24, 20 + F.u("p2-u3").tray.d / 2 + F.u("p1-u1").tray.d / 2 + 0.005, 0); });
+    holdRest(F);
+    const b0 = F.u("p2-u3").tokens.break;
+    F.d("cards/battle", { player: "p1", slot: 0, targets: ["p1-u1"] });
+    ok(F.u("p2-u3").tokens.break >= b0 + 2, "+2 Break Tokens", F.refused.join("; ") || F.u("p2-u3").tokens.break);
+    const m = F.st().turn.combat.melees[0];
+    F.d("melee/resolve", { melee: m.id, choices: {} });
+    const rec = F.st().combatLog.filter(r => r.kind === "melee").slice(-1)[0];
+    ok(!rec.strikes.some(x => x.unit === "p1-u1" && x.weapon !== "Collision"), "and its melee attacks are replaced");
+    return F;
+  });
+  test("Battle Net of Ningirsu: a Locked enemy that would Flee stays in the Melee", ok => {
+    const F = fight(224, F => { deal(F, "p2", ["battle-net-of-ningirsu"]); pose(F, "p2-u2", 24, 20, 180); pose(F, "p1-u1", 24, 20 + F.u("p2-u2").tray.d / 2 + F.u("p1-u1").tray.d / 2 + 0.005, 0); });
+    holdRest(F);
+    F.d("cards/battle", { player: "p2", slot: 0 });
+    F.d("melee/resolve", { melee: F.st().turn.combat.melees[0].id, choices: {} });
+    if (F.st().turn.combat.pending) F.d("melee/move", { melee: F.st().turn.combat.pending.melee, kind: "none" });
+    F.d("round/advance", {});
+    tok(F, "p1-u1", { action: "flee" });
+    const x0 = F.u("p1-u1").y;
+    F.d("morale/break", {}); F.d("morale/flee", {});
+    const r = F.st().turn.morale.flees.find(z => z.unit === "p1-u1");
+    ok(r && r.held && F.u("p1-u1").y === x0 && F.u("p1-u1").tokens.action === "flee", "it stays Locked in Combat with its Flee token", r && r.notes.join("; "));
     return F;
   });
 

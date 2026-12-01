@@ -73,22 +73,33 @@ window.SYR_ROUNDS = (function () {
   // +1 (once) if a unit with Tactician has a Hold Action Token. Ties roll again with the same bonuses.
   function initiativeBonus(s, p) {
     const list = onTable(s, p), b = [];
-    ["Army Standard Bearer", "Army Musician", "Commander"].forEach(c => { if (list.some(u => u.stats.chars.includes(c))) b.push(c); });
+    ["Army Standard Bearer", "Army Musician", "Commander"].forEach(c => { if (list.some(u => u.stats.chars.includes(c))) b.push(c); });   // (still counts under The Eclipse)
     if (list.some(u => u.stats.rules.includes("Tactician") && u.tokens.action === "hold")) b.push("Tactician");
     return b;
   }
   function rollInitiative(s) {
     const bonus = { p1: initiativeBonus(s, "p1"), p2: initiativeBonus(s, "p2") }, rolls = [];
+    // Command cards (Brq, Caturanga, All of Mankind) add to it; The Eclipse turns every bonus into a penalty.
+    const cards = { p1: SYR_CARDS.initiativeCards(s, "p1"), p2: SYR_CARDS.initiativeCards(s, "p2") };
+    cards.p1.forEach(x => bonus.p1.push(`${x.label} +${x.v}`)); cards.p2.forEach(x => bonus.p2.push(`${x.label} +${x.v}`));
+    const sign = SYR_CARDS.eclipse(s) ? -1 : 1;
+    const val = { p1: sign * (initiativeBonus(s, "p1").length + cards.p1.reduce((t, x) => t + x.v, 0)), p2: sign * (initiativeBonus(s, "p2").length + cards.p2.reduce((t, x) => t + x.v, 0)) };
     let a, b;
     do {
       const r = RNG.d6(s.rng, 2); s.rng.draws = r.draws;
-      // The Eclipse: every Initiative bonus becomes a penalty of the same size.
-      const sign = SYR_CARDS.eclipse(s) ? -1 : 1;
-      a = r.dice[0] + sign * bonus.p1.length; b = r.dice[1] + sign * bonus.p2.length;
-      rolls.push({ p1: r.dice[0], p2: r.dice[1], t1: a, t2: b });
+      const dice = { p1: r.dice[0], p2: r.dice[1] }, notes = [];
+      // Favorable Omens: reroll a 1; a second 1 ends the card.
+      ["p1", "p2"].forEach(p => {
+        if (dice[p] !== 1 || !SYR_CARDS.omens(s, p)) return;
+        const rr = RNG.d6(s.rng, 1); s.rng.draws = rr.draws; dice[p] = rr.dice[0];
+        notes.push(`${p}: Favorable Omens reroll → ${dice[p]}`);
+        if (dice[p] === 1) SYR_CARDS.discard(s, "favorable-omens", p, "the reroll was also a 1");
+      });
+      a = dice.p1 + val.p1; b = dice.p2 + val.p2;
+      rolls.push({ p1: dice.p1, p2: dice.p2, t1: a, t2: b, notes });
     } while (a === b);
     const first = a > b ? "p1" : "p2";
-    s.turn.initiative = { rolls, bonus, order: [first, other(first)] };
+    s.turn.initiative = { rolls, bonus, val, order: [first, other(first)] };
     s.lastInitiative = [first, other(first)];
   }
 
@@ -96,6 +107,7 @@ window.SYR_ROUNDS = (function () {
   function startRound(s) {
     s.round += 1;
     s.turn = { orders: null, active: null, activating: null, reserves: null, initiative: null, morale: null, log: [] };
+    s.turn.eclipse = SYR_CARDS.eclipseRetinues(s);   // The Eclipse: Retinue Fear tests
     units(s).forEach(u => { u.tokens.order = null; u.tokens.orderUp = false; u.arrivedRound = u.arrivedRound || null; });
     if (s.round >= 2 && inReserve(s).length) {
       s.phase = "reserves";
@@ -117,8 +129,10 @@ window.SYR_ROUNDS = (function () {
     s.turn.orders = {};
     ["p1", "p2"].forEach(p => { s.turn.orders[p] = { count: n[p], passes: max - n[p], assign: n[p] ? null : {}, next: 1, passesUsed: 0 }; });
     s.turn.reserves = null; s.turn.active = null;
-    if (s.turn.orders.p1.assign && s.turn.orders.p2.assign) startActivation(s);
+    if (s.turn.orders.p1.assign && s.turn.orders.p2.assign) endOrders(s);
   }
+  // The end of the Orders Phase: a pause for Change of Orders and Brq if a deck has them (#50).
+  function endOrders(s) { if (!SYR_CARDS.endOfOrders(s)) startActivation(s); }
 
   function startActivation(s) {
     s.phase = "activation";
@@ -195,7 +209,7 @@ window.SYR_ROUNDS = (function () {
     // Response window at the start of the activation: Disengage (Locked in Combat), Flaming Ammunition.
     if (!(opts && opts.windowDone) && u.tokens.action !== "flee") {
       const cands = [];
-      if (SYR_CHARGE.locked(s, u)) cands.push("disengage");
+      if (SYR_CHARGE.locked(s, u) && !SYR_CARDS.netted(s, u)) cands.push("disengage");
       if (SYR_SHOOT.rangedWeapons(u).some(w => /Direct Fire|Piercing Shot/.test(w.ability || ""))) cands.push("flaming-ammunition");
       if (cands.length && SYR_CARDS.trigger(s, player, cands, { unit: id, resume: { kind: "activation", player, unit: id, token } })) return;
     }
@@ -287,7 +301,7 @@ window.SYR_ROUNDS = (function () {
       need(new Set(nums).size === ids.length && nums.every(n => Number.isInteger(n) && n >= 1 && n <= ids.length), `Use each Order Token 1 to ${ids.length} once`);
       o.assign = Object.assign({}, a);
       ids.forEach(id => { s.units[id].tokens.order = a[id]; s.units[id].tokens.orderUp = false; });
-      if (s.turn.orders.p1.assign && s.turn.orders.p2.assign) startActivation(s);
+      if (s.turn.orders.p1.assign && s.turn.orders.p2.assign) endOrders(s);
     },
     // Flip your lowest face-down Order Token: that unit activates now.
     "activation/flip"(s, p) {
@@ -346,5 +360,5 @@ window.SYR_ROUNDS = (function () {
   }
   function finishActivation(s, u) { s.turn.shooting = null; nextTurn(s, u.owner); }
 
-  return { handlers, beginActivation, category, initiativeBonus, onTable, inReserve, arrivalProblems, afterActivation, finishActivation, hasTurn, priorOrder, LAST_ROUND, other, loseMorale, loseRestOfContribution };
+  return { handlers, startActivation, beginActivation, category, initiativeBonus, onTable, inReserve, arrivalProblems, afterActivation, finishActivation, hasTurn, priorOrder, LAST_ROUND, other, loseMorale, loseRestOfContribution };
 })();

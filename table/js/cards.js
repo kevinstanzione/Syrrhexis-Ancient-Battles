@@ -60,6 +60,17 @@ window.SYR_CARDS = (function () {
     "ranks-of-merit": { round: true },
     "heads-for-rank": { round: true },
     "the-crescent": {},
+    "single-combat": { mixed: true },
+    "fire-brands": { pick: 1, ok: (u, s) => SYR_CHARGE.locked(s, u) },
+    "embolon": { round: true },
+    "blood-for-huitzilopochtli": { effect: "blood" },
+    "barditus": { effect: "barditus" },
+    "druidic-curse": { mixed: true },
+    "battle-net-of-ningirsu": { round: true },
+    "ipsus": { ongoing: true, pick: 1, ok: u => u.type === "Elephant" },
+    "horses-of-piye": { round: true },
+    "brq": { round: true }, "all-of-mankind": { round: true }, "caturanga": { round: true },
+    "favorable-omens": { ongoing: true },
     "death-whistle": {},
     "kutayuddha": {},
     "flower-war": {},
@@ -104,6 +115,7 @@ window.SYR_CARDS = (function () {
     const r = w.ctx.resume;
     if (r && r.kind === "activation") R().beginActivation(s, r.player, s.units[r.unit], r.token, { windowDone: true });
     if (r && r.kind === "charge") SYR_CHARGE.handlers["unit/charge"](s, Object.assign({}, r.payload, { afterWindow: true }));
+    if (r && r.kind === "startActivation") R().startActivation(s);
   }
   const fear = (s, u) => SYR_PSYCH.fearTest(s, u);
 
@@ -150,7 +162,7 @@ window.SYR_CARDS = (function () {
   function requirement(s, p, c) {
     const m = /Requires your (Army Standard Bearer|Army Musician|Commander)'s unit to be on the battlefield and not Fleeing/i.exec(c.text || "");
     if (!m) return null;
-    return onTable(s, p).some(u => hasChar(u, m[1]) && u.tokens.action !== "flee") ? null : `Needs your ${m[1]}'s unit on the battlefield and not Fleeing`;
+    return onTable(s, p).some(u => hasChar(u, m[1]) && u.tokens.action !== "flee" && !retinueOff(s, u)) ? null : `Needs your ${m[1]}'s unit on the battlefield and not Fleeing`;
   }
 
   // Why a card in the player's hand can't be played right now (null if it can).
@@ -196,6 +208,8 @@ window.SYR_CARDS = (function () {
     if (d.grant) return { units: onTable(s, player).filter(u => d.grant.ok(u)), max: d.grant.pick || 0, all: !d.grant.pick };
     if (d.pickEnemy) return { units: onTable(s, other(player)).filter(t => d.okEnemy(s, player, t)), max: d.pickEnemy, enemy: true };
     if (d.pick) return { units: onTable(s, player).filter(u => d.ok(u, s, player)), max: d.pick, exact: d.exact || (d.pair ? 2 : 0) };
+    if (cid === "single-combat") return { units: onTable(s).filter(u => (u.stats.chars || []).length && SYR_CHARGE.locked(s, u)), max: 2, exact: 2, mixed: true };
+    if (cid === "druidic-curse") return { units: onTable(s).filter(u => (u.owner === player && SYR_SETUP.people(u) === "Celtic") || u.owner !== player), max: 99, mixed: true };
     return { units: [], max: 0 };
   }
 
@@ -222,6 +236,7 @@ window.SYR_CARDS = (function () {
       const why = playable(s, p.player, p.slot); need(!why, why);
       const c = s.players[p.player].cards, cid = c.deck[p.slot], k = card(cid), d = def(cid), tm = timingOf(k);
       const rec = { slot: p.slot, cardId: cid, round: s.round, phase: s.phase, battle: true, notes: [] };
+      const answering = !!windowOpen(s);   // played in answer to an open window (closed afterwards)
       const tg = targets(s, p.player, cid), chosen = p.targets || [];
       if (d && (tg.max || tg.enemy)) {
         need(chosen.length >= 1 && chosen.length <= (tg.max || 1) && chosen.every(id => tg.units.some(u => u.id === id)), tg.units.length ? `Choose up to ${tg.max} eligible unit${tg.max > 1 ? "s" : ""}` : "No eligible unit");
@@ -255,6 +270,50 @@ window.SYR_CARDS = (function () {
         rec.targets = chosen.slice();
         if (cid === "bribed-mercenaries") { const a = s.players[p.player].army, loss = Math.ceil(a.startMorale * 0.1); R().loseMorale(s, p.player, loss, "Bribed Mercenaries"); rec.notes.push(`${s.units[chosen[0]].name} can't move, shoot or Rally and makes no melee attacks this round; you lose ${loss} Army Morale`); }
         else rec.notes.push("In effect until the end of the round");
+      } else if (cid === "single-combat") {
+        const a = s.units[chosen.find(id => s.units[id].owner === p.player)], b = s.units[chosen.find(id => s.units[id].owner !== p.player)];
+        need(a && b && SYR_CHARGE.enemiesInContact(s, a).some(o => o.id === b.id), "Choose one of your units with a Special Character and an enemy unit with one that it is Locked in Combat with");
+        rec.targets = [a.id, b.id];
+        // The opponent accepts or refuses (not a secret: a choice on the shared screen).
+        s.turn.windows = s.turn.windows || [];
+        s.turn.windows.unshift({ player: b.owner, cards: [], ctx: { challenge: { a: a.id, b: b.id, by: p.player } }, round: s.round });
+        rec.notes.push(`${a.name} challenges ${b.name}: ${s.players[b.owner].name || b.owner} accepts or refuses`);
+      } else if (cid === "fire-brands") {
+        const u = s.units[chosen[0]], foes = SYR_CHARGE.enemiesInContact(s, u).filter(o => ["Chariot", "Warmachine"].includes(fam(o.type)));
+        s.roundEffects = s.roundEffects || []; s.roundEffects.push({ cardId: cid, owner: p.player, round: s.round, targets: [u.id] });
+        foes.forEach(t => {
+          const n = SYR_MELEE.modelsInContact(s, u, t);
+          const shield = (t.stats.armor.parts || []).filter(pp => /Shield/i.test(pp.name)).reduce((a2, pp) => a2 + (pp.v || 0), 0);
+          const r = SYR_COMBAT.attack(s, { kind: "hit", givenHits: n, strength: 6, profileStrength: 6, target: t, saveMods: shield });
+          r.result = SYR_COMBAT.applyDamage(s, t, r.damage, "Fire Brands");
+          t.tokens.break += 2;
+          rec.notes.push(`${t.name}: ${n} Hit${n === 1 ? "" : "s"} at Strength 6 (no Shield armor), ${r.damage} Damage, +2 Break Tokens`);
+        });
+        rec.targets = [u.id];
+        rec.notes.push(foes.length ? `${u.name} makes no other melee attacks this Combat Phase` : `${u.name} is not in base contact with an enemy Chariot or Warmachine (burning Obstacles: resolve by hand)`);
+      } else if (cid === "blood-for-huitzilopochtli") {
+        const shamans = onTable(s, p.player).filter(u => hasChar(u, "Shaman"));
+        const list = onTable(s, p.player).filter(u => shamans.some(sh => dist(sh, u) <= 8 + EPS));
+        s.roundGrants = s.roundGrants || [];
+        list.forEach(u => { u.stats.rules.push("Frenzy"); s.roundGrants.push({ unit: u.id, rule: "Frenzy", card: cid, round: s.round }); });
+        s.roundEffects = s.roundEffects || []; s.roundEffects.push({ cardId: cid, owner: p.player, round: s.round, targets: shamans.map(u => u.id) });
+        rec.notes.push(`${list.map(u => u.name).join(", ") || "No unit"} gain${list.length === 1 ? "s" : ""} Frenzy; units with a Shaman +1 Strength in melee`);
+      } else if (cid === "barditus") {
+        need(onTable(s, p.player).some(u => SYR_SETUP.people(u) === "Germanic" && (hasChar(u, "Musician") || hasChar(u, "Army Musician"))), "Needs a Germanic unit with a Musician or Army Musician on the battlefield");
+        const r = SYR_RNG.d6(s.rng, 1); s.rng.draws = r.draws;
+        s.roundEffects = s.roundEffects || []; s.roundEffects.push({ cardId: cid, owner: p.player, round: s.round, roll: r.dice[0] });
+        rec.notes.push(`Rolled ${r.dice[0]}: ${r.dice[0] >= 4 ? "+1 Strength on melee attacks made on a Charge this round" : "-1 to Break tests this round"}`);
+      } else if (cid === "druidic-curse") {
+        const celt = s.units[chosen[0]];
+        need(celt && celt.owner === p.player && SYR_SETUP.people(celt) === "Celtic", "Pick a friendly Celtic unit first");
+        const foes = chosen.slice(1).map(id => s.units[id]);
+        need(foes.every(t => t.owner !== p.player && dist(celt, t) <= 12 + EPS), "Then pick enemy units within 12″ of it, in order");
+        for (const t of foes) {
+          const f = SYR_PSYCH.fearTest(s, t); f.total -= 2; f.pass = f.auto ? true : (f.die !== 1 && f.total >= 7);
+          rec.notes.push(`${t.name} Fear test at -2: ${f.die} + ${f.training} ... = ${f.total}: ${f.pass ? "passed" : "failed, cannot Charge this round; the card ends"}`);
+          if (!f.pass) { t.noChargeRound = s.round; break; }
+        }
+        rec.targets = chosen.slice();
       } else if (cid === "change-of-orders") {
         const [a, b] = chosen.map(id => s.units[id]), o = s.turn.orders[p.player];
         const ta = o.assign[a.id], tb = o.assign[b.id];
@@ -325,10 +384,32 @@ window.SYR_CARDS = (function () {
         rec.answer = REACTIVE[cid];
       } else rec.manual = true;   // the table doesn't automate this card: the players resolve its text
       if (tm.kind === "weather") { s.weather = { cardId: cid, owner: p.player, round: s.round + 1 }; rec.notes.push("Weather for the next round"); }
-      if (/^Ongoing\./.test(k.text)) { s.ongoing = s.ongoing || []; s.ongoing.push({ cardId: cid, owner: p.player, round: s.round }); }
+      if (cid === "horses-of-piye") onTable(s, p.player).filter(u => /Wrrywt|Ssmtyw/i.test(u.name)).forEach(u => { if (u.tokens.break > 0) u.tokens.break -= 1; rec.notes.push(`${u.name} removes 1 Break Token and may Rally itself even at Half Strength or Mass Casualties this round`); });
+      if (/^Ongoing\./.test(k.text) || (d && d.ongoing)) { s.ongoing = s.ongoing || []; s.ongoing.push({ cardId: cid, owner: p.player, round: s.round, targets: chosen.slice() }); }
       c.played.push(rec);
       s.cardLog = s.cardLog || []; s.cardLog.push(Object.assign({ player: p.player }, rec));
-      if (windowOpen(s)) closeWindow(s);
+      if (answering) closeWindow(s);
+    },
+    // Single Combat: the challenged player accepts or refuses.
+    "cards/challenge"(s, p) {
+      const w = windowOpen(s); need(w && w.ctx.challenge && w.player === p.player, "No challenge to answer");
+      const c = w.ctx.challenge, a = s.units[c.a], b = s.units[c.b], rec = { cardId: "single-combat", round: s.round, notes: [], player: c.by };
+      if (p.accept) {
+        const r = SYR_RNG.d6(s.rng, 2); s.rng.draws = r.draws;
+        const ta = r.dice[0] + a.stats.training, tb = r.dice[1] + b.stats.training;
+        rec.notes.push(`Accepted: ${a.name} ${r.dice[0]} + ${a.stats.training} = ${ta}, ${b.name} ${r.dice[1]} + ${b.stats.training} = ${tb}`);
+        if (ta !== tb) {
+          const win = ta > tb ? a : b, lose = ta > tb ? b : a;
+          s.roundEffects = s.roundEffects || []; s.roundEffects.push({ cardId: "single-combat", owner: win.owner, round: s.round, targets: [win.id] });
+          lose.tokens.break += 1;
+          rec.notes.push(`${win.name} gains +1 Accuracy in this Combat; ${lose.name} gains a Break Token`);
+        } else rec.notes.push("A tie: nothing happens");
+      } else {
+        const loss = 2 * b.stats.training; R().loseMorale(s, b.owner, loss, "Single Combat refused");
+        rec.notes.push(`Refused: ${s.players[b.owner].name || b.owner} loses ${loss} Army Morale`);
+      }
+      s.cardLog = s.cardLog || []; s.cardLog.push(rec);
+      closeWindow(s);
     },
     // The player passes on the window (whether or not they hold the card).
     "window/pass"(s, p) {
@@ -358,12 +439,47 @@ window.SYR_CARDS = (function () {
     for (let t = 2; t > 0.04; t = Math.round((t - 0.05) * 100) / 100) { const nv = shift(t); if (clearAt(nv)) { const before = U.footprints(u); Object.assign(u, { x: nv.x, y: nv.y }); u.models = nv.models; M.applyHazards(s, u, before, U.footprints(u), "Disengage"); return t; } }
     return 0;
   }
+  // ---------- Initiative ----------
+  // Card bonuses to a player's Initiative roll this round: [{ label, v }].
+  function initiativeCards(s, p) {
+    const out = [];
+    if (eff(s, "brq", p)) out.push({ label: "Brq", v: Math.min(3, onTable(s, p).filter(u => u.tokens.action === "hold").length) });
+    if (eff(s, "all-of-mankind", p)) out.push({ label: "All of Mankind", v: onTable(s, p).filter(u => u.stats.rules.includes("Mercenary")).length });
+    if (eff(s, "caturanga", p)) {
+      const has = types => onTable(s, p).some(u => types.includes(u.type));
+      if (has(WARRIORS) && has(["Cavalry", "Light Cavalry", "Skirmishing Cavalry"]) && has(["Chariot"]) && has(["Elephant"])) out.push({ label: "Caturanga", v: 2 });
+    }
+    return out.filter(x => x.v > 0);
+  }
+  const omens = (s, p) => ong(s, "favorable-omens", p);
+  // The Eclipse: at the start of the round, every Retinue unit takes a Fear test; one that fails
+  // can't use its Retinue Special Characters' abilities this round (their Initiative penalty stays).
+  function eclipseRetinues(s) {
+    if (!wx(s, "the-eclipse")) return [];
+    ["p1", "p2"].forEach(p => discard(s, "favorable-omens", p, "The Eclipse"));
+    return s.unitOrder.map(id => s.units[id]).filter(u => u.status === "table" && /Retinue/i.test(u.name)).map(u => {
+      const f = SYR_PSYCH.fearTest(s, u);
+      if (!f.pass) u.retinueOff = s.round;
+      return { unit: u.id, test: f };
+    });
+  }
+  const retinueOff = (s, u) => u.retinueOff === s.round;
+  // #50: before the Initiative roll, a pause for Change of Orders and Brq, offered like a response
+  // window to each player whose deck (public) still has one unplayed. Returns true if it paused.
+  function endOfOrders(s) {
+    const ord = R().priorOrder(s);
+    const ws = ord.filter(p => ["change-of-orders", "brq"].some(c => inDeck(s, p, c)));
+    if (!ws.length) return false;
+    ws.forEach((p, i) => trigger(s, p, ["change-of-orders", "brq"], { endOfOrders: true, resume: i === ws.length - 1 ? { kind: "startActivation" } : null }));
+    return true;
+  }
+
   // ---------- Hooks: what the cards in play change ----------
   const eff = (s, cid, owner) => (s.roundEffects || []).find(e => e.cardId === cid && e.round === s.round && (!owner || e.owner === owner)) || null;
   const chose = (s, cid, u) => (s.roundEffects || []).some(e => e.cardId === cid && e.round === s.round && e.owner === u.owner && (e.targets || []).includes(u.id));
   const ong = (s, cid, owner) => (s.ongoing || []).some(o => o.cardId === cid && (!owner || o.owner === owner));
   const wx = (s, cid) => !!(s.weather && s.weather.cardId === cid && s.weather.round === s.round);
-  const charUnit = (s, p, c) => onTable(s, p).find(u => hasChar(u, c) && u.tokens.action !== "flee");
+  const charUnit = (s, p, c) => onTable(s, p).find(u => hasChar(u, c) && u.tokens.action !== "flee" && !retinueOff(s, u));
   // Trasimene Fog halves the ranges of Special Character abilities.
   function cmdRange(s) { return wx(s, "trasimene-fog") ? 0.5 : 1; }
   // Sandstorm and Trasimene Fog: no line of fire, or Charge, to a unit more than 12" away.
@@ -393,6 +509,9 @@ window.SYR_CARDS = (function () {
     const a = (w && w.ability) || "", out = { acc: [], str: [], supp: 0 };
     if (chose(s, "cut-them-down", u) && u.tokens.action === "charge" && /Cleaving Blade/.test(a) && SYR_COMBAT.armorNow(t, { kind: "melee", strength: +w.strength }).value <= 1) out.acc.push({ label: "Cut Them Down", v: 1 });
     if (eff(s, "lead-from-the-front", u.owner) && hasChar(u, "Commander")) out.str.push({ label: "Lead from the Front", v: 1 });
+    if (chose(s, "single-combat", u)) out.acc.push({ label: "Single Combat", v: 1 });
+    if (chose(s, "blood-for-huitzilopochtli", u)) out.str.push({ label: "Blood for Huitzilopochtli", v: 1 });
+    const bd = eff(s, "barditus", u.owner); if (bd && bd.roll >= 4 && u.tokens.action === "charge") out.str.push({ label: "Barditus", v: 1 });
     if (eff(s, "trampling-the-nine-bows", u.owner) && fam(u.type) === "Chariot" && (t.tokens.break > 0 || t.tokens.action === "flee")) out.str.push({ label: "Trampling the Nine Bows", v: 1 });
     if (eff(s, "melammu-of-assur", u.owner) && !u.stats.rules.includes("Mercenary")) out.supp += 1;   // gains Melee Suppression, or +1 if it has it
     if (ong(s, "in-the-shade", t.owner) && t.stats.rules.includes("Phalanx")) out.supp -= 1;
@@ -406,6 +525,7 @@ window.SYR_CARDS = (function () {
   function breakMods(s, u) {
     const out = [];
     if (eff(s, "war-hymn", u.owner) && u.order === "closed" && u.lastMove && u.lastMove.round === s.round && ["standard", "charge"].includes(u.lastMove.action)) out.push({ label: "War Hymn", v: 1 });
+    const bd = eff(s, "barditus", u.owner); if (bd && bd.roll <= 3) out.push({ label: "Barditus", v: -1 });
     if (ong(s, "groups-of-five", u.owner) && !u.stats.rules.includes("Mercenary") && onTable(s, u.owner).some(o => o.id !== u.id && !o.stats.rules.includes("Mercenary") && dist(o, u) <= 6 + EPS)) out.push({ label: "Groups of Five", v: 1 });
     return out;
   }
@@ -431,7 +551,7 @@ window.SYR_CARDS = (function () {
     if (am && !["Chariot", "Elephant"].includes(fam(u.type)) && dist(am, u) <= 18 * cmdRange(s) + EPS) { b += 1; notes.push("Sound the Advance +1 Move"); }
     const asb = kind === "charge" && ong(s, "follow-the-eagle", u.owner) && charUnit(s, u.owner, "Army Standard Bearer");
     if (asb && dist(asb, u) <= 12 * cmdRange(s) + EPS) { b += 1; notes.push("Follow the Eagle +1 Move"); }
-    if (eff(s, "running-stele", u.owner) && ["Warrior", "Light Warrior"].includes(u.type)) { const r = kind === "run" ? 2 : 1; b += r; notes.push(`Running Stele +${r} Move`); }
+    if (eff(s, "running-stele", u.owner) && WARRIORS.includes(u.type)) { b += 1; notes.push("Running Stele +1 Move"); }   // ruling #47
     return { bonus: b, notes };
   }
   // Follow the Eagle: no Army Morale lost for a failed Charge within 12" of the Army Standard Bearer.
@@ -445,9 +565,24 @@ window.SYR_CARDS = (function () {
   // Scorching Heat: Army Morale equal to the unit's Armor (without its type's bonus) for a Run, Flee or Charge.
   function scorch(s, u, what) {
     if (!wx(s, "scorching-heat")) return;
-    const a = u.stats.armor || {}, v = Math.max(0, (a.value || 0) - (a.typeMod || 0));
+    const a = u.stats.armor || {}, v = u.type === "Elephant" ? 1 : Math.max(0, (a.value || 0) - (a.typeMod || 0));   // ruling #48: Elephants count as Armor 1
     if (v) R().loseMorale(s, u.owner, v, `Scorching Heat (${u.name} ${what})`);
   }
+  // Fire Brands: the chosen unit makes no other melee attacks this Combat Phase.
+  const noMeleeAttacks = (s, u) => bribed(s, u) || chose(s, "fire-brands", u);
+  // Embolon: Closed Order Cavalry and Chariots that Charge count double Unit Strength for Terrify and Bumping.
+  const usMult = (s, u) => (eff(s, "embolon", u.owner) && u.order === "closed" && ["Cavalry", "Chariot"].includes(fam(u.type)) ? 2 : 1);
+  // Battle Net of Ningirsu: enemy units Locked in Combat with the card owner's units can't leave the Melee.
+  const netted = (s, u) => (s.roundEffects || []).some(e => e.cardId === "battle-net-of-ningirsu" && e.round === s.round && e.owner !== u.owner && SYR_CHARGE.enemiesInContact(s, u).some(o => o.owner === e.owner));
+  // Ipsus: enemy Cavalry and Chariots can't end a move within 6" of the chosen Elephant unless they charge it.
+  function ipsusBlock(s, u) {
+    if (!["Cavalry", "Chariot"].includes(fam(u.type))) return null;
+    const o = (s.ongoing || []).find(x => x.cardId === "ipsus" && x.owner !== u.owner);
+    const e = o && s.units[(o.targets || [])[0]];
+    return e && e.status === "table" && dist(e, u) <= 6 + EPS ? e : null;
+  }
+  // Horses of Piye: these units may Rally themselves at Half Strength or Mass Casualties.
+  const piye = (s, u) => !!eff(s, "horses-of-piye", u.owner) && /Wrrywt|Ssmtyw/i.test(u.name);
   // Downpour: Chariots treat the whole battlefield as Difficult Terrain.
   const downpourChariot = (s, u) => wx(s, "downpour") && fam(u.type) === "Chariot";
   // Sandstorm: at the end of each activation, a unit within 12" of Sand that didn't Hold takes 1 Hit at Strength 4.
@@ -489,6 +624,6 @@ window.SYR_CARDS = (function () {
   function onBreakFail(s, u) { if (ong(s, "in-the-shade", u.owner) && u.stats.rules.includes("Phalanx")) discard(s, "in-the-shade", u.owner, "a Phalanx unit failed a Break test"); onFlee(s, u); }
   function endOfRoundDiscards(s) { ["p1", "p2"].forEach(p => { if (s.eagleCharged && s.eagleCharged[p] === s.round) discard(s, "follow-the-eagle", p, "one of your units declared a Charge this round"); }); }
 
-  return { downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
+  return { noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
     REACTIVE, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
 })();
