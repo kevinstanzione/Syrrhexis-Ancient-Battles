@@ -64,7 +64,7 @@
 
   function test(name, fn) {
     const checks = [];
-    const ok = (cond, what, detail) => checks.push({ ok: !!cond, what, detail: detail == null ? "" : String(detail) });
+    const ok = (cond, what, detail) => { checks.push({ ok: !!cond, what, detail: detail == null ? "" : String(detail) }); return !!cond; };
     let crash = null, F = null;
     try { F = fn(ok); } catch (e) { crash = e; }
     if (F && F.S) { if (F.S.errors.length) ok(false, "no errors in the store", F.S.errors.map(e => e.message).join("; ")); const r = F.S.replay ? null : null; }
@@ -542,6 +542,238 @@
     const r = F.S.loadFile(JSON.parse(JSON.stringify(F.S.saveFile())));
     ok(!r.mismatches.length, "no replay mismatches", r.mismatches.join(","));
     return F;
+  });
+
+  // ---------- Unit special rules (M7) ----------
+  // Give a unit extra rules or characters for a scenario (the Quick battle armies lack most of them).
+  // The Quick battle's Stony Plain covers the board and negates Feign Charge/Retreat, so feigning
+  // units are also made Surefooted.
+  const grant = (F, id, g) => { const st = F.u(id).stats; (g.rules || []).forEach(r => st.rules.push(r)); (g.chars || []).forEach(c => st.chars.push(c)); };
+  // Play on (others Hold, no shooting) until cond() is true.
+  function until(F, cond) {
+    const { st, d } = F;
+    for (let g = 0; g < 40 && !cond(); g++) {
+      const t = st().turn;
+      if (st().phase !== "activation") break;
+      if (t.shooting) { d("unit/holdFire", { unit: t.shooting }); continue; }
+      if (t.activating) { d("unit/activate", { unit: t.activating, plan: { action: "hold", steps: [] } }); continue; }
+      const o = t.orders[t.active];
+      if (o.next <= o.count) d("activation/flip", { player: t.active }); else d("activation/pass", { player: t.active });
+    }
+    return cond();
+  }
+  const lastCharge = F => F.st().chargeLog.slice(-1)[0];
+  const moraleOf = (F, p) => F.st().players[p].army.morale;
+
+  test("Feign Charge: contact costs the enemy Army Morale, then the unit pulls back with a Run token", ok => {
+    const F = fight(150, F => { grant(F, "p1-u5", { rules: ["Surefooted"] }); pose(F, "p2-u2", 24, 20, 180); pose(F, "p1-u5", 24, 20 + F.u("p2-u2").tray.d / 2 + 6 + F.u("p1-u5").tray.d / 2, 0); }, { p1: "p1-u5" });
+    turnOf(F, "p1");
+    const m0 = moraleOf(F, "p2"), us = SYR_CHARGE.US(F.u("p1-u5")), tok0 = F.u("p2-u2").tokens.action;
+    F.d("unit/charge", { unit: "p1-u5", target: "p2-u2", feign: "charge" });
+    const c = lastCharge(F), h = F.u("p1-u5"), k = F.u("p2-u2");
+    ok(c && c.ok && c.feign === "charge", "the Feign Charge makes contact", c && c.fail);
+    ok(m0 - moraleOf(F, "p2") === us, "the enemy loses Army Morale equal to its Unit Strength", `${m0 - moraleOf(F, "p2")} vs ${us}`);
+    ok(h.tokens.action === "run" && Math.abs(G.norm(h.facing - 180)) < 0.5, "About Face, then a Run token", `${h.tokens.action}, facing ${h.facing}`);
+    ok(dist(h, k) > 1, "ends more than 1″ from the enemy", dist(h, k).toFixed(2));
+    ok(k.tokens.action === tok0, "the defender keeps its Action Token");
+    ok(!audit(F.st()).length && !F.refused.length, "no overlaps, nothing refused", audit(F.st()).concat(F.refused).join("; "));
+    return F;
+  });
+
+  test("Feign Charge beyond its Move fails like any other Charge", ok => {
+    const F = fight(151, F => { grant(F, "p1-u5", { rules: ["Surefooted"] }); pose(F, "p2-u2", 24, 14, 180); pose(F, "p1-u5", 24, 14 + F.u("p2-u2").tray.d / 2 + 13 + F.u("p1-u5").tray.d / 2, 0); }, { p1: "p1-u5" });
+    turnOf(F, "p1");
+    const m0 = moraleOf(F, "p1"), us = SYR_CHARGE.US(F.u("p1-u5"));
+    F.d("unit/charge", { unit: "p1-u5", target: "p2-u2", feign: "charge" });
+    const c = lastCharge(F);
+    ok(c && !c.ok, "fails: 13″ away, its Move is 12″", c && c.fail);
+    ok(m0 - moraleOf(F, "p1") === us && F.u("p1-u5").tokens.action === "run", "loses Army Morale equal to its Unit Strength, Run token");
+    return F;
+  });
+
+  test("Feign Charge is refused in terrain that negates it", ok => {
+    const F = fight(152, F => { pose(F, "p2-u2", 24, 20, 180); pose(F, "p1-u5", 24, 30, 0); }, { p1: "p1-u5" });
+    turnOf(F, "p1");
+    F.d("unit/charge", { unit: "p1-u5", target: "p2-u2", feign: "charge" });
+    ok(F.refused.some(r => /negated/.test(r)), "refused: the Stony Plain negates Feign Charge", F.refused.join("; "));
+    ok(F.st().turn.activating === "p1-u5", "the unit can still choose another action");
+    return null;
+  });
+
+  test("Feign Retreat goads the enemy; Parthian Shot shoots it at -2", ok => {
+    let goaded = 0;
+    [153, 154, 155, 156].forEach((seed, i) => {
+      const F = fight(seed, F => {
+        grant(F, "p1-u3", { rules: ["Feign Retreat", "Parthian Shot", "Surefooted"] });
+        pose(F, "p1-u3", 24, 30, 0); pose(F, "p2-u2", 24, 30 - F.u("p1-u3").tray.d / 2 - 4 - F.u("p2-u2").tray.d / 2, 180);
+      }, { p1: "p1-u3", p2: "p2-u1" });
+      turnOf(F, "p1");
+      const k0 = { x: F.u("p2-u2").x, y: F.u("p2-u2").y };
+      F.d("unit/charge", { unit: "p1-u3", target: "p2-u2", feign: "retreat" });
+      const c = lastCharge(F), cg = c && c.goadIdx != null ? F.st().goadLog[c.goadIdx] : null;
+      if (!ok(c && c.ok && cg, `seed ${seed}: contact, then goading`, c && c.fail)) return;
+      let chase = !cg.pass;
+      if (F.st().turn.goad) { chase = i % 2 === 0; F.d("unit/goad", { unit: "p2-u2", accept: chase }); }
+      const k = F.u("p2-u2");
+      if (chase) {
+        goaded++;
+        ok(k.tokens.action === "charge" && k.goadedRound === F.st().round, `seed ${seed}: goaded (Fear test ${cg.pass ? "passed, chose to chase" : "failed"}): Charge token`);
+        ok(dist(k, F.u("p1-u3")) > 1 && Math.hypot(k.x - k0.x, k.y - k0.y) > 1, `seed ${seed}: chased, ending more than 1″ away`, dist(k, F.u("p1-u3")).toFixed(2));
+      } else ok(k.x === k0.x && k.y === k0.y && k.tokens.action !== "charge", `seed ${seed}: passed and stayed`);
+      ok(F.st().turn.shooting === "p1-u3", `seed ${seed}: Parthian Shot: a Shooting Step despite the Run token`);
+      F.d("unit/shoot", { unit: "p1-u3", target: "p2-u1", weapon: "Tóxon" });
+      ok(F.refused.some(r => /Parthian/.test(r)), `seed ${seed}: can't shoot another unit`);
+      F.d("unit/shoot", { unit: "p1-u3", target: "p2-u2", weapon: "Tóxon" });
+      const sh = F.st().combatLog.slice(-1)[0];
+      // Open rules question: the About Face leaves the target behind a Closed Order unit, outside its firing arc.
+      ok(sh && sh.shooter === "p1-u3" && /firing arc/.test(sh.failed || ""), `seed ${seed}: Closed Order: after its About Face the target is outside its firing arc (rules question)`, sh && sh.failed);
+      if (chase) {
+        const kp = { x: k.x, y: k.y };
+        until(F, () => F.u("p2-u2").activatedRound === F.st().round);
+        ok(F.u("p2-u2").x === kp.x && F.u("p2-u2").y === kp.y && (F.st().turn.log || []).some(l => l.unit === "p2-u2" && /Goaded/.test(l.skipped || "")), `seed ${seed}: when it activates it can't move`);
+      }
+    });
+    ok(goaded > 0, "at least one unit was goaded", goaded);
+    return null;
+  });
+
+  test("Parthian Shot from Open Order: shoots the unit it Feigned a Retreat from at -2", ok => {
+    const F = fight(157, F => {
+      grant(F, "p1-u4", { rules: ["Feign Retreat", "Parthian Shot", "Surefooted"] });
+      pose(F, "p2-u2", 24, 20, 180);
+      poseOpen(F, "p1-u4", 24, 26, 0);
+      const gap = dist(F.u("p1-u4"), F.u("p2-u2"));
+      poseOpen(F, "p1-u4", 24, 26 - gap + 2, 0);   // 2" from the Karaš
+    }, { p1: "p1-u4", p2: "p2-u1" });
+    turnOf(F, "p1");
+    F.d("unit/charge", { unit: "p1-u4", target: "p2-u2", feign: "retreat" });
+    if (F.st().turn.goad) F.d("unit/goad", { unit: "p2-u2", accept: false });
+    const c = lastCharge(F);
+    ok(c && c.ok && F.u("p1-u4").tokens.action === "run", "contact, then away with a Run token", c && c.fail);
+    ok(!audit(F.st()).length, "the skirmishers stay in Cohesion, nothing overlaps", audit(F.st()).join("; "));
+    ok(F.st().turn.shooting === "p1-u4", "a Shooting Step despite the Run token");
+    F.d("unit/shoot", { unit: "p1-u4", target: "p2-u2", weapon: "Akóntion" });
+    const sh = F.st().combatLog.slice(-1)[0];
+    ok(sh && sh.shooter === "p1-u4" && !sh.failed && sh.plan.mods.some(m => m.label === "Parthian Shot" && m.v === -2), "shoots at -2 Accuracy", sh && (sh.failed || sh.plan.mods.map(m => `${m.label} ${m.v}`).join(", ")));
+    return F;
+  });
+
+  test("Skirmish Captain: a Fear test, then falling back before the charge is measured", ok => {
+    let fell = 0;
+    [160, 161, 162, 163].forEach(seed => {
+      const F = fight(seed, F => { grant(F, "p2-u4", { chars: ["Skirmish Captain"] }); grant(F, "p1-u5", { rules: ["Surefooted"] }); poseOpen(F, "p2-u4", 24, 18, 180); pose(F, "p1-u5", 24, 30, 0); }, { p1: "p1-u5" });
+      turnOf(F, "p1");
+      const before = U.centre(F.u("p2-u4")), m0 = moraleOf(F, "p1");
+      F.d("unit/charge", { unit: "p1-u5", target: "p2-u4", fallBack: true });
+      const c = lastCharge(F), sk = F.u("p2-u4");
+      if (!ok(c && c.fallBack && c.fallBack.test, `seed ${seed}: the Fear test is taken`, F.refused.join("; "))) return;
+      if (c.fallBack.test.pass) {
+        fell++;
+        const after = U.centre(sk);
+        ok(after.y < before.y - 1 && sk.tokens.action === "run", `seed ${seed}: passed, fell back directly away (${(before.y - after.y).toFixed(1)}″) with a Run token`);
+        ok(c.ok || moraleOf(F, "p1") === m0, `seed ${seed}: the charge ${c.ok ? "still reached" : "failed with no Army Morale lost"}`, c.fail);
+      } else ok(c.fallBack.moved == null, `seed ${seed}: failed, stays where it is`);
+      ok(!audit(F.st()).length, `seed ${seed}: no overlaps, in Cohesion`, audit(F.st()).join("; "));
+    });
+    ok(fell > 0, "at least one Skirmish Captain fell back", fell);
+    return null;
+  });
+
+  // Psiloí (Akóntion, a Throwing Weapon) in base contact with the Karaš, with a Hold token.
+  function lockedThrowers(seed) {
+    return fight(seed, F => {
+      pose(F, "p2-u2", 24, 20, 180);
+      poseOpen(F, "p1-u4", 24, 25, 0);
+      const gap = dist(F.u("p1-u4"), F.u("p2-u2"));
+      poseOpen(F, "p1-u4", 24, 25 - gap + 0.01, 0);
+      tok(F, "p1-u4", { action: "hold" });
+    }, { p1: "p1-u4" });
+  }
+  test("Locked in Combat with a Hold token: throw at -3, then the Hold token goes", ok => {
+    const F = lockedThrowers(165);
+    ok(SYR_CHARGE.locked(F.st(), F.u("p1-u4")), "the Psiloí are Locked in Combat");
+    until(F, () => F.st().turn.shooting === "p1-u4");
+    ok(F.st().turn.shooting === "p1-u4", "a Shooting Step for Throwing Weapons");
+    F.d("unit/shoot", { unit: "p1-u4", target: "p2-u1", weapon: "Akóntion" });
+    ok(F.refused.some(r => /Locked with/.test(r)), "can't throw at an enemy it isn't Locked with");
+    F.d("unit/shoot", { unit: "p1-u4", target: "p2-u2", weapon: "Akóntion" });
+    const sh = F.st().combatLog.slice(-1)[0];
+    ok(sh && sh.plan.mods.some(m => m.v === -3), "-3 Accuracy for throwing in Melee", sh && (sh.failed || sh.plan.mods.map(m => `${m.label} ${m.v}`).join(", ")));
+    ok(F.u("p1-u4").tokens.action !== "hold", "the Hold token is removed");
+    const r = F.S.loadFile(JSON.parse(JSON.stringify(F.S.saveFile())));
+    ok(!r.mismatches.length, "the game replays exactly", r.mismatches.join(","));
+    return F;
+  });
+
+  test("A Fleeing unit that wins a Melee must Withdraw as far as possible", ok => {
+    let won = 0;
+    [170, 171, 172, 173, 174].forEach(seed => {
+      const F = fight(seed, F => {
+        pose(F, "p1-u1", 24, 30, 0);
+        const hd = F.u("p1-u1").tray.d;
+        poseOpen(F, "p2-u4", 24, 30 - hd / 2 - 3, 180);
+        const gap = dist(F.u("p1-u1"), F.u("p2-u4"));
+        poseOpen(F, "p2-u4", 24, 30 - hd / 2 - 3 + gap - 0.01, 180);
+      });
+      holdRest(F);
+      tok(F, "p1-u1", { action: "flee" });
+      const m = F.st().turn.combat.melees[0];
+      if (!ok(m, `seed ${seed}: a Melee`)) return;
+      const y0 = F.u("p1-u1").y;
+      F.d("melee/resolve", { melee: m.id, choices: {} });
+      const cb = F.st().turn.combat, rec = F.st().combatLog.filter(x => x.kind === "melee").slice(-1)[0];
+      if (rec.winner !== "p1" || F.u("p1-u1").status !== "table") return;
+      won++;
+      ok(cb.lastMove && cb.lastMove.forced && !cb.pending, `seed ${seed}: won while Fleeing: forced Withdraw, no other Combat Move`);
+      ok(F.u("p1-u1").y > y0 + 1 && !touching(F.u("p1-u1"), F.u("p2-u4")), `seed ${seed}: backed off out of contact`, (F.u("p1-u1").y - y0).toFixed(2));
+    });
+    ok(won > 0, "the Fleeing hoplites won at least once", won);
+    return null;
+  });
+
+  test("Eliminating a Commander gives the opponent Army Morale", ok => {
+    const F = fight(175, F => pose(F, "p2-u1", 24, 3, 180));
+    toMorale(F, F => tok(F, "p2-u1", { action: "flee" }));
+    const m1 = moraleOf(F, "p1");
+    F.d("morale/break", {}); F.d("morale/flee", {});
+    ok(F.u("p2-u1").status === "removed", "the Mešedi Retinue fled off the board", F.u("p2-u1").removedWhy);
+    ok(moraleOf(F, "p1") - m1 === F.u("p2-u1").stats.training, "p1 gains Army Morale equal to its Training (Commander)", moraleOf(F, "p1") - m1);
+    return F;
+  });
+
+  test("Suicidal: an Eradicated unit stays until the end of the Combat Phase", ok => {
+    const F = fight(176, F => { grant(F, "p2-u2", { rules: ["Suicidal"] }); });
+    holdRest(F);
+    SYR_COMBAT.applyDamage(F.st(), F.u("p2-u2"), 999, "test");
+    ok(F.u("p2-u2").status === "table" && F.u("p2-u2").doomed, "still on the table during the Combat Phase");
+    F.d("round/advance", {});
+    ok(F.u("p2-u2").status === "removed", "removed when the Combat Phase ends", F.u("p2-u2").removedWhy);
+    return null;
+  });
+
+  test("Guard: swap Order Tokens with a unit that hasn't activated", ok => {
+    const F = fight(177, F => { grant(F, "p1-u2", { rules: ["Guard"] }); tok(F, "p1-u2", { action: "hold" }); }, { p1: ["p1-u2", "p1-u1"] });
+    const id = turnOf(F, "p1");
+    ok(id === "p1-u2" && SYR_SPECIAL.guardTargets(F.st(), F.u("p1-u2")).some(x => x.id === "p1-u1"), "the Retinue (Guard, Hold) can swap with the Hoplîtai", id);
+    F.d("unit/guardSwap", { unit: "p1-u2", with: "p1-u1" });
+    ok(F.st().turn.activating === "p1-u1", "the Hoplîtai activate now", F.st().turn.activating);
+    ok(F.u("p1-u2").tokens.order === 2 && !F.u("p1-u2").tokens.orderUp && F.u("p1-u2").tokens.action !== "hold", "the Retinue now has token 2, face down, and no Hold token");
+    F.d("unit/activate", { unit: "p1-u1", plan: { action: "hold", steps: [] } });
+    ok(until(F, () => F.st().turn.activating === "p1-u2"), "the Retinue activates later, on token 2");
+    return F;
+  });
+
+  test("Army Musician: before Combat, Hold tokens become Charge tokens", ok => {
+    const F = fight(178, F => grant(F, "p1-u1", { chars: ["Army Musician"] }));
+    holdRest(F);
+    ok(F.st().phase === "combat" && F.st().turn.combat.musician, "the Army Musician decision comes first");
+    F.d("round/advance", {});
+    ok(F.refused.some(r => /Army Musician/.test(r)), "nothing else until it is made");
+    F.d("musician/choose", { player: "p1", choice: "charge" });
+    const mine = SYR_ROUNDS.onTable(F.st(), "p1");
+    ok(mine.every(u => u.tokens.action !== "hold") && mine.some(u => u.tokens.action === "charge"), "every p1 Hold token is now a Charge token", mine.map(u => u.tokens.action).join(","));
+    ok(SYR_ROUNDS.onTable(F.st(), "p2").some(u => u.tokens.action === "hold"), "p2's tokens are untouched");
+    return null;
   });
 
   // ---------- Report ----------

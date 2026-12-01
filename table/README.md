@@ -6,7 +6,33 @@ It reads the builder's own files (`../data/armies.js`, `../js/rules.js`, `../js/
 
 Every rules question and ruling from building the table is listed in [RULINGS.md](RULINGS.md).
 
-## Status: Milestone 6 (psychology)
+## Status: Milestone 7 (unit special rules)
+
+**Feign Charge and Feign Retreat.** When a unit with either rule Charges, the panel offers it before measuring (greyed out where terrain negates it). The allowance is the unit's Move, so the enemy must be within its Move or the Charge fails as normal. On contact the enemy loses Army Morale equal to the unit's Unit Strength and takes the size and Terrify Break Tokens (and a Phalanx still gives its Break Token); there is no Pile In, no flank tokens, and the defender keeps its Action Token. Then the unit moves away up to its Move, stopping more than 1" from every enemy: a Closed Order unit makes an About Face and goes straight forward, an Open Order unit goes directly away from the defender. It gets a Run token.
+
+**Goading** (after a Feign Retreat). The defender takes a Fear test (Disciplined passes automatically; a unit Locked in Combat can't be goaded). On a fail it chases; on a pass its player chooses whether to chase anyway. A chasing Closed Order unit turns toward the goader as far as it can (up to 45°) and goes straight forward; an Open Order unit moves toward it; either way its full Move, stopping more than 1" from enemies, and it gets a Charge token. If it hasn't activated yet, it can't move or Run when it does, and may only throw Throwing Weapons.
+
+**Parthian Shot.** After a Feign Retreat that makes contact, the unit gets a Shooting Step despite its Run token, only at the unit it feigned from, at -2 Accuracy.
+
+**Skirmish Captain.** When a unit with one is charged, its player chooses (in the Charge panel) whether to fall back before the charge is measured. On a passed Fear test it moves directly away from the charger, up to its Move, through friendly units but not ending on or touching them, nor within 1" of an enemy, and gets a Run token. If the charger can no longer reach it, it charges the first enemy unit in its straight path if that Charge would succeed; otherwise it moves as far as it can and loses no Army Morale.
+
+**Throwing while Locked in Combat.** A Locked unit with a Hold token gets a Shooting Step for Throwing Weapons, only at an enemy it is Locked with, at -3 Accuracy, no Aim or Volley; the Hold token is then removed (it is also removed if it doesn't throw).
+
+**Fleeing.** A Fleeing Chariot or Elephant that doesn't Rally itself may still shoot, at -2 (Stable Firing). A Fleeing unit that wins a Melee must Withdraw as far as possible (up to 2"); that is the winner's Combat Move.
+
+**Characters.** When a unit with a Lord, Musician, Standard Bearer, Army Standard Bearer, Army Musician or Commander is eliminated, the opponent gains Army Morale equal to its Training.
+
+**Suicidal.** An Eradicated Suicidal unit stays on the table until the end of the Combat Phase.
+
+**Guard.** A unit with Guard that activates with a Hold token can swap Order Tokens with a friendly unit within 12" that hasn't activated; it loses the Hold token and activates later on the other token.
+
+**Army Musician.** At the start of the Combat Phase, each player with an Army Musician on the table (in Initiative order) may turn all their Hold tokens into Charge tokens, or all Charge tokens into Hold tokens (not Chariots or Elephants).
+
+The schema is now `syrrhexis-table/7`; earlier saves are refused with a message. Choices the table makes where the rules are silent, and the open questions, are in [RULINGS.md](RULINGS.md).
+
+Not automated yet: Run Them Down; charging units defending a wall; splitting a unit's attacks between several enemies; a Pile In where terrain other than impassable pieces is in the way; unit rules written as text that change Break tests (e.g. Sons of Mars, Guild Bonds, Enforcers, The Ten Thousand); battle Command cards.
+
+## Milestone 6 (psychology)
 
 **Morale Phase.** After the Combat Phase the panel walks through the steps, in Initiative order:
 
@@ -28,7 +54,7 @@ Choices the table makes for now (tell us if they should change):
 - Units flee one at a time in Initiative order, then roster order.
 - Ruling: a fleeing unit may not end within 1" of an enemy (inclusive), nor touching any unit. If it can't find such a place to stop it is destroyed. (`FLEE_KEEP_1IN` in `js/psych.js`.)
 
-Not automated yet: a Fleeing unit that wins a Melee withdrawing as far as possible; Fleeing Chariots and Elephants shooting at -2; unit rules written as text that change Break tests (e.g. Sons of Mars, Guild Bonds, Enforcers); a Lord's or other character's Army Morale gain for the opponent when eliminated.
+Not automated in Milestone 6 (done in Milestone 7): a Fleeing winner's Withdraw, Fleeing Chariots and Elephants shooting, characters' Army Morale for the opponent.
 
 ## Milestone 5 (charges and melee)
 
@@ -60,7 +86,7 @@ A **failed Charge** still moves as far as it can (stopping 1" from enemies), tur
 
 **Terrain hazards on every move** (ruling, 2026-11-30): Chariots, Elephants and Warmachines take their Stony Plain, Marsh and Woodland effects, and mounted units their Līlia hits, for any movement through that terrain: activations, charges, failed charges, Bumps, Pile In and Combat Moves.
 
-Not automated yet: Feign Charge, Feign Retreat, Parthian Shot and Goading; Run Them Down and Suicidal; the Skirmish Captain's fall back; charging units defending a wall; Throwing Weapons while Locked in Combat; splitting a unit's attacks between several enemies (each unit attacks one); a Pile In where terrain other than impassable pieces is in the way.
+Not automated in Milestone 5 (Feign Charge/Retreat, Parthian Shot, Goading, Suicidal, the Skirmish Captain and Throwing Weapons while Locked came in Milestone 7): Run Them Down; charging units defending a wall; splitting a unit's attacks between several enemies (each unit attacks one); a Pile In where terrain other than impassable pieces is in the way.
 
 The schema is now `syrrhexis-table/5`.
 
@@ -151,6 +177,7 @@ Rounds (Orders, Activation, Combat, Morale) come in Milestone 3; movement rules 
 | `js/charge.js` | Charges: the five steps, Bump, Charge Fails, Charge Results, Pile In |
 | `js/melee.js` | Melee: finding Melees, strikes, First Blood, Collision, Resolution, Combat Moves |
 | `js/psych.js` | Psychology: Break tests, Flee moves, Rallying, Fear tests, the Morale Phase steps |
+| `js/special.js` | Unit special rules: Feign moves, Goading, Skirmish Captain, Guard, Army Musician, Suicidal, characters' Army Morale |
 | `js/rounds.js` | The Game Round: Reserves, Orders, Initiative, Activation, Morale update, End of the Round, game end |
 | `js/roundui.js` | Battle panel and the secret Order Token screen |
 | `js/state.js` | Game state, event reducer, undo/redo, save files, debug report |

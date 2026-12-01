@@ -41,13 +41,16 @@ window.SYR_ROUNDUI = (function () {
       const ini = t.initiative;
       body += `<p class="muted">Initiative: ${ini.rolls.map(r => `${name("p1")} ${r.p1}${ini.bonus.p1.length ? `+${ini.bonus.p1.length}` : ""} vs ${name("p2")} ${r.p2}${ini.bonus.p2.length ? `+${ini.bonus.p2.length}` : ""}`).join(", then ")}. <b>${name(ini.order[0])}</b> goes first.${bonusText(ini.bonus)}</p>`;
       const a = t.active, o = t.orders[a];
-      if (t.activating) {
+      if (t.goad) body += goadPanel(s, t.goad);
+      else if (t.activating) {
         const u = s.units[t.activating];
         body += `<p><b>${name(a)}</b> flipped Order Token ${u.tokens.order}: <b>${esc(u.name)}</b> activates.</p>`;
         if (chg.unit === u.id) body += chargePanel(s, u);
         else {
           const why = u.arrivedRound === s.round ? "can't Charge the round it arrives from Reserve" : u.isWarmachine ? "Warmachines can't Charge" : null;
           body += `<p>Choose its action:</p><div class="choice">${btn("Standard Move", "act", { action: "standard" }, "primary")}${btn("Run", "act", { action: "run" })}${btn("Hold", "act", { action: "hold" })}${why ? "" : btn("Charge", "charge", {})}</div>${why ? `<p class="muted">${esc(u.name)} ${why}.</p>` : ""}`;
+          const gt = SYR_SPECIAL.guardTargets(s, u);
+          if (gt.length) body += `<div class="who"><b>Guard</b> <span class="muted">(instead of activating now: swap Order Tokens with a friendly unit within 12″ that hasn’t activated; ${esc(u.name)} loses its Hold token)</span><div class="choice">${gt.map(g => btn(`Swap with ${esc(g.name)}`, "guard", { with: g.id }, "small")).join("")}</div></div>`;
         }
       } else if (t.shooting) {
         body += shootingPanel(s, s.units[t.shooting]);
@@ -99,12 +102,27 @@ window.SYR_ROUNDUI = (function () {
       if (ar.tied.length > 1) h += `<div class="choice"><span>Tied between sides: choose which to Charge</span>${ar.tied.map(k => `<button class="small ${ar.arc === k ? "primary" : ""}" data-ro="carc" data-arc="${k}">${k}</button>`).join("")}</div>`;
       else h += `<p class="muted">You are in its <b>${ar.arc}</b> arc${ar.arc === "front" ? "" : ar.arc === "rear" ? " (rear: 2 Break Tokens if you reach it)" : " (flank: 1 Break Token if you reach it)"}.</p>`;
     }
-    h += `<p><button class="primary" data-ro="chargego" ${t ? "" : "disabled"}>Charge!</button> <button data-ro="chargeback">Back</button></p>`;
+    const feigns = ["Feign Charge", "Feign Retreat"].filter(r => SYR_MOVE.hasRule(u, r));
+    if (feigns.length) h += `<div class="choice"><span>Declare as (before measuring)</span><button class="small ${!chg.feign ? "primary" : ""}" data-ro="cfeign" data-k="">Charge</button>${feigns.map(r => { const k = r === "Feign Retreat" ? "retreat" : "charge"; const neg = SYR_MOVE.negatedIn(s, u, r); return `<button class="small ${chg.feign === k ? "primary" : ""}" data-ro="cfeign" data-k="${k}" ${neg ? "disabled title=\"negated by terrain\"" : ""}>${r}</button>`; }).join("")}</div>`
+      + (chg.feign ? `<p class="muted">${chg.feign === "retreat" ? "Feign Retreat" : "Feign Charge"}: allowance is its Move. On contact the enemy loses Army Morale equal to its Unit Strength and takes size and Terrify Break Tokens; then it moves away and gets a Run token${chg.feign === "retreat" ? ", and tries to goad the enemy" : ""}.</p>` : "");
+    const sc = t && (t.stats.chars || []).includes("Skirmish Captain") && !SYR_CHARGE.locked(s, t);
+    if (sc) h += `<div class="choice"><span><b>${name(t.owner)}</b>: ${esc(t.name)} has a Skirmish Captain. Fall back before the charge is measured (Fear test)?</span><button class="small ${chg.fallBack === true ? "primary" : ""}" data-ro="cfall" data-v="1">Try to fall back</button><button class="small ${chg.fallBack === false ? "primary" : ""}" data-ro="cfall" data-v="0">Stand</button></div>`;
+    const ready = t && (!sc || chg.fallBack != null);
+    h += `<p><button class="primary" data-ro="chargego" ${ready ? "" : "disabled"}>${chg.feign === "retreat" ? "Feign Retreat!" : chg.feign ? "Feign Charge!" : "Charge!"}</button> <button data-ro="chargeback">Back</button></p>`;
     return h;
+  }
+  // The defender decides whether a unit that passed its Fear test chases the Feign Retreat anyway.
+  function goadPanel(s, g) {
+    const u = s.units[g.unit], by = s.units[g.by], rec = (s.goadLog || []).slice().reverse().find(r => r.unit === g.unit);
+    return `<div class="who"><b>Goading</b>: ${esc(by.name)} feigned a retreat. ${esc(u.name)} ${rec && rec.auto ? esc(rec.auto) : rec && rec.test ? `passed its Fear test (${rec.test.die} + Training ${rec.test.training}${rec.test.mods.map(x => ` ${x.v > 0 ? "+" : "-"} ${Math.abs(x.v)} ${esc(x.label)}`).join("")} = ${rec.test.total})` : "passed"}.
+      <div class="choice"><span><b>${name(u.owner)}</b>: chase anyway? (it turns toward ${esc(by.name)} and moves its full Move, gets a Charge token${u.tokens.orderUp ? "" : ", and can't move or Run when it activates"})</span><button class="small" data-ro="goad" data-v="1">Chase</button><button class="small primary" data-ro="goad" data-v="0">Stay</button></div></div>`;
   }
   function chargeHtml(s, r) {
     const nm = id => esc(s.units[id] ? s.units[id].name : id);
-    return `<div class="atk"><b>${nm(r.attacker)}</b> charged <b>${nm(r.target)}</b>${r.side ? ` (${r.side})` : ""}: ${r.ok ? `<span class="good">contact</span>${r.distance != null ? ` after ${fmt(r.distance)}\u2033` : ""}` : `<span class="bad">failed</span>: ${esc(r.fail)}${r.moved ? `; moved ${fmt(r.moved)}\u2033` : ""}, Run token`}${(r.notes || []).map(n => `<div class="kv muted">${esc(n)}</div>`).join("")}${(r.morale || []).map(m => `<div class="kv bad">${name(m.player)} loses ${m.amount} Army Morale (${esc(m.why)})</div>`).join("")}</div>`;
+    const fb = r.fallBack ? `<div class="kv">${nm(r.fallBack.unit)} (Skirmish Captain) Fear test: ${r.fallBack.test.die} + Training ${r.fallBack.test.training}${r.fallBack.test.mods.map(x => ` ${x.v > 0 ? "+" : "-"} ${Math.abs(x.v)} ${esc(x.label)}`).join("")} = ${r.fallBack.test.total} → ${r.fallBack.test.pass ? `<span class="good">passed</span>: fell back ${fmt(r.fallBack.moved)}\u2033, Run token` : `<span class="bad">failed</span>: stays`}</div>` : "";
+    const g = r.goadIdx != null && s.goadLog ? s.goadLog[r.goadIdx] : null;
+    const gd = g && g.test ? `<div class="kv">${nm(g.unit)} Fear test against goading: ${g.test.die} + Training ${g.test.training}${g.test.mods.map(x => ` ${x.v > 0 ? "+" : "-"} ${Math.abs(x.v)} ${esc(x.label)}`).join("")} = ${g.test.total}${g.test.die === 1 ? " (a 1 fails)" : ""} → ${g.test.pass ? "passed" : `<span class="bad">failed</span>`}${g.goaded ? `: goaded, chased ${fmt(g.moved || 0)}\u2033` : g.chose === false ? ": stayed" : g.pending ? ": deciding" : ""}</div>` : g && g.auto ? `<div class="kv">${nm(g.unit)}: ${esc(g.auto)}${g.goaded ? `: goaded anyway, chased ${fmt(g.moved || 0)}\u2033` : ""}</div>` : "";
+    return fb + `<div class="atk"><b>${nm(r.attacker)}</b> ${r.feign === "retreat" ? "Feign Retreat at" : r.feign ? "Feign Charge at" : "charged"} <b>${nm(r.target)}</b>${r.side ? ` (${r.side})` : ""}: ${r.ok ? `<span class="good">contact</span>${r.distance != null ? ` after ${fmt(r.distance)}\u2033` : ""}` : `<span class="bad">failed</span>: ${esc(r.fail)}${r.moved ? `; moved ${fmt(r.moved)}\u2033` : ""}, Run token`}${(r.notes || []).map(n => `<div class="kv muted">${esc(n)}</div>`).join("")}${(r.morale || []).map(m => `<div class="kv bad">${name(m.player)} loses ${m.amount} Army Morale (${esc(m.why)})</div>`).join("")}</div>${gd}`;
   }
 
   // ---------- Combat Phase ----------
@@ -114,7 +132,12 @@ window.SYR_ROUNDUI = (function () {
     const cb = s.turn.combat || { melees: [] };
     let h = "";
     const last = (s.combatLog || []).filter(r => r.kind === "melee" && r.round === s.round).slice(-1)[0];
-    if (!cb.melees.length) return `<p>No Melees this round.</p><p><button class="primary" data-ro="advance">Continue to the Morale Phase</button></p>`;
+    if (cb.musician && cb.musician.queue.length) {
+      const p = cb.musician.queue[0];
+      return `<div class="who"><b>Army Musician</b>: ${name(p)} may turn all their units’ Hold tokens into Charge tokens, or all Charge tokens into Hold tokens (not Chariots or Elephants).<div class="choice"><button class="small" data-ro="musician" data-player="${p}" data-choice="charge">Hold → Charge</button><button class="small" data-ro="musician" data-player="${p}" data-choice="hold">Charge → Hold</button><button class="small" data-ro="musician" data-player="${p}" data-choice="none">No change</button></div></div>`;
+    }
+    if (cb.musician && cb.musician.log.length) h += cb.musician.log.map(x => `<div class="kv muted">Army Musician (${name(x.player)}): ${x.choice === "none" ? "no change" : `${x.units.length} unit${x.units.length === 1 ? "" : "s"} ${x.choice === "charge" ? "Hold → Charge" : "Charge → Hold"}`}</div>`).join("");
+    if (!cb.melees.length) return h + `<p>No Melees this round.</p><p><button class="primary" data-ro="advance">Continue to the Morale Phase</button></p>`;
     h += `<p class="muted">${cb.melees.length} Melee${cb.melees.length > 1 ? "s" : ""}, resolved from the largest total Unit Strength down.</p>`;
     if (cb.pending) {
       const m = cb.melees.find(x => x.id === cb.pending.melee), w = cb.pending.winner;
@@ -144,7 +167,8 @@ window.SYR_ROUNDUI = (function () {
       } else h += `<p>All Melees are resolved.</p><p><button class="primary" data-ro="advance">Continue to the Morale Phase</button></p>`;
     }
     if (last) h += `<div class="who"><b>Last Melee</b>${meleeHtml(s, last)}</div>`;
-    if (cb.lastMove && cb.lastMove.kind !== "none") { const lm = cb.lastMove; h += `<div class="kv muted">Combat Move: ${esc(s.units[lm.unit] ? s.units[lm.unit].name : "")} ${lm.kind}${lm.target ? ` ${esc(s.units[lm.target].name)}` : ""} ${fmt(lm.dist)}\u2033${lm.followUp ? `, followed up ${fmt(lm.followUp)}\u2033` : ""}${lm.breakTokens ? ` · ${lm.breakTokens} Break Tokens (couldn't move 1\u2033)` : ""}</div>`; }
+    if (cb.lastMove && cb.lastMove.forced) h += `<div class="kv muted">Fleeing winner${cb.lastMove.moves.length > 1 ? "s" : ""} must Withdraw as far as possible: ${cb.lastMove.moves.map(x => `${esc(s.units[x.unit].name)} ${fmt(x.dist)}\u2033`).join(", ")}</div>`;
+    else if (cb.lastMove && cb.lastMove.kind !== "none") { const lm = cb.lastMove; h += `<div class="kv muted">Combat Move: ${esc(s.units[lm.unit] ? s.units[lm.unit].name : "")} ${lm.kind}${lm.target ? ` ${esc(s.units[lm.target].name)}` : ""} ${fmt(lm.dist)}\u2033${lm.followUp ? `, followed up ${fmt(lm.followUp)}\u2033` : ""}${lm.breakTokens ? ` · ${lm.breakTokens} Break Tokens (couldn't move 1\u2033)` : ""}</div>`; }
     return h;
   }
   function meleeHtml(s, rec) {
@@ -177,7 +201,9 @@ window.SYR_ROUNDUI = (function () {
     if (!shot.target || !enemies.some(e => e.id === shot.target)) shot.target = null;
     const tookHold = u.lastMove && u.lastMove.round === s.round && u.lastMove.action === "hold";
     const canAim = tookHold && SYR_MOVE.hasRule(u, "Aim"), canVolley = tookHold && SYR_MOVE.hasRule(u, "Volley");
-    let h = `<p><b>${esc(u.name)}</b>: Shooting Step. Choose a weapon and a target (click an enemy on the board or pick one below). Nothing is measured until you shoot.</p>`;
+    const md = SYR_SHOOT.shotMode(s, u);
+    const modeNote = !md ? "" : md.kind === "parthian" ? `<p class="muted">Parthian Shot: it may shoot despite its Run token, only at ${esc(s.units[md.target].name)}, at -2 Accuracy.</p>` : md.kind === "locked" ? `<p class="muted">Locked in Combat with a Hold token: it may throw Throwing Weapons at an enemy it is Locked with, at -3 Accuracy (no Aim or Volley). The Hold token is then removed.</p>` : `<p class="muted">Goaded: it can’t move, and may only shoot weapons with no penalty for moving (Throwing Weapons).</p>`;
+    let h = modeNote + `<p><b>${esc(u.name)}</b>: Shooting Step. Choose a weapon and a target (click an enemy on the board or pick one below). Nothing is measured until you shoot.</p>`;
     h += ws.map(w => `<label class="tick ${w.problem ? "muted" : ""}"><input type="radio" name="shot-w" data-shot="weapon" value="${esc(w.name)}" ${w.name === shot.weapon ? "checked" : ""} ${w.problem ? "disabled" : ""}> ${esc(w.name)} <small>${w.range}\u2033 · Acc ${esc(w.accuracy)} · Str ${esc(w.strength)}${w.ability ? ` · ${esc(w.ability)}` : ""}</small>${w.problem ? ` <small class="bad">(${esc(w.problem)})</small>` : ""}</label>`).join("");
     h += `<label>Target <select data-shot="target"><option value="">Choose…</option>${enemies.map(e => `<option value="${e.id}" ${e.id === shot.target ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></label>`;
     if (canAim || canVolley) h += `<div class="choice">${canAim ? `<label class="tick"><input type="checkbox" data-shot="aim" ${shot.aim ? "checked" : ""}> Aim (+1 Accuracy, one step less Cover)</label>` : ""}${canVolley ? `<label class="tick"><input type="checkbox" data-shot="volley" ${shot.volley ? "checked" : ""}> Volley (range ×1.5, -1 Acc and Str, shoots over friends)</label>` : ""}</div>`;
@@ -281,7 +307,12 @@ window.SYR_ROUNDUI = (function () {
       case "calign": chg.align = d.dir ? { dir: d.dir, deg: 45 } : null; break;
       case "cdeg": if (chg.align) chg.align.deg = Math.max(5, Math.min(45, chg.align.deg + +d.d)); break;
       case "carc": chg.arc = d.arc; break;
-      case "chargego": { const r = ctx.act("unit/charge", { unit: chg.unit, target: chg.target, align: chg.align, arc: chg.arc }); if (r.ok) chg = { unit: null, target: null, align: null, arc: null }; break; }
+      case "cfeign": chg.feign = d.k || null; break;
+      case "cfall": chg.fallBack = d.v === "1"; break;
+      case "chargego": { const r = ctx.act("unit/charge", { unit: chg.unit, target: chg.target, align: chg.align, arc: chg.arc, feign: chg.feign || null, fallBack: chg.fallBack === true }); if (r.ok) chg = { unit: null, target: null, align: null, arc: null }; break; }
+      case "goad": ctx.act("unit/goad", { unit: s.turn.goad.unit, accept: d.v === "1" }); break;
+      case "guard": ctx.act("unit/guardSwap", { unit: s.turn.activating, with: d.with }); break;
+      case "musician": ctx.act("musician/choose", { player: d.player, choice: d.choice }); break;
       case "resolve": ctx.act("melee/resolve", { melee: d.melee, choices: mchoice[d.melee] || {} }); break;
       case "cdist": cmv.dist = +d.v; break;
       case "cmove": { const cb = s.turn.combat; const r = ctx.act("melee/move", { melee: cb.pending.melee, kind: d.kind, unit: d.unit, target: d.target, dist: cmv.dist, followUp: cmv.follow }); if (r.ok) cmv = { dist: 2, follow: true }; break; }
@@ -293,7 +324,7 @@ window.SYR_ROUNDUI = (function () {
       default: break;
     }
     // Some choices only change this panel (Charge target, Alignment turn, side), so redraw.
-    if (["charge", "chargeback", "calign", "cdeg", "carc", "cdist"].includes(d.ro)) ctx.render();
+    if (["charge", "chargeback", "calign", "cdeg", "carc", "cdist", "cfeign", "cfall"].includes(d.ro)) ctx.render();
   }
 
   // ---------- Secret Order Token screen ----------
@@ -345,7 +376,7 @@ window.SYR_ROUNDUI = (function () {
     $("#setup").addEventListener("change", e => {
       const dd = e.target.dataset || {};
       if (dd.cmv === "follow") { cmv.follow = e.target.checked; return; }
-      if (dd.chg === "target") { chg.target = e.target.value || null; chg.arc = null; if (chg.target) ctx.select(chg.target); ctx.render(); return; }
+      if (dd.chg === "target") { chg.target = e.target.value || null; chg.arc = null; chg.fallBack = null; if (chg.target) ctx.select(chg.target); ctx.render(); return; }
       if (dd.mel) { const m = mchoice[dd.melee] = mchoice[dd.melee] || {}; m[dd.unit] = Object.assign(m[dd.unit] || {}, { [dd.mel]: e.target.value }); ctx.render(); }
     });
     $("#screen").addEventListener("click", e => { try { onScreenClick(e); } catch (err) { ctx.fail(err, "orders.click"); } });

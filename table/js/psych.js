@@ -91,6 +91,7 @@ window.SYR_PSYCH = (function () {
     if (self && (target.healthCat === "half" || target.healthCat === "mass")) return "cannot Rally itself at Half Strength or worse";
     if (!self) {
       if (by.tokens.action !== "hold") return "only a unit that Holds can Rally another unit";
+      if (SYR_CHARGE.locked(s, by)) return "a unit Locked in Combat can't Rally";
       if (distUnits(by, target) > 12 + EPS) return "more than 12″ away";
       if (has(by, "Mercenary") && !has(target, "Mercenary")) return "Mercenaries can only Rally Mercenaries";
       if (has(target, "Mercenary") && !(has(by, "Noble") || (has(by, "Mercenary") && by.stats.training > target.stats.training))) return "a Mercenary can only be Rallied by a Noble, or a Mercenary with higher Training";

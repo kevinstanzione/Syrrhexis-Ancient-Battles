@@ -49,11 +49,16 @@ window.SYR_SHOOT = (function () {
   }
 
   // Why a weapon can't shoot right now, or null.
+  // Special Shooting Steps this activation: Parthian Shot (after a Feign Retreat), a goaded unit,
+  // or a unit Locked in Combat throwing Throwing Weapons from Hold.
+  const shotMode = (s, u) => (u.shotMode && u.shotMode.round === s.round ? u.shotMode : null);
   function weaponProblem(s, u, w) {
-    const t = u.tokens.action;
+    const t = u.tokens.action, md = shotMode(s, u);
     const big = ["Chariot", "Elephant"].includes(family(u.type));
-    if ((t === "run" || t === "flee") && !big) return "cannot shoot with a Run or Flee Action Token";
-    if (t === "charge") return "cannot shoot with a Charge Action Token";
+    const throwing = /Throwing Weapon/.test(w.ability || "");
+    if (md && (md.kind === "locked" || md.kind === "goaded") && !throwing) return md.kind === "locked" ? "only Throwing Weapons while Locked in Combat" : "goaded: only weapons with no penalty for moving (Throwing Weapons)";
+    if ((t === "run" || t === "flee") && !big && !(md && md.kind === "parthian")) return "cannot shoot with a Run or Flee Action Token";
+    if (t === "charge" && !(md && md.kind === "goaded")) return "cannot shoot with a Charge Action Token";
     if (/Wide Attack/.test(w.ability) && u.order === "closed") return "Wide Attack weapons can't be used in Closed Order";
     if (/can only be used with a Hold Action Token/i.test(w.ability) && t !== "hold") return "only with a Hold Action Token";
     if (u.isWarmachine) {
@@ -182,14 +187,20 @@ window.SYR_SHOOT = (function () {
     if (aim && !(M.hasRule(u, "Aim") && tookHold)) { r.fail = "Aim needs the Aim rule and the Hold action this activation"; return r; }
     if (aim && volley) { r.fail = "Aim and Volley can't be used in the same round"; return r; }
     const throwing = /Throwing Weapon/.test(w.ability);
+    const md = shotMode(s, u);
+    if (md && md.kind === "parthian" && target.id !== md.target) { r.fail = `Parthian Shot: only at ${s.units[md.target].name}, the unit it Feigned a Retreat from`; return r; }
+    const lockedThrow = md && md.kind === "locked";
+    if (lockedThrow && !SYR_CHARGE.enemiesInContact(s, u).some(e => e.id === target.id)) { r.fail = "Locked in Combat: only at an enemy unit it is Locked with"; return r; }
+    if (lockedThrow && (aim || volley)) { r.fail = "No Aim or Volley while throwing in Melee"; return r; }
 
     // Range: any model to any model, ignoring trays. Volley adds half the printed range.
     const reach = volley ? w.range * 1.5 : w.range;
     const dist = minDist(modelPolys(u), modelPolys(target));
     r.distance = dist; r.range = reach;
     if (dist > reach + EPS) { r.fail = `out of range (${fmt(dist)}″, range ${fmt(reach)}″)`; return r; }
-    if (!inFiringArc(u, target)) { r.fail = "outside the firing arc (45° from the tray's front corners)"; return r; }
-    const lof = lineOfFire(s, u, target, volley);
+    // Throwing at an enemy it is in base contact with needs no firing arc or line of fire.
+    const lof = lockedThrow ? { cover: 0, why: [], from: U.centre(u), to: U.centre(target) } : lineOfFire(s, u, target, volley);
+    if (!lockedThrow && !inFiringArc(u, target)) { r.fail = "outside the firing arc (45° from the tray's front corners)"; return r; }
     r.lof = lof;
     if (!lof || lof.blocked) { r.fail = `no line of fire: ${lof ? lof.blocked : "blocked"}`; return r; }
 
@@ -213,6 +224,8 @@ window.SYR_SHOOT = (function () {
     if (volley) add(r.mods, "Volley", -1);
     const big = ["Chariot", "Elephant"].includes(family(u.type));
     if (big && (u.tokens.action === "run" || u.tokens.action === "flee")) add(r.mods, "Stable Firing", -2);
+    else if (md && md.kind === "parthian") add(r.mods, "Parthian Shot", -2);
+    if (lockedThrow) add(r.mods, "Throwing while Locked in Combat", -3);
     add(r.mods, COVER[cover], [0, -1, -2, -2][cover]);
     const tEvasion = target.order === "open" && M.hasRule(target, "Evasion") && target.tokens.action === "run" && !/Ignores Evasion/i.test(w.ability);
     const inMarsh = M.negatedIn(s, target, "Evasion");
@@ -261,7 +274,13 @@ window.SYR_SHOOT = (function () {
   const fmt = v => (Math.round(v * 10) / 10).toString();
 
   // ---------- Handlers ----------
-  function finishShooting(s, u) { s.turn.shooting = null; SYR_ROUNDS.finishActivation(s, u); }
+  function finishShooting(s, u) {
+    // Throwing from Hold while Locked in Combat: the Hold token is then removed.
+    const md = shotMode(s, u);
+    if (md && md.kind === "locked" && u.tokens.action === "hold") u.tokens.action = null;
+    u.shotMode = null;
+    s.turn.shooting = null; SYR_ROUNDS.finishActivation(s, u);
+  }
 
   const handlers = {
     "unit/shoot"(s, p) {
@@ -271,6 +290,9 @@ window.SYR_SHOOT = (function () {
       need(target && target.status === "table" && target.owner !== u.owner, "Choose an enemy unit on the table");
       const w = rangedWeapons(u).find(x => x.name === p.weapon); need(w, "Choose a ranged weapon");
       const wp = weaponProblem(s, u, w); need(!wp, `${w.name}: ${wp}`);
+      const md = shotMode(s, u);
+      if (md && md.kind === "parthian") need(target.id === md.target, `Parthian Shot: only at ${s.units[md.target].name}`);
+      if (md && md.kind === "locked") need(SYR_CHARGE.enemiesInContact(s, u).some(e => e.id === target.id), "Locked in Combat: only at an enemy it is Locked with");
       const pl = plan(s, u, target, p.weapon, { aim: p.aim, volley: p.volley });
       const rec = { round: s.round, shooter: u.id, target: target.id, weapon: w.name, aim: !!p.aim, volley: !!p.volley, plan: strip(pl) };
       s.combatLog = s.combatLog || [];
@@ -292,5 +314,5 @@ window.SYR_SHOOT = (function () {
   const strip = pl => ({ fail: pl.fail, distance: pl.distance, range: pl.range, cover: pl.cover, mods: pl.mods, strMods: pl.strMods, notes: pl.notes, accuracy: pl.accuracy, strength: pl.strength, attacks: pl.attacks, models: pl.models,
     lof: pl.lof ? { from: pl.lof.from, to: pl.lof.to, blocked: pl.lof.blocked } : null });
 
-  return { handlers, parseLR, rangedWeapons, usableWeapons, canShoot, plan, perModel, modelsWith, inFiringArc, lineOfFire, arcOf, COVER };
+  return { handlers, shotMode, parseLR, rangedWeapons, usableWeapons, canShoot, plan, perModel, modelsWith, inFiringArc, lineOfFire, arcOf, COVER };
 })();

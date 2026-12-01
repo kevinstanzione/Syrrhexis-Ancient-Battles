@@ -109,8 +109,12 @@ window.SYR_COMBAT = (function () {
       if (out.moraleLost) SYR_ROUNDS.loseMorale(s, u.owner, out.moraleLost, `${u.name}: ${out.entered.filter(c => c !== "eradicated").join(", ")}`);
     }
     if (CATS[to] === "eradicated") {
-      u.status = "removed"; u.removedWhy = why || "Eradicated";
-      SYR_ROUNDS.loseRestOfContribution(s, u, "Eradicated");
+      // Suicidal: not removed due to Damage until the end of the Combat Phase.
+      if (SYR_SPECIAL.suicidal(u)) { if (!u.doomed) { u.doomed = { round: s.round, why: why || "Eradicated" }; out.doomed = true; } }
+      else {
+        u.status = "removed"; u.removedWhy = why || "Eradicated";
+        SYR_ROUNDS.loseRestOfContribution(s, u, "Eradicated");
+      }
     }
     return out;
   }

@@ -41,6 +41,9 @@ window.SYR_ROUNDS = (function () {
     const left = Math.max(0, (u.stats.contribution || 0) - (u.moraleLost || 0));
     u.moraleLost = (u.moraleLost || 0) + left;
     loseMorale(s, u.owner, left, `${u.name}: ${why}`);
+    // Lord, Musician, Standard Bearer, Army Standard Bearer, Army Musician, Commander: the
+    // opponent gains Army Morale equal to the unit's Training when it is eliminated.
+    SYR_SPECIAL.characterLoss(s, u);
   }
 
   // Update step: categories, Training penalties, and the end of the game on a Complete Rout.
@@ -137,11 +140,16 @@ window.SYR_ROUNDS = (function () {
     s.phase = "combat"; s.turn.active = null; s.turn.activating = null;
     // Every group of units in base contact is a Melee, resolved largest total Unit Strength first.
     s.turn.combat = { melees: SYR_MELEE.findMelees(s), pending: null, lastMove: null };
+    // Army Musician: before Combat, each player with one may swap all Hold and Charge tokens.
+    const mq = SYR_SPECIAL.musicianQueue(s);
+    if (mq.length) s.turn.combat.musician = { queue: mq, log: [] };
     // Remember who fought this round: a Break test only removes 1 token from them.
     s.turn.combat.melees.forEach(m => m.units.forEach(id => { if (s.units[id]) s.units[id].lockedRound = s.round; }));
   }
 
   function startMorale(s) {
+    // Suicidal units Eradicated earlier are removed at the end of the Combat Phase.
+    SYR_SPECIAL.removeDoomed(s);
     s.phase = "morale";
     // Open Order units out of Cohesion gain a Flee token at the start of the Morale Phase.
     s.turn.morale = { step: "breaking", cohesion: SYR_PSYCH.cohesionCheck(s), tests: [], flees: [] };
@@ -173,6 +181,43 @@ window.SYR_ROUNDS = (function () {
     if (!friendly && !neutral) out.push("must touch your board edge, or a side edge within your half");
     if (u.order === "open" && !SYR_SETUP.cohesion(u)) out.push("models are out of 1″ Cohesion");
     return out;
+  }
+
+  // A flipped unit's activation begins (also after a Guard swap).
+  function beginActivation(s, player, u, token) {
+    const id = u.id, big = ["Chariot", "Elephant"].includes(SYR_MOVE.family(u.type));
+    // A Fleeing unit tries to Rally itself and takes no other action; if it fails it Flees in the
+    // Fleeing Step. A Fleeing Chariot or Elephant that didn't Rally may still shoot (Stable Firing, -2).
+    if (u.tokens.action === "flee") {
+      const why = SYR_PSYCH.rallyBlock(s, u, u);
+      const rec = why ? null : SYR_PSYCH.rallyTest(s, u, u);
+      s.turn.log.push({ player, token, unit: id, rally: rec, skipped: why ? `Fleeing, cannot Rally itself: ${why}` : rec.pass ? "Rallied itself (no other action)" : "Fleeing: failed to Rally itself" });
+      u.activatedRound = s.round;
+      if (big && (!rec || !rec.pass) && SYR_SHOOT.canShoot(s, u)) { s.turn.shooting = id; return; }
+      nextTurn(s, player); return;
+    }
+    // A unit Locked in Combat takes no action. With a Hold token it may first throw Throwing
+    // Weapons at the enemies it is Locked with (-3 Accuracy); the Hold token is then removed.
+    if (SYR_CHARGE.locked(s, u)) {
+      u.activatedRound = s.round;
+      if (u.tokens.action === "hold") {
+        u.shotMode = { round: s.round, kind: "locked" };
+        if (SYR_SHOOT.canShoot(s, u)) { s.turn.log.push({ player, token, unit: id, skipped: "Locked in Combat: may throw its Throwing Weapons (Hold)" }); s.turn.shooting = id; return; }
+        u.tokens.action = null;
+      }
+      s.turn.log.push({ player, token, unit: id, skipped: "Locked in Combat: no action" }); nextTurn(s, player); return;
+    }
+    // Goaded before it activated: it can't move or Run, and may only shoot weapons that suffer no
+    // penalty for moving (Throwing Weapons), even with its Charge token.
+    if (u.goadedRound === s.round) {
+      u.activatedRound = s.round;
+      u.lastMove = { action: "goaded", round: s.round, moved: true, turned: false };
+      u.shotMode = { round: s.round, kind: "goaded" };
+      s.turn.log.push({ player, token, unit: id, skipped: "Goaded this round: cannot move or Run" });
+      if (SYR_SHOOT.canShoot(s, u)) { s.turn.shooting = id; return; }
+      nextTurn(s, player); return;
+    }
+    s.turn.activating = id;
   }
 
   // ---------- Handlers ----------
@@ -217,29 +262,20 @@ window.SYR_ROUNDS = (function () {
     "activation/flip"(s, p) {
       need(s.phase === "activation", "Not the Activation Phase");
       need(s.turn.active === p.player, "Not your turn");
-      need(!s.turn.activating && !s.turn.shooting, "Finish the activating unit first");
+      need(!s.turn.activating && !s.turn.shooting && !s.turn.goad, "Finish the activating unit first");
       const o = s.turn.orders[p.player]; need(o.next <= o.count, "No Order Tokens left");
       const id = Object.keys(o.assign).find(k => o.assign[k] === o.next);
       const u = s.units[id];
       o.next++;
       if (u) { u.tokens.orderUp = true; }
-      // A unit no longer on the table, or Fleeing (Milestone 6), uses its token without acting.
+      // A unit no longer on the table uses its token without acting.
       if (!u || u.status !== "table") { s.turn.log.push({ player: p.player, token: o.next - 1, skipped: "not on the table" }); nextTurn(s, p.player); return; }
-      // A Fleeing unit tries to Rally itself and takes no other action; if it fails it Flees in the Fleeing Step.
-      if (u.tokens.action === "flee") {
-        const why = SYR_PSYCH.rallyBlock(s, u, u);
-        const rec = why ? null : SYR_PSYCH.rallyTest(s, u, u);
-        s.turn.log.push({ player: p.player, token: o.next - 1, unit: id, rally: rec, skipped: why ? `Fleeing, cannot Rally itself: ${why}` : rec.pass ? "Rallied itself (no other action)" : "Fleeing: failed to Rally itself" });
-        nextTurn(s, p.player); return;
-      }
-      // A unit Locked in Combat takes no action when it activates.
-      if (SYR_CHARGE.locked(s, u)) { s.turn.log.push({ player: p.player, token: o.next - 1, unit: id, skipped: "Locked in Combat: no action" }); nextTurn(s, p.player); return; }
-      s.turn.activating = id;
+      beginActivation(s, p.player, u, o.next - 1);
     },
     "activation/pass"(s, p) {
       need(s.phase === "activation", "Not the Activation Phase");
       need(s.turn.active === p.player, "Not your turn");
-      need(!s.turn.activating && !s.turn.shooting, "Finish the activating unit first");
+      need(!s.turn.activating && !s.turn.shooting && !s.turn.goad, "Finish the activating unit first");
       const o = s.turn.orders[p.player]; need(o.passesUsed < o.passes, "No Pass Tokens left");
       o.passesUsed++;
       nextTurn(s, p.player);
@@ -248,6 +284,7 @@ window.SYR_ROUNDS = (function () {
     "round/advance"(s) {
       if (s.phase === "combat") {
         const cb = s.turn.combat;
+        need(!cb || !cb.musician || !cb.musician.queue.length, "The Army Musician decision comes first");
         need(!cb || (!cb.pending && cb.melees.every(m => m.resolved)), "Resolve every Melee first");
         startMorale(s);
       }
@@ -277,5 +314,5 @@ window.SYR_ROUNDS = (function () {
   }
   function finishActivation(s, u) { s.turn.shooting = null; nextTurn(s, u.owner); }
 
-  return { handlers, category, initiativeBonus, onTable, inReserve, arrivalProblems, afterActivation, finishActivation, hasTurn, priorOrder, LAST_ROUND, other, loseMorale, loseRestOfContribution };
+  return { handlers, beginActivation, category, initiativeBonus, onTable, inReserve, arrivalProblems, afterActivation, finishActivation, hasTurn, priorOrder, LAST_ROUND, other, loseMorale, loseRestOfContribution };
 })();

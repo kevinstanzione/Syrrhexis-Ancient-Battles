@@ -259,11 +259,30 @@ window.SYR_MELEE = (function () {
       const cb = s.turn.combat, m = cb && cb.melees.find(x => x.id === p.melee);
       need(m && !m.resolved, "No such Melee to resolve");
       need(!cb.pending, "Finish the last Melee's Combat Move first");
+      need(!cb.musician || !cb.musician.queue.length, "The Army Musician decision comes first");
       need(cb.melees.filter(x => !x.resolved)[0].id === m.id, "Melees are resolved from the largest total Unit Strength down");
       const rec = resolve(s, m, p.choices || {});
       m.resolved = true; m.winner = rec.winner;
       s.combatLog = s.combatLog || [];
       s.combatLog.push(Object.assign({ kind: "melee" }, rec));
+      // A Fleeing unit that wins must Withdraw as far back as possible: that is the winner's Combat Move.
+      const fleeing = m.units.map(id => s.units[id]).filter(u => u.status === "table" && u.owner === rec.winner && u.tokens.action === "flee" && CH.enemiesInContact(s, u).length);
+      if (fleeing.length) {
+        cb.lastMove = { kind: "withdraw", forced: true, moves: [] };
+        fleeing.forEach(u => {
+          const before = U.footprints(u), foes = CH.enemiesInContact(s, u);
+          let back;
+          if (u.order === "closed") back = { x: -G.forward(u.facing).x, y: -G.forward(u.facing).y };
+          else { const c = U.centre(u), fc = foes.reduce((a, f) => { const x = U.centre(f); return { x: a.x + x.x / foes.length, y: a.y + x.y / foes.length }; }, { x: 0, y: 0 }); const dx = c.x - fc.x, dy = c.y - fc.y, l = Math.hypot(dx, dy) || 1; back = { x: dx / l, y: dy / l }; }
+          const t = slide(s, u, back, 2, [], []); moveBy(u, back, t);
+          cb.lastMove.moves.push({ unit: u.id, dist: t });
+          Object.assign(cb.lastMove, { unit: u.id, dist: t });
+          const h = M.applyHazards(s, u, before, U.footprints(u), "Combat Move");
+          if (h) (cb.lastMove.hazards = cb.lastMove.hazards || []).push({ unit: u.id, breakTokens: h.breakTokens, hits: h.hits });
+        });
+        cb.pending = null;
+        return;
+      }
       // The winner may make one Combat Move with a Closed Order unit still in the Melee.
       const movers = m.units.map(id => s.units[id]).filter(u => u.status === "table" && u.owner === rec.winner && u.order === "closed" && CH.enemiesInContact(s, u).length);
       cb.pending = movers.length ? { melee: m.id, winner: rec.winner } : null;

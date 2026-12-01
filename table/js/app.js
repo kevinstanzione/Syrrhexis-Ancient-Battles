@@ -305,9 +305,12 @@
       case "unit/activate": return `${n}: ${{ standard: "Standard Move", run: "Run", hold: "Hold" }[p.plan.action]}${p.plan.steps.length ? ` (${p.plan.steps.length} step${p.plan.steps.length > 1 ? "s" : ""})` : ""}`;
       case "unit/shoot": return `${n} shoots at ${unitById(p.target) ? unitById(p.target).name : p.target} with ${p.weapon}${p.aim ? " (Aim)" : ""}${p.volley ? " (Volley)" : ""}`;
       case "unit/holdFire": return `${n} does not shoot`;
-      case "unit/charge": return `${n} charges ${unitById(p.target) ? unitById(p.target).name : p.target}`;
+      case "unit/charge": return `${n} ${p.feign === "retreat" ? "Feign Retreat at" : p.feign ? "Feign Charge at" : "charges"} ${unitById(p.target) ? unitById(p.target).name : p.target}`;
       case "melee/resolve": return "Melee resolved";
       case "morale/break": return "Break tests";
+      case "unit/goad": return `${n}: ${p.accept ? "chases (goaded)" : "is not goaded"}`;
+      case "unit/guardSwap": return `${n} (Guard) swaps Order Tokens with ${unitById(p.with) ? unitById(p.with).name : p.with}`;
+      case "musician/choose": return `${pn(p.player)}’s Army Musician: ${p.choice === "none" ? "no change" : p.choice === "charge" ? "Hold → Charge" : "Charge → Hold"}`;
       case "morale/flee": return "Flee moves";
       case "unit/rally": return `${n} tries to Rally ${unitById(p.target) ? unitById(p.target).name : p.target}`;
       case "unit/setTokens": return `${n}: tokens set${"action" in p ? ` (Action ${p.action || "none"})` : ""}${"break" in p ? ` (${p.break} Break)` : ""}${m}`;

@@ -1,0 +1,257 @@
+// Unit special rules that hook into several phases (Milestone 7): the Feign Charge / Feign
+// Retreat move away, Goading, the Skirmish Captain's fall back, Guard, the Army Musician,
+// Suicidal, and the Army Morale an opponent gains when a character's unit is eliminated.
+// Pure rules plus reducer handlers, like the other modules.
+window.SYR_SPECIAL = (function () {
+  const G = SYR_GEOM, U = SYR_UNITS, T = SYR_TERRAIN, M = SYR_MOVE;
+  const EPS = 1e-6, TOUCH = 0.02;
+  const need = (c, m) => { if (!c) { const e = new Error(m); e.rule = true; throw e; } };
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const R = () => SYR_ROUNDS, CH = () => SYR_CHARGE;
+  const onTable = s => s.unitOrder.map(id => s.units[id]).filter(u => u.status === "table");
+  const minDist = (A, B) => { let d = Infinity; A.forEach(a => B.forEach(b => { d = Math.min(d, G.polyDistance(a, b)); })); return d; };
+  const facingOf = v => G.norm(Math.atan2(v.x, -v.y) * 180 / Math.PI);
+  const unitVec = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; };
+  const fam = t => M.family(t);
+  const hasChar = (u, c) => (u.stats.chars || []).includes(c);
+  const fmt = v => (Math.round(v * 10) / 10).toString();
+
+  // ---------- Moving in a straight line ----------
+  // A copy of u moved t inches along v (the tray, or every model by the same vector).
+  function shifted(u, v, t) {
+    const nv = clone(u);
+    if (nv.order === "closed") { nv.x += v.x * t; nv.y += v.y * t; }
+    else { nv.models.forEach(m => { if (m.x != null) { m.x += v.x * t; m.y += v.y * t; } }); const c = U.centre(nv); nv.x = c.x; nv.y = c.y; }
+    return nv;
+  }
+  // The furthest u can go along v, up to maxT, in 0.05" steps:
+  //  - the path may not cross enemy units, terrain it can't cross, or the board edge;
+  //    friendly units only if opts.throughFriends;
+  //  - the end may not touch or overlap any unit, nor be within 1" of an enemy (inclusive).
+  // opts.ignorePath: unit ids the path may touch (the unit it starts in contact with).
+  function furthest(s, u, v, maxT, opts) {
+    opts = opts || {};
+    const start = U.footprints(u), ign = new Set(opts.ignorePath || []);
+    const pathOk = t => {
+      const nv = shifted(u, v, t), end = U.footprints(nv);
+      const sweeps = start.map((p, i) => M.hull(p.concat(end[i])));
+      for (const sw of sweeps) {
+        if (!sw.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS)) return false;
+        for (const o of onTable(s)) {
+          if (o.id === u.id || ign.has(o.id)) continue;
+          if (o.owner === u.owner && opts.throughFriends) continue;
+          if (U.footprints(o).some(p => G.polysOverlap(sw, p))) return false;
+        }
+        // Terrain: the same rules as a charge (no walls; impassable pieces block; the Fossa stops mounted units).
+        // (Unit errors are ignored here: the check above already handled units.)
+        if (M.sweepProblems(s, u, sw, opts.action || "charge").errors.some(e => !/^would move through /.test(e) || s.terrain.features.some(f => e === `would move through ${f.name}`))) return false;
+      }
+      return true;
+    };
+    const endOk = t => {
+      const fp = U.footprints(shifted(u, v, t));
+      for (const o of onTable(s)) {
+        if (o.id === u.id) continue;
+        const d = minDist(fp, U.footprints(o));
+        if (d <= TOUCH) return false;
+        if (o.owner !== u.owner && d <= 1 + EPS) return false;
+      }
+      return true;
+    };
+    for (let t = Math.floor(maxT * 20 + 1e-6) / 20; t > EPS; t = Math.round((t - 0.05) * 100) / 100) if (endOk(t) && pathOk(t)) return t;
+    return 0;
+  }
+  function moveUnit(u, v, t) {
+    const nv = shifted(u, v, t);
+    u.x = nv.x; u.y = nv.y;
+    if (u.order !== "closed") u.models.forEach((m, i) => { m.x = nv.models[i].x; m.y = nv.models[i].y; });
+  }
+  // Terrain hazards for a move just made (ruling: they apply to every kind of movement).
+  function hazards(s, u, before, why, notes) {
+    const h = M.applyHazards(s, u, before, U.footprints(u), why);
+    if (h && notes) notes.push(`${u.name}: ${h.breakTokens ? `+${h.breakTokens} Break Token${h.breakTokens > 1 ? "s" : ""}` : ""}${h.hits.length ? `${h.breakTokens ? ", " : ""}${h.hits.map(x => `${x.n} hits at Strength ${x.strength} (${x.why})`).join(", ")}` : ""} for moving through terrain (${why})`);
+  }
+
+  // ---------- Feign Charge / Feign Retreat: moving away ----------
+  // After contact: a Closed Order unit makes a free About Face (about the tray's centre) and goes
+  // straight forward; an Open Order unit's models go directly away from the defender. Up to its
+  // Move, as far as possible, stopping more than 1" from every enemy. Then a Run token.
+  function feignAway(s, u, def, res) {
+    const before = U.footprints(u), mv = M.moveValue(u);
+    let v;
+    if (u.order === "closed") { u.facing = G.norm(u.facing + 180); v = G.forward(u.facing); }
+    else {
+      v = unitVec(U.centre(def), U.centre(u));
+      u.models.forEach(m => { if (m.x != null) m.facing = facingOf(v); });
+    }
+    const t = furthest(s, u, v, mv, { ignorePath: [def.id] });
+    moveUnit(u, v, t);
+    u.tokens.action = "run";
+    res.away = { aboutFace: u.order === "closed", dist: t };
+    res.notes.push(`${u.name} ${res.feign === "retreat" ? "pretends to flee" : "pulls back"}: ${u.order === "closed" ? "About Face, then " : ""}${fmt(t)}″ away${t < mv - 0.05 ? ` (could not go the full ${mv}″)` : ""}, Run token`);
+    if (CH().touching(u, def)) res.notes.push(`${u.name} could not get clear: it stays in contact`);
+    hazards(s, u, before, "Feign move away", res.notes);
+  }
+
+  // ---------- Goading ----------
+  // The target takes a Fear test (Disciplined passes automatically). A unit Locked in Combat can't
+  // be goaded. On a fail it is goaded; on a pass its player may choose to be goaded anyway.
+  function goad(s, target, by, res) {
+    const rec = { unit: target.id, by: by.id, round: s.round };
+    if (target.status !== "table") return null;
+    if (CH().locked(s, target)) { rec.immune = "Locked in Combat"; res.notes.push(`${target.name} is Locked in Combat and can't be goaded`); return rec; }
+    if (target.stats.rules.includes("Disciplined")) { rec.auto = "Disciplined: passes automatically"; rec.pass = true; }
+    else { rec.test = SYR_PSYCH.fearTest(s, target); rec.pass = rec.test.pass; }
+    if (!rec.pass) { goadMove(s, target, by, rec); res.notes.push(`${target.name} failed its Fear test and is goaded`); }
+    else { rec.pending = true; res.notes.push(`${target.name} passed its Fear test: its player may choose to be goaded anyway`); }
+    return rec;
+  }
+  // A goaded unit chases: a Closed Order unit turns toward the goader as far as it can (one
+  // Alignment turn, at most 45°), then moves straight forward; an Open Order unit moves toward it.
+  // Its full Move, stopping more than 1" from every enemy. Then a Charge token.
+  function goadMove(s, u, by, rec) {
+    const before = U.footprints(u), mv = M.moveValue(u);
+    let v;
+    if (u.order === "closed") {
+      const want = facingOf(unitVec(u, U.centre(by)));
+      let d = G.norm(want - u.facing); if (d > 180) d -= 360;
+      const dir = d >= 0 ? "R" : "L";
+      let turned = 0;
+      for (let deg = Math.min(45, Math.round(Math.abs(d))); deg >= 1; deg--) {
+        const sw = M.sweepTurn(u, u, dir, deg);
+        const end = Object.assign(clone(u), M.turnPose(u, u, dir, deg));
+        const bad = sw.some(p => M.sweepProblems(s, u, p, "charge").errors.length) || onTable(s).some(o => o.id !== u.id && minDist(U.footprints(end), U.footprints(o)) <= EPS);
+        if (!bad) { Object.assign(u, M.turnPose(u, u, dir, deg)); turned = dir === "R" ? deg : -deg; break; }
+      }
+      rec.turned = turned;
+      v = G.forward(u.facing);
+    } else {
+      v = unitVec(U.centre(u), U.centre(by));
+      u.models.forEach(m => { if (m.x != null) m.facing = facingOf(v); });
+    }
+    const t = furthest(s, u, v, mv, {});
+    moveUnit(u, v, t);
+    rec.moved = t; rec.goaded = true;
+    u.tokens.action = "charge";
+    // A unit that hasn't activated yet can't move or Run when it does.
+    if (!u.tokens.orderUp && u.activatedRound !== s.round) u.goadedRound = s.round;
+    const notes = [];
+    hazards(s, u, before, "goaded", notes);
+    rec.notes = notes;
+  }
+
+  // ---------- Skirmish Captain: falling back ----------
+  // Before the charger measures, the defender may take a Fear test. On a pass it moves directly
+  // away from the charging unit up to its Move (through friendly units, not ending on or touching
+  // them, nor within 1" of an enemy), then gains a Run token.
+  function fallBack(s, u, att) {
+    const rec = { unit: u.id, by: att.id };
+    rec.test = SYR_PSYCH.fearTest(s, u);
+    if (!rec.test.pass) return rec;
+    const before = U.footprints(u), v = unitVec(U.centre(att), U.centre(u));
+    const t = furthest(s, u, v, M.moveValue(u), { throughFriends: true, action: "run" });
+    moveUnit(u, v, t);
+    u.tokens.action = "run";
+    rec.moved = t;
+    rec.notes = [];
+    hazards(s, u, before, "falling back", rec.notes);
+    return rec;
+  }
+  // The first enemy unit in the charger's straight path (for a charge whose target fell back).
+  function firstInPath(s, u, pl, exceptId) {
+    let v, from;
+    if (u.order === "closed") {
+      const pose = pl.align ? M.turnPose(u, u, pl.align.dir, pl.align.deg) : { x: u.x, y: u.y, facing: u.facing };
+      v = G.forward(pose.facing); from = [M.trayPoly(u, pose)];
+    } else {
+      const L = u.models[pl.leader != null ? pl.leader : 0], tgt = s.units[exceptId];
+      v = unitVec(L, U.centre(tgt)); from = [G.rectCorners(L.x, L.y, L.w, L.d, L.facing)];
+    }
+    const reach = (pl.allowance || M.moveValue(u) * 2) + 0.05;
+    const sweep = from.map(p => M.hull(p.concat(p.map(q => ({ x: q.x + v.x * reach, y: q.y + v.y * reach })))));
+    const along = o => { const c = U.centre(o), c0 = U.centre(u); return (c.x - c0.x) * v.x + (c.y - c0.y) * v.y; };
+    return onTable(s).filter(o => o.owner !== u.owner && o.id !== exceptId && U.footprints(o).some(p => sweep.some(sw => G.polysOverlap(sw, p)))).sort((a, b) => along(a) - along(b))[0] || null;
+  }
+
+  // ---------- Characters: Army Morale for the opponent when eliminated ----------
+  const GIVES_MORALE = ["Lord", "Musician", "Standard Bearer", "Army Standard Bearer", "Army Musician", "Commander"];
+  function characterLoss(s, u) {
+    if (u.charMoraleGiven) return 0;
+    const cs = (u.stats.chars || []).filter(c => GIVES_MORALE.includes(c));
+    if (!cs.length) return 0;
+    const gain = cs.length * (u.stats.training || 0), opp = u.owner === "p1" ? "p2" : "p1";
+    u.charMoraleGiven = gain;
+    s.players[opp].army.morale += gain;
+    s.moraleLog.push({ player: opp, amount: gain, why: `${u.name} eliminated (${cs.join(", ")})`, round: s.round, phase: s.phase });
+    return gain;
+  }
+
+  // ---------- Suicidal ----------
+  // Not removed due to Damage until the end of the Combat Phase.
+  const suicidal = u => u.stats.rules.includes("Suicidal");
+  function removeDoomed(s) {
+    onTable(s).filter(u => u.doomed).forEach(u => {
+      u.status = "removed"; u.removedWhy = "Eradicated (Suicidal: removed at the end of the Combat Phase)";
+      R().loseRestOfContribution(s, u, "Eradicated");
+    });
+  }
+
+  // ---------- Guard ----------
+  // A unit with Guard that would begin its activation with a Hold token may instead swap its Order
+  // Token with a friendly unit within 12" that hasn't activated this round, and loses the Hold token.
+  function guardTargets(s, u) {
+    if (!u.stats.rules.includes("Guard") || u.tokens.action !== "hold") return [];
+    return onTable(s).filter(o => o.owner === u.owner && o.id !== u.id && !o.tokens.orderUp && o.tokens.order != null && minDist(U.footprints(o), U.footprints(u)) <= 12 + EPS);
+  }
+
+  // ---------- Army Musician ----------
+  // End of the Activation Phase: in Initiative order, each player with an Army Musician on the
+  // table may turn all their Hold tokens into Charge tokens, or all Charge tokens into Hold tokens.
+  // Chariots and Elephants are not affected.
+  function musicianQueue(s) {
+    const order = (s.turn.initiative && s.turn.initiative.order) || R().priorOrder(s);
+    return order.filter(p => onTable(s).some(u => u.owner === p && hasChar(u, "Army Musician")));
+  }
+
+  const handlers = {
+    // The defender decides whether a goaded unit that passed its Fear test chases anyway.
+    "unit/goad"(s, p) {
+      const g = s.turn && s.turn.goad; need(g && g.unit === p.unit, "No goading to decide");
+      const u = s.units[g.unit], by = s.units[g.by];
+      const rec = (s.goadLog || []).slice().reverse().find(r => r.unit === g.unit && r.pending);
+      if (p.accept) { goadMove(s, u, by, rec || {}); if (rec) rec.chose = true; }
+      else if (rec) rec.chose = false;
+      if (rec) rec.pending = false;
+      s.turn.goad = null;
+      R().afterActivation(s, s.units[g.after], false);
+    },
+    "unit/guardSwap"(s, p) {
+      need(s.phase === "activation" && s.turn.activating === p.unit, "Only the unit whose Order Token was flipped can use Guard");
+      const u = s.units[p.unit], o = s.units[p.with];
+      need(guardTargets(s, u).some(x => x.id === p.with), "Guard: choose a friendly unit within 12″ that hasn't activated");
+      const ord = s.turn.orders[u.owner];
+      const a = ord.assign[u.id], b = ord.assign[o.id];
+      ord.assign[u.id] = b; ord.assign[o.id] = a;
+      u.tokens.order = b; o.tokens.order = a;
+      u.tokens.orderUp = false; o.tokens.orderUp = true;
+      u.tokens.action = null;
+      s.turn.log.push({ player: u.owner, token: a, unit: u.id, skipped: `Guard: swapped Order Tokens with ${o.name} (Hold token removed)` });
+      s.turn.activating = null;
+      R().beginActivation(s, u.owner, o, a);
+    },
+    "musician/choose"(s, p) {
+      const mu = s.phase === "combat" && s.turn.combat && s.turn.combat.musician;
+      need(mu && mu.queue[0] === p.player, "No Army Musician decision to make");
+      need(["none", "charge", "hold"].includes(p.choice), "Choose Charge, Hold or no change");
+      const changed = [];
+      if (p.choice !== "none") onTable(s).filter(u => u.owner === p.player && !["Chariot", "Elephant"].includes(fam(u.type))).forEach(u => {
+        if (p.choice === "charge" && u.tokens.action === "hold") { u.tokens.action = "charge"; changed.push(u.id); }
+        if (p.choice === "hold" && u.tokens.action === "charge") { u.tokens.action = "hold"; changed.push(u.id); }
+      });
+      mu.log.push({ player: p.player, choice: p.choice, units: changed });
+      mu.queue.shift();
+    }
+  };
+
+  return { handlers, feignAway, goad, goadMove, fallBack, firstInPath, characterLoss, suicidal, removeDoomed, guardTargets, musicianQueue, furthest, GIVES_MORALE };
+})();

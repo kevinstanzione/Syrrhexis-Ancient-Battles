@@ -113,9 +113,19 @@ window.SYR_CHARGE = (function () {
     if (u.arrivedRound === s.round) { r.fail = "A unit cannot Charge in the round it arrives from Reserve"; return r; }
     if (locked(s, u)) { r.fail = "A unit Locked in Combat cannot Charge"; return r; }
     if (u.isWarmachine) { r.fail = "Warmachines cannot Charge"; return r; }
-    const mv = M.moveValue(u), sp = spearhead(s, u);
-    let allowance = mv * 2 + sp;
+    const mv = M.moveValue(u);
+    // Feign Charge / Feign Retreat: declared before measuring; only its Move as allowance, so it
+    // must be within its Move of the defender (otherwise it fails like any other Charge).
+    if (opts.feign) {
+      const rule = opts.feign === "retreat" ? "Feign Retreat" : "Feign Charge";
+      if (!M.hasRule(u, rule)) { r.fail = `${u.name} doesn't have ${rule}`; r.refuse = true; return r; }
+      if (M.negatedIn(s, u, rule)) { r.fail = `${rule} is negated in the terrain ${u.name} is in`; r.refuse = true; return r; }
+      r.feign = opts.feign;
+    }
+    const sp = opts.feign ? 0 : spearhead(s, u);
+    let allowance = opts.feign ? mv : mv * 2 + sp;
     if (sp) r.notes.push(`Spearhead: +${sp} Move`);
+    if (opts.feign) r.notes.push(`${opts.feign === "retreat" ? "Feign Retreat" : "Feign Charge"}: allowance is its Move (${mv}″)`);
     r.move = mv;
     return u.order === "closed" ? planClosed(s, u, target, opts, r, allowance, mv) : planOpen(s, u, target, opts, r, allowance, mv);
   }
@@ -522,9 +532,10 @@ window.SYR_CHARGE = (function () {
       if (pl.failModels) { u.models.forEach((m, i) => Object.assign(m, pl.failModels[i])); const c = U.centre(u); u.x = c.x; u.y = c.y; }
       u.tokens.action = "run";
       hazard(u, fpU, "failed Charge");
-      const loss = US(u);
-      SYR_ROUNDS.loseMorale(s, u.owner, loss, `${u.name}: failed Charge`);
-      res.morale.push({ player: u.owner, amount: loss, why: "failed Charge" });
+      // A charge whose target fell back (Skirmish Captain) costs no Army Morale.
+      const loss = pl.noMoraleLoss ? 0 : US(u);
+      if (loss) { SYR_ROUNDS.loseMorale(s, u.owner, loss, `${u.name}: failed Charge`); res.morale.push({ player: u.owner, amount: loss, why: "failed Charge" }); }
+      else res.notes.push("No Army Morale lost: the target fell back");
       res.moved = pl.failDistance || 0;
       return res;
     }
@@ -539,6 +550,35 @@ window.SYR_CHARGE = (function () {
     if (u.order === "closed") Object.assign(u, pl.pose);
     const origins = {};
     if (u.order !== "closed") { const lp = pl.leaderPose, m0 = u.models[lp.i]; origins[lp.i] = { x: m0.x, y: m0.y, facing: m0.facing }; Object.assign(m0, { x: lp.x, y: lp.y, facing: lp.facing }); const c = U.centre(u); u.x = c.x; u.y = c.y; }
+    // Feign Charge / Feign Retreat: Army Morale and the size and Terrify Break Tokens, then away.
+    if (pl.feign) {
+      res.feign = pl.feign;
+      const loss = US(u);
+      SYR_ROUNDS.loseMorale(s, t.owner, loss, `${pl.feign === "retreat" ? "Feign Retreat" : "Feign Charge"} by ${u.name}`);
+      res.morale.push({ player: t.owner, amount: loss, why: pl.feign === "retreat" ? "Feign Retreat" : "Feign Charge" });
+      const fr = t.stats.rules.includes("Frenzy"), ratio = US(t) > 0 ? Math.floor(US(u) / US(t)) : 0;
+      if (!fr && ratio >= 2) addBreak(t, ratio - 1, `charged by a unit ${ratio}× its Unit Strength`, res);
+      if (!fr && terrifies(u, t)) addBreak(t, 1, `Terrify (${u.name})`, res);
+      // Phalanx: the Break Token for charging its front applies to Feign Charges and Retreats too.
+      const side0 = t.order === "closed" ? pl.arc : null;
+      if (t.stats.rules.includes("Phalanx") && side0 === "front" && phalanxActive(s, t) && longest(u) <= longest(t)) addBreak(u, 1, `charged a Phalanx (${t.name}) from the front`, res);
+      res.notes.push("No Pile In, no flank Break Tokens; the defender keeps its Action Token");
+      // Open Order: with no Pile In the rest of the unit would be left behind its Leader, so they
+      // move with it, by the Leader's vector (as for a failed Open Order Charge), if they have room.
+      if (u.order !== "closed") {
+        const lp = pl.leaderPose, o0 = origins[lp.i], v = { x: lp.x - o0.x, y: lp.y - o0.y };
+        const nv = clone(u);
+        nv.models.forEach((m, i) => { if (i !== lp.i && m.x != null) { m.x += v.x; m.y += v.y; } });
+        const fp = U.footprints(nv);
+        const clear = fp.every(p => p.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS))
+          && onTable(s).every(o => o.id === u.id || !U.footprints(o).some(p => fp.some(q => G.polysOverlap(p, q))));
+        if (clear) { u.models.forEach((m, i) => Object.assign(m, nv.models[i])); const c = U.centre(u); u.x = c.x; u.y = c.y; res.notes.push("The rest of the unit moves with its Leader (no Pile In)"); }
+      }
+      hazard(u, fpU, "Feign Charge");
+      SYR_SPECIAL.feignAway(s, u, t, res);
+      res.side = side0;
+      return res;
+    }
     u.tokens.action = "charge";
     if (pl.broken) u.chargeBroken = { round: s.round, why: pl.broken }; else u.chargeBroken = null;
 
@@ -601,15 +641,41 @@ window.SYR_CHARGE = (function () {
       need(s.phase === "activation" && s.turn && s.turn.activating === p.unit, "Only the unit whose Order Token was flipped can Charge");
       const u = s.units[p.unit];
       need(u.tokens.action !== "flee", "A Fleeing unit cannot Charge");
+      const target = s.units[p.target];
+      need(target && target.status === "table" && target.owner !== u.owner, "Choose an enemy unit to Charge");
+      const opts = { align: p.align, arc: p.arc, focus: p.focus, leader: p.leader, feign: p.feign || null };
+      // Check the declaration itself before anything happens (feign rules, Reserve, Locked...).
+      const pre = plan(s, p.unit, p.target, opts);
+      need(!pre.refuse && (pre.ok || pre.failPose || pre.failModels || pre.failDistance != null), pre.fail || "Cannot Charge");
       if (u.tokens.action === "hold") u.tokens.action = null;
-      const pl = plan(s, p.unit, p.target, { align: p.align, arc: p.arc, focus: p.focus, leader: p.leader });
-      // A declaration that breaks the rules outright (not just a Charge that falls short) is refused.
+      // Skirmish Captain: before measuring, the defender may take a Fear test and fall back.
+      let fb = null;
+      if (p.fallBack && (target.stats.chars || []).includes("Skirmish Captain") && !locked(s, target)) fb = SYR_SPECIAL.fallBack(s, target, u);
+      let pl = fb && fb.moved != null ? plan(s, p.unit, p.target, opts) : pre;
+      if (fb && fb.moved != null && !pl.ok) {
+        // It can no longer reach: it may charge the first enemy unit in its straight path instead
+        // (the table always does if that Charge would succeed); otherwise no Army Morale is lost.
+        const alt = SYR_SPECIAL.firstInPath(s, u, pl, target.id);
+        const pl2 = alt ? plan(s, p.unit, alt.id, Object.assign({}, opts, { arc: null, focus: null, leader: null })) : null;
+        if (pl2 && pl2.ok) { pl = pl2; pl.notes.unshift(`${target.name} fell back: charging ${alt.name}, the first enemy in its path, instead`); }
+        else pl.noMoraleLoss = true;
+      }
       need(pl.ok || pl.failPose || pl.failModels || pl.failDistance != null, pl.fail || "Cannot Charge");
       const res = apply(s, pl);
+      if (fb) res.fallBack = fb;
       s.chargeLog = s.chargeLog || [];
-      s.chargeLog.push(Object.assign({ round: s.round, align: pl.align || null, distance: pl.distance, allowance: pl.allowance }, res));
+      const logRec = Object.assign({ round: s.round, align: pl.align || null, distance: pl.distance, allowance: pl.allowance, feign: pl.feign || null }, res);
+      s.chargeLog.push(logRec);
       u.lastMove = { action: "charge", round: s.round, moved: true, turned: !!pl.align, charge: res.ok };
       u.activatedRound = s.round;
+      // Feign Retreat: the defender may be goaded; Parthian Shot lets the unit shoot it at -2.
+      const tgt = s.units[pl.target];
+      if (res.ok && pl.feign === "retreat") {
+        if (M.hasRule(u, "Parthian Shot")) u.shotMode = { round: s.round, kind: "parthian", target: tgt.id };
+        const g = SYR_SPECIAL.goad(s, tgt, u, res);
+        if (g) { s.goadLog = s.goadLog || []; s.goadLog.push(g); logRec.goadIdx = s.goadLog.length - 1; }
+        if (g && g.pending) { s.turn.goad = { unit: tgt.id, by: u.id, after: u.id }; return; }
+      }
       SYR_ROUNDS.afterActivation(s, u, false);
     }
   };
