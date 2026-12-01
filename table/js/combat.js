@@ -107,6 +107,8 @@ window.SYR_COMBAT = (function () {
       if (cat === "half") {
         const undo = { models: JSON.parse(JSON.stringify(u.models)), alive: u.alive != null ? u.alive : u.modelCount, breakTokens: BREAK_ON_ENTER.half || 0 };
         out.removedModels = removeHalf(u);
+        // Open Order: the rearmost models went; the owner may choose others instead (a window).
+        if (u.order === "open" && s.turn && out.removedModels > 0) { s.turn.windows = s.turn.windows || []; s.turn.windows.push({ player: u.owner, cards: [], ctx: { halfPick: u.id, before: undo.models, n: out.removedModels }, round: s.round }); }
         // Golden Spearmen: a Mešedi unit entering Half Strength (response window).
         if (/Me[sš]edi/i.test(u.name)) SYR_CARDS.trigger(s, u.owner, ["golden-spearmen"], { unit: u.id, undo });
       }

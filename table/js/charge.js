@@ -142,6 +142,7 @@ window.SYR_CHARGE = (function () {
     if (opts.feign) r.notes.push(`${opts.feign === "retreat" ? "Feign Retreat" : "Feign Charge"}: allowance is its Move (${mv}″)`);
     r.move = mv;
     if (opts.ignoreWall) r.ignoreWall = opts.ignoreWall;
+    if (opts.bumpSide) r.bumpPref = opts.bumpSide;   // the player's choice of which way a unit in the path is Bumped
     const out = u.order === "closed" ? planClosed(s, u, target, opts, r, allowance, mv) : planOpen(s, u, target, opts, r, allowance, mv);
     // A wall in the way: the charge may still be declared if it could reach the enemy were the wall
     // not there; then the enemy defends the wall (Terrain, Defending a Wall).
@@ -313,7 +314,8 @@ window.SYR_CHARGE = (function () {
     if (u.order === "closed") can = friendly ? (b.order === "open" ? true : `cannot pass through ${b.name}`) : (b.order === "closed" ? usU >= 2 * US(b) : usU >= US(b));
     else can = b.order === "closed" ? `cannot pass through ${b.name}` : US(u) >= 2 * US(b);
     if (can !== true) return typeof can === "string" ? can : `${b.name} is too big to Bump (Unit Strength ${US(u)} vs ${US(b)})`;
-    const bump = b.order === "closed" ? bumpClosed(s, u, b, sweep, endPoly) : bumpOpen(s, u, b, endPoly, dirV);
+    const bump = b.order === "closed" ? bumpClosed(s, u, b, sweep, endPoly, r.bumpPref) : bumpOpen(s, u, b, endPoly, dirV, r.bumpPref);
+    if (bump && r.bumpPref && bump.dir !== r.bumpPref) r.notes.push(`${b.name} can't be Bumped ${r.bumpPref}: Bumped ${bump.dir} instead`);
     if (!bump) return `${b.name} has no room to be Bumped aside`;
     r.bumps.push(bump);
     r.notes.push(`${b.name} is Bumped aside`);
@@ -337,27 +339,30 @@ window.SYR_CHARGE = (function () {
 
   // A Bumped Closed Order unit moves directly sideways the least it can to clear the path
   // (either side), or else directly backwards, at most its Move.
-  function bumpClosed(s, att, b, sweep, endPoly) {
+  function bumpClosed(s, att, b, sweep, endPoly, pref) {
     const mv = M.moveValue(b), dirs = [["right", G.right(b.facing)], ["left", { x: -G.right(b.facing).x, y: -G.right(b.facing).y }], ["back", { x: -G.forward(b.facing).x, y: -G.forward(b.facing).y }]];
     // The least distance in one direction that clears the path; null if it can't within Move.
     const tryDir = (name, v) => {
       for (let t = 0.05; t <= mv + EPS; t = Math.round((t + 0.05) * 100) / 100) {
         const nv = Object.assign(clone(b), { x: b.x + v.x * t, y: b.y + v.y * t });
         if (U.footprints(nv).some(p => G.polysOverlap(p, sweep))) continue;
-        return spotOk(s, nv, [att.id], endPoly) ? { unit: b.id, dir: name, dist: t, pose: { x: nv.x, y: nv.y, facing: b.facing } } : null;
+        // The first clear spot may still touch the charger's end spot: keep sliding (up to its Move).
+        if (spotOk(s, nv, [att.id], endPoly)) return { unit: b.id, dir: name, dist: t, pose: { x: nv.x, y: nv.y, facing: b.facing } };
       }
       return null;
     };
-    // Sideways first (the shorter of the two), then directly backwards.
+    // The player's choice if it works; otherwise sideways first (the shorter of the two), then directly backwards.
+    const want = pref && dirs.find(x => x[0] === pref);
+    if (want) { const got = tryDir(want[0], want[1]); if (got) return got; }
     const side = [tryDir(dirs[0][0], dirs[0][1]), tryDir(dirs[1][0], dirs[1][1])].filter(Boolean).sort((a, c) => a.dist - c.dist)[0];
     return side || tryDir(dirs[2][0], dirs[2][1]);
   }
 
   // A Bumped Open Order unit only clears the spot where the attacker ends: models in the way
   // step aside (all to one side), at most their Move, keeping Cohesion.
-  function bumpOpen(s, att, b, endPoly, dirV) {
+  function bumpOpen(s, att, b, endPoly, dirV, pref) {
     const mv = M.moveValue(b), perp = { x: -dirV.y, y: dirV.x };
-    for (const sign of [1, -1]) {
+    for (const sign of pref === "right" ? [-1, 1] : [1, -1]) {
       const nv = clone(b); let ok = true;
       // Models already furthest to that side move first, so the ones behind them have room.
       const side = m => (m.x * perp.x + m.y * perp.y) * sign;
@@ -752,7 +757,7 @@ window.SYR_CHARGE = (function () {
       need(u.tokens.action !== "flee", "A Fleeing unit cannot Charge");
       const target = s.units[p.target];
       need(target && target.status === "table" && target.owner !== u.owner, "Choose an enemy unit to Charge");
-      const opts = { align: p.align, arc: p.arc, focus: p.focus, leader: p.leader, feign: p.feign || null };
+      const opts = { align: p.align, arc: p.arc, focus: p.focus, leader: p.leader, feign: p.feign || null, bumpSide: p.bumpSide || null };
       // Check the declaration itself before anything happens (feign rules, Reserve, Locked...).
       const pre = plan(s, p.unit, p.target, opts);
       need(!pre.refuse && (pre.ok || pre.failPose || pre.failModels || pre.failDistance != null), pre.fail || "Cannot Charge");
@@ -780,7 +785,7 @@ window.SYR_CHARGE = (function () {
       if (fb && fb.moved != null && !pl.ok) {
         // It can no longer reach: it may charge the first enemy unit in its straight path instead
         // (the table always does if that Charge would succeed); otherwise no Army Morale is lost.
-        const alt = SYR_SPECIAL.firstInPath(s, u, pl, target.id);
+        const alt = p.redirect === false ? null : SYR_SPECIAL.firstInPath(s, u, pl, target.id);   // the charging player may decline
         const pl2 = alt ? plan(s, p.unit, alt.id, Object.assign({}, opts, { arc: null, focus: null, leader: null })) : null;
         if (pl2 && pl2.ok) { pl = pl2; pl.notes.unshift(`${target.name} fell back: charging ${alt.name}, the first enemy in its path, instead`); }
         else pl.noMoraleLoss = true;
@@ -817,5 +822,5 @@ window.SYR_CHARGE = (function () {
   };
 
   return { plan, apply, handlers, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
-    _test: { pileOpenOpen, trail, pileClosedClosed } };   // internals, for tests.html
+    _test: { pileOpenOpen, trail, pileClosedClosed, bumpClosed, spotOk } };   // internals, for tests.html
 })();

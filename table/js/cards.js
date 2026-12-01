@@ -516,6 +516,15 @@ window.SYR_CARDS = (function () {
       R().loseMorale(s, u.owner, loss, `Fidēlitās: ${u.name}'s Commander leaves`);
       (s.cardLog = s.cardLog || []).push({ player: u.owner, cardId: c.deck[p.slot], round: s.round, notes: [`Fidēlitās: ${u.name} suffers 1 Damage and gives up its Commander (-${loss} Army Morale) to recover ${(card(c.deck[p.slot]) || {}).name || "a card"}`] });
     },
+    // Half Strength: the owner picks which Open Order models are removed.
+    "unit/halfModels"(s, p) {
+      const w = windowOpen(s); need(w && w.ctx.halfPick === p.unit && w.player === p.player, "No models to choose");
+      const u = s.units[p.unit], before = w.ctx.before, rm = p.remove || [];
+      const pieces = before.map((m, i) => ({ m, i })).filter(o => o.m.kind !== "engine");
+      need(rm.length === w.ctx.n && new Set(rm).size === rm.length && rm.every(i => pieces.some(o => o.i === i)), `Choose exactly ${w.ctx.n} models to remove`);
+      u.models = before.filter((m, i) => !rm.includes(i));
+      s.turn.windows.shift();
+    },
     // Single Combat: the challenged player accepts or refuses.
     "cards/challenge"(s, p) {
       const w = windowOpen(s); need(w && w.ctx.challenge && w.player === p.player, "No challenge to answer");

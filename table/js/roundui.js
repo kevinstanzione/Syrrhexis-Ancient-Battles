@@ -20,6 +20,12 @@ window.SYR_ROUNDUI = (function () {
     let body = `<h2>${s.round ? `Round ${s.round} of ${R.LAST_ROUND}` : "Battle"} <small>${PHASES[s.phase] || s.phase}</small></h2>`;
     // A response window holds the game: the player may answer with a card from their hand.
     const win = SYR_CARDS.windowOpen(s);
+    if (win && win.ctx.halfPick) {
+      const hu = s.units[win.ctx.halfPick], cur = new Set(hu.models.map(m => `${m.x},${m.y}`));
+      if (!halfSel || halfSel.unit !== hu.id) halfSel = { unit: hu.id, rm: win.ctx.before.map((m, i) => i).filter(i => win.ctx.before[i].kind !== "engine" && !cur.has(`${win.ctx.before[i].x},${win.ctx.before[i].y}`)) };
+      body += `<div class="who respond"><b>Half Strength</b>: ${esc(hu.name)} loses ${win.ctx.n} model${win.ctx.n === 1 ? "" : "s"}. <b>${name(win.player)}</b>: the rearmost are ticked; choose which to remove.<div class="choice">${win.ctx.before.map((m, i) => m.kind === "engine" ? "" : `<label class="tick"><input type="checkbox" data-half="${i}" ${halfSel.rm.includes(i) ? "checked" : ""}> Model ${i + 1}</label>`).join("")}</div><p><button class="primary" data-ro="halfgo" ${halfSel.rm.length === win.ctx.n ? "" : "disabled"}>Remove these (${halfSel.rm.length}/${win.ctx.n})</button> <button data-ro="halfkeep">Keep the rearmost</button></p></div>` + cardsPanel(s);
+      el.innerHTML = body; return true;
+    }
     if (win && win.ctx.mallet) {
       const mu = s.units[win.ctx.mallet];
       body += `<div class="who respond"><b>Mallet and Chisel</b>: ${esc(mu.name)} reached Half Strength. <b>${name(win.player)}</b>: remove the whole unit (it counts as destroyed) instead of it gaining Stampede and Suicidal?<p><button data-ro="mallet" data-v="1">Remove it</button> <button class="primary" data-ro="mallet" data-v="0">Keep it</button></p></div>` + cardsPanel(s);
@@ -103,6 +109,7 @@ window.SYR_ROUNDUI = (function () {
     return true;
   }
 
+  let halfSel = null;   // Half Strength: the models the player has ticked
   // ---------- Command cards ----------
   function cardsPanel(s) {
     const cn = id => esc((SYR_SETUP.card(id) || { name: id }).name);
@@ -154,6 +161,12 @@ window.SYR_ROUNDUI = (function () {
     const sc = t && (t.stats.chars || []).includes("Skirmish Captain") && !SYR_CHARGE.locked(s, t);
     if (sc) h += `<div class="choice"><span><b>${name(t.owner)}</b>: ${esc(t.name)} has a Skirmish Captain. Fall back before the charge is measured (Fear test)?</span><button class="small ${chg.fallBack === true ? "primary" : ""}" data-ro="cfall" data-v="1">Try to fall back</button><button class="small ${chg.fallBack === false ? "primary" : ""}" data-ro="cfall" data-v="0">Stand</button></div>`;
     if (u.stats.custom && u.stats.custom["Iacite Pīla"]) h += `<div class="choice"><label class="tick"><input type="checkbox" data-chg="pila" ${chg.pila ? "checked" : ""}> Iacite Pīla: throw the Pīlum at the target first (-2 Accuracy${SYR_CARDS.impetus(s, u) ? ", ignored with Impetus" : ""})</label></div>`;
+    // Player choices the table used to make: the Leader and the Focus model, which way a unit in the path is Bumped.
+    const mdl = (unit, ref) => unit.models.map((m, i) => ({ i, m })).filter(o => o.m.x != null).map(o => ({ i: o.i, d: ref ? Math.min(...SYR_UNITS.footprints(ref).map(p => SYR_GEOM.polyDistance(p, SYR_GEOM.rectCorners(o.m.x, o.m.y, o.m.w, o.m.d, o.m.facing)))) : 0 })).sort((a, b) => a.d - b.d);
+    if (t && u.order === "open") h += `<label>Leader <select data-chg="leader"><option value="">Closest to the target</option>${mdl(u, t).map(o => `<option value="${o.i}" ${chg.leader === o.i ? "selected" : ""}>Model ${o.i + 1} (${fmt(o.d)}″ away)</option>`).join("")}</select></label>`;
+    if (t && t.order === "open") h += `<label>Focus <select data-chg="focus"><option value="">Nearest model</option>${mdl(t, u).map(o => `<option value="${o.i}" ${chg.focus === o.i ? "selected" : ""}>Model ${o.i + 1} (${fmt(o.d)}″ away)</option>`).join("")}</select></label>`;
+    if (t) h += `<label>If a unit is in the way, Bump it <select data-chg="bump"><option value="">the shortest way</option>${["left", "right", "back"].map(k => `<option value="${k}" ${chg.bumpSide === k ? "selected" : ""}>${k === "back" ? "back (Closed Order)" : `to its ${k}`}</option>`).join("")}</select></label>`;
+    if (sc) h += `<label class="tick"><input type="checkbox" data-chg="redirect" ${chg.redirect === false ? "" : "checked"}> If it falls back out of reach, charge the first enemy in the path instead</label>`;
     const ready = t && (!sc || chg.fallBack != null);
     h += `<p><button class="primary" data-ro="chargego" ${ready ? "" : "disabled"}>${chg.feign === "retreat" ? "Feign Retreat!" : chg.feign ? "Feign Charge!" : "Charge!"}</button> <button data-ro="chargeback">Back</button></p>`;
     return h;
@@ -220,7 +233,8 @@ window.SYR_ROUNDUI = (function () {
           const foes = SYR_CHARGE.enemiesInContact(s, u), tgt = (ch[u.id] && ch[u.id].target) || (foes[0] && foes[0].id);
           h += `<div class="choice"><span><b>${esc(u.name)}</b> <small class="muted">${name(u.owner)}${SYR_MELEE.chargeActive(s, u) ? " · Charging" : ""}</small></span>`
             + (ws.length ? `<select data-mel="weapon" data-melee="${m.id}" data-unit="${u.id}">${ws.map(w => `<option value="${esc(w.name)}" ${w.name === cur ? "selected" : ""} ${w.problem ? "disabled" : ""}>${esc(w.name)} (L${w.length}, Acc ${esc(w.accuracy)}, Str ${esc(w.strength)})${w.problem ? ` – ${esc(w.problem)}` : ""}</option>`).join("")}</select>` : `<small class="muted">no melee weapon (Collision only)</small>`)
-            + (foes.length > 1 ? splitHtml(s, m.id, u, cur, foes, tgt, ch[u.id]) : "") + `</div>`;
+            + (foes.length > 1 ? splitHtml(s, m.id, u, cur, foes, tgt, ch[u.id]) : "")
+            + (() => { const fr = foes.filter(f => SYR_CHARGE.sideTouched(u, f) === "front"); return u.order === "closed" && fr.length > 1 ? `<label>Collision → <select data-mel="collision" data-melee="${m.id}" data-unit="${u.id}">${fr.map(f => `<option value="${f.id}" ${ch[u.id] && ch[u.id].collision === f.id ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select></label>` : ""; })() + `</div>`;
         });
         h += `<p><button class="primary" data-ro="resolve" data-melee="${m.id}">Resolve Melee</button></p></div>`;
       } else h += `<p>All Melees are resolved.</p><p><button class="primary" data-ro="advance">Continue to the Morale Phase</button></p>`;
@@ -378,7 +392,7 @@ window.SYR_ROUNDUI = (function () {
       case "carc": chg.arc = d.arc; break;
       case "cfeign": chg.feign = d.k || null; break;
       case "cfall": chg.fallBack = d.v === "1"; break;
-      case "chargego": { const r = ctx.act("unit/charge", { unit: chg.unit, target: chg.target, align: chg.align, arc: chg.arc, feign: chg.feign || null, fallBack: chg.fallBack === true, pila: !!chg.pila }); if (r.ok) chg = { unit: null, target: null, align: null, arc: null }; break; }
+      case "chargego": { const r = ctx.act("unit/charge", { unit: chg.unit, target: chg.target, align: chg.align, arc: chg.arc, feign: chg.feign || null, fallBack: chg.fallBack === true, pila: !!chg.pila, leader: chg.leader, focus: chg.focus, bumpSide: chg.bumpSide || null, redirect: chg.redirect !== false }); if (r.ok) chg = { unit: null, target: null, align: null, arc: null }; break; }
       case "goad": ctx.act("unit/goad", { unit: s.turn.goad.unit, accept: d.v === "1" }); break;
       case "guard": ctx.act("unit/guardSwap", { unit: s.turn.activating, with: d.with }); break;
       case "musician": ctx.act("musician/choose", { player: d.player, choice: d.choice }); break;
@@ -389,6 +403,8 @@ window.SYR_ROUNDUI = (function () {
       case "runners": ctx.act("unit/runners", { unit: d.unit, target: d.target || null }); break;
       case "concursatio": ctx.act("unit/concursatio", { unit: s.turn.concursatio.unit, dist: +d.d }); break;
       case "fidelitas": ctx.act("unit/fidelitas", { unit: d.unit, slot: +d.slot }); break;
+      case "halfgo": ctx.act("unit/halfModels", { unit: halfSel.unit, player: SYR_CARDS.windowOpen(s).player, remove: halfSel.rm }); halfSel = null; break;
+      case "halfkeep": ctx.act("window/pass", { player: SYR_CARDS.windowOpen(s).player }); halfSel = null; break;
       case "discard": ctx.act("cards/discard", { player: d.player, cardId: d.card }); break;
       case "resolve": ctx.act("melee/resolve", { melee: d.melee, choices: mchoice[d.melee] || {} }); break;
       case "cdist": cmv.dist = +d.v; break;
@@ -453,7 +469,11 @@ window.SYR_ROUNDUI = (function () {
     $("#setup").addEventListener("change", e => {
       const dd = e.target.dataset || {};
       if (dd.cmv === "follow") { cmv.follow = e.target.checked; return; }
+      if (dd.half != null && halfSel) { const i = +dd.half; halfSel.rm = e.target.checked ? halfSel.rm.concat(i) : halfSel.rm.filter(x => x !== i); ctx.render(); return; }
       if (dd.chg === "pila") { chg.pila = e.target.checked; return; }
+      if (dd.chg === "leader" || dd.chg === "focus") { chg[dd.chg] = e.target.value === "" ? null : +e.target.value; return; }
+      if (dd.chg === "bump") { chg.bumpSide = e.target.value || null; return; }
+      if (dd.chg === "redirect") { chg.redirect = e.target.checked; return; }
       if (dd.chg === "target") { chg.target = e.target.value || null; chg.arc = null; chg.fallBack = null; if (chg.target) ctx.select(chg.target); ctx.render(); return; }
       if (dd.mel === "split") {
         const m = mchoice[dd.melee] = mchoice[dd.melee] || {}, c = m[dd.unit] = m[dd.unit] || {}, s = st(), u = s.units[dd.unit];

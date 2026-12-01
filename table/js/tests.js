@@ -277,6 +277,8 @@
     holdRest(F);
     const ms = F.st().turn.combat.melees;
     F.d("melee/resolve", { melee: ms[0].id, choices: {} });
+    // Half Strength windows: keep the table's default (the rearmost models).
+    for (let w = SYR_CARDS.windowOpen(F.st()); w && w.ctx.halfPick; w = SYR_CARDS.windowOpen(F.st())) F.d("window/pass", { player: w.player });
     return F;
   }
   const headOn = (F, gap) => { pose(F, "p2-u2", 38, 20, 180); pose(F, "p1-u1", 38, 20 + F.u("p2-u2").tray.d / 2 + (gap || 5) + F.u("p1-u1").tray.d / 2, 0); };
@@ -1548,6 +1550,29 @@
     F.d("unit/fidelitas", { unit: "p1-u1", slot: 0 });
     const u = F.u("p1-u1");
     ok(!F.st().players.p1.cards.played.length && !u.stats.chars.includes("Commander") && u.damage === 1 && m0 - F.st().players.p1.army.morale >= 3 * u.stats.training, "Fidēlitās: 1 Damage, the Commander gone, the card back in hand", F.refused.join("; "));
+    return F;
+  });
+
+  test("Player choices: Bump side, and which models go at Half Strength", ok => {
+    const F = fight(241, F => {
+      pose(F, "p2-u2", 24, 14, 180);
+      pose(F, "p2-u1", 24, 14 + F.u("p2-u2").tray.d / 2 + 3 + F.u("p2-u1").tray.d / 2, 180);   // the Mešedi in the path, centred
+      pose(F, "p1-u3", 24, 14 + F.u("p2-u2").tray.d / 2 + 7 + F.u("p1-u3").tray.d / 2, 0);
+    });
+    const pl1 = SYR_CHARGE.plan(F.st(), "p1-u3", "p2-u2", {}), pl2 = SYR_CHARGE.plan(F.st(), "p1-u3", "p2-u2", { bumpSide: "left" }), pl3 = SYR_CHARGE.plan(F.st(), "p1-u3", "p2-u2", { bumpSide: "right" });
+    const dirs = [pl1, pl2, pl3].map(p => p.bumps && p.bumps[0] && p.bumps[0].dir);
+    ok(dirs[1] === "left" && dirs[2] === "right", "the charging player picks which way the Mešedi are Bumped", JSON.stringify(dirs) + (pl2.fail || ""));
+    // Half Strength: the owner picks the models removed.
+    holdRest(F);
+    const u = F.u("p2-u4"), n0 = u.models.length;
+    if (u.status !== "table") { ok(false, "the skirmishers are on the table"); return F; }
+    SYR_COMBAT.applyDamage(F.st(), u, u.stats.health.hp - u.stats.health.half, "test");
+    const w = SYR_CARDS.windowOpen(F.st());
+    ok(w && w.ctx.halfPick === "p2-u4", "a window for p2 to choose", F.refused.join("; "));
+    const rm = w.ctx.before.map((m, i) => i).slice(0, w.ctx.n);   // the first models, not the rearmost
+    F.d("unit/halfModels", { unit: "p2-u4", player: "p2", remove: rm });
+    const left = F.u("p2-u4").models;
+    ok(left.length === n0 - rm.length && !rm.some(i => left.some(m => m.x === w.ctx.before[i].x && m.y === w.ctx.before[i].y)), "the chosen models are removed", F.refused.join("; "));
     return F;
   });
 

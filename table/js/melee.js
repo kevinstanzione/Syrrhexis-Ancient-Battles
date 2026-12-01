@@ -163,7 +163,9 @@ window.SYR_MELEE = (function () {
       const coll = SYR_CARDS.bribed(s, u) ? 0 : collisionHits(s, u, w);   // ruling #49: no Collision Hits either
       if (coll) {
         const front = enemies.find(e => CH.sideTouched(u, e) === "front");
-        const ct = front && (target.id === front.id || CH.sideTouched(u, target) === "front") ? target : front;
+        // The Collision target: the player's choice among the enemies on its front, else its target or the first one.
+        const fronts = enemies.filter(e => CH.sideTouched(u, e) === "front");
+        const ct = fronts.find(e => e.id === ch.collision) || (front && (target.id === front.id || CH.sideTouched(u, target) === "front") ? target : front);
         if (ct) groups.push({ unit: u.id, target: ct.id, weapon: "Collision", length: 0, collision: coll });
       }
     });
