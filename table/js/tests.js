@@ -927,6 +927,14 @@
     return F;
   });
 
+  test("An Open Order shooter's player may choose its Leader", ok => {
+    const F = fight(196, F => { poseOpen(F, "p1-u4", 24, 30, 0); pose(F, "p2-u2", 24, 30 - 6 - F.u("p2-u2").tray.d / 2, 180); }, { p1: "p1-u4" });
+    const u = F.u("p1-u4"), last = u.models.reduce((b, m, i) => (m.x != null ? i : b), 0);
+    const best = SYR_SHOOT.plan(F.st(), u, F.u("p2-u2"), "Akóntion"), chosen = SYR_SHOOT.plan(F.st(), u, F.u("p2-u2"), "Akóntion", { leader: last });
+    ok(best.lof && chosen.lof && chosen.lof.from.i === last, "the line of fire is traced from the chosen model", chosen.lof && chosen.lof.from.i);
+    return F;
+  });
+
   test("#53 Charge alignment stops at terrain the unit isn't in, and deals no terrain hazards", ok => {
     // Crumbled Ruins (Stony Plain ground) from x=24 to x=30. A narrow defender just right of them;
     // centring the wider chariots on it would slide them into the ruins.

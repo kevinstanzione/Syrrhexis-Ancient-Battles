@@ -290,6 +290,7 @@ window.SYR_ROUNDUI = (function () {
     h += ws.map(w => `<label class="tick ${w.problem ? "muted" : ""}"><input type="radio" name="shot-w" data-shot="weapon" value="${esc(w.name)}" ${w.name === shot.weapon ? "checked" : ""} ${w.problem ? "disabled" : ""}> ${esc(w.name)} <small>${w.range}\u2033 · Acc ${esc(w.accuracy)} · Str ${esc(w.strength)}${w.ability ? ` · ${esc(w.ability)}` : ""}</small>${w.problem ? ` <small class="bad">(${esc(w.problem)})</small>` : ""}</label>`).join("");
     h += `<label>Target <select data-shot="target"><option value="">Choose…</option>${enemies.map(e => `<option value="${e.id}" ${e.id === shot.target ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></label>`;
     if (canAim || canVolley) h += `<div class="choice">${canAim ? `<label class="tick"><input type="checkbox" data-shot="aim" ${shot.aim ? "checked" : ""}> Aim (+1 Accuracy, one step less Cover)</label>` : ""}${canVolley ? `<label class="tick"><input type="checkbox" data-shot="volley" ${shot.volley ? "checked" : ""}> Volley (range ×1.5, -1 Acc and Str, shoots over friends)</label>` : ""}</div>`;
+    if (u.order === "open" && shot.target) h += `<label>Leader (traces the line of fire) <select data-shot="leader"><option value="">Best line (table picks)</option>${u.models.map((m, i) => m.x == null ? "" : `<option value="${i}" ${shot.leader === i ? "selected" : ""}>Model ${i + 1}</option>`).join("")}</select></label>`;
     h += `<p><button class="primary" data-ro="shoot" ${shot.weapon && shot.target ? "" : "disabled"}>Shoot</button> <button data-ro="holdfire">Don\u2019t shoot${rallies.length ? " or Rally" : ""}</button></p>`;
     return h + rallyH;
   }
@@ -409,7 +410,7 @@ window.SYR_ROUNDUI = (function () {
       case "resolve": ctx.act("melee/resolve", { melee: d.melee, choices: mchoice[d.melee] || {} }); break;
       case "cdist": cmv.dist = +d.v; break;
       case "cmove": { const cb = s.turn.combat; const r = ctx.act("melee/move", { melee: cb.pending.melee, kind: d.kind, unit: d.unit, target: d.target, dist: cmv.dist, followUp: cmv.follow }); if (r.ok) cmv = { dist: 2, follow: true }; break; }
-      case "shoot": ctx.act("unit/shoot", { unit: s.turn.shooting, target: shot.target, weapon: shot.weapon, aim: shot.aim, volley: shot.volley }); break;
+      case "shoot": ctx.act("unit/shoot", { unit: s.turn.shooting, target: shot.target, weapon: shot.weapon, aim: shot.aim, volley: shot.volley, leader: shot.leader != null ? shot.leader : undefined }); break;
       case "holdfire": ctx.act("unit/holdFire", { unit: s.turn.shooting }); break;
       case "rally": ctx.act("unit/rally", { unit: s.turn.shooting, target: d.target }); break;
       case "mbreak": ctx.act("morale/break", {}); break;
@@ -461,6 +462,7 @@ window.SYR_ROUNDUI = (function () {
     $("#setup").addEventListener("change", e => {
       const k = e.target.dataset && e.target.dataset.shot; if (!k) return;
       if (k === "weapon") shot.weapon = e.target.value;
+      if (k === "leader") shot.leader = e.target.value === "" ? null : +e.target.value;
       if (k === "target") { shot.target = e.target.value || null; if (shot.target) ctx.select(shot.target); }
       if (k === "aim") { shot.aim = e.target.checked; if (shot.aim) shot.volley = false; }
       if (k === "volley") { shot.volley = e.target.checked; if (shot.volley) shot.aim = false; }

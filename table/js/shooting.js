@@ -171,10 +171,10 @@ window.SYR_SHOOT = (function () {
   }
 
   // Best line of fire. Closed Order shooters trace from the tray centre; an Open Order unit picks
-  // its Leader (the table picks the model with the best line). The line runs to a Closed Order
-  // target's centre, or the closest model of an Open Order target that it can reach.
-  function lineOfFire(s, u, target, volley) {
-    const from = u.order === "closed" ? [{ x: u.x, y: u.y, i: null }] : u.models.map((m, i) => ({ x: m.x, y: m.y, i })).filter(p => p.x != null);
+  // its Leader (the player's choice, or the model with the best line). The line runs to a Closed
+  // Order target's centre, or the closest model of an Open Order target that it can reach.
+  function lineOfFire(s, u, target, volley, leader) {
+    const from = u.order === "closed" ? [{ x: u.x, y: u.y, i: null }] : u.models.map((m, i) => ({ x: m.x, y: m.y, i })).filter(p => p.x != null && (leader == null || p.i === leader));
     let best = null;
     from.forEach(a => {
       const tos = target.order === "closed" ? [{ x: target.x, y: target.y }] : target.models.filter(m => m.x != null).map(m => ({ x: m.x, y: m.y })).sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y));
@@ -220,7 +220,7 @@ window.SYR_SHOOT = (function () {
     const lim = SYR_CARDS.rangeLimit(s);
     if (lim && dist > lim + EPS) { r.fail = `no line of fire beyond ${lim}″ (Weather)`; return r; }
     // Throwing at an enemy it is in base contact with needs no firing arc or line of fire.
-    const lof = lockedThrow ? { cover: 0, why: [], from: U.centre(u), to: U.centre(target) } : lineOfFire(s, u, target, volley);
+    const lof = lockedThrow ? { cover: 0, why: [], from: U.centre(u), to: U.centre(target) } : lineOfFire(s, u, target, volley, u.order === "open" && opts.leader != null && u.models[opts.leader] && u.models[opts.leader].x != null ? +opts.leader : null);
     const parthian = md && md.kind === "parthian";
     if (md && md.kind === "bow" && target.id !== md.target) { r.fail = "Bow of the Kushite King: only at the attacker"; return r; }
     if (md && md.kind === "pila" && target.id !== md.target) { r.fail = "Iacite Pīla: only at the unit it charges"; return r; }
@@ -337,7 +337,7 @@ window.SYR_SHOOT = (function () {
       const md = shotMode(s, u);
       if (md && md.kind === "parthian") need(target.id === md.target, `Parthian Shot: only at ${s.units[md.target].name}`);
       if (md && md.kind === "locked") need(SYR_CHARGE.enemiesInContact(s, u).some(e => e.id === target.id), "Locked in Combat: only at an enemy it is Locked with");
-      const pl = plan(s, u, target, p.weapon, { aim: p.aim, volley: p.volley });
+      const pl = plan(s, u, target, p.weapon, { aim: p.aim, volley: p.volley, leader: p.leader });
       const rec = { round: s.round, shooter: u.id, target: target.id, weapon: w.name, aim: !!p.aim, volley: !!p.volley, plan: strip(pl) };
       s.combatLog = s.combatLog || [];
       if (!pl.ok) { rec.failed = pl.fail; s.combatLog.push(rec); finishShooting(s, u); return; }
