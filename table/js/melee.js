@@ -424,7 +424,12 @@ window.SYR_MELEE = (function () {
             cb.lastMove = { kind: "pull", unit: u.id, target: t.id, dist: d, chose: want };
             if (frontArc && !CH.enemiesInContact(s, u).length) {
               // The enemy follows into contact with our front, then piles in (no Charge token).
-              if (t.order === "closed") { const nv = JSON.parse(JSON.stringify(t)); const pose = pullAlign(s, u, t); if (pose) Object.assign(t, pose); cb.lastMove.followed = !!pose; }
+              if (t.order === "closed") {
+                // #62: a real Charge into our front (Alignment turn, straight move, Pile In), no Charge token.
+                const fr = CH.pullFollow(s, u, t);
+                if (fr) { Object.assign(t, { x: fr.att.x, y: fr.att.y, facing: fr.att.facing }); if (fr.def) Object.assign(u, { x: fr.def.x, y: fr.def.y, facing: fr.def.facing }); if (fr.align) cb.lastMove.followTurn = fr.align; }
+                cb.lastMove.followed = !!fr;
+              }
               else { const ms = CH.pileOntoSegment(s, t, CH.sides(u).front, M.moveValue(t) * 2, [u.id]); t.models.forEach((m, i) => Object.assign(m, ms[i])); const c = U.centre(t); t.x = c.x; t.y = c.y; cb.lastMove.followed = true; }
             }
           } else need(false, "Choose Push, Withdraw, Pull or no move");

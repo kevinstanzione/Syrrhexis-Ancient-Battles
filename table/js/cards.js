@@ -323,7 +323,10 @@ window.SYR_CARDS = (function () {
           rec.notes.push(`${t.name}: ${n} Hit${n === 1 ? "" : "s"} at Strength 6 (no Shield armor), ${r.damage} Damage, +2 Break Tokens`);
         });
         rec.targets = [u.id];
-        const burnt = featuresTouching(s, u).map(f => burn(s, f));
+        // #64: one Flammable Obstacle the unit touches, picked by the player.
+        const touching = featuresTouching(s, u), pick = touching.find(f => f.id === p.feature) || (touching.length === 1 ? touching[0] : null);
+        need(!touching.length || pick || foes.length, "Choose which Flammable Obstacle to burn");
+        const burnt = pick ? [burn(s, pick)] : [];
         burnt.forEach(n => rec.notes.push(n));
         rec.notes.push(foes.length ? `${u.name} makes no other melee attacks this Combat Phase` : burnt.length ? "" : `${u.name} is not in base contact with an enemy Chariot or Warmachine or a Flammable Obstacle`);
       } else if (cid === "blood-for-huitzilopochtli") {
@@ -890,6 +893,6 @@ window.SYR_CARDS = (function () {
   const trumpets = (s, u) => !!eff(s, "trumpets-of-the-divisions", u.owner) && hasChar(u, "Musician");
   const riposte = (s, u) => chose(s, "riposte", u) && holding(s, u);
   const impetus = (s, u) => !!eff(s, "impetus", u.owner);
-  return { burnable, burn, panoplia, furorUp, furorPen, custom, ruleRallyBlock, rallyRange, tenThousand, cannotHold, impetus, changping, trumpets, riposte, recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
+  return { burnable, burn, featuresTouching, panoplia, furorUp, furorPen, custom, ruleRallyBlock, rallyRange, tenThousand, cannotHold, impetus, changping, trumpets, riposte, recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
     REACTIVE, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
 })();

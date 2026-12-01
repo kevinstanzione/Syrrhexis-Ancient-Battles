@@ -137,10 +137,11 @@ window.SYR_SHOOT = (function () {
   const losCover = f => (f.los === "light" ? 1 : f.los === "cover" ? 2 : 0);
 
   // Line of fire from one point to another: blocked (with why) or the best Cover it crosses.
-  function traceLine(s, shooter, target, a, b, volley, targetPt) {
+  function traceLine(s, shooter, target, a, b, volley, targetPt, skipFeature) {
     const out = { blocked: null, cover: 0, why: [] };
     // Terrain that blocks, Woodland deeper than 6", walls and other cover.
     s.terrain.features.forEach(f => {
+      if (f === skipFeature) return;   // shooting at the feature itself (Flaming Ammunition)
       const poly = T.corners(f);
       if (!segCrossesPoly(a, b, poly)) return;
       if (f.los === "blocks") { out.blocked = `blocked by ${f.name}`; return; }
@@ -335,9 +336,15 @@ window.SYR_SHOOT = (function () {
     const poly = T.corners(f), range = w.range || 0;
     const d = Math.min(...U.footprints(u).map(p => G.polyDistance(p, poly)));
     if (d > range + 1e-6) return `${f.name} is out of range (${Math.round(d * 10) / 10}″, range ${range}″)`;
-    const c = { x: f.x, y: f.y }, a = U.centre(u);
-    const blocked = s.terrain.features.find(o => o !== f && o.los === "blocks" && segCrossesPoly(a, c, T.corners(o)));
-    if (blocked) return `No line of fire: blocked by ${blocked.name}`;
+    // #63: the Firing Angle and the normal line-of-fire blocking (no dice, no Cover).
+    const asUnit = { id: "__feature", status: "table", order: "closed", x: f.x, y: f.y, facing: f.facing || 0, tray: { w: f.w, d: f.d }, models: [] };
+    if (!inFiringArc(u, asUnit, false)) return `${f.name} is outside the firing arc`;
+    const tookHold = u.tokens.action === "hold" && u.lastMove && u.lastMove.action === "hold" && u.lastMove.round === s.round;
+    const volley = M.hasRule(u, "Volley") && tookHold;
+    const from = u.order === "closed" ? [{ x: u.x, y: u.y }] : u.models.filter(m => m.x != null).map(m => ({ x: m.x, y: m.y }));
+    const c = { x: f.x, y: f.y };
+    const lines = from.map(a => traceLine(s, u, asUnit, a, c, volley, c, f));
+    if (lines.every(l => l.blocked)) return `No line of fire: ${lines[0].blocked}`;
     return null;
   }
 

@@ -1611,6 +1611,19 @@
     const r = F2.d("unit/burnFeature", { unit: "p1-u3", feature: "t-brush2" });
     const f2 = F2.st().terrain.features.find(x => x.id === "t-brush2");
     ok(r.ok && f2 && f2.burning && F2.st().turn.shooting !== "p1-u3", "Flaming Ammunition: the Dense Brush burns and the Shooting Step ends", r.error);
+    // #64: touching two, Fire Brands burns the one the player picks.
+    const F3 = fight(233, F => { deal(F, "p1", ["fire-brands"]); pose(F, "p1-u1", 24, 30, 0); const fy = 30 - F.u("p1-u1").tray.d / 2 - 3; brush(F, "b-left", 24 - 3.2, fy); brush(F, "b-right", 24 + 3.2, fy); });
+    holdRest(F3);
+    ok(!F3.S.dispatch("cards/battle", { player: "p1", slot: 0, targets: ["p1-u1"] }).ok, "#64: with two Obstacles touching, the player must pick one");
+    F3.d("cards/battle", { player: "p1", slot: 0, targets: ["p1-u1"], feature: "b-right" });
+    const L = F3.st().terrain.features.find(x => x.id === "b-left"), R = F3.st().terrain.features.find(x => x.id === "b-right");
+    ok(R && R.burning && L && !L.burning, "#64: only the picked one burns", F3.refused.join("; "));
+    // #63: a friendly Closed Order unit in the way blocks the burning shot.
+    const F4 = fight(234, F => { pose(F, "p1-u3", 24, 40, 0); pose(F, "p1-u1", 24, 30, 0); brush(F, "t-brush4", 24, 20); }, { p1: "p1-u3" });
+    F4.st().roundEffects = [{ cardId: "flaming-ammunition", owner: "p1", round: F4.st().round, targets: ["p1-u3"] }];
+    turnOf(F4, "p1"); F4.d("unit/activate", { unit: "p1-u3", plan: { action: "hold", steps: [] } });
+    const why = SYR_SHOOT.burnProblem(F4.st(), F4.u("p1-u3"), F4.st().terrain.features.find(x => x.id === "t-brush4"));
+    ok(why && /blocked/.test(why), "#63: a friendly unit in the way blocks the line of fire", why);
     return F2;
   });
 

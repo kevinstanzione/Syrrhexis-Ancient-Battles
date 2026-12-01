@@ -216,6 +216,7 @@ window.SYR_SETUPUI = (function () {
       const tg = SYR_CARDS.targets(s, p, cid), sel = screen.play.targets;
       return `<div class="respond"><p><b>${esc(cardName(cid))}</b>: choose ${tg.max >= 99 ? "any number of" : `up to ${tg.max}`} ${tg.enemy ? "enemy " : ""}unit${tg.max > 1 ? "s" : ""}.</p>
         ${tg.units.length ? tg.units.map(u => `<label class="tick"><input type="checkbox" data-sc="tgt" data-id="${u.id}" ${sel.includes(u.id) ? "checked" : ""}> ${esc(u.name)} <small class="muted">${esc(u.type)}</small></label>`).join("") : `<p class="muted">No eligible units.</p>`}
+        ${cid === "fire-brands" && sel.length ? (() => { const fs = SYR_CARDS.featuresTouching(s, s.units[sel[0]]); return fs.length > 1 ? `<p>Which Flammable Obstacle burns?</p>${fs.map(f => `<label class="tick"><input type="radio" name="fb-f" data-sc="feat" data-id="${esc(f.id)}" ${screen.play.feature === f.id ? "checked" : ""}> ${esc(f.name)}</label>`).join("")}` : ""; })() : ""}
         <p><button class="primary" data-sc="playGo" ${sel.length && sel.length <= tg.max ? "" : "disabled"}>Play ${esc(cardName(cid))}</button> <button data-sc="playCancel">Cancel</button></p></div>`;
     }
     let units, max;
@@ -255,13 +256,14 @@ window.SYR_SETUPUI = (function () {
         if (r.ok && (def.feature || def.effect === "oblique")) { closeScreen(); return; }   // placement and sliding happen on the board
         break;
       }
+      case "feat": screen.play.feature = d.id; break;
       case "tgt": {
         const id = d.id, t = screen.play.targets;
         screen.play.targets = b.checked ? t.concat(id) : t.filter(x => x !== id);
         break;
       }
       case "playGo": {
-        if (s.phase !== "setup") { if (ctx.act("cards/battle", { player: p, slot: screen.play.slot, targets: screen.play.targets }).ok) { screen.play = null; closeScreen(); return; } break; }
+        if (s.phase !== "setup") { if (ctx.act("cards/battle", { player: p, slot: screen.play.slot, targets: screen.play.targets, feature: screen.play.feature || undefined }).ok) { screen.play = null; closeScreen(); return; } break; }
         const def = SU.SETUP_CARDS[s.players[p].cards.deck[screen.play.slot]];
         const r = ctx.act("cards/play", { player: p, slot: screen.play.slot, targets: screen.play.targets });
         if (r.ok) { screen.play = null; if (def.feature) { closeScreen(); return; } }

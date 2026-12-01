@@ -887,6 +887,26 @@ window.SYR_CHARGE = (function () {
     }
   };
 
-  return { plan, apply, handlers, bumpPlaceProblem, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
+  // #62: after a Pull, the Pulled Closed Order unit follows "as if it had charged": an Alignment
+  // turn (up to 45°) toward the puller, a straight move into its front, then Pile In. Turns that
+  // would leave it partly off the board are undone (#57). No Charge token. Returns the poses, or
+  // null if it can't reach the puller's front (then it doesn't move).
+  function pullFollow(s, u, t) {
+    const want = G.norm(u.facing + 180);
+    let dlt = G.norm(want - t.facing); if (dlt > 180) dlt -= 360;
+    const tries = Math.abs(dlt) > 0.5 ? [{ dir: dlt > 0 ? "R" : "L", deg: Math.min(45, Math.round(Math.abs(dlt))) }, null] : [null];
+    const onB = v => U.footprints(v).every(p => p.every(c => c.x >= -EPS && c.y >= -EPS && c.x <= s.board.w + EPS && c.y <= s.board.h + EPS));
+    for (const align of tries) {
+      const pl = plan(s, t.id, u.id, { align, arc: "front" });
+      if (!pl.ok || pl.arc !== "front" || (pl.bumps && pl.bumps.length)) continue;
+      const tv = Object.assign(clone(t), pl.pose);
+      const pi = pileClosedClosed(s, tv, u, "front");
+      const tEnd = Object.assign(clone(t), pi.att);
+      if (!onB(tEnd)) continue;
+      return { att: pi.att, def: pi.def, align: pl.align || null };
+    }
+    return null;
+  }
+  return { plan, apply, handlers, bumpPlaceProblem, pullFollow, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
     _test: { pileOpenOpen, trail, pileClosedClosed, bumpClosed, spotOk } };   // internals, for tests.html
 })();
