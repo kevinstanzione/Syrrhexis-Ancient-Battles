@@ -56,15 +56,13 @@ window.SYR_ROUNDUI = (function () {
         body += `<p>${o.next <= o.count ? btn(`Flip Order Token ${o.next}`, "flip", { player: a }, "primary") : ""} ${o.passes - o.passesUsed > 0 ? btn(`Pass (${o.passes - o.passesUsed} left)`, "pass", { player: a }) : ""}</p>`;
       }
       body += `<p class="muted">${["p1", "p2"].map(p => { const x = t.orders[p]; return `${name(p)}: ${Math.max(0, x.count - x.next + 1)} token${x.count - x.next + 1 === 1 ? "" : "s"}${x.passes ? `, ${x.passes - x.passesUsed} pass${x.passes - x.passesUsed === 1 ? "" : "es"}` : ""} left`; }).join(" · ")}</p>`;
-      (t.log || []).filter(l => l.skipped).slice(-3).forEach(l => { body += `<div class="kv muted">${name(l.player)}’s token ${l.token}: ${esc(l.skipped)}</div>`; });
+      (t.log || []).filter(l => l.skipped).slice(-3).forEach(l => { body += `<div class="kv muted">${name(l.player)}’s token ${l.token}${l.unit && s.units[l.unit] ? ` (${esc(s.units[l.unit].name)})` : ""}: ${esc(l.skipped)}</div>${l.rally ? testHtml(s, l.rally) : ""}`; });
+      const rl = (s.rallyLog || []).filter(r => r.round === s.round && !r.self).slice(-2);
+      if (rl.length && !t.shooting) body += `<div class="who"><b>Rally attempts</b>${rl.map(r => testHtml(s, r)).join("")}</div>`;
     }
     if (s.phase === "combat") body += combatPanel(s);
     if (s.phase === "morale" || s.phase === "end" || s.phase === "over") body += moraleText(s);
-    if (s.phase === "morale") {
-      const broken = Object.values(s.units).filter(u => u.status === "table" && u.tokens.break > 0);
-      if (broken.length) body += `<div class="who"><b>Break tests</b> <span class="muted">(dice come with Milestone 6)</span>${broken.map(u => `<div class="kv">${esc(u.name)}: ${u.tokens.break} Break Token${u.tokens.break > 1 ? "s" : ""}</div>`).join("")}</div>`;
-      body += `<p>${btn("End the round", "advance", {}, "primary")}</p>`;
-    }
+    if (s.phase === "morale" || (s.phase === "over" && t.morale && t.morale.step)) body += moralePanel(s, btn);
     if (s.phase === "end") body += `<p>Run and Charge tokens and Order Tokens are cleared; Hold and Flee tokens stay.</p><p>${btn(`Start Round ${s.round + 1}`, "start", {}, "primary")}</p>`;
     if (s.phase === "over") {
       const r = s.result;
@@ -167,6 +165,9 @@ window.SYR_ROUNDUI = (function () {
   // ---------- Shooting Step ----------
   let shot = { unit: null, weapon: null, target: null, aim: false, volley: false };
   function shootingPanel(s, u) {
+    const rallies = SYR_PSYCH.rallyTargets(s, u);
+    const rallyH = rallies.length ? `<div class="who"><b>Rally</b> <span class="muted">(instead of shooting: 1d6 + ${esc(u.name)}’s Training ${SYR_PSYCH.trainingNow(u)}${SYR_MOVE.hasRule(u, "Noble") ? " + 2 Noble" : ""} - the target’s Break Tokens, 7 or more; a 1 fails)</span><div class="choice">${rallies.map(t => `<button class="small" data-ro="rally" data-target="${t.id}">Rally ${esc(t.name)}${t.tokens.break ? ` (${t.tokens.break} Break)` : ""}</button>`).join("")}</div></div>` : "";
+    if (!SYR_SHOOT.canShoot(s, u)) return `<p><b>${esc(u.name)}</b> Held: it may try to Rally a Fleeing unit within 12″.</p>${rallyH}<p><button data-ro="holdfire">Don\u2019t Rally</button></p>`;
     if (shot.unit !== u.id) shot = { unit: u.id, weapon: null, target: null, aim: false, volley: false };
     const ws = SYR_SHOOT.usableWeapons(s, u), ok = ws.filter(w => !w.problem);
     if (!shot.weapon || !ok.some(w => w.name === shot.weapon)) shot.weapon = ok.length ? ok[0].name : null;
@@ -180,8 +181,8 @@ window.SYR_ROUNDUI = (function () {
     h += ws.map(w => `<label class="tick ${w.problem ? "muted" : ""}"><input type="radio" name="shot-w" data-shot="weapon" value="${esc(w.name)}" ${w.name === shot.weapon ? "checked" : ""} ${w.problem ? "disabled" : ""}> ${esc(w.name)} <small>${w.range}\u2033 · Acc ${esc(w.accuracy)} · Str ${esc(w.strength)}${w.ability ? ` · ${esc(w.ability)}` : ""}</small>${w.problem ? ` <small class="bad">(${esc(w.problem)})</small>` : ""}</label>`).join("");
     h += `<label>Target <select data-shot="target"><option value="">Choose…</option>${enemies.map(e => `<option value="${e.id}" ${e.id === shot.target ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></label>`;
     if (canAim || canVolley) h += `<div class="choice">${canAim ? `<label class="tick"><input type="checkbox" data-shot="aim" ${shot.aim ? "checked" : ""}> Aim (+1 Accuracy, one step less Cover)</label>` : ""}${canVolley ? `<label class="tick"><input type="checkbox" data-shot="volley" ${shot.volley ? "checked" : ""}> Volley (range ×1.5, -1 Acc and Str, shoots over friends)</label>` : ""}</div>`;
-    h += `<p><button class="primary" data-ro="shoot" ${shot.weapon && shot.target ? "" : "disabled"}>Shoot</button> <button data-ro="holdfire">Don\u2019t shoot</button></p>`;
-    return h;
+    h += `<p><button class="primary" data-ro="shoot" ${shot.weapon && shot.target ? "" : "disabled"}>Shoot</button> <button data-ro="holdfire">Don\u2019t shoot${rallies.length ? " or Rally" : ""}</button></p>`;
+    return h + rallyH;
   }
 
   const dice = (arr, need) => arr.map(d => `<span class="die ${need && d >= need ? "hit" : ""}">${d}</span>`).join("");
@@ -213,6 +214,51 @@ window.SYR_ROUNDUI = (function () {
     const parts = ["p1", "p2"].filter(p => b[p].length).map(p => `${name(p)} +${b[p].length} (${b[p].join(", ")})`);
     return parts.length ? ` <span>Bonuses: ${parts.join("; ")}.</span>` : "";
   }
+  // ---------- Morale Phase ----------
+  function moralePanel(s, btn) {
+    const m = s.turn.morale || {}, nm = id => esc(s.units[id] ? s.units[id].name : id);
+    let h = "";
+    if (m.cohesion && m.cohesion.length) h += `<div class="who"><b>Out of Cohesion</b>: ${m.cohesion.map(nm).join(", ")} gain${m.cohesion.length === 1 ? "s" : ""} a Flee token.</div>`;
+    if (s.phase === "over") return h;
+    if (m.step === "breaking") {
+      const list = Object.values(s.units).filter(u => u.status === "table" && u.tokens.break > 0);
+      h += `<div class="who"><b>Breaking step</b>${list.length ? list.map(u => { const mods = SYR_PSYCH.breakMods(s, u); return `<div class="kv">${esc(u.name)}: ${u.tokens.break} Break Token${u.tokens.break > 1 ? "s" : ""} · needs 7 on 1d6 + Training ${SYR_PSYCH.trainingNow(u)}${mods.map(x => ` ${x.v > 0 ? "+" : "−"} ${Math.abs(x.v)} (${esc(x.label)})`).join("")}</div>`; }).join("") : `<div class="kv muted">No unit has Break Tokens.</div>`}</div>`;
+      h += `<p>${btn(list.length ? "Take the Break tests" : "Continue", "mbreak", {}, "primary")}</p>`;
+    } else {
+      if (m.tests && m.tests.length) h += `<div class="who"><b>Break tests</b>${m.tests.map(r => testHtml(s, r)).join("")}</div>`;
+      if (m.step === "fleeing") {
+        const list = Object.values(s.units).filter(u => u.status === "table" && u.tokens.action === "flee");
+        h += `<div class="who"><b>Fleeing step</b>${list.length ? `<div class="kv">${list.map(u => esc(u.name)).join(", ")} flee${list.length === 1 ? "s" : ""} up to twice ${list.length === 1 ? "its" : "their"} Move toward ${list.length === 1 ? "its" : "their"} board edge.</div>` : `<div class="kv muted">No unit is Fleeing.</div>`}</div>`;
+        h += `<p>${btn(list.length ? "Make the Flee moves" : "Continue", "mflee", {}, "primary")}</p>`;
+      } else {
+        if (m.flees && m.flees.length) h += `<div class="who"><b>Flee moves</b>${m.flees.map(r => fleeHtml(s, r)).join("")}</div>`;
+        h += `<p>${btn("End the round", "advance", {}, "primary")}</p>`;
+      }
+    }
+    return h;
+  }
+  function testHtml(s, r) {
+    const nm = id => esc(s.units[id] ? s.units[id].name : id);
+    const mods = (r.mods || []).map(x => ` ${x.v > 0 ? "+" : "−"} ${Math.abs(x.v)} (${esc(x.label)})`).join("");
+    const what = r.kind === "break" ? `${nm(r.unit)} Break test` : r.self ? `${nm(r.unit)} tries to Rally itself` : `${nm(r.by)} tries to Rally ${nm(r.unit)}`;
+    const roll = r.auto ? esc(r.auto) : `<span class="die ${r.pass ? "hit" : ""}">${r.die}</span> + Training ${r.training}${mods} = <b>${r.total}</b>${r.die === 1 ? " (a 1 always fails)" : ""}`;
+    let res = r.pass ? `<span class="good">passed</span>` : `<span class="bad">failed</span>`;
+    if (r.kind === "break") res += r.pass ? `: removes ${r.removed} Break Token${r.removed === 1 ? "" : "s"}` : `: Flees, ${r.moraleLost} Army Morale lost`;
+    if (r.kind === "rally") res += r.pass ? ": no longer Fleeing" : "";
+    if (r.taskmaster) res += ` · Taskmaster: 1 Damage`;
+    return `<div class="kv">${what}: ${roll} → ${res}</div>`;
+  }
+  function fleeHtml(s, r) {
+    const nm = esc(s.units[r.unit] ? s.units[r.unit].name : r.unit);
+    let h = `<div class="kv"><b>${nm}</b> flees (${r.moraleLost} Army Morale lost)`;
+    if (r.destroyed) h += `: <span class="bad">destroyed, ${esc(r.destroyed)}</span>`;
+    else {
+      h += `${r.aboutFace ? ", About Face," : ""} ${fmt(r.travelled)}″`;
+      if (r.ranOff) h += `: <span class="bad">${esc(r.ranOff)}, removed</span>`;
+    }
+    if (r.through && r.through.length) h += ` · ran through ${r.through.map(id => esc(s.units[id].name)).join(", ")} (+1 Break Token each)`;
+    return h + `${(r.notes || []).map(n => `<div class="kv muted">${esc(n)}</div>`).join("")}</div>`;
+  }
   function moraleText(s) {
     return `<div class="who">${["p1", "p2"].map(p => { const a = s.players[p].army, c = R.category(s, p); return `<div class="kv"><b>${name(p)}</b>: Army Morale ${a.morale}/${a.startMorale} (${pct(c.pct)}) · ${esc(c.name)}${c.trn ? ` · ${c.mercLevyOnly ? "Mercenary and Levy units" : "all units"} ${c.trn} Training` : ""}</div>`; }).join("")}</div>`;
   }
@@ -241,6 +287,9 @@ window.SYR_ROUNDUI = (function () {
       case "cmove": { const cb = s.turn.combat; const r = ctx.act("melee/move", { melee: cb.pending.melee, kind: d.kind, unit: d.unit, target: d.target, dist: cmv.dist, followUp: cmv.follow }); if (r.ok) cmv = { dist: 2, follow: true }; break; }
       case "shoot": ctx.act("unit/shoot", { unit: s.turn.shooting, target: shot.target, weapon: shot.weapon, aim: shot.aim, volley: shot.volley }); break;
       case "holdfire": ctx.act("unit/holdFire", { unit: s.turn.shooting }); break;
+      case "rally": ctx.act("unit/rally", { unit: s.turn.shooting, target: d.target }); break;
+      case "mbreak": ctx.act("morale/break", {}); break;
+      case "mflee": ctx.act("morale/flee", {}); break;
       default: break;
     }
     // Some choices only change this panel (Charge target, Alignment turn, side), so redraw.

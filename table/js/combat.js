@@ -89,6 +89,7 @@ window.SYR_COMBAT = (function () {
     const out = { unit: u.id, damage: dmg, entered: [], removedModels: 0, moraleLost: 0, why };
     if (!dmg || u.status !== "table") return out;
     u.damage += dmg;
+    u.damagedRound = s.round;           // for Break tests: a unit that took Damage this round removes only 1 Break Token
     const left = u.stats.health.hp - u.damage;
     const from = CATS.indexOf(u.healthCat || "full"), to = CATS.indexOf(categoryFor(u, left));
     for (let i = from + 1; i <= to; i++) {

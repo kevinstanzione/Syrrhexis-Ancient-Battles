@@ -307,6 +307,10 @@
       case "unit/holdFire": return `${n} does not shoot`;
       case "unit/charge": return `${n} charges ${unitById(p.target) ? unitById(p.target).name : p.target}`;
       case "melee/resolve": return "Melee resolved";
+      case "morale/break": return "Break tests";
+      case "morale/flee": return "Flee moves";
+      case "unit/rally": return `${n} tries to Rally ${unitById(p.target) ? unitById(p.target).name : p.target}`;
+      case "unit/setTokens": return `${n}: tokens set${"action" in p ? ` (Action ${p.action || "none"})` : ""}${"break" in p ? ` (${p.break} Break)` : ""}${m}`;
       case "melee/move": return p.kind === "none" ? "No Combat Move" : `Combat Move: ${n} ${p.kind}${p.target && unitById(p.target) ? ` ${unitById(p.target).name}` : ""}`;
       case "round/start": return `Round ${ev.round + 1} begins`;
       case "reserve/arrive": return `${n} arrives from Reserve`;

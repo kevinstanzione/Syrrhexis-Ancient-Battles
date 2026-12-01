@@ -1,5 +1,5 @@
 // The Game Round (rulebook chapters 11-13): Reserves, Orders, Initiative, Activation, Combat,
-// Morale (Update step) and End of the Round, over 6 rounds. Pure rules plus reducer handlers.
+// Morale (Update, Breaking and Fleeing steps, with psych.js) and End of the Round, over 6 rounds. Pure rules plus reducer handlers.
 //
 // Phases after setup: ready -> [reserves] -> orders -> activation -> combat -> morale -> end
 //   -> next round ... -> over.
@@ -54,7 +54,7 @@ window.SYR_ROUNDS = (function () {
         u.tokens.trnPen = c.mercLevyOnly ? (ml ? -1 : 0) : c.trn;
       });
     });
-    s.turn.morale = { p1: res.p1.name, p2: res.p2.name };
+    s.turn.morale = Object.assign(s.turn.morale || {}, { cats: { p1: res.p1.name, p2: res.p2.name } });
     const routed = ["p1", "p2"].filter(p => res[p].name === "Complete Rout" || !onTable(s, p).length);
     if (routed.length) endGame(s, routed.length === 2 ? { draw: true, why: "Both armies were Completely Routed" } : { winner: other(routed[0]), why: `${s.players[routed[0]].name}'s army was Completely Routed` });
   }
@@ -137,12 +137,15 @@ window.SYR_ROUNDS = (function () {
     s.phase = "combat"; s.turn.active = null; s.turn.activating = null;
     // Every group of units in base contact is a Melee, resolved largest total Unit Strength first.
     s.turn.combat = { melees: SYR_MELEE.findMelees(s), pending: null, lastMove: null };
+    // Remember who fought this round: a Break test only removes 1 token from them.
+    s.turn.combat.melees.forEach(m => m.units.forEach(id => { if (s.units[id]) s.units[id].lockedRound = s.round; }));
   }
 
   function startMorale(s) {
     s.phase = "morale";
+    // Open Order units out of Cohesion gain a Flee token at the start of the Morale Phase.
+    s.turn.morale = { step: "breaking", cohesion: SYR_PSYCH.cohesionCheck(s), tests: [], flees: [] };
     updateStep(s);
-    // Breaking and Fleeing steps come with Milestone 6.
   }
 
   function endOfRound(s) {
@@ -222,7 +225,13 @@ window.SYR_ROUNDS = (function () {
       if (u) { u.tokens.orderUp = true; }
       // A unit no longer on the table, or Fleeing (Milestone 6), uses its token without acting.
       if (!u || u.status !== "table") { s.turn.log.push({ player: p.player, token: o.next - 1, skipped: "not on the table" }); nextTurn(s, p.player); return; }
-      if (u.tokens.action === "flee") { s.turn.log.push({ player: p.player, token: o.next - 1, unit: id, skipped: "Fleeing (Rally comes with Milestone 6)" }); nextTurn(s, p.player); return; }
+      // A Fleeing unit tries to Rally itself and takes no other action; if it fails it Flees in the Fleeing Step.
+      if (u.tokens.action === "flee") {
+        const why = SYR_PSYCH.rallyBlock(s, u, u);
+        const rec = why ? null : SYR_PSYCH.rallyTest(s, u, u);
+        s.turn.log.push({ player: p.player, token: o.next - 1, unit: id, rally: rec, skipped: why ? `Fleeing, cannot Rally itself: ${why}` : rec.pass ? "Rallied itself (no other action)" : "Fleeing: failed to Rally itself" });
+        nextTurn(s, p.player); return;
+      }
       // A unit Locked in Combat takes no action when it activates.
       if (SYR_CHARGE.locked(s, u)) { s.turn.log.push({ player: p.player, token: o.next - 1, unit: id, skipped: "Locked in Combat: no action" }); nextTurn(s, p.player); return; }
       s.turn.activating = id;
@@ -242,7 +251,10 @@ window.SYR_ROUNDS = (function () {
         need(!cb || (!cb.pending && cb.melees.every(m => m.resolved)), "Resolve every Melee first");
         startMorale(s);
       }
-      else if (s.phase === "morale") { if (s.phase !== "over") endOfRound(s); }
+      else if (s.phase === "morale") {
+        need(s.turn.morale && s.turn.morale.step === "done", s.turn.morale && s.turn.morale.step === "breaking" ? "Take the Break tests first" : "Make the Flee moves first");
+        endOfRound(s);
+      }
       else need(false, "Nothing to advance from here");
     }
   };
@@ -260,7 +272,7 @@ window.SYR_ROUNDS = (function () {
     if (wasReserve) { s.turn.reserves.moving = null; advanceReserves(s, u.owner); return; }
     s.turn.activating = null;
     // Shooting Step: a unit with a ranged weapon it can use may shoot (or hold its fire).
-    if (u.status === "table" && SYR_SHOOT.canShoot(s, u)) { s.turn.shooting = u.id; return; }
+    if (u.status === "table" && (SYR_SHOOT.canShoot(s, u) || SYR_PSYCH.rallyTargets(s, u).length)) { s.turn.shooting = u.id; return; }
     nextTurn(s, u.owner);
   }
   function finishActivation(s, u) { s.turn.shooting = null; nextTurn(s, u.owner); }

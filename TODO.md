@@ -14,10 +14,16 @@
   - Initiative bonuses (Commander, Army Musician, Army Standard Bearer, Tactician) count only while that unit is on the battlefield, not while it waits in Reserve.
   - Terrain hazards (Stony Plain hits, Marsh and Woodland Break Tokens, Līlia) apply to every kind of movement, including charges, Pile In, Bumps and Combat Moves. Maybe exempt a defender's Pile In later.
   - Rolling Wagons: the 1” spacing between impassable features applies between the three wagons too (for now).
+  - Rallying: say that a roll of 1 always fails a Rally test (a Rally is a kind of Break test), as it does for Break and Fear tests.
+  - Break test pass: “not Locked in Combat” means not at any point this round (a unit that fought and was pushed apart still removes only 1 token).
+  - Fleeing: a Closed Order unit makes a free About Face before it flees (like Feign Retreat). Ruling: a fleeing unit may not end within 1” of an enemy (worth saying in the Fleeing step).
+  - Fleeing, to confirm: do Fleeing units still take Break tests (and lose 25% again on a fail)? Does Difficult ground limit a Flee to Move, as for a Run?
   - Muriq-Tidnim and Līlia are placed wholly within 6” of your deployment zone (an exception to “within” meaning any part; say so on the cards); the Fossa “starts in your deployment zone” means only one end is inside it.
 
 ## Digital table (table/)
+- Every ruling and open rules question from building the table is collected in table/RULINGS.md, for review.
 - Bumped Open Order units: the rules let the controlling player place each model. The table moves them all to one side for now; add a way for the player to choose.
+- Psychology not automated yet: a Fleeing unit that wins a Melee must Withdraw as far as possible; Fleeing Chariots/Elephants shooting at -2; text rules that change Break tests (Sons of Mars, Guild Bonds, Enforcers, The Ten Thousand); opponent's Army Morale gain when a Lord (or similar) is eliminated.
 - Other choices the table makes for the player that should become choices on screen: the Leader for an Open Order charge or shot, the Focus model when charging Open Order, which side a Closed Order unit is Bumped to, which Open Order models are removed at Half Strength, the Collision target when several enemies touch the front.
 
 ### Rulebook corrections (Kevin's read-through, 2026-11-04)

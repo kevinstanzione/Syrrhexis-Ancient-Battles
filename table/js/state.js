@@ -9,8 +9,8 @@
 // and a hash of the state after it was applied. Replaying a save re-checks those hashes, so a
 // divergence (a rules change, a reducer bug) points at the first event that went wrong.
 window.SYR_STATE = (function () {
-  const SCHEMA = "syrrhexis-table/5";
-  const APP_VERSION = "0.6.0-m5";
+  const SCHEMA = "syrrhexis-table/6";
+  const APP_VERSION = "0.7.0-m6";
   const AUTOSAVE_KEY = "syr-table-autosave";
   const MAX_ERRORS = 100, MAX_CRUMBS = 300;
 
@@ -118,6 +118,13 @@ window.SYR_STATE = (function () {
       applyPose(u, p);
       hardGuard(s, u);
     },
+    // Manual adjust: set a unit's Action Token or Break Tokens (fixing mistakes, debugging, test scenes).
+    "unit/setTokens"(s, p) {
+      const u = getUnit(s, p.unit);
+      need(p.manual, "Tokens are only set by hand with Manual adjust");
+      if ("action" in p) { need([null, "run", "charge", "hold", "flee"].includes(p.action), "Unknown Action Token"); u.tokens.action = p.action; }
+      if ("break" in p) { need(Number.isInteger(p.break) && p.break >= 0, "Break Tokens must be a whole number"); u.tokens.break = p.break; }
+    },
     "model/setPose"(s, p) {
       const u = getUnit(s, p.unit);
       need(u.status === "table" && u.order === "open", "Only Open Order models on the table move one at a time");
@@ -165,7 +172,7 @@ window.SYR_STATE = (function () {
   }
 
   function apply(state, ev) {
-    const h = handlers[ev.type] || (window.SYR_SETUP && SYR_SETUP.handlers[ev.type]) || (window.SYR_MOVE && SYR_MOVE.handlers[ev.type]) || (window.SYR_ROUNDS && SYR_ROUNDS.handlers[ev.type]) || (window.SYR_SHOOT && SYR_SHOOT.handlers[ev.type]) || (window.SYR_CHARGE && SYR_CHARGE.handlers[ev.type]) || (window.SYR_MELEE && SYR_MELEE.handlers[ev.type]);
+    const h = handlers[ev.type] || (window.SYR_SETUP && SYR_SETUP.handlers[ev.type]) || (window.SYR_MOVE && SYR_MOVE.handlers[ev.type]) || (window.SYR_ROUNDS && SYR_ROUNDS.handlers[ev.type]) || (window.SYR_SHOOT && SYR_SHOOT.handlers[ev.type]) || (window.SYR_CHARGE && SYR_CHARGE.handlers[ev.type]) || (window.SYR_MELEE && SYR_MELEE.handlers[ev.type]) || (window.SYR_PSYCH && SYR_PSYCH.handlers[ev.type]);
     if (!h) need(false, `Unknown event type "${ev.type}"`);
     const next = clone(state);
     h(next, ev.payload || {});

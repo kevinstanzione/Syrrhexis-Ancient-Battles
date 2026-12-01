@@ -393,6 +393,150 @@
     return F;
   });
 
+  // ---------- Psychology (M6) ----------
+  // Everyone Holds, then on to the Morale Phase. `before` runs in the Combat Phase (e.g. to set tokens).
+  function toMorale(F, before) {
+    holdRest(F);
+    if (before) before(F);
+    F.d("round/advance", {});
+    return F.st().turn.morale;
+  }
+  const tok = (F, id, t) => F.d("unit/setTokens", Object.assign({ unit: id, manual: true }, t));
+  const quarter = u => Math.ceil(u.stats.contribution * 0.25);
+
+  test("Break tests: the dice, the modifiers, and what passing or failing does", ok => {
+    [131, 132, 133, 134].forEach(seed => {
+      const F = fight(seed, F => pose(F, "p1-u1", 24, 30, 0));
+      toMorale(F, F => tok(F, "p1-u1", { break: 3 }));
+      const m0 = F.st().players.p1.army.morale;
+      F.d("morale/break", {});
+      const r = F.st().turn.morale.tests.find(x => x.unit === "p1-u1"), u = F.u("p1-u1");
+      ok(r && r.total === r.die + r.training + r.mods.reduce((a, x) => a + x.v, 0), `seed ${seed}: total = die + Training + modifiers`, r && `${r.die}+${r.training} ${r.mods.map(x => x.label + " " + x.v).join(", ")} = ${r.total}`);
+      ok(r.mods.some(x => x.v === -2) && r.mods.some(x => x.label === "Hold" && x.v === 1), `seed ${seed}: -2 for the 2nd and 3rd tokens, +1 for Hold`);
+      if (r.pass) ok(u.tokens.break === 0 && u.tokens.action !== "flee", `seed ${seed}: passed, all 3 tokens gone (no fighting or Damage this round)`, u.tokens.break);
+      else ok(u.tokens.action === "flee" && u.tokens.break === 0 && m0 - F.st().players.p1.army.morale === quarter(u), `seed ${seed}: failed, Flees and loses 25% of its Contribution`, `${m0 - F.st().players.p1.army.morale} of ${quarter(u)}`);
+      ok(r.pass === (r.die !== 1 && r.total >= 7), `seed ${seed}: 7 or more passes, a 1 fails`);
+    });
+    return null;
+  });
+
+  test("Closed Order flee: free About Face, twice its Move toward its edge", ok => {
+    const F = fight(135, F => pose(F, "p1-u1", 24, 24, 0));
+    toMorale(F, F => tok(F, "p1-u1", { action: "flee" }));
+    const m0 = F.st().players.p1.army.morale;
+    F.d("morale/break", {}); F.d("morale/flee", {});
+    const u = F.u("p1-u1"), r = F.st().turn.morale.flees.find(x => x.unit === "p1-u1");
+    ok(r && r.aboutFace && u.facing === 180, "turned to face its board edge", u.facing);
+    // The Quick battle's Major Terrain is a Stony Plain over the whole board: Difficult, so the Flee is limited to Move 4.
+    ok(Math.abs(u.y - 28) < 0.05 && Math.abs(u.x - 24) < 0.05, "moved straight back 4″ (2 × Move, limited to Move in the Stony Plain)", `${u.x.toFixed(2)}, ${u.y.toFixed(2)}`);
+    ok(r.notes.some(n => /Stony Plain/.test(n)), "says why it was limited", r.notes.join("; "));
+    ok(m0 - F.st().players.p1.army.morale === quarter(u), "25% of its Contribution lost for Fleeing");
+    ok(u.tokens.action === "flee", "keeps its Flee token until it Rallies");
+    F.d("round/advance", {});
+    ok(F.st().phase === "end" && !F.refused.length, "the round ends", F.refused.join("; "));
+    return F;
+  });
+
+  test("A fleeing unit goes around an enemy in its way", ok => {
+    const F = fight(136, F => { pose(F, "p1-u1", 24, 24, 0); pose(F, "p2-u2", 24, 29.5, 180); });
+    toMorale(F, F => tok(F, "p1-u1", { action: "flee" }));
+    const y0 = F.u("p1-u1").y;
+    F.d("morale/break", {}); F.d("morale/flee", {});
+    const u = F.u("p1-u1"), r = F.st().turn.morale.flees.find(x => x.unit === "p1-u1");
+    ok(u.status === "table" && u.y > y0 + 1, "got further toward its edge", `${y0} → ${u.y.toFixed(2)}`);
+    ok(!touching(u, F.u("p2-u2")) && !audit(F.st()).length, "ends clear of the enemy, nothing overlaps", audit(F.st()).join("; "));
+    ok(r && r.travelled <= 4 + 0.01, "no further than its 4″ in all", r && r.travelled);
+    ok(dist(u, F.u("p2-u2")) > 1, "ends more than 1″ from the enemy", dist(u, F.u("p2-u2")).toFixed(2));
+    return F;
+  });
+
+  test("A fleeing unit may not end within 1″ of an enemy (ruling)", ok => {
+    // An enemy stands 0.5″ beside the spot a straight 4″ flee would reach.
+    const F = fight(139, F => pose(F, "p1-u1", 24, 24, 0));
+    const a = F.u("p1-u1"), b = F.u("p2-u2");
+    const ex = 24 + a.tray.w / 2 + 0.5 + b.tray.w / 2;
+    pose(F, "p2-u2", ex, 28, 180);
+    toMorale(F, F => tok(F, "p1-u1", { action: "flee" }));
+    F.d("morale/break", {}); F.d("morale/flee", {});
+    const u = F.u("p1-u1");
+    ok(u.status === "table", "still on the table", u.removedWhy);
+    ok(!(Math.abs(u.y - 28) < 0.05 && Math.abs(u.x - 24) < 0.05), "didn't stop at the straight-back spot 0.5″ from the enemy", `${u.x.toFixed(2)}, ${u.y.toFixed(2)}`);
+    ok(dist(u, F.u("p2-u2")) > 1, "ends more than 1″ from the enemy", dist(u, F.u("p2-u2")).toFixed(2));
+    ok(!audit(F.st()).length, "nothing overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Fleeing through a friendly unit gives it a Break Token", ok => {
+    const F = fight(137, F => { pose(F, "p1-u1", 24, 24, 0); pose(F, "p1-u2", 24, 25.98, 0); });
+    toMorale(F, F => tok(F, "p1-u1", { action: "flee" }));
+    const b0 = F.u("p1-u2").tokens.break;
+    F.d("morale/break", {}); F.d("morale/flee", {});
+    ok(F.u("p1-u2").tokens.break === b0 + 1, "the Retinue it ran through gains 1 Break Token", F.u("p1-u2").tokens.break);
+    ok(!audit(F.st()).length, "doesn't end on top of it", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("A unit that flees to its board edge is removed", ok => {
+    const F = fight(138, F => pose(F, "p1-u3", 24, 40, 0));
+    toMorale(F, F => tok(F, "p1-u3", { action: "flee" }));
+    const m0 = F.st().players.p1.army.morale, u0 = F.u("p1-u3");
+    F.d("morale/break", {}); F.d("morale/flee", {});
+    const u = F.u("p1-u3");
+    ok(u.status === "removed", "removed from play", u.removedWhy);
+    ok(m0 - F.st().players.p1.army.morale === u0.stats.contribution, "the whole Contribution is gone (25% for Fleeing, then the rest)", m0 - F.st().players.p1.army.morale);
+    return F;
+  });
+
+  test("Skirmishers out of Cohesion gain a Flee token and regroup as they flee", ok => {
+    const F = fight(139, F => poseOpen(F, "p1-u4", 24, 26, 0));
+    // Knock a model out of Cohesion during the Combat Phase (it couldn't have activated like that).
+    const mo = toMorale(F, F => { const m = F.u("p1-u4").models[0]; F.d("model/setPose", { unit: "p1-u4", model: 0, manual: true, x: m.x - 4, y: m.y, facing: 0 }); });
+    ok(mo.cohesion.includes("p1-u4") && F.u("p1-u4").tokens.action === "flee", "Flee token at the start of the Morale Phase");
+    F.d("morale/break", {}); F.d("morale/flee", {});
+    const u = F.u("p1-u4");
+    ok(u.status === "removed" || SU.cohesion(u), "back in Cohesion (or run off the board)", u.status);
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("A Fleeing unit tries to Rally itself when it activates", ok => {
+    let got = 0;
+    [140, 141, 142, 143].forEach(seed => {
+      const F = fight(seed, F => { pose(F, "p1-u1", 24, 30, 0); tok(F, "p1-u1", { action: "flee", break: 1 }); });
+      holdRest(F);
+      const r = (F.st().rallyLog || []).find(x => x.unit === "p1-u1" && x.self);
+      if (!r) { ok(false, `seed ${seed}: a Rally attempt`); return; }
+      got++;
+      ok(r.total === r.die + 7 - 1, `seed ${seed}: 1d6 + Training 7 - 1 Break Token`, `${r.die} → ${r.total}`);
+      ok((F.u("p1-u1").tokens.action !== "flee") === r.pass, `seed ${seed}: ${r.pass ? "Rallied, no longer Fleeing" : "still Fleeing"}`);
+      ok(F.u("p1-u1").tokens.action !== "hold", `seed ${seed}: takes no other action`);
+    });
+    return null;
+  });
+
+  test("A unit that Holds can Rally a Fleeing friend within 12″ instead of shooting", ok => {
+    const F = fight(144, F => { pose(F, "p1-u1", 24, 30, 0); pose(F, "p1-u2", 24, 36, 0); tok(F, "p1-u1", { action: "flee", break: 2 }); }, { p1: "p1-u2" });
+    const id = turnOf(F, "p1");
+    ok(id === "p1-u2", "the Retinue activates first", id);
+    F.d("unit/activate", { unit: id, plan: { action: "hold", steps: [] } });
+    ok(F.st().turn.shooting === "p1-u2", "it gets a Shooting Step to Rally in");
+    F.d("unit/rally", { unit: "p1-u2", target: "p1-u1" });
+    const r = (F.st().rallyLog || []).find(x => x.by === "p1-u2");
+    ok(r && r.total === r.die + 8 - 2, "1d6 + the Retinue's Training 8 - 2 Break Tokens", r && `${r.die} → ${r.total}`);
+    ok(r && (F.u("p1-u1").tokens.action !== "flee") === r.pass, r && r.pass ? "Rallied" : "still Fleeing");
+    ok(!F.st().turn.shooting, "its activation is over");
+    return F;
+  });
+
+  test("A whole game with Break tests and Flee moves replays exactly", ok => {
+    const F = fight(145, F => { pose(F, "p1-u1", 24, 24, 0); pose(F, "p1-u2", 24, 28, 0); pose(F, "p2-u2", 30, 20, 180); });
+    toMorale(F, F => { tok(F, "p1-u1", { action: "flee" }); tok(F, "p2-u2", { break: 3 }); });
+    F.d("morale/break", {}); F.d("morale/flee", {}); F.d("round/advance", {});
+    const r = F.S.loadFile(JSON.parse(JSON.stringify(F.S.saveFile())));
+    ok(!r.mismatches.length, "no replay mismatches", r.mismatches.join(","));
+    return F;
+  });
+
   test("A whole game with charges and melee replays exactly", ok => {
     const F = wonMelee(115, F => headOn(F), { p1: "p1-u1", p2: "p2-u2" }, "p1-u1", "p2-u2");
     const r = F.S.loadFile(JSON.parse(JSON.stringify(F.S.saveFile())));

@@ -267,6 +267,7 @@ window.SYR_SHOOT = (function () {
     "unit/shoot"(s, p) {
       need(s.phase === "activation" && s.turn && s.turn.shooting === p.unit, "Only the unit in its Shooting Step can shoot");
       const u = s.units[p.unit], target = s.units[p.target];
+      need(canShoot(s, u), `${u.name} cannot shoot now`);
       need(target && target.status === "table" && target.owner !== u.owner, "Choose an enemy unit on the table");
       const w = rangedWeapons(u).find(x => x.name === p.weapon); need(w, "Choose a ranged weapon");
       const wp = weaponProblem(s, u, w); need(!wp, `${w.name}: ${wp}`);

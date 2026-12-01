@@ -4,7 +4,33 @@ A top-down digital table for playing Syrrhēxis: Ancient Battles. Like the list 
 
 It reads the builder's own files (`../data/armies.js`, `../js/rules.js`, `../js/calc.js`), so profiles, points, armor, Health, Unit Strength, Army Morale and Command card text always match the builder.
 
-## Status: Milestone 5 (charges and melee)
+Every rules question and ruling from building the table is listed in [RULINGS.md](RULINGS.md).
+
+## Status: Milestone 6 (psychology)
+
+**Morale Phase.** After the Combat Phase the panel walks through the steps, in Initiative order:
+
+1. **Cohesion**: Open Order units out of Cohesion gain a Flee token.
+2. **Update**: Morale % and category, as before; a Complete Rout ends the game.
+3. **Breaking**: press **Take the Break tests**. Each unit with Break Tokens rolls 1d6 + Training, -1 for each token after the first, +1 with a Hold token, +1 Rear Captain, +2 within 6" of its own Monument, +1 within 12" of its own Wagon Laager (also for Fear tests); 7 or more passes, a 1 always fails. Mercenary and Levy units fail automatically in Mass Panic. A pass removes 1 token, or all of them if the unit wasn't Locked in Combat at any point this round and took no Damage (ruling, 2026-11-30). A fail removes its Action and Break Tokens, gives it a Flee token, and costs 25% of its Contribution. A Taskmaster's unit takes 1 Damage when it passes.
+4. **Fleeing**: press **Make the Flee moves**. Each Fleeing unit costs 25% of its Contribution and moves up to twice its Move toward its board edge, as far as it can, by the shortest route around enemies and terrain it can't cross (walls included). A Closed Order unit first makes a free About Face if that turns it toward its edge (ruling, 2026-11-30). It may run through friendly units (each gains a Break Token) but not end on one. It is destroyed if it can't move 1" or can't stop clear of every unit, and removed if it reaches its edge; either way the rest of its Contribution is lost.
+
+**Rallying.** A Fleeing unit tries to Rally itself when it activates (1d6 + Training - its Break Tokens, +1 Rear Captain) and takes no other action; units at Half Strength or worse can't. A unit that Holds may instead of shooting try to Rally a Fleeing friendly unit within 12" (its own Training, +2 Noble, minus the target's Break Tokens). A 1 always fails (ruling: a Rally is a Break test). Mercenaries can only be Rallied by a Noble or a better-trained Mercenary, and only Rally Mercenaries; in Mass Panic, Mercenary and Levy units can only be Rallied with a Noble within 24".
+
+**Fear tests** (1d6 + Training - every Break Token, +1 Hold) are ready for the effects that call for them (Goading, Skirmish Captain), which come later.
+
+**Manual adjust** can now set a unit's Action Token and Break Tokens.
+
+Choices the table makes for now (tell us if they should change):
+- Fleeing units still take Break tests; failing one costs 25% again.
+- Difficult ground on a Flee route limits it to the unit's Move, as for a Run, and terrain hazards apply.
+- Open Order models flee keeping their formation; stray models flee toward the edge and must end within 1" of the main group, or the unit runs off the board.
+- Units flee one at a time in Initiative order, then roster order.
+- Ruling: a fleeing unit may not end within 1" of an enemy (inclusive), nor touching any unit. If it can't find such a place to stop it is destroyed. (`FLEE_KEEP_1IN` in `js/psych.js`.)
+
+Not automated yet: a Fleeing unit that wins a Melee withdrawing as far as possible; Fleeing Chariots and Elephants shooting at -2; unit rules written as text that change Break tests (e.g. Sons of Mars, Guild Bonds, Enforcers); a Lord's or other character's Army Morale gain for the opponent when eliminated.
+
+## Milestone 5 (charges and melee)
 
 **Charges.** When a unit activates, choose **Charge**, pick the enemy (click it or choose it in the panel), and optionally make one Alignment turn first. Nothing is measured until you press **Charge!**. The table then runs the five steps:
 
@@ -50,7 +76,7 @@ After a unit moves (or Holds), it gets a **Shooting Step** if it has a ranged we
 - **Damage & Health**: Damage comes off Health at once. Entering Weakened, Half Strength or Mass Casualties gives Break Tokens and Accuracy/Strength penalties and costs 25% of the unit's Contribution each; Half Strength removes half the models (rear ranks of a tray first; the rearmost models of an Open Order unit); Eradicated units are removed and cost the rest of their Contribution. Mass Casualties units gain 2 Break Tokens at the start of every Activation Phase. Suppression costs Army Morale per hit.
 - **Terrain hits** (Stony Plain, Līlia) are now rolled as soon as they happen.
 
-Not automated yet: abilities written as free text that do something unusual (for example "No Wound roll: instead...", bonus melee attacks on a hit, "With Shield equipped: -1 Accuracy"); the panel names them when they apply. Pavise's "front arc uses the 1st Rank's Armor"; choosing which Open Order models to remove (the table removes the rearmost). Rallying instead of shooting comes with Milestone 6.
+Not automated yet: abilities written as free text that do something unusual (for example "No Wound roll: instead...", bonus melee attacks on a hit, "With Shield equipped: -1 Accuracy"); the panel names them when they apply. Pavise's "front arc uses the 1st Rank's Armor"; choosing which Open Order models to remove (the table removes the rearmost). Rallying instead of shooting came with Milestone 6.
 
 
 
@@ -62,7 +88,7 @@ The game now runs in real rounds (chapters 11 to 13), up to 6, in the **Battle**
 2. **Orders Phase**: each player secretly orders their units on a pass-the-device screen (▲ ▼, token 1 first). The player with fewer units gets Pass Tokens for the difference. The rulebook has players place tokens one at a time, alternating. Here each player places them all at once, which works out the same: every unit gets exactly one face-down token, so alternating only reveals which units already have one, and it would mean passing the device once per token.
 3. **Activation Phase**: Initiative is 1d6 each, +1 each for an Army Standard Bearer, Army Musician and Commander on the table, and +1 (once) for a Tactician unit on Hold. Ties roll again. Players then take turns: flip your lowest Order Token and activate that unit (Standard Move, Run or Hold), or use a Pass. A flipped unit that is gone or Fleeing uses its token without acting. Order Tokens show on the board face down until flipped.
 4. **Combat Phase**: passes through for now (melee comes with Milestones 4 and 5).
-5. **Morale Phase**, Update step: each army's Morale % and category (Holding Strong, Unease, Panic, Mass Panic, Complete Rout), with Training penalties to Mercenary and Levy units or the whole army. A Complete Rout, or having no units left on the table, ends the game at once. Break tests and Fleeing come with Milestone 6.
+5. **Morale Phase**, Update step: each army's Morale % and category (Holding Strong, Unease, Panic, Mass Panic, Complete Rout), with Training penalties to Mercenary and Levy units or the whole army. A Complete Rout, or having no units left on the table, ends the game at once. Break tests and Fleeing came with Milestone 6.
 6. **End of the Round**: Run, Charge and Order Tokens are cleared; Hold and Flee stay. After round 6, the higher Morale % wins.
 
 The schema is now `syrrhexis-table/3`; saves from earlier versions are refused with a message.
@@ -106,7 +132,6 @@ Rounds (Orders, Activation, Combat, Morale) come in Milestone 3; movement rules 
 ### Not automated yet in setup
 - Essedon is checked for an all-Celtic army, but its effect comes with the Reserves Phase (Milestone 3). Druidic Curse and Barditus are battle cards for later milestones.
 - Night March is recorded as in play; its 12" shooting limit applies once shooting exists.
-- Monument's +2 Break bonus and Wagon Laager's +1 are stored on the feature for when Break tests exist.
 - 2v2 games.
 
 ## Files
@@ -125,6 +150,7 @@ Rounds (Orders, Activation, Combat, Morale) come in Milestone 3; movement rules 
 | `js/shooting.js` | Shooting: weapons, range, firing arc, line of fire and Cover, modifiers, Shooting Step events |
 | `js/charge.js` | Charges: the five steps, Bump, Charge Fails, Charge Results, Pile In |
 | `js/melee.js` | Melee: finding Melees, strikes, First Blood, Collision, Resolution, Combat Moves |
+| `js/psych.js` | Psychology: Break tests, Flee moves, Rallying, Fear tests, the Morale Phase steps |
 | `js/rounds.js` | The Game Round: Reserves, Orders, Initiative, Activation, Morale update, End of the Round, game end |
 | `js/roundui.js` | Battle panel and the secret Order Token screen |
 | `js/state.js` | Game state, event reducer, undo/redo, save files, debug report |
