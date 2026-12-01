@@ -1,0 +1,189 @@
+// Online play. Two browsers share one game: every action is an event in the game log, so playing
+// online means sending events between the players.
+//
+// The host's browser is the authority: it applies every event (its own and the guest's) and
+// sends each one to the guest, so the two copies can't drift apart. The guest checks an action
+// against the rules locally first (so refusals are instant), then asks the host to apply it.
+// Undo, redo, a new game or a loaded game on the host send the whole game to the guest again.
+//
+// The connection is a "transport" with open / send / receive / close. Today the only transport is
+// peer-to-peer (PeerJS: the browsers find each other through the free PeerJS service, then talk
+// directly). A hosted relay server can be added later as a second transport with the same shape.
+window.SYR_NET = (function () {
+  const PEERJS_URL = "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";
+  const PREFIX = "syrrhexis-table-";
+  let ctx = null;                 // { store, toast, render }
+  let role = null;                // "host" | "guest" | null
+  let seat = null;                // "p1" | "p2": the player sitting at this browser
+  let code = null;                // the code the guest types to join
+  let status = "offline";         // offline | loading | waiting | connecting | connected | disconnected
+  let peer = null, conn = null;
+  const orig = {};                // the store's own methods, kept while online
+
+  const other = p => (p === "p1" ? "p2" : "p1");
+  const live = () => !!(conn && conn.open);
+  const clone = o => JSON.parse(JSON.stringify(o));
+
+  // ---------- Transport: PeerJS ----------
+  function loadPeerJS() {
+    if (window.Peer) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = PEERJS_URL; s.onload = resolve;
+      s.onerror = () => reject(new Error("Couldn't load PeerJS: check your internet connection"));
+      document.head.appendChild(s);
+    });
+  }
+  const newCode = () => Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
+
+  function wire(c) {
+    c.on("data", m => { try { receive(m); } catch (e) { ctx.store.recordError(e, { where: "net.receive", msg: m && m.t }); } });
+    c.on("close", () => { if (conn === c) { status = "disconnected"; conn = null; ctx.toast("The other player disconnected. Your game is kept; host again or rejoin to carry on.", true); changed(); } });
+    c.on("error", e => ctx.toast(`Connection problem: ${e.message || e}`, true));
+  }
+  const send = m => { if (live()) conn.send(m); };
+
+  // ---------- Hosting and joining ----------
+  async function host(mySeat) {
+    leave(true);
+    role = "host"; seat = mySeat === "p2" ? "p2" : "p1"; status = "loading"; changed();
+    try { await loadPeerJS(); } catch (e) { fail(e); return; }
+    const tryOpen = attempts => {
+      code = newCode();
+      peer = new Peer(PREFIX + code);
+      peer.on("open", () => { status = "waiting"; changed(); });
+      peer.on("connection", c => {
+        if (live()) { c.on("open", () => { c.send({ t: "busy" }); setTimeout(() => c.close(), 500); }); return; }
+        conn = c; wire(c);
+        c.on("open", () => { status = "connected"; wrapHost(); sendSync(); ctx.toast(`Connected: the other player is ${name(other(seat))}`); changed(); });
+      });
+      peer.on("error", e => {
+        if (e.type === "unavailable-id" && attempts < 3) { peer.destroy(); tryOpen(attempts + 1); return; }
+        fail(e);
+      });
+    };
+    tryOpen(0);
+  }
+  async function join(theirCode) {
+    leave(true);
+    const c0 = String(theirCode || "").trim().toUpperCase();
+    if (!/^[A-Z0-9]{5}$/.test(c0)) { ctx.toast("Enter the 5-character code the host gave you", true); return; }
+    role = "guest"; code = c0; status = "loading"; changed();
+    try { await loadPeerJS(); } catch (e) { fail(e); return; }
+    peer = new Peer();
+    peer.on("open", () => {
+      status = "connecting"; changed();
+      const c = peer.connect(PREFIX + code, { reliable: true });
+      conn = c; wire(c);
+      c.on("open", () => { status = "connected"; wrapGuest(); send({ t: "hello" }); changed(); });
+    });
+    peer.on("error", e => fail(e.type === "peer-unavailable" ? new Error(`No game is being hosted with code ${code}`) : e));
+  }
+  function leave(quiet) {
+    unwrap();
+    try { if (conn) conn.close(); } catch (_) { /* already closed */ }
+    try { if (peer) peer.destroy(); } catch (_) { /* already gone */ }
+    conn = null; peer = null; role = null; seat = null; code = null; status = "offline";
+    if (!quiet) changed();
+  }
+  function fail(e) {
+    ctx.toast(`Online: ${e.message || e.type || e}`, true);
+    leave(true); changed();
+  }
+
+  // ---------- Messages ----------
+  function sendSync() {
+    const f = orig.saveFile ? orig.saveFile() : ctx.store.saveFile();
+    send({ t: "sync", initial: f.initial, events: f.events, seat: other(seat) });
+  }
+  function receive(m) {
+    if (!m || !m.t) return;
+    if (role === "host") {
+      if (m.t === "hello" || m.t === "needSync") sendSync();
+      else if (m.t === "do") {
+        const r = orig.dispatch(m.type, m.payload, { by: other(seat) });
+        if (r.ok) send({ t: "ev", ev: r.event }); else send({ t: "err", message: r.error });
+      } else if (m.t === "undo") { if (orig.undo()) sendSync(); }
+      else if (m.t === "redo") { if (orig.redo()) sendSync(); }
+    } else if (role === "guest") {
+      if (m.t === "sync") { seat = m.seat; orig.reset(m.initial, m.events, { quiet: true }); changed(); }
+      else if (m.t === "ev") { if (ctx.store.applyRemote(m.ev) !== true) send({ t: "needSync" }); }
+      else if (m.t === "err") ctx.toast(m.message, true);
+      else if (m.t === "busy") { ctx.toast("That game already has two players", true); leave(); }
+    }
+  }
+
+  // ---------- Routing the store's actions while online ----------
+  function keep() { ["dispatch", "undo", "redo", "newGame", "loadFile", "reset", "saveFile"].forEach(k => { if (!orig[k]) orig[k] = ctx.store[k]; }); }
+  function unwrap() { Object.keys(orig).forEach(k => { ctx.store[k] = orig[k]; delete orig[k]; }); }
+  function wrapHost() {
+    keep(); const s = ctx.store;
+    s.dispatch = (type, payload, meta) => { const r = orig.dispatch(type, payload, Object.assign({ by: seat }, meta || {})); if (r.ok) send({ t: "ev", ev: r.event }); return r; };
+    s.undo = () => { const r = orig.undo(); if (r) sendSync(); return r; };
+    s.redo = () => { const r = orig.redo(); if (r) sendSync(); return r; };
+    s.newGame = o => { const r = orig.newGame(o); sendSync(); return r; };
+    s.loadFile = o => { const r = orig.loadFile(o); sendSync(); return r; };
+    s.reset = (a, b, o) => { const r = orig.reset(a, b, o); sendSync(); return r; };
+  }
+  function wrapGuest() {
+    keep(); const s = ctx.store;
+    s.dispatch = (type, payload) => {
+      // Check it against the rules here first, so a refusal shows at once; the host applies it.
+      const st = s.state, ev = { seq: s.events.length + 1, type, payload: clone(payload || {}), at: "", round: st.round, phase: st.phase, by: seat };
+      try { SYR_STATE.apply(st, ev); } catch (e) { return { ok: false, error: e.message, rule: !!e.rule }; }
+      if (!live()) return { ok: false, error: "Not connected to the host" };
+      send({ t: "do", type, payload: ev.payload });
+      return { ok: true, pending: true };
+    };
+    s.undo = () => { if (!live()) return false; send({ t: "undo" }); return true; };
+    s.redo = () => { if (!live()) return false; send({ t: "redo" }); return true; };
+    const hostOnly = () => { ctx.toast("Online: only the host can start or load a game", true); return null; };
+    s.newGame = hostOnly; s.loadFile = hostOnly;
+  }
+
+  // ---------- Panel ----------
+  const name = p => { const s = ctx.store.state; return (s.players[p] && s.players[p].name) || (p === "p1" ? "Player 1" : "Player 2"); };
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  let open = false;
+  function changed() { renderPanel(); if (ctx && ctx.render) ctx.render(); }
+  function renderPanel() {
+    const btn = document.querySelector("#btn-online"), el = document.querySelector("#net");
+    if (btn) btn.textContent = status === "connected" ? `Online: you are ${name(seat)}` : status === "waiting" ? `Online: code ${code}` : "Play online";
+    if (!el) return;
+    el.hidden = !open;
+    if (!open) return;
+    let h = `<h3>Play online</h3>`;
+    if (status === "offline" || status === "disconnected") {
+      h += `<p>Peer-to-peer: the two browsers connect directly through the free PeerJS service. No account needed.</p>
+        <p><b>Host</b> this game (your current game is kept) and sit as <button data-net="host" data-seat="p1">${esc(name("p1"))}</button> <button data-net="host" data-seat="p2">${esc(name("p2"))}</button></p>
+        <p><b>Join</b> a game: <input id="net-code" maxlength="5" placeholder="CODE" size="7"> <button data-net="join" class="primary">Join</button></p>
+        <p class="muted">Each browser holds the whole game, including both hands of Command cards. The screen only shows you your own hand.</p>`;
+    } else if (status === "loading" || status === "connecting") h += `<p>Connecting…</p><p><button data-net="leave">Cancel</button></p>`;
+    else if (status === "waiting") h += `<p>Give the other player this code: <b class="code">${esc(code)}</b> <button data-net="copy">Copy</button></p><p class="muted">Waiting for them to join… You are ${esc(name(seat))}.</p><p><button data-net="leave">Stop hosting</button></p>`;
+    else if (status === "connected") h += `<p>Connected. You are <b>${esc(name(seat))}</b>${role === "host" ? " (host)" : ""}.</p><p class="muted">${role === "host" ? "Your browser keeps the game; the other player's moves come through it." : "The host's browser keeps the game. Undo and redo ask the host."}</p><p><button data-net="leave">Leave the online game</button></p>`;
+    el.innerHTML = h;
+  }
+  function onClick(e) {
+    const b = e.target.closest("[data-net]"); if (!b) return;
+    const d = b.dataset;
+    if (d.net === "host") host(d.seat);
+    else if (d.net === "join") join((document.querySelector("#net-code") || {}).value);
+    else if (d.net === "leave") leave();
+    else if (d.net === "copy") { try { navigator.clipboard.writeText(code); ctx.toast("Code copied"); } catch (_) { /* no clipboard */ } }
+  }
+
+  function init(c) {
+    ctx = c;
+    const btn = document.querySelector("#btn-online"), el = document.querySelector("#net");
+    if (btn) btn.addEventListener("click", () => { open = !open; renderPanel(); });
+    if (el) el.addEventListener("click", onClick);
+    renderPanel();
+  }
+
+  return {
+    init, host, join, leave,
+    online: () => status === "connected",
+    seat: () => (status === "connected" || status === "waiting" ? seat : null),   // the player at this browser, when online
+    role: () => role
+  };
+})();

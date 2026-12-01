@@ -143,3 +143,9 @@ label.tick { display: block; font-size: 13px; margin: 3px 0; }
 .die.hit { background: var(--ink); color: #fff; border-color: var(--ink); }
 #setup select { font: inherit; font-size: 13px; padding: 3px; margin-left: 4px; }
 .wpn td.hastip { cursor: help; text-decoration: underline dotted; }
+
+/* Online play panel */
+.net-panel { position: absolute; right: 14px; top: 52px; z-index: 50; width: 360px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.18); }
+.net-panel h3 { margin: 0 0 6px; font-family: Marcellus, serif; font-weight: 400; }
+.net-panel .code { font-size: 20px; letter-spacing: 3px; }
+.net-panel input { font: inherit; text-transform: uppercase; }

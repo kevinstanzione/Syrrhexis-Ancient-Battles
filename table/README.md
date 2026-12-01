@@ -217,6 +217,17 @@ Rounds (Orders, Activation, Combat, Morale) come in Milestone 3; movement rules 
 
 ## Game state and events
 
+### Online play (peer-to-peer)
+
+**Play online** (top bar) connects two browsers. The host clicks Host, picks their seat, and gives the other player the 5-character code; the other player types it under Join and takes the other seat. The host's current game is kept and sent to the guest.
+
+- The browsers find each other through the free PeerJS service (loaded only when you use Play online), then talk directly; nothing is stored on a server. Some strict networks block direct connections.
+- The host's browser is the authority: every action, the guest's included, is applied there and sent to the guest, so the two copies can't drift apart (each event carries a hash the guest checks; a mismatch asks the host for the whole game again). The guest checks each action against the rules first, so refusals show at once.
+- Undo and Redo work for both players and go through the host. Only the host can start or load a game; doing so sends it to the guest.
+- Each player can open only their own hand of Command cards. Both browsers hold the whole game (both hands, the dice seed), so this keeps honest players honest rather than stopping a determined cheat.
+- If the connection drops, both keep the game; host again and rejoin (the host's copy is sent again).
+- The connection is one "transport" in `js/net.js` (open, send, receive, close), so a hosted relay server can be added later as another transport, for reconnecting, spectators or secret hands and dice.
+
 A game is **an initial state plus an ordered list of events**. The current state is always the initial state with every event replayed on top of it. Undo drops the last event and replays. A save file is `{ initial, events }`. Online play later means sending the same events between players.
 
 - Coordinates are in **inches** from the board's top-left corner (x right, y down). Facing is in degrees clockwise from "up": the bottom player's units face 0°, the top player's 180°.

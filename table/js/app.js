@@ -602,6 +602,7 @@
 
   // ---------- Start ----------
   SYR_SETUPUI.init({ store, act, toast, render, fail, st });
+  if (window.SYR_NET) SYR_NET.init({ store, toast, render });
   SYR_MOVEUI.init({ store, act, toast, render, fail, st, selection: () => selection });
   SYR_ROUNDUI.init({ store, act, toast, render, fail, st, select: id => { selection = id; render(); }, selection: () => selection });
   store.subscribe(() => {

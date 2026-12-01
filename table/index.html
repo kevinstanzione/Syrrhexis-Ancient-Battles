@@ -6,7 +6,7 @@
 <title>Syrrhēxis Table</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/table.css?v=0.5.1">
+<link rel="stylesheet" href="css/table.css?v=0.5.2">
 </head>
 <body>
 <header class="bar">
@@ -25,10 +25,12 @@
     <button id="btn-manual" title="Move anything freely; every move is flagged in the log">Manual adjust</button>
   </div>
   <div class="bar-group right">
+    <button id="btn-online" title="Play against someone on another computer">Play online</button>
     <span id="phase" class="pill"></span>
     <button id="btn-debug" title="Download everything needed to reproduce a problem (Ctrl+Shift+D)">Debug report <b id="err-count" hidden></b></button>
   </div>
 </header>
+<div id="net" class="net-panel" hidden></div>
 
 <main class="layout">
   <aside class="side left">
@@ -67,26 +69,27 @@
 <script src="../js/rules.js?v=0.46.3"></script>
 <script src="../js/calc.js?v=0.46.3"></script>
 <!-- Table -->
-<script src="js/geom.js?v=0.11.28"></script>
-<script src="js/rng.js?v=0.11.28"></script>
-<script src="js/units.js?v=0.11.28"></script>
-<script src="js/terrain.js?v=0.11.28"></script>
-<script src="js/setup.js?v=0.11.28"></script>
-<script src="js/movement.js?v=0.11.28"></script>
-<script src="js/combat.js?v=0.11.28"></script>
-<script src="js/shooting.js?v=0.11.28"></script>
-<script src="js/charge.js?v=0.11.28"></script>
-<script src="js/melee.js?v=0.11.28"></script>
-<script src="js/psych.js?v=0.11.28"></script>
-<script src="js/special.js?v=0.11.28"></script>
-<script src="js/cards.js?v=0.11.28"></script>
-<script src="js/rounds.js?v=0.11.28"></script>
-<script src="js/state.js?v=0.11.28"></script>
-<script src="js/render.js?v=0.11.28"></script>
-<script src="js/samples.js?v=0.11.28"></script>
-<script src="js/setupui.js?v=0.11.28"></script>
-<script src="js/moveui.js?v=0.11.28"></script>
-<script src="js/roundui.js?v=0.11.28"></script>
-<script src="js/app.js?v=0.11.28"></script>
+<script src="js/geom.js?v=0.11.29"></script>
+<script src="js/rng.js?v=0.11.29"></script>
+<script src="js/units.js?v=0.11.29"></script>
+<script src="js/terrain.js?v=0.11.29"></script>
+<script src="js/setup.js?v=0.11.29"></script>
+<script src="js/movement.js?v=0.11.29"></script>
+<script src="js/combat.js?v=0.11.29"></script>
+<script src="js/shooting.js?v=0.11.29"></script>
+<script src="js/charge.js?v=0.11.29"></script>
+<script src="js/melee.js?v=0.11.29"></script>
+<script src="js/psych.js?v=0.11.29"></script>
+<script src="js/special.js?v=0.11.29"></script>
+<script src="js/cards.js?v=0.11.29"></script>
+<script src="js/rounds.js?v=0.11.29"></script>
+<script src="js/state.js?v=0.11.29"></script>
+<script src="js/render.js?v=0.11.29"></script>
+<script src="js/samples.js?v=0.11.29"></script>
+<script src="js/setupui.js?v=0.11.29"></script>
+<script src="js/moveui.js?v=0.11.29"></script>
+<script src="js/roundui.js?v=0.11.29"></script>
+<script src="js/net.js?v=0.11.29"></script>
+<script src="js/app.js?v=0.11.29"></script>
 </body>
 </html>

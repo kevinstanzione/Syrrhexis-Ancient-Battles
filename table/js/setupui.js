@@ -117,7 +117,10 @@ window.SYR_SETUPUI = (function () {
       case "begin": ctx.act("setup/begin", {}); break;
       case "strict": ctx.act("game/options", { strictMoves: d.v === "1" }); break;
       case "major": ctx.act("setup/major", { player: d.player, what: d.what, value: d.value }); break;
-      case "hand": openScreen(d.player, "hand"); break;
+      case "hand":
+        // Online, each player sees only their own hand (on their own screen).
+        if (window.SYR_NET && SYR_NET.online() && d.player !== SYR_NET.seat()) { ctx.toast(`${name(d.player)}’s hand is on their screen`, true); break; }
+        openScreen(d.player, "hand"); break;
       case "tpass": ctx.act("terrain/pass", { player: d.player }); break;
       case "ready": ctx.act("setup/ready", { player: d.player }); break;
       case "first": ctx.act("deploy/chooseFirst", { player: s.firstPlayer, first: d.first }); break;

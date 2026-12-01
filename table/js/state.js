@@ -260,6 +260,18 @@ window.SYR_STATE = (function () {
       }
     }
 
+    // Online: an event the host already applied (its hash must match after applying it here).
+    // Returns true, or false if it is out of order or the copies differ (then ask for a resync).
+    function applyRemote(ev) {
+      if (!ev || ev.seq !== events.length + 1) return false;
+      let next;
+      try { next = apply(state, ev); } catch (e) { recordError(e, { where: "applyRemote", event: ev }); return false; }
+      if (ev.h && hash(next) !== ev.h) { recordError(new Error(`Online copy differs from the host at event ${ev.seq}`), { where: "applyRemote" }); return false; }
+      events.push(ev); redo = []; state = next;
+      autosave(); notify();
+      return true;
+    }
+
     function undo() {
       if (!events.length) return false;
       redo.push(events.pop());
@@ -325,7 +337,7 @@ window.SYR_STATE = (function () {
     return {
       get state() { return state; }, get events() { return events; }, get errors() { return errors; },
       canUndo: () => events.length > 0, canRedo: () => redo.length > 0,
-      dispatch, undo, redo: redoOne, newGame, reset, saveFile, loadFile, debugReport, readAutosave,
+      dispatch, applyRemote, undo, redo: redoOne, newGame, reset, saveFile, loadFile, debugReport, readAutosave,
       recordError, crumb, subscribe: f => subs.push(f), hash
     };
   }
