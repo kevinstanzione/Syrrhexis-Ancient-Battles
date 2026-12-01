@@ -1030,6 +1030,39 @@
     return F;
   });
 
+  test("#53 A unit already in a terrain feature when alignment starts may align inside it", ok => {
+    // Wide Crumbled Ruins under both units: the chariots still slide to centre on the narrow defender.
+    const F = fight(203, F => {
+      F.S.state.terrain.features.push(Object.assign({}, SYR_TERRAIN.FEATURES["crumbled-ruins"], { id: "test-ruins", cardId: "crumbled-ruins", owner: "p1", x: 33, y: 27, facing: 0, w: 18, d: 8 }));
+      F.u("p1-u1").tray.w = 2;
+      pose(F, "p1-u1", 31.2, 30, 0);
+      pose(F, "p2-u3", 30.3 + F.u("p2-u3").tray.w / 2, 30 - F.u("p1-u1").tray.d / 2 - 2 - F.u("p2-u3").tray.d / 2, 180);
+    }, { p1: "p1-u1", p2: "p2-u3" });
+    turnOf(F, "p2"); F.d("unit/charge", { unit: "p2-u3", target: "p1-u1" });
+    const c = F.st().chargeLog.slice(-1)[0];
+    ok(c.ok && c.pileIn && Math.abs(c.pileIn.offCentre) < 0.06, "centred inside the ruins", c.fail || (c.pileIn && c.pileIn.offCentre));
+    return F;
+  });
+
+  test("#59 A Musician's shift counts toward bringing a turned unit back onto the board", ok => {
+    const F = fight(204, F => { pose(F, "p1-u1", 4.09, 24, 0); grant(F, "p1-u1", { chars: ["Musician"] }); }, { p1: "p1-u1" });
+    turnOf(F, "p1");
+    const only = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "standard", steps: [{ t: "turn", dir: "R", deg: 45 }] });
+    ok(!only.ok && only.errors.some(e => /board/.test(e)), "(the turn alone ends partly off the board)", only.errors.join("; "));
+    const r = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "standard", steps: [{ t: "turn", dir: "R", deg: 45 }, { t: "special", by: "musician", move: "fwd" }] });
+    ok(r.ok, "the turn and then the Musician's 1″ forward bring it back on: allowed", r.errors.join("; "));
+    return F;
+  });
+
+  test("#60 An Open Order move may end out of Cohesion (with a warning); a Hold turn may not", ok => {
+    const F = fight(205, F => poseOpen(F, "p1-u4", 24, 30, 0), { p1: "p1-u4" });
+    turnOf(F, "p1");
+    const m = F.u("p1-u4").models.find(x => x.x != null), i = F.u("p1-u4").models.indexOf(m);
+    const r = SYR_MOVE.simulate(F.st(), "p1-u4", { action: "standard", steps: [{ t: "model", i, x: m.x - 4, y: m.y + 0.5 }] });
+    ok(r.ok && r.flags.outOfCohesion, "allowed, flagged out of Cohesion", r.errors.join("; "));
+    return F;
+  });
+
   test("#54 Musician Special Moves are up to 1″ and the turn up to 45°", ok => {
     const F = fight(195, F => { pose(F, "p1-u1", 24, 30, 0); grant(F, "p1-u1", { chars: ["Musician"] }); }, { p1: "p1-u1" });
     turnOf(F, "p1");

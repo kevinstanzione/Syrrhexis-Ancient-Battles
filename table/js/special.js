@@ -29,6 +29,7 @@ window.SYR_SPECIAL = (function () {
   //    friendly units only if opts.throughFriends;
   //  - the end may not touch or overlap any unit, nor be within 1" of an enemy (inclusive).
   // opts.ignorePath: unit ids the path may touch (the unit it starts in contact with).
+  // opts.edgeOk: the path may pass the board edge (a turn left it partly off, #57/#58); the end may not.
   function furthest(s, u, v, maxT, opts) {
     opts = opts || {};
     const start = U.footprints(u), ign = new Set(opts.ignorePath || []);
@@ -36,7 +37,7 @@ window.SYR_SPECIAL = (function () {
       const nv = shifted(u, v, t), end = U.footprints(nv);
       const sweeps = start.map((p, i) => M.hull(p.concat(end[i])));
       for (const sw of sweeps) {
-        if (!sw.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS)) return false;
+        if (!opts.edgeOk && !sw.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS)) return false;
         for (const o of onTable(s)) {
           if (o.id === u.id || ign.has(o.id)) continue;
           if (o.owner === u.owner && opts.throughFriends) continue;
@@ -50,6 +51,7 @@ window.SYR_SPECIAL = (function () {
     };
     const endOk = t => {
       const fp = U.footprints(shifted(u, v, t));
+      if (opts.edgeOk && !fp.every(p => p.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS))) return false;
       for (const o of onTable(s)) {
         if (o.id === u.id) continue;
         const d = minDist(fp, U.footprints(o));
@@ -120,8 +122,13 @@ window.SYR_SPECIAL = (function () {
       for (let deg = Math.min(45, Math.round(Math.abs(d))); deg >= 1; deg--) {
         const sw = M.sweepTurn(u, u, dir, deg);
         const end = Object.assign(clone(u), M.turnPose(u, u, dir, deg));
-        const bad = sw.some((p, k) => M.sweepProblems(s, u, p, "charge", k < sw.length - 1).errors.length) || onTable(s).some(o => o.id !== u.id && minDist(U.footprints(end), U.footprints(o)) <= EPS);
-        if (!bad) { Object.assign(u, M.turnPose(u, u, dir, deg)); turned = dir === "R" ? deg : -deg; break; }
+        // #58: the turn may swing or even end past the board edge, but only as far as lets the
+        // forced move end wholly on the board.
+        const bad = sw.some(p => M.sweepProblems(s, u, p, "charge", true).errors.length) || onTable(s).some(o => o.id !== u.id && minDist(U.footprints(end), U.footprints(o)) <= EPS);
+        if (bad) continue;
+        const endOn = U.footprints(end).every(p => p.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS));
+        if (!endOn && !(furthest(s, end, G.forward(end.facing), mv, { edgeOk: true }) > 0)) continue;
+        Object.assign(u, M.turnPose(u, u, dir, deg)); turned = dir === "R" ? deg : -deg; break;
       }
       rec.turned = turned;
       v = G.forward(u.facing);
@@ -129,7 +136,7 @@ window.SYR_SPECIAL = (function () {
       v = unitVec(U.centre(u), U.centre(by));
       u.models.forEach(m => { if (m.x != null) m.facing = facingOf(v); });
     }
-    const t = furthest(s, u, v, mv, {});
+    const t = furthest(s, u, v, mv, { edgeOk: true });
     moveUnit(u, v, t);
     rec.moved = t; rec.goaded = true;
     u.tokens.action = "charge";

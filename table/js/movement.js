@@ -380,7 +380,7 @@ window.SYR_MOVE = (function () {
         const startPoly = trayPoly(u, u);
         if (v) {
           const np = { x: u.x + v.x, y: u.y + v.y, facing: u.facing };
-          const sw = hull(startPoly.concat(trayPoly(u, np))); checkSweep(state, u, sw, r, action); r.sweepsExtra = (r.sweepsExtra || []).concat([sw]);
+          const sw = hull(startPoly.concat(trayPoly(u, np))); checkSweep(state, u, sw, r, action, !onBoard(state, startPoly));   // may bring it back on (#59) r.sweepsExtra = (r.sweepsExtra || []).concat([sw]);
           u.x = np.x; u.y = np.y;
         } else if (s.move === "turnL" || s.move === "turnR") {
           const deg = Math.min(45, Math.max(0, +s.deg || 45)), dir = s.move === "turnL" ? "L" : "R";
@@ -391,7 +391,7 @@ window.SYR_MOVE = (function () {
       } else {
         if (s.move !== "toward" && s.move !== "away") { r.errors.add("Open Order units shift 1″ toward or away from the enemy side"); return; }
         const dy = (s.move === "toward" ? 1 : -1) * enemyEdgeDir * k;
-        u.models.forEach(m => { const a = { x: m.x, y: m.y, facing: m.facing }, b = { x: m.x, y: m.y + dy, facing: m.facing }, sw = sweepModel(m, a, b); checkSweep(state, u, sw, r, action); r.sweepsExtra = (r.sweepsExtra || []).concat([sw]); m.y += dy; });
+        u.models.forEach(m => { const a = { x: m.x, y: m.y, facing: m.facing }, b = { x: m.x, y: m.y + dy, facing: m.facing }, sw = sweepModel(m, a, b); checkSweep(state, u, sw, r, action, !onBoard(state, modelPoly(m, a))); r.sweepsExtra = (r.sweepsExtra || []).concat([sw]); m.y += dy; });
         const c = U.centre(u); u.x = c.x; u.y = c.y;
       }
     });
@@ -415,7 +415,12 @@ window.SYR_MOVE = (function () {
       const near = others(state, u).filter(o => o.owner !== u.owner).find(o => U.footprints(o).some(z => fp.some(a => G.polyDistance(a, z) <= 1 + EPS)));
       if (near) end.add(`would end within 1″ of ${near.name}`);
     }
-    if (u.order === "open" && !SYR_SETUP.cohesion(u)) end.add("models would be out of 1″ Cohesion");
+    // #60: a move may end out of Cohesion when the last models can't restore it (the unit then
+    // gains a Flee token at the start of the Morale Phase). Turning in place may not break it (#24).
+    if (u.order === "open" && !SYR_SETUP.cohesion(u)) {
+      if (action === "hold") end.add("models would be out of 1″ Cohesion");
+      else { r.notes.push("Out of 1″ Cohesion: allowed only if the last models can't restore it; the unit gains a Flee token at the start of the Morale Phase"); r.flags.outOfCohesion = true; }
+    }
     const ip = window.SYR_CARDS && state.turn && SYR_CARDS.ipsusBlock(state, u);
     if (ip) end.add(`Ipsus: may not end within 6″ of ${ip.name} unless it charges it`);
     // Turning square bases in place can swing their corners into each other.
