@@ -2,10 +2,12 @@
 
 Every rules question that came up while building the digital table (`table/`), in one place for review. Each entry says what the rule question was, what was decided, and what the table does. Section 1 is decided by Kevin. Kevin is collecting rulings here and the rulebook is not edited until he says so; section 2 lists choices the table made where the rulebook is silent, which still need a yes or a change; section 3 is still open; section 4 lists the rulebook text that should change as a result.
 
-Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #46 from Kevin's rulebook review).
+Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #50 from Kevin's rulebook review).
 
 **For the table session: rulings decided but not built into the table yet.** All built 2026-11-30 (58 scenarios pass); see the notes on each. Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
+- [ ] #49 Bribed Mercenaries: no Collision Hits; Rally to the Standard and Ndr do not lift Mass Panic (the table currently does both the other way).
+- [ ] #48 Scorching Heat: Elephants count as Armor Value 1.
 - [x] #41 Stampede: Feign moves don't trigger the split; an Elephant charging a friendly unit tramples it one-sided (attacks and Collision Hits, Break tokens, no strikes back, Army Morale lost as normal), then is placed 1" away; no Melee. Built: Feign moves never mark a unit for Stampede; a Stampeding Elephant targets the closest unit it can see, friend or foe, and on a friend makes its attacks (and any Collision Hits) one-sided with the Break tokens of a charge, then is placed 1" back the way it came. #42 and #43 already matched the table; #44 waits for the card.
 - [x] #40 Rename Run Them Down to Stampede in the table (rule name and messages). Built with Milestone 8, which also automates Stampede and Furious. The army data (data/armies.js) and js/rules.js still say Run Them Down, so the table reads either name and always shows Stampede.
 - [x] #14 Fleeing: keep the table's free About Face at the start (when it turns the unit toward its edge). Any other turn costs Move as normal (Turn Template, 1" each) out of the flee distance; check that the route never slides a Closed Order tray sideways or turns it for free. Built: a Closed Order flee route is now made only of straight-forward legs and Turn Template turns (45° at most, 1" + Unwieldy each, the normal turning rules incl. Wheeled Vehicle), paid out of the flee distance, with the divided-move rounding (#5). The free About Face happens only if it turns the unit toward its edge. (The Milestone 6 route used to slide trays diagonally; that is gone.)
@@ -77,6 +79,10 @@ Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out th
 | 44 | Mallet and Chisel (was O) says "would gain Run Them Down and Suicidal". | Reword it to Stampede with #40. The table will offer the choice when the card is built. | 2026-11-30 |
 | 45 | The Straight Road (Qin): does it have to stay in your deployment zone? | No, like the Fossa (#4): it is anchored at your board edge and runs 24" toward the opposite edge, so its far 12" lies outside your 12" zone, as its card already says. The pattern: features a card anchors in your zone (Fossa, Straight Road) may run out of it; area markers placed "within X" (Līlia, Muriq-Tidnim) must be wholly within (#3). | 2026-11-30 |
 | 46 | Hot-seat play and reactive cards (was P): cards that answer something ("Play when...", "Play after...") need a moment to be played, without a pause giving away the hand. | A response window opens whenever the deciding player's deck (shown before the game, so public) still has an unplayed copy of a card that answers what just happened; the game waits while that player checks their hand on the pass screen and plays it or declines, so the pause reveals nothing new. Decided by Kevin in the table session; built. | 2026-11-30 |
+| 47 | Cards that give "+1 Move" (was Q): does a Run or Charge (twice the Move) gain +1 or +2? | +2: the card raises the Move value. Reword The Running Stele to a flat "+1 Move" (its "+2 Move while they have a Run Action Token" would have given +4 to a Run). | 2026-11-30 |
+| 48 | Downpour and Scorching Heat (was R). | Downpour: Chariots get only the Difficult Terrain effects (no Hold or Charge bonus), not the Move limit, which belongs to Stony Plain, Marsh and Woodland. Scorching Heat: reword "Elephants count their crew's armor instead" to "Elephants count as Armor Value 1" (no profile records crew armor). | 2026-11-30 |
+| 49 | Bribed Mercenaries and Collision; Rally to the Standard, Ndr and Mass Panic (was S). | A bribed unit causes no Collision Hits: they are attacks, and it "makes no melee attacks". "May be Rallied by any of your units" does not lift Mass Panic's ban: only a Noble does that. | 2026-11-30 |
+| 50 | Change of Orders ("at the end of the Orders Phase") and Brq ("before the Initiative roll") in hot-seat play (was T). | A short end-of-Orders-Phase step before the Initiative roll, offered only when a deck (public) still has such a card, like the response windows (#46). | 2026-11-30 |
 
 ## 2. Choices the table makes: to confirm or change
 
@@ -144,14 +150,9 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 
 ## 3. Open questions
 
-(D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37, P by #46.)
+(D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37, P by #46, Q to T by #47 to #50.)
 
-| # | Question | Options | Recommendation |
-|---|---|---|---|
-| Q | Cards that give "+1 Move" (Sound the Advance, Follow the Eagle, Running Stele): does a Run or Charge (twice the Move) gain +1 or +2? | (a) +2: it raises the Move value. (b) +1 to the distance. | (a), which the table does: it is the literal reading of "+1 Move". |
-| R | Downpour: does "the whole battlefield as Difficult Terrain" for Chariots also limit their moves to their Move value, as moving into a Stony Plain does? And Scorching Heat "Elephants count their crew's armor": what is it for an elephant crew in Light Armor and Shields? | Downpour: (a) only the Difficult Terrain effects (no Hold or Charge bonus); (b) also the Move limit. Elephants: needs the crew's armor on the profile. | Downpour (a), which the table does. For Elephants, add the crew armor to the profiles; the table uses their Armor Value meanwhile. |
-| S | Bribed Mercenaries "makes no melee attacks": does it still cause Collision Hits? Rally to the Standard and Ndr "may be Rallied by any of your units": does that also lift Mass Panic's "cannot be Rallied"? | Collision: (a) yes, (b) no. Mass Panic: (a) lifted, (b) not. | Collision (a); Mass Panic (a). The table does both. |
-| T | Change of Orders is played "at the end of the Orders Phase" and Brq "before the Initiative roll". The table rolls Initiative as soon as both players have placed their tokens, so the second player never gets that moment. | (a) A short "end of the Orders Phase" step before Initiative, offered only when a deck (public) has such a card. (b) Treat the start of the Activation Phase as that moment. | (a): the same idea as the response windows. |
+None right now. Add new ones as a table: | # | Question | Options | Recommendation |
 
 ## 4. Rulebook text that should change
 
@@ -171,6 +172,7 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 - Rename Run Them Down to Stampede everywhere, including Elephants: Furious (#40).
 - Stampede: Feign moves don't trigger it; a friendly unit charged by a Stampeding Elephant is trampled one-sided (#41).
 - Melee: dividing attacks freely among the enemies the unit touches (#42). Walls: no Collision across a wall; Open Order defenders (#43). Mallet and Chisel card: say Stampede (#44).
+- Command cards (builder data and Army Book): The Running Stele "+1 Move" (#47); Scorching Heat "Elephants count as Armor Value 1" (#48).
 - Model Characteristics: war engine base sizes by class, with the Carroballista override shown on its profile (#28).
 - Unit Types and Shooting (Firing Angle): new Mounted Fire (Cavalry, Chariots) and Elevated Crew (Elephants) rules (#30), also in the builder's rule glossary (js/rules.js) and the Army Book Quick Reference; Parthian Shot ignores Firing Angle and its -2 replaces On the Move (#31). Maybe a Firing Angle diagram showing the three arcs.
 - Reserves: where an arriving unit is placed (#17); Initiative bonuses only count on the battlefield (#16).

@@ -559,7 +559,7 @@ def build(ids):
     if not ids:
         toc += '<li><a href="#generic-cards">Generic Command Cards</a></li><li><a href="#mercenaries">Supplemental Mercenaries</a></li>'
     toc += '<li><a href="#rules-reference">Rules Reference</a></li>'
-    faces = [('Cinzel', 'Cinzel', 400, 'normal'), ('Cinzel', 'Cinzel', 700, 'normal'),
+    faces = [('Cinzel', 'Cinzel', 400, 'normal'), ('Cinzel', 'Cinzel', 600, 'normal'), ('Cinzel', 'Cinzel', 700, 'normal'),
              ('EB Garamond', 'EBGaramond', 400, 'normal'), ('EB Garamond', 'EBGaramond', 600, 'normal'),
              ('EB Garamond', 'EBGaramond', 700, 'normal'), ('EB Garamond', 'EBGaramond-Italic', 400, 'italic'), ('EB Garamond', 'EBGaramond-Italic', 600, 'italic'),
              ('Source Sans 3', 'SourceSans3', 400, 'normal'), ('Source Sans 3', 'SourceSans3', 600, 'normal'),
