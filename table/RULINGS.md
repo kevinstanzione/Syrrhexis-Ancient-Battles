@@ -20,7 +20,7 @@ Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, 
 - [ ] #31 Parthian Shot ignores Firing Angle; its -2 replaces On the Move.
 - [ ] #34 A goaded unit may also shoot Shooting Platform weapons at targets within half range.
 - [ ] #35 A Fleeing Chariot or Elephant that attempted a Rally (failed or not) may not shoot that activation.
-- [ ] #39 A Closed Order turn may swing past the board edge mid-turn if the unit ends wholly on the board (only the board edge: not through units or impassable terrain).
+- [ ] #39 A Closed Order turn may swing past the board edge mid-turn if the unit ends wholly on the board (only the board edge: not through units or impassable terrain). An Open Order model may poke past the edge while turning only if it moves back wholly onto the board in the same move; nothing may end partly off the board (a Hold turn must stay on it).
 - [ ] #37 Character Army Morale for the opponent: each character counts, capped at the opponent's Starting Army Morale.
 
 Already matching the table: #21, #22, #32, #33, #36.
@@ -67,7 +67,7 @@ Already matching the table: #21, #22, #32, #33, #36.
 | 36 | A Fleeing unit that wins "must Withdraw as far back as possible": is that the winner's one Combat Move? (was I) | Yes. Every Fleeing unit on the winning side withdraws and no other Combat Move is made: the rout wastes the win. | 2026-11-30 |
 | 37 | Characters whose loss gives the opponent Army Morale (Lord, Musician, Standard Bearer, Army Standard Bearer, Army Musician, Commander): several on one unit, and can it go above Starting Army Morale? (was J) | Each character counts, but the opponent's Army Morale can't rise above its Starting Army Morale (with the draft 6-round ending, Morale % decides the game). | 2026-11-30 |
 | 38 | Fleeing takes "the shortest route" to the edge: how exact must players be? | A judgment by eye, not a calculation. The controlling player moves the unit along what looks like the shortest way to its Friendly board edge, around anything it can't cross. If the players disagree, roll off and the winner picks the route. The table computes the route exactly, which is fine. | 2026-11-30 |
-| 39 | A Closed Order unit near a board edge turns with the Turn Template, and part of the tray would swing past the edge during the turn. | Allowed, as long as the unit ends the turn wholly on the board. Swinging past the edge mid-turn isn't moving off the board (Movement, rule 3: no unit may willingly move off the board). Only the board edge gets this leeway: a turn still may not swing through another unit or impassable terrain. | 2026-11-30 |
+| 39 | A Closed Order unit near a board edge turns with the Turn Template, and part of the tray would swing past the edge during the turn. | Allowed, as long as the unit ends the turn wholly on the board. Swinging past the edge mid-turn isn't moving off the board (Movement, rule 3: no unit may willingly move off the board). Only the board edge gets this leeway: a turn still may not swing through another unit or impassable terrain. The same goes for an Open Order model turning in place: a corner may poke past the edge only if the model then moves back wholly onto the board in the same move. No model or unit may end a turn or a move partly off the board, so a model that turns without moving (during a Hold, for example) may turn only as far as keeps it wholly on the board. | 2026-11-30 |
 
 ## 2. Choices the table makes: to confirm or change
 
@@ -122,7 +122,7 @@ None right now. (D was answered by #30 and #31, K by the #15 amendment, E to J b
 - Open Order Turning: a turn may not break Cohesion or overlap another model, with a new appendix diagram (#24).
 - Terrain: hazards apply on forced moves and Closed Order turns, listed (#25); Placing Terrain says the 1" gap is meant for Open Order models (#29).
 - Movement: Open Order models may pass through their own unit (#26); the 1" from enemies is checked only at the end of a move, and a move may not slip between an enemy Open Order unit's models (#27).
-- Movement, rule 3 or Closed Order Turning: a turn may swing part of the tray past the board edge if the unit ends wholly on the board (#39).
+- Movement, rule 3, and both Turning sections: a turn may swing part of a tray or model past the board edge if it ends the move wholly on the board; nothing may end partly off the board, so a turn without a move must stay on it (#39).
 - Model Characteristics: war engine base sizes by class, with the Carroballista override shown on its profile (#28).
 - Unit Types and Shooting (Firing Angle): new Mounted Fire (Cavalry, Chariots) and Elevated Crew (Elephants) rules (#30), also in the builder's rule glossary (js/rules.js) and the Army Book Quick Reference; Parthian Shot ignores Firing Angle and its -2 replaces On the Move (#31). Maybe a Firing Angle diagram showing the three arcs.
 - Reserves: where an arriving unit is placed (#17); Initiative bonuses only count on the battlefield (#16).
