@@ -1099,13 +1099,13 @@
   });
 
   test("Chariots of the Storm-God: +1 Accuracy for the Chariots; cards the table can't automate are still played", ok => {
-    const F = fight(201, F => deal(F, "p2", ["chariots-of-the-storm-god", "riposte"]));
+    const F = fight(201, F => deal(F, "p2", ["chariots-of-the-storm-god", "impetus"]));
     holdRest(F);
     F.d("cards/battle", { player: "p2", slot: 0 });
     ok(SYR_CARDS.accuracyMods(F.st(), F.u("p2-u3")).some(m => m.v === 1) && !SYR_CARDS.accuracyMods(F.st(), F.u("p2-u2")).length, "+1 Accuracy for the chariots only");
     F.d("cards/battle", { player: "p2", slot: 1 });
     const last = F.st().cardLog.slice(-1)[0];
-    ok(last && last.cardId === "riposte" && last.manual, "Riposte is played and shown for the players to resolve");
+    ok(last && last.cardId === "impetus" && last.manual, "Impetus is played and shown for the players to resolve");
     return F;
   });
 
@@ -1354,7 +1354,7 @@
     F.d("unit/shoot", { unit: "p2-u4", target: "p1-u1", weapon: Object.keys(F.u("p2-u4").stats.weapons)[0] });
     const w = SYR_CARDS.windowOpen(F.st());
     ok(w && w.cards.includes("bow-of-the-kushite-king"), "a window after the enemy shot", F.refused.join("; "));
-    F.d("cards/battle", { player: "p1", slot: 0 });
+    F.d("cards/battle", { player: "p1", slot: 0, targets: ["p1-u3"] });   // the player picks the Pḏtyw
     const sh = (F.st().combatLog || []).find(x => x.bow);
     ok(sh && sh.shooter === "p1-u3" && sh.target === "p2-u4" && sh.plan.mods.some(m => m.v === -2), "the Pḏtyw shoot the attacker at -2", JSON.stringify(F.st().cardLog.slice(-1)[0].notes));
     return F;
@@ -1405,6 +1405,50 @@
       G2.d("melee/recall", { melee: G2.st().turn.combat.recall.melee, unit: "p2-u2" });
       ok(!SYR_CHARGE.touching(G2.u("p2-u2"), G2.u("p1-u1")), "it backs off out of contact");
     } else ok(true, "(p2 won this time: nothing to recall)");
+    return null;
+  });
+
+  test("Riposte: Armor Saves on Hold become Parrying Blade attacks", ok => {
+    const F = fight(232, F => {
+      deal(F, "p2", ["riposte"]);
+      [F.u("p2-u1"), F.u("p2-u2")].forEach(u => { const w = Object.values(u.stats.weapons).find(x => SYR_SHOOT.parseLR(x.length).length != null); w.ability = (w.ability ? w.ability + ", " : "") + "Parrying Blade"; });
+      pose(F, "p2-u2", 24, 20, 180); pose(F, "p2-u1", 24 + F.u("p2-u2").tray.w / 2 + F.u("p2-u1").tray.w / 2 + 0.5, 20, 180);
+      pose(F, "p1-u1", 24, 20 + F.u("p2-u2").tray.d / 2 + F.u("p1-u1").tray.d / 2 + 0.005, 0);
+      tok(F, "p2-u2", { action: "hold" });
+    }, { p2: "p2-u3" });
+    holdRest(F);
+    F.u("p2-u2").tokens.action = "hold";
+    F.d("cards/battle", { player: "p2", slot: 0, targets: ["p2-u1", "p2-u2"] });
+    ok(F.st().players.p2.cards.played.length === 1, "played on two Parrying Blade units within 3″", F.refused.join("; "));
+    F.d("melee/resolve", { melee: F.st().turn.combat.melees[0].id, choices: {} });
+    const rec = F.st().combatLog.filter(r => r.kind === "melee").slice(-1)[0];
+    const saves = rec.strikes.filter(x => x.target === "p2-u2").reduce((n, x) => n + (x.saves || 0), 0);
+    const extra = rec.strikes.filter(x => x.unit === "p2-u2").reduce((n, x) => n + (x.riposte || 0), 0);
+    const cap = Math.min(F.u("p2-u2").files || 99, F.u("p2-u2").alive != null ? F.u("p2-u2").alive : F.u("p2-u2").modelCount);
+    ok(extra === Math.min(saves, cap), `its ${saves} saves gave ${extra} extra attacks (at most ${cap}, its front rank)`);
+    return F;
+  });
+
+  test("#51 Changping and #52 Trumpets of the Divisions", ok => {
+    const F = fight(233, F => {
+      deal(F, "p1", ["changping", "trumpets-of-the-divisions"]);
+      pose(F, "p2-u2", 24, 20, 180);
+      const k = F.u("p2-u2"), h = F.u("p1-u1"), r2 = F.u("p1-u2");
+      pose(F, "p1-u1", 24, 20 + k.tray.d / 2 + h.tray.d / 2 + 0.005, 0);
+      pose(F, "p1-u2", 24 - k.tray.w / 2 - r2.tray.d / 2 - 0.005, 20 + k.tray.d / 2 - r2.tray.w / 2 - 0.05, 90);
+    });
+    holdRest(F);
+    F.d("cards/battle", { player: "p1", slot: 0 });
+    ok(SYR_PSYCH.breakMods(F.st(), F.u("p2-u2")).some(m => m.label === "Changping" && m.v === -1), "Changping: the Karaš, touching two of p1's units, takes Break tests at -1", F.refused.join("; "));
+    tok(F, "p2-u2", { action: "flee" });
+    ok(/Changping/.test(SYR_PSYCH.rallyBlock(F.st(), F.u("p2-u2"), F.u("p2-u2")) || ""), "and can't be Rallied");
+    // Trumpets: a Musician unit on Hold makes a 2" Special Move and keeps its Hold token.
+    const G2 = fight(234, F => { deal(F, "p1", ["trumpets-of-the-divisions"]); pose(F, "p1-u1", 24, 34, 0); }, { p1: "p1-u1" });
+    G2.d("cards/battle", { player: "p1", slot: 0 });
+    turnOf(G2, "p1");
+    const y0 = G2.u("p1-u1").y;
+    G2.d("unit/activate", { unit: "p1-u1", plan: { action: "hold", steps: [{ t: "special", by: "musician", move: "fwd" }] } });
+    ok(Math.abs((y0 - G2.u("p1-u1").y) - 2) < 0.01 && G2.u("p1-u1").tokens.action === "hold", "Trumpets: 2″ forward on Hold, keeping the Hold token", G2.refused.join("; ") || (y0 - G2.u("p1-u1").y).toFixed(2));
     return null;
   });
 

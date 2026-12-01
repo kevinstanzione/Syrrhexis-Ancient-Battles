@@ -82,6 +82,10 @@ window.SYR_CARDS = (function () {
     "shields-of-lagash": { ongoing: true },
     "caltrops": { pick: 1, ok: (u, s) => u.order === "closed" && u.tokens.action === "hold" && !SYR_CHARGE.locked(s, u) },
     "sound-the-recall": { round: true },
+    "riposte": { round: true, pick: 2, pair: true, ok: u => weaponWith(u, /Parrying Blade/) },
+    "changping": { round: true },
+    "trumpets-of-the-divisions": { round: true },
+    "bow-of-the-kushite-king": { pick: 2, ok: (u, s) => { const w = windowOpen(s), t = w && s.units[w.ctx.target]; return !!t && /P[ḏd]tyw/i.test(u.name) && !SYR_CHARGE.locked(s, u) && dist(u, t) <= 12 + EPS; } },
     "brq": { round: true }, "all-of-mankind": { round: true }, "caturanga": { round: true },
     "favorable-omens": { ongoing: true },
     "death-whistle": {},
@@ -445,8 +449,7 @@ window.SYR_CARDS = (function () {
           // Up to 2 Pḏtyw units within 12" of the friendly unit that was shot, not Locked in Combat,
           // with a line of fire to the attacker, each shoot it at -2 Accuracy; their tokens don't change.
           const att = s.units[x.attacker], tgt = s.units[x.target];
-          const bows = onTable(s, p.player).filter(o => /P[ḏd]tyw/i.test(o.name) && !SYR_CHARGE.locked(s, o) && dist(o, tgt) <= 12 + EPS)
-            .sort((a2, b2) => dist(a2, att) - dist(b2, att));
+          const bows = chosen.map(id => s.units[id]);   // the player picks them
           let n = 0;
           for (const o of bows) {
             if (n >= 2 || att.status !== "table") break;
@@ -634,6 +637,7 @@ window.SYR_CARDS = (function () {
     const out = [];
     if (eff(s, "war-hymn", u.owner) && u.order === "closed" && u.lastMove && u.lastMove.round === s.round && ["standard", "charge"].includes(u.lastMove.action)) out.push({ label: "War Hymn", v: 1 });
     const bd = eff(s, "barditus", u.owner); if (bd && bd.roll <= 3) out.push({ label: "Barditus", v: -1 });
+    if (changping(s, u)) out.push({ label: "Changping", v: -1 });
     if (ong(s, "groups-of-five", u.owner) && !u.stats.rules.includes("Mercenary") && onTable(s, u.owner).some(o => o.id !== u.id && !o.stats.rules.includes("Mercenary") && dist(o, u) <= 6 + EPS)) out.push({ label: "Groups of Five", v: 1 });
     return out;
   }
@@ -772,6 +776,12 @@ window.SYR_CARDS = (function () {
     const am = charUnit(s, loser, "Army Musician"); if (!am) return [];
     return melee.units.map(id => s.units[id]).filter(u => u && u.status === "table" && u.owner === loser && SYR_CHARGE.enemiesInContact(s, u).length && dist(am, u) <= 30 * cmdRange(s) + EPS && !netted(s, u));
   }
-  return { recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
+  // Changping (#51): enemy units in base contact with 2 or more of the player's units, until the
+  // end of the Morale Phase: -1 to Break tests, and they can't be Rallied.
+  const changping = (s, u) => (s.roundEffects || []).some(e => e.cardId === "changping" && e.round === s.round && e.owner !== u.owner && SYR_CHARGE.enemiesInContact(s, u).filter(o => o.owner === e.owner).length >= 2);
+  // Trumpets of the Divisions (#52): a Musician's Special Move even on Hold (keeping the token), up to 2".
+  const trumpets = (s, u) => !!eff(s, "trumpets-of-the-divisions", u.owner) && hasChar(u, "Musician");
+  const riposte = (s, u) => chose(s, "riposte", u) && holding(s, u);
+  return { changping, trumpets, riposte, recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
     REACTIVE, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
 })();

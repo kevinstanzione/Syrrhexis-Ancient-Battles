@@ -157,6 +157,10 @@ window.SYR_MELEE = (function () {
         if (ct) groups.push({ unit: u.id, target: ct.id, weapon: "Collision", length: 0, collision: coll });
       }
     });
+    // Riposte: each Armor Save a chosen unit on Hold makes (up to 1 per front-rank model) becomes a
+    // Parrying Blade attack: saves made before it strikes join that strike; later ones strike again at the end.
+    const rip = {};
+    units.forEach(u => { if (SYR_CARDS.riposte(s, u)) rip[u.id] = { cap: u.order === "closed" ? Math.min(u.files || alive(u), alive(u)) : CH.enemiesInContact(s, u).reduce((n, e) => n + modelsInContact(s, u, e), 0), n: 0, before: 0, after: 0, struck: false }; });
     // Strike in order of Length, longest first; equal Lengths strike together.
     const lengths = [...new Set(groups.map(g => g.length))].sort((a, b) => b - a);
     lengths.forEach(L => {
@@ -190,6 +194,7 @@ window.SYR_MELEE = (function () {
         }
         g.struck = true;
         const p = g.profile;
+        if (rip[u.id] && !rip[u.id].struck && /Parrying Blade/.test(p.ability || "")) { attacks += rip[u.id].before; g.riposte = rip[u.id].before; rip[u.id].struck = true; rip[u.id].before = 0; }
         const cmm = SYR_CARDS.meleeMods(s, u, t, p);
         const accMods = meleeAccMods(s, u, t).concat(cmm.acc), strMods = meleeStrMods(s, u, t).concat(cmm.str);
         // Cleaving Blade (X): +2 Strength unless the target's Armor is X or more (always against Elephants).
@@ -209,9 +214,22 @@ window.SYR_MELEE = (function () {
         Object.assign(r, { unit: u.id, target: t.id, weapon: p.name, length: p.length, firstBlood: g.firstBlood || 0, accMods, strMods, saveNotes, phalanx: CH.phalanxActive(s, t) });
         if (r.suppression) SYR_ROUNDS.loseMorale(s, t.owner, r.suppression, `Melee Suppression on ${t.name}`);
         if (cmm.visa && r.damage) { t.tokens.break += r.damage; r.visa = r.damage; }   // Visa
+        if (g.riposte) r.riposte = g.riposte;
+        if (rip[t.id] && r.saves) { const add = Math.min(r.saves, rip[t.id].cap - rip[t.id].n); rip[t.id].n += add; if (rip[t.id].struck) rip[t.id].after += add; else rip[t.id].before += add; }
         rec.strikes.push(r);
         dmg[t.id] += r.damage;
       });
+    });
+    // Riposte: the saves made after it struck (or before, if it never struck) strike now, with Collision.
+    Object.keys(rip).forEach(id => {
+      const u = s.units[id], R0 = rip[id], n = R0.after + R0.before; if (!n || u.status !== "table") return;
+      const w = meleeWeapons(u).find(x => /Parrying Blade/.test(x.ability || "")), foes = CH.enemiesInContact(s, u);
+      const ch = (choices && choices[u.id]) || {}, t = foes.find(e => e.id === ch.target) || foes[0];
+      if (!w || !t) return;
+      const cmm = SYR_CARDS.meleeMods(s, u, t, w), accMods = meleeAccMods(s, u, t).concat(cmm.acc), strMods = meleeStrMods(s, u, t).concat(cmm.str);
+      const r = C.attack(s, { kind: "melee", attacks: n, accuracy: (+w.accuracy || 0) + accMods.reduce((a, m) => a + m.v, 0), strength: (+w.strength || 0) + strMods.reduce((a, m) => a + m.v, 0), profileStrength: +w.strength, hitDieMod: CH.phalanxActive(s, t) ? 1 : 0, sunder: numRule(w, "Sunder"), target: t, noGain: false });
+      Object.assign(r, { unit: u.id, target: t.id, weapon: `${w.name} (Riposte)`, length: 0, accMods, strMods, riposte: n });
+      rec.strikes.push(r); dmg[t.id] += r.damage;
     });
     // Resolution: Damage comes off Health; the side that suffered less Damage wins.
     rec.results = [];

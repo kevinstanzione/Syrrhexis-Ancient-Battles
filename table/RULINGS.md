@@ -6,9 +6,9 @@ Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, 
 
 **For the table session: rulings decided but not built into the table yet.** All built 2026-11-30 (58 scenarios pass); see the notes on each. Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
-- [ ] #51 Changping lasts until the end of the Morale Phase (check contact at each Break test or Rally).
-- [ ] #52 Trumpets of the Divisions: the unit keeps its Hold token.
-- [ ] Bow of the Kushite King: the player picks the (up to 2) Pḏtyw units, not the table.
+- [x] #51 Changping lasts until the end of the Morale Phase (check contact at each Break test or Rally). Built: played at the start of the Combat Phase, it lasts until the end of the Morale Phase; contact is checked at each Break test and Rally.
+- [x] #52 Trumpets of the Divisions: the unit keeps its Hold token. Built: on Hold, a unit with a Musician can make its Special Move (up to 2") from the move panel and keeps its Hold token.
+- [x] Bow of the Kushite King: the player picks the (up to 2) Pḏtyw units, not the table. Built: the player picks them in the window.
 - [x] #49 Bribed Mercenaries: no Collision Hits; Rally to the Standard and Ndr do not lift Mass Panic (the table currently does both the other way). Built: a bribed unit makes no Collision Hits; Rally to the Standard and Ndr no longer lift Mass Panic.
 - [x] #48 Scorching Heat: Elephants count as Armor Value 1. Built.
 - [x] #41 Stampede: Feign moves don't trigger the split; an Elephant charging a friendly unit tramples it one-sided (attacks and Collision Hits, Break tokens, no strikes back, Army Morale lost as normal), then is placed 1" away; no Melee. Built: Feign moves never mark a unit for Stampede; a Stampeding Elephant targets the closest unit it can see, friend or foe, and on a friend makes its attacks (and any Collision Hits) one-sided with the Break tokens of a charge, then is placed 1" back the way it came. #42 and #43 already matched the table; #44 waits for the card.
@@ -144,7 +144,8 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 - Single Combat: the challenged player answers on the shared screen (accepting or refusing is not secret). The +1 Accuracy applies to the winner's melee attacks for the rest of the round.
 - Fire Brands: the Hits ignore Shield armor by lowering the save by the Shield's Armor bonus; Models in base contact: an Open Order unit's touching models, or a Closed Order unit's front rank. Burning Obstacles are not automated.
 - Druidic Curse: the enemy units are tested in the order the player picks them.
-- Bow of the Kushite King: the table picks the Pḏtyw units (up to 2, nearest to the attacker first) and each shoots with its first ranged weapon, ignoring its own Action Token, only at the attacker.
+- Bow of the Kushite King: the player picks the Pḏtyw units (up to 2); each shoots with its first ranged weapon, ignoring its own Action Token, only at the attacker.
+- Riposte: the extra attacks at the end of the Melee go to the unit's chosen target (or the first enemy it touches); a unit that never struck with its Parrying Blade makes all its Riposte attacks then.
 - Visa: "each Hit that causes damage" is counted as each point of Damage (each unsaved wound).
 - Thousand Gods of Hatti: which units are within 18" of a Mešedi Retinue is decided when the card is played; Levy units pass their next Break test this round.
 - Inspiring: the +1 Accuracy is for melee attacks in that Combat Phase.

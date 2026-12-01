@@ -96,6 +96,7 @@ window.SYR_PSYCH = (function () {
     const self = by.id === target.id;
     if (self && (target.healthCat === "half" || target.healthCat === "mass") && !SYR_CARDS.piye(s, target)) return "cannot Rally itself at Half Strength or worse";
     if (self && SYR_CARDS.bribed(s, by)) return "Bribed Mercenaries: it cannot Rally this round";
+    if (SYR_CARDS.changping(s, target)) return "Changping: it cannot be Rallied";
     const anyone = SYR_CARDS.rallyAnyone(s, target);   // Rally to the Standard, Ndr
     if (!self) {
       if (by.tokens.action !== "hold") return "only a unit that Holds can Rally another unit";

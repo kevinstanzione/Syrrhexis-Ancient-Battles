@@ -342,7 +342,9 @@ window.SYR_MOVE = (function () {
   // Musician and Commander: a 1" shift or one turn, if the unit has no Action Token.
   function applySpecials(state, u, plan, r, action) {
     const specials = plan.steps.filter(s => s.t === "special");
-    if (action !== "standard") { r.errors.add("Special moves need a unit without an Action Token (Standard Move only)"); return; }
+    const tr = window.SYR_CARDS && state.turn && SYR_CARDS.trumpets(state, u);   // Trumpets of the Divisions
+    if (action !== "standard" && !(tr && action === "hold" && specials.every(x => x.by === "musician"))) { r.errors.add("Special moves need a unit without an Action Token (Standard Move only)"); return; }
+    const k = tr && specials.some(x => x.by === "musician") ? 2 : 1;   // up to 2" instead of 1"
     const by = {};
     const enemyEdgeDir = state.players[u.owner].edge === "bottom" ? -1 : 1;   // y direction toward the enemy board edge
     specials.forEach(s => {
@@ -363,7 +365,7 @@ window.SYR_MOVE = (function () {
       if (u.order === "closed") {
         if (big && !["fwd", "back"].includes(s.move)) { r.errors.add("Chariots and Elephants only shift 1″ forward or back"); return; }
         const f = G.forward(u.facing), rt = G.right(u.facing);
-        const v = { fwd: f, back: { x: -f.x, y: -f.y }, right: rt, left: { x: -rt.x, y: -rt.y } }[s.move];
+        const v0 = { fwd: f, back: { x: -f.x, y: -f.y }, right: rt, left: { x: -rt.x, y: -rt.y } }[s.move], v = v0 && { x: v0.x * k, y: v0.y * k };
         const startPoly = trayPoly(u, u);
         if (v) {
           const np = { x: u.x + v.x, y: u.y + v.y, facing: u.facing };
@@ -377,7 +379,7 @@ window.SYR_MOVE = (function () {
         } else r.errors.add(`Unknown special move ${s.move}`);
       } else {
         if (s.move !== "toward" && s.move !== "away") { r.errors.add("Open Order units shift 1″ toward or away from the enemy side"); return; }
-        const dy = (s.move === "toward" ? 1 : -1) * enemyEdgeDir;
+        const dy = (s.move === "toward" ? 1 : -1) * enemyEdgeDir * k;
         u.models.forEach(m => { const a = { x: m.x, y: m.y, facing: m.facing }, b = { x: m.x, y: m.y + dy, facing: m.facing }, sw = sweepModel(m, a, b); checkSweep(state, u, sw, r, action); r.sweepsExtra = (r.sweepsExtra || []).concat([sw]); m.y += dy; });
         const c = U.centre(u); u.x = c.x; u.y = c.y;
       }

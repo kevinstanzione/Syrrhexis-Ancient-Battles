@@ -157,11 +157,12 @@ window.SYR_MOVEUI = (function () {
              <div class="choice"><button class="small" data-mv="turn" data-dir="L">⟲ Turn left</button><button class="small" data-mv="turn" data-dir="R">Turn right ⟳</button><button class="small" data-mv="about">About Face</button>${u.canChooseOrder && u.order === "closed" && !plan.steps.some(x => x.t === "open") ? `<button class="small" data-mv="open">Leave tray (½ allowance)</button>` : ""}</div>`
           : `<p class="muted">Drag a model to move it; Shift-drag moves them all. W moves them all forward the full amount (Shift+W: ½″ more). Q / E turn every model 45° in place (free). Backspace undoes a step.</p>`;
       } else body += `<p class="muted">Holding: the unit stays put${u.order === "open" ? " (models may turn in place with Q / E)" : ""}.</p>`;
-      if (plan.action === "standard" && (hasMus || cmd)) {
+      const trum = plan.action === "hold" && hasMus && SYR_CARDS.trumpets(s, u);   // Trumpets of the Divisions
+      if ((plan.action === "standard" && (hasMus || cmd)) || trum) {
         const opts = closed
           ? (["Chariot", "Elephant"].includes(M.family(u.type)) ? [["fwd", "1″ forward"], ["back", "1″ back"]] : [["fwd", "↑ 1″"], ["back", "↓ 1″"], ["left", "← 1″"], ["right", "→ 1″"], ["turnL", "⟲ turn"], ["turnR", "turn ⟳"]])
           : [["toward", "1″ toward the enemy"], ["away", "1″ away"]];
-        [["musician", hasMus, "Musician"], ["commander", cmd, "Commander order"]].forEach(([by, has, label]) => {
+        [["musician", hasMus, trum ? "Musician (Trumpets: up to 2″, keeps Hold)" : "Musician"], ["commander", cmd && !trum, "Commander order"]].forEach(([by, has, label]) => {
           if (!has) return;
           body += specials.includes(by) ? `<p class="muted">${label} used.</p>` : `<div class="choice"><span>${label}</span>${opts.map(([m, l]) => `<button class="small" data-mv="special" data-by="${by}" data-move="${m}">${l}</button>`).join("")}</div>`;
         });
