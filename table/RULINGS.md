@@ -2,10 +2,11 @@
 
 Every rules question that came up while building the digital table (`table/`), in one place for review. Each entry says what the rule question was, what was decided, and what the table does. Section 1 is decided by Kevin. Kevin is collecting rulings here and the rulebook is not edited until he says so; section 2 lists choices the table made where the rulebook is silent, which still need a yes or a change; section 3 is still open; section 4 lists the rulebook text that should change as a result.
 
-Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #52 from Kevin's rulebook review).
+Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #53 from Kevin's rulebook review).
 
 **For the table session: rulings decided but not built into the table yet.** All built 2026-11-30 (58 scenarios pass); see the notes on each. Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
+- [ ] #53 Closed Order alignment (Charge steps 1 to 4) stops at any terrain feature the unit isn't already in, attacker and defender alike; alignment never triggers terrain hazards.
 - [x] #51 Changping lasts until the end of the Morale Phase (check contact at each Break test or Rally). Built: played at the start of the Combat Phase, it lasts until the end of the Morale Phase; contact is checked at each Break test and Rally.
 - [x] #52 Trumpets of the Divisions: the unit keeps its Hold token. Built: on Hold, a unit with a Musician can make its Special Move (up to 2") from the move panel and keeps its Hold token.
 - [x] Bow of the Kushite King: the player picks the (up to 2) Pḏtyw units, not the table. Built: the player picks them in the window.
@@ -88,6 +89,7 @@ Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out th
 | 50 | Change of Orders ("at the end of the Orders Phase") and Brq ("before the Initiative roll") in hot-seat play (was T). | A short end-of-Orders-Phase step before the Initiative roll, offered only when a deck (public) still has such a card, like the response windows (#46). | 2026-11-30 |
 | 51 | Changping (was U) lasts "until the end of the phase", the Combat Phase, where no Break tests or Rallies happen. | It lasts until the end of the Morale Phase; reword the card. Contact with 2 or more friendly units is checked at each Break test or Rally, since Combat Moves may have separated the units. | 2026-11-30 |
 | 52 | Trumpets of the Divisions (was V): does a unit that makes its Musician Special Move while holding keep its Hold token? | Yes, as Shields of Lagash says; reword the card to say "It keeps its Hold Action Token". | 2026-11-30 |
+| 53 | Closed Order alignment after a Charge can slide or rotate a unit into terrain: a wide chariot unit centring on a narrower target parked beside a Stony Plain is pushed into it, taking the hazard (#25) and counting as in Difficult Terrain (#2). | Terrain stops alignment, as enemy units already do: no rotation or slide in the four alignment steps may carry a unit into a terrain feature it isn't already in. If the attacker can't centre, it stays off-centre; step 4 may still slide the defender to centre if it isn't touching another enemy unit (and the defender can't be slid into terrain either). The Melee happens either way, and alignment never deals terrain hazards. Open Order pile-ins are unchanged, since those models choose where they go. | 2026-12-01 |
 
 ## 2. Choices the table makes: to confirm or change
 
@@ -196,6 +198,7 @@ None right now. Add new ones as a table: | # | Question | Options | Recommendati
 - Command cards (builder data and Army Book): The Running Stele "friendly Warrior, Light Warrior and Skirmishing Warrior units gain +1 Move" (#47); Scorching Heat "Elephants count as Armor Value 1" (#48).
 - Cover: "Core Rules · Version 0.3.18" should say the current version (COVER_VERSION in tools/rulebook-pdf/build.py; the Update History already says 1.0).
 - Command cards: Changping "until the end of the Morale Phase" (#51); Trumpets of the Divisions "It keeps its Hold Action Token" (#52).
+- Movement, Closed Order Versus Closed Order: "Each movement goes only as far as it can without touching any other enemy unit" or entering a terrain feature the unit isn't already in (#53).
 - Model Characteristics: war engine base sizes by class, with the Carroballista override shown on its profile (#28).
 - Unit Types and Shooting (Firing Angle): new Mounted Fire (Cavalry, Chariots) and Elevated Crew (Elephants) rules (#30), also in the builder's rule glossary (js/rules.js) and the Army Book Quick Reference; Parthian Shot ignores Firing Angle and its -2 replaces On the Move (#31). Maybe a Firing Angle diagram showing the three arcs.
 - Reserves: where an arriving unit is placed (#17); Initiative bonuses only count on the battlefield (#16).
