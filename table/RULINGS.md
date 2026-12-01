@@ -6,7 +6,7 @@ Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, 
 
 **For the table session: rulings decided but not built into the table yet.** Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
-- [ ] #14 Fleeing turns as normal: remove the table's free About Face. A Closed Order unit pays for its turns (Turn Template 1" each, or About Face for half its Move) out of its flee distance.
+- [ ] #14 Fleeing: keep the table's free About Face at the start (when it turns the unit toward its edge). Any other turn costs Move as normal (Turn Template, 1" each) out of the flee distance; check that the route never slides a Closed Order tray sideways or turns it for free.
 - [ ] #15 Fleeing: may end touching a friendly unit, never overlapping one, never within 1" of an enemy; destroyed only if there is no such place.
 - [ ] #20 A unit with a Flee token takes no Break test; Break tokens gained while fleeing count against its Rally.
 - [ ] #23 On the Move: an Open Order unit that only turns takes no penalty.
@@ -41,7 +41,7 @@ Already matching the table: #21, #22, #32, #33, #36.
 | 11 | Orders Phase: the rulebook alternates placing Order Tokens one at a time. | The table lets each player place all their tokens at once on a secret screen. It works out the same (every unit gets one face-down token) and avoids passing the device for each token. A deliberate deviation for hotseat play. | 2026-11-29 |
 | 12 | Break test: "if the unit was not Locked in Combat" removes all tokens. Locked when? | At any point this round. A unit that fought and was pushed apart still removes only 1 token. | 2026-11-30 |
 | 13 | Does a natural 1 fail a Rally test? | Yes: a Rally is a kind of Break test. The rulebook should say so. | 2026-11-30 |
-| 14 | Fleeing: does a Closed Order unit pay to turn toward its edge or around obstacles? | Yes. Fleeing units turn as normal: a Closed Order unit uses the Turn Template (1" per turn) or an About Face (half its Move Value), and the cost comes out of its flee distance. No free turns. (Corrected 2026-11-30: an earlier version gave a free About Face, then free turns about the tray's centre. Kevin never asked for that, and a tray can't be turned accurately about its centre at an arbitrary angle on a real table.) | 2026-11-30 |
+| 14 | Fleeing: does a Closed Order unit pay to turn toward its edge or around obstacles? | Before it moves, a fleeing Closed Order unit makes a free About Face if that turns it toward its Friendly board edge (as for Feign Retreat). Every other turn follows the normal turning rules (Turn Template, 1" each) and its cost comes out of the flee distance. (Corrected 2026-11-30: an interim version gave free turns along the whole route, about the tray's centre. Kevin never asked for that, and a tray can't be turned accurately about its centre at an arbitrary angle on a real table.) | 2026-11-30 |
 | 15 | May a fleeing unit end within 1" of an enemy, or only not touching it? | It may not end within 1" of an enemy (inclusive, per #1). It may end touching a friendly unit, but not overlapping one. A unit that can't find such a place to stop is destroyed. (Amended 2026-11-30: touching a friendly unit is fine.) | 2026-11-30 |
 | 16 | Initiative bonuses (Commander, Army Musician, Army Standard Bearer, Tactician): do they count while the unit waits in Reserve? | No, only while it is on the battlefield. | 2026-11-30 |
 | 17 | Reserves: exactly where does an arriving unit go? | It touches its friendly board edge, or a side edge with the whole unit inside its own half. | 2026-11-30 |
@@ -114,7 +114,7 @@ None right now. (D was answered by #30 and #31, K by the #15 amendment, E to J b
 - Breaking step: a unit with a Flee token takes no Break test; Break tokens it gains while fleeing count against its Rally (#20).
 - Use "destroyed" for any removal and keep "Eradicated" as the Health category (#22): Special Characters (Musician, Standard Bearers and others say "eliminated"), Fleeing.
 - Break test: "Locked in Combat" means at any point this round (#12).
-- Fleeing step: a fleeing unit turns as normal, paying for its turns out of its flee distance (#14); not ending within 1" of an enemy (#15). The Fleeing and Rallying diagram's caption still says a fleeing unit loses Army Morale equal to its Unit Strength (now 25% of its Contribution each Fleeing Step, and whatever is left when it runs off the board).
+- Fleeing step: a free About Face at the start if it turns the unit toward its edge, any other turn paid for as normal out of the flee distance (#14); not ending within 1" of an enemy (#15). The Fleeing and Rallying diagram's caption still says a fleeing unit loses Army Morale equal to its Unit Strength (now 25% of its Contribution each Fleeing Step, and whatever is left when it runs off the board).
 - Shooting: On the Move applies to turning only for Closed Order units (#23).
 - Open Order Turning: a turn may not break Cohesion or overlap another model, with a new appendix diagram (#24).
 - Terrain: hazards apply on forced moves and Closed Order turns, listed (#25); Placing Terrain says the 1" gap is meant for Open Order models (#29).

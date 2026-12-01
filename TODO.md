@@ -17,7 +17,7 @@
   - Rolling Wagons: the 1” spacing between impassable features applies between the three wagons too (confirmed 2026-11-30, see the 1.1 review queue).
   - Rallying: say that a roll of 1 always fails a Rally test (a Rally is a kind of Break test), as it does for Break and Fear tests.
   - Break test pass: “not Locked in Combat” means not at any point this round (a unit that fought and was pushed apart still removes only 1 token).
-  - Fleeing: a fleeing unit turns as normal and pays for its turns out of its flee distance; no free About Face (corrected 2026-11-30, RULINGS #14). Ruling: a fleeing unit may not end within 1” of an enemy (worth saying in the Fleeing step).
+  - Fleeing: a Closed Order unit makes a free About Face at the start if that turns it toward its edge (like Feign Retreat); any other turn is paid for as normal out of the flee distance (RULINGS #14). Ruling: a fleeing unit may not end within 1” of an enemy (worth saying in the Fleeing step).
   - Fleeing units take no Break tests (decided 2026-11-30, table/RULINGS.md #20); Break tokens gained while fleeing count against the Rally. Difficult ground limits a Flee to Move, as for a Run (agreed).
   - Muriq-Tidnim and Līlia are placed wholly within 6” of your deployment zone (an exception to “within” meaning any part; say so on the cards); the Fossa “starts in your deployment zone” means only one end is inside it.
 
