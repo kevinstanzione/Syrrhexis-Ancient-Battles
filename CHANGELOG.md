@@ -6,6 +6,10 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.46.4 — 2026-12-01
+
+- Add a unit: the unit picker no longer shows pronunciations, only the short description (e.g. "Kaška hill tribesmen"). Pronunciations still show on the unit cards in your list.
+
 ## 0.46.3 — 2026-11-28
 
 Birdmaster now goes on more scouting and ambushing units, each as its own character slot that can be taken alongside the unit's other character.

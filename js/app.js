@@ -202,7 +202,7 @@
       const tbd = u.points == null;
       const size = u.range ? `${u.range[0]}–${u.range[1]}${/Warmachine/.test(u.type) ? " Engineers" : ""}` : u.comps.map(c => c[0] * c[1]).join(" or ");
       return `<button class="pick" data-act="addunit" data-u="${u.id}" ${tbd ? "disabled" : ""}>
-        <span><span class="nm">${esc(u.name)}</span><br>${unitSub(u) ? `<span class="usay">${unitSub(u)}</span><br>` : ""}<span class="sub">${esc(u.type)} · ${size}</span></span>
+        <span><span class="nm">${esc(u.name)}</span><br>${u.desc ? `<span class="usay">${esc(u.desc)}</span><br>` : ""}<span class="sub">${esc(u.type)} · ${size}</span></span>
         ${tbd ? `<span class="tbd">TBD</span>` : u.engine ? `<span class="num eng">${u.engine}<br><span class="per">+${u.points}/Engineer</span></span>` : `<span class="num">${u.points}</span>`}</button>`;
     }).join("");
     const slots = mercSlots(), taken = mercIds(), mercN = taken.length, mercOk = slots.length;
@@ -211,7 +211,7 @@
       const size = u.range ? `${u.range[0]}–${u.range[1]}` : u.comps.map(c => c[0] * c[1]).join(" or ");
       const full = !NHB.mercFit(slots, taken.concat(u.id)).ok;
       return `<button class="pick" data-act="addunit" data-src="mercs" data-u="${u.id}" ${full ? "disabled" : ""}>
-        <span><span class="nm">${esc(u.name)}</span><br>${unitSub(u) ? `<span class="usay">${unitSub(u)}</span><br>` : ""}<span class="sub">${esc(u.type)} · ${size}</span></span>
+        <span><span class="nm">${esc(u.name)}</span><br>${u.desc ? `<span class="usay">${esc(u.desc)}</span><br>` : ""}<span class="sub">${esc(u.type)} · ${size}</span></span>
         <span class="num">${u.points}</span></button>`;
     }).join("")}</div>` : "";
     const names = deckNames();
