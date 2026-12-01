@@ -6,7 +6,7 @@ Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, 
 
 **For the table session: rulings decided but not built into the table yet.** All built 2026-11-30 (58 scenarios pass); see the notes on each. Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
-- [ ] #41 Stampede: Feign moves don't trigger the split; an Elephant charging a friendly unit tramples it one-sided (attacks and Collision Hits, Break tokens, no strikes back, Army Morale lost as normal), then is placed 1" away; no Melee.
+- [x] #41 Stampede: Feign moves don't trigger the split; an Elephant charging a friendly unit tramples it one-sided (attacks and Collision Hits, Break tokens, no strikes back, Army Morale lost as normal), then is placed 1" away; no Melee. Built: Feign moves never mark a unit for Stampede; a Stampeding Elephant targets the closest unit it can see, friend or foe, and on a friend makes its attacks (and any Collision Hits) one-sided with the Break tokens of a charge, then is placed 1" back the way it came. #42 and #43 already matched the table; #44 waits for the card.
 - [x] #40 Rename Run Them Down to Stampede in the table (rule name and messages). Built with Milestone 8, which also automates Stampede and Furious. The army data (data/armies.js) and js/rules.js still say Run Them Down, so the table reads either name and always shows Stampede.
 - [x] #14 Fleeing: keep the table's free About Face at the start (when it turns the unit toward its edge). Any other turn costs Move as normal (Turn Template, 1" each) out of the flee distance; check that the route never slides a Closed Order tray sideways or turns it for free. Built: a Closed Order flee route is now made only of straight-forward legs and Turn Template turns (45° at most, 1" + Unwieldy each, the normal turning rules incl. Wheeled Vehicle), paid out of the flee distance, with the divided-move rounding (#5). The free About Face happens only if it turns the unit toward its edge. (The Milestone 6 route used to slide trays diagonally; that is gone.)
 - [x] #15 Fleeing: may end touching a friendly unit, never overlapping one, never within 1" of an enemy; destroyed only if there is no such place. Built.
@@ -114,6 +114,14 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 - Stampede: the unit splits at the end of the Combat Phase in which it first charged or was charged (a Feign Charge or Feign Retreat doesn't count). Any Health remainder goes to the first new units (the rules let the player assign it); Special Characters stay with the first new unit. A new unit with no enemy in sight activates as normal but can't Hold. A new unit that is Locked in Combat takes no forced action (as Action Tokens says). See question N.
 - Furious: an Elephant unit gains Stampede and Suicidal the moment it reaches Half Strength, so Suicidal already applies to the Damage that took it there or beyond.
 
+**Command cards (Milestone 9)**
+- A card that names no timing may be played between two unit activations, or at the start or end of any Phase except the End of the Round: the table allows it whenever nothing is half done (no unit mid-activation or in its Shooting Step, no Combat Move or goading choice pending, no Reserve unit mid-move).
+- "Play before the Initiative roll" (Brq) is treated as the end of the Orders Phase, since the table rolls Initiative as the Activation Phase starts.
+- "At the start of a round" means its first phase (Reserves, or Orders) before any unit has arrived or any Order Token is placed.
+- A rule granted "until the end of the round" is removed at the End of the Round Phase (only the copy the card gave: a unit that has the rule of its own keeps it).
+- Hold the Line and Wall of Shields apply to the units that qualify when the card is played.
+- The Colors Must Not Fall: the 1 Damage goes through the Health table as normal (Army Morale for a lower category).
+
 **Shooting (Milestone 4)**
 - The table removes the rearmost Open Order models at Half Strength (the rules let the player choose).
 - Line of fire runs from the tray centre (or the best Leader model of an Open Order unit) to the target's tray centre (or its closest reachable model).
@@ -122,7 +130,11 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 
 (D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37.)
 
-None right now. Add new ones as a table: | # | Question | Options | Recommendation |
+Add new ones to this table.
+
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| P | Hot-seat play and reactive cards ("Play when...", "Play after..."): some answer the opponent's action (Bow of the Kushite King after an enemy shot, Golden Spearmen when your unit enters Half Strength in their attack) or interrupt an action halfway (Staggering Impact on contact, Trumpeting Charge before the charger moves, Disengage when a Locked unit activates). The table resolves each action in one step, so there is no moment to play them, and pausing only for a player who holds the card would reveal their hand. | (a) A response window whenever the opponent's deck (shown before the game, so public) has an unplayed card that answers what just happened: the table pauses, passes the device, and the player plays it or says no, so the pause reveals nothing new. (b) A window at every trigger point for both players, whatever their decks (no leak, many interruptions). (c) Keep it manual: such cards can be played at any time and resolved by hand. | (a). Today the table does (c). |
 
 ## 4. Rulebook text that should change
 

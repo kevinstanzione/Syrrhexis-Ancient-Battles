@@ -245,9 +245,10 @@ window.SYR_SPECIAL = (function () {
     return out;
   }
   function toOpen(u) { const p = U.trayModelPoses(u)[0] || { x: u.x, y: u.y, facing: u.facing }; u.order = "open"; u.models = [{ i: 0, kind: "model", w: u.base.w, d: u.base.d, x: p.x, y: p.y, facing: p.facing }]; }
-  // The closest enemy unit it has a line of fire to.
+  // The closest enemy unit it has a line of fire to; an Elephant takes the closest unit, friend or foe.
   function rtdTarget(s, u) {
-    const cands = onTable(s).filter(o => o.owner !== u.owner).map(o => ({ o, d: minDist(U.footprints(u), U.footprints(o)) })).sort((a, b) => a.d - b.d);
+    const any = u.type === "Elephant";
+    const cands = onTable(s).filter(o => o.id !== u.id && (any || o.owner !== u.owner)).map(o => ({ o, d: minDist(U.footprints(u), U.footprints(o)) })).sort((a, b) => a.d - b.d);
     for (const c of cands) { const l = SYR_SHOOT.lineOfFire(s, u, c.o, false); if (l && !l.blocked) return c.o; }
     return null;
   }
@@ -256,7 +257,37 @@ window.SYR_SPECIAL = (function () {
     const t = rtdTarget(s, u), rec = { unit: u.id, round: s.round };
     if (!t) { rec.none = true; return rec; }
     rec.target = t.id;
-    const pl = CH().plan(s, u.id, t.id, {});
+    const friend = t.owner === u.owner;
+    const pl = CH().plan(s, u.id, t.id, { friendly: friend });
+    if (pl.ok && friend) {
+      // Trampling a friendly unit (#41): one-sided attacks, Break tokens as for a charge, no Melee,
+      // then the Elephant is placed 1" away.
+      const before = U.footprints(u);
+      (pl.bumps || []).forEach(b => { const bu = s.units[b.unit]; if (b.pose) Object.assign(bu, b.pose); if (b.models) { bu.models.forEach((m, i) => Object.assign(m, b.models[i])); const c = U.centre(bu); bu.x = c.x; bu.y = c.y; } });
+      let dir;
+      if (u.order === "closed") { Object.assign(u, pl.pose); dir = G.forward(u.facing); }
+      else { const lp = pl.leaderPose, m0 = u.models[lp.i]; dir = unitVec(m0, lp); Object.assign(m0, { x: lp.x, y: lp.y, facing: lp.facing }); const c = U.centre(u); u.x = c.x; u.y = c.y; }
+      u.tokens.action = "charge"; u.chargeBroken = null;
+      const notes = [];
+      const US = CH().US, ratio = US(t) > 0 ? Math.floor(US(u) / US(t)) : 0, fr = t.stats.rules.includes("Frenzy");
+      const brk = (n, why) => { t.tokens.break += n; notes.push(`${t.name}: +${n} Break Token${n > 1 ? "s" : ""} (${why})`); };
+      if (!fr && ratio >= 2) brk(ratio - 1, `trampled by a unit ${ratio}× its Unit Strength`);
+      if (!fr && CH().terrifies(u, t)) brk(1, `Terrify (${u.name})`);
+      if (pl.arc === "left" || pl.arc === "right") brk(1, "Exposed Flank");
+      if (pl.arc === "rear") brk(2, "Exposed rear");
+      const tr = SYR_MELEE.trample(s, u, t);
+      // Placed 1" away, straight back the way it came.
+      const back = { x: -dir.x, y: -dir.y };
+      moveUnit(u, back, 1);
+      if (onTable(s).some(o => o.id !== u.id && minDist(U.footprints(u), U.footprints(o)) <= EPS)) { moveUnit(u, dir, 1); notes.push(`${u.name} has no room to be placed 1″ away`); }
+      hazards(s, u, before, "Stampede", notes);
+      s.combatLog = s.combatLog || [];
+      s.combatLog.push({ kind: "trample", round: s.round, unit: u.id, target: t.id, strikes: tr.strikes, damage: tr.damage, result: tr.result, notes });
+      s.chargeLog = s.chargeLog || [];
+      s.chargeLog.push({ round: s.round, attacker: u.id, target: t.id, ok: true, trample: true, forced: "Stampede", notes: [`${u.name} tramples ${t.name}: ${tr.damage} Damage, no Melee`].concat(notes), morale: [], breakTokens: {} });
+      u.lastMove = { action: "charge", round: s.round, moved: true, turned: false, charge: true };
+      rec.trampled = true; rec.charged = true; rec.damage = tr.damage; return rec;
+    }
     if (pl.ok) {
       const res = CH().apply(s, pl);
       s.chargeLog = s.chargeLog || [];

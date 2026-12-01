@@ -181,9 +181,10 @@ window.SYR_SETUPUI = (function () {
         ${sap.length ? `<button class="primary" data-sc="sap" data-i="${sap[0]}">Play Sappers (lose ${cost} Army Morale)</button> ` : ""}<button data-sc="nosap">Don’t respond</button></div>`;
     }
     if (screen.play) h += targetPicker();
+    const battle = s.phase !== "setup";
     c.hand.forEach(i => {
       const rec = c.played.find(x => x.slot === i);
-      const why = rec ? null : SU.cardPlayable(s, p, i);
+      const why = rec ? null : battle ? SYR_CARDS.playable(s, p, i) : SU.cardPlayable(s, p, i);
       const tag = rec ? (rec.cancelled ? "Played, cancelled" : "Played") : "In hand";
       const actions = rec ? "" : (why ? `<span class="muted">${esc(why)}</span>` : `<button class="small primary" data-sc="play" data-i="${i}">Play</button>`);
       h += cardHtml(c.deck[i], { tag, cls: rec ? "played" : "", actions });
@@ -203,6 +204,12 @@ window.SYR_SETUPUI = (function () {
   // Some cards need targets (grants, Battle Array) before they are played.
   function targetPicker() {
     const s = st(), p = screen.player, slot = screen.play.slot, cid = s.players[p].cards.deck[slot], def = SU.SETUP_CARDS[cid];
+    if (s.phase !== "setup") {
+      const tg = SYR_CARDS.targets(s, p, cid), sel = screen.play.targets;
+      return `<div class="respond"><p><b>${esc(cardName(cid))}</b>: choose ${tg.max >= 99 ? "any number of" : `up to ${tg.max}`} ${tg.enemy ? "enemy " : ""}unit${tg.max > 1 ? "s" : ""}.</p>
+        ${tg.units.length ? tg.units.map(u => `<label class="tick"><input type="checkbox" data-sc="tgt" data-id="${u.id}" ${sel.includes(u.id) ? "checked" : ""}> ${esc(u.name)} <small class="muted">${esc(u.type)}</small></label>`).join("") : `<p class="muted">No eligible units.</p>`}
+        <p><button class="primary" data-sc="playGo" ${sel.length && sel.length <= tg.max ? "" : "disabled"}>Play ${esc(cardName(cid))}</button> <button data-sc="playCancel">Cancel</button></p></div>`;
+    }
     let units, max;
     if (def.grant) { units = SU.grantTargets(s, p, def.grant); max = def.grant.max; }
     else { units = SU.unitsOf(s, p).filter(u => u.status === "table"); max = 2; }
@@ -228,6 +235,12 @@ window.SYR_SETUPUI = (function () {
       case "sap": ctx.act("cards/respond", { player: p, slot: +d.i }); break;
       case "nosap": ctx.act("cards/respond", { player: p, slot: null }); closeScreen(); return;
       case "play": {
+        if (s.phase !== "setup") {
+          const i = +d.i, cid = s.players[p].cards.deck[i], tg = SYR_CARDS.targets(s, p, cid);
+          if (tg.max || tg.enemy) { screen.play = { slot: i, targets: [] }; break; }
+          if (ctx.act("cards/battle", { player: p, slot: i }).ok) { closeScreen(); return; }
+          break;
+        }
         const i = +d.i, def = SU.SETUP_CARDS[s.players[p].cards.deck[i]];
         if (def.grant || def.effect === "swap") { screen.play = { slot: i, targets: [] }; break; }
         const r = ctx.act("cards/play", { player: p, slot: i });
@@ -240,6 +253,7 @@ window.SYR_SETUPUI = (function () {
         break;
       }
       case "playGo": {
+        if (s.phase !== "setup") { if (ctx.act("cards/battle", { player: p, slot: screen.play.slot, targets: screen.play.targets }).ok) { screen.play = null; closeScreen(); return; } break; }
         const def = SU.SETUP_CARDS[s.players[p].cards.deck[screen.play.slot]];
         const r = ctx.act("cards/play", { player: p, slot: screen.play.slot, targets: screen.play.targets });
         if (r.ok) { screen.play = null; if (def.feature) { closeScreen(); return; } }

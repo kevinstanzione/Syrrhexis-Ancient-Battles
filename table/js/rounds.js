@@ -160,6 +160,8 @@ window.SYR_ROUNDS = (function () {
 
   function endOfRound(s) {
     s.phase = "end";
+    // Command card effects "until the end of the round" end now; Weather from last round ends.
+    SYR_CARDS.endOfRound(s);
     units(s).forEach(u => {
       if (u.tokens.action === "run" || u.tokens.action === "charge") u.tokens.action = null;
       u.tokens.order = null; u.tokens.orderUp = false;

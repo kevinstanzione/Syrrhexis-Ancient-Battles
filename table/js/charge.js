@@ -115,7 +115,7 @@ window.SYR_CHARGE = (function () {
     const u = s.units[attackerId], target = s.units[targetId];
     const r = { ok: false, fail: null, notes: [], bumps: [], attacker: attackerId, target: targetId };
     if (!u || u.status !== "table") { r.fail = "The charging unit is not on the table"; return r; }
-    if (!target || target.status !== "table" || target.owner === u.owner) { r.fail = "Choose an enemy unit to Charge"; return r; }
+    if (!target || target.status !== "table" || (target.owner === u.owner && !opts.friendly)) { r.fail = "Choose an enemy unit to Charge"; return r; }
     if (u.arrivedRound === s.round) { r.fail = "A unit cannot Charge in the round it arrives from Reserve"; return r; }
     if (locked(s, u)) { r.fail = "A unit Locked in Combat cannot Charge"; return r; }
     if (u.isWarmachine) { r.fail = "Warmachines cannot Charge"; return r; }

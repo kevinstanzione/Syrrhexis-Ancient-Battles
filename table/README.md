@@ -6,7 +6,17 @@ It reads the builder's own files (`../data/armies.js`, `../js/rules.js`, `../js/
 
 Every rules question and ruling from building the table is listed in [RULINGS.md](RULINGS.md).
 
-## Status: Milestone 8 (split attacks, walls, Stampede)
+## Status: Milestone 9 (battle Command cards)
+
+**Playing cards in the battle.** The Battle panel has a button for each player's hand: it opens the same pass-the-device screen as in setup. A card can be played when its own text allows (start of the Activation, Combat, Orders or Morale Phase, start of a round, end of the Orders Phase, during a phase) or, if it says nothing, at the start or end of any Phase except the End of the Round, or between two unit activations (never while a unit is mid-activation, a Melee's Combat Move is pending, or a goading choice is open). "Requires your Army Standard Bearer's / Army Musician's / Commander's unit" is checked. Cards for building the army (Supplemental Mercenaries and the like) can't be played.
+
+**Weather** cards are played only during the End of the Round by the player who had the Initiative that round, last through the next round, and replace any Weather in play. **Ongoing** cards stay in play (shown in the panel) until a player discards them when their own condition ends them.
+
+**Automated so far:** God's Steward, Feigned Flight, Bodyguard, Mass Volley, Hold the Line, Local Guides, Last Stand and Wall of Shields (units gain the rule until the End of the Round, then lose the copy the card gave); Words of the Rab-shaqe (3 Break Tokens to an enemy within 12" of your Commander's unit); Aristander's Eagle; The Colors Must Not Fall; Chariots of the Storm-God (+1 Accuracy). **Every other card** can still be played: the panel shows its text and says the players resolve it (Manual adjust can set tokens and positions). Weather cards' effects are not automated yet either. Cards that answer something the opponent does ("Play when...", "Play after...") can be played at any time for now; see question P in RULINGS.md about hot-seat play.
+
+Also built: rulings #41 (a Stampeding Elephant tramples a friendly unit one-sided, then is placed 1" away) and the Feign rule for Stampede. The schema is now `syrrhexis-table/10`.
+
+## Milestone 8 (split attacks, walls, Stampede)
 
 **Dividing attacks.** A unit in base contact with several enemies may divide its attacks between them: the Melee panel shows how many attacks its main weapon has and a box for each enemy (they must add up). Weapons used in conjunction (Horses) follow the same split in proportion. Collision still goes to one enemy in front.
 
@@ -14,9 +24,7 @@ Every rules question and ruling from building the table is listed in [RULINGS.md
 
 **Stampede** (was Run Them Down, ruling #40). The first time a unit with Stampede charges or is charged, at the end of that Combat Phase it splits into one-model Open Order units, sharing its remaining Health and Contribution, each keeping its tokens and penalties. From then on each must Charge the closest enemy it has a line of fire to when it activates, or Run straight toward it if it can't reach (no Army Morale lost); they can't Hold, pass Break tests automatically, and take no forced action while Locked in Combat. **Furious**: an Elephant unit that reaches Half Strength gains Stampede and Suicidal. (The army data still calls it Run Them Down; the table reads either name.)
 
-The schema is now `syrrhexis-table/9`. Choices and open questions are in [RULINGS.md](RULINGS.md).
-
-Not automated yet: a Stampeding Elephant targeting a friendly unit (it targets the closest enemy for now); the Mallet and Chisel option; a Pile In where terrain other than impassable pieces is in the way; unit rules written as text that change Break tests (e.g. Sons of Mars, Guild Bonds, Enforcers, The Ten Thousand); battle Command cards.
+The schema was `syrrhexis-table/9`. Not automated in Milestone 8: the Mallet and Chisel option; a Pile In where terrain other than impassable pieces is in the way; unit rules written as text that change Break tests (e.g. Sons of Mars, Guild Bonds, Enforcers, The Ten Thousand); battle Command cards.
 
 ## Milestone 7 (unit special rules)
 
@@ -191,6 +199,7 @@ Rounds (Orders, Activation, Combat, Morale) come in Milestone 3; movement rules 
 | `js/charge.js` | Charges: the five steps, Bump, Charge Fails, Charge Results, Pile In |
 | `js/melee.js` | Melee: finding Melees, strikes, First Blood, Collision, Resolution, Combat Moves |
 | `js/psych.js` | Psychology: Break tests, Flee moves, Rallying, Fear tests, the Morale Phase steps |
+| `js/cards.js` | Battle Command cards: timing, Ongoing and Weather, and the automated card effects |
 | `js/special.js` | Unit special rules: Feign moves, Goading, Skirmish Captain, Guard, Army Musician, Suicidal, Stampede, characters' Army Morale |
 | `js/rounds.js` | The Game Round: Reserves, Orders, Initiative, Activation, Morale update, End of the Round, game end |
 | `js/roundui.js` | Battle panel and the secret Order Token screen |

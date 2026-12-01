@@ -253,6 +253,7 @@ window.SYR_SHOOT = (function () {
     if (target.tokens.action === "hold" && target.stats.rules.includes("Shieldwall") && !M.negatedIn(s, target, "Shieldwall")) add(r.mods, "Shieldwall", -1);
     if (/at -1 Accuracy/i.test(w.ability)) add(r.mods, "Weapon: -1 Accuracy", -1);
     add(r.mods, "Health penalty", u.tokens.accPen || 0);
+    SYR_CARDS.accuracyMods(s, u).forEach(m => add(r.mods, m.label, m.v));
     r.accuracy = (+w.accuracy || 0) + r.mods.reduce((a, m) => a + m.v, 0);
 
     if (volley) add(r.strMods, "Volley", -1);

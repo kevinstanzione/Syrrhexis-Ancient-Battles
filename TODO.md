@@ -24,7 +24,8 @@
 ## Digital table (table/)
 - Every ruling and open rules question from building the table is collected in table/RULINGS.md, for review.
 - Bumped Open Order units: the rules let the controlling player place each model. The table moves them all to one side for now; add a way for the player to choose.
-- Not automated yet: a Stampeding Elephant charging a friendly unit; the Mallet and Chisel option; Pile In with non-impassable terrain in the way; text rules that change Break tests (Sons of Mars, Guild Bonds, Enforcers, The Ten Thousand); battle Command cards. Milestone 8 (split attacks, defending walls, Stampede) built 2026-11-30; open questions in table/RULINGS.md.
+- Command cards (Milestone 9, built 2026-11-30): play framework, Weather, Ongoing and 12 automated cards; the other battle cards and the Weather effects are played as text for the players to resolve. Hot-seat response windows for reactive cards: RULINGS question P.
+- Not automated yet: the Mallet and Chisel option; Pile In with non-impassable terrain in the way; text rules that change Break tests (Sons of Mars, Guild Bonds, Enforcers, The Ten Thousand); battle Command cards. Milestone 8 (split attacks, defending walls, Stampede) built 2026-11-30; open questions in table/RULINGS.md.
 - Other choices the table makes for the player that should become choices on screen: the Leader for an Open Order charge or shot, the Focus model when charging Open Order, which side a Closed Order unit is Bumped to, which Open Order models are removed at Half Strength, the Collision target when several enemies touch the front.
 
 ### Rulebook corrections (Kevin's read-through, 2026-11-04)

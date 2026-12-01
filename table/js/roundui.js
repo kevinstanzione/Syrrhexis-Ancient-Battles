@@ -71,6 +71,8 @@ window.SYR_ROUNDUI = (function () {
       const r = s.result;
       body += `<p class="good"><b>${r.draw ? "Draw" : `${name(r.winner)} wins`}</b>: ${esc(r.why)}.</p>`;
     }
+    // Command cards: each player's hand (secret screen), and what is in play.
+    if (!["ready", "over"].includes(s.phase)) body += cardsPanel(s);
     // The last few attacks this round, with every die.
     const recent = (s.combatLog || []).filter(r => r.round === s.round && r.kind !== "melee").slice(-3).reverse();
     const charges = (s.chargeLog || []).filter(r => r.round === s.round).slice(-2).reverse();
@@ -78,6 +80,24 @@ window.SYR_ROUNDUI = (function () {
     if (recent.length && !t.shooting && s.phase !== "combat") body += `<div class="who"><b>Recent attacks</b>${recent.map(r => attackHtml(s, r)).join("")}</div>`;
     el.innerHTML = body;
     return true;
+  }
+
+  // ---------- Command cards ----------
+  function cardsPanel(s) {
+    const cn = id => esc((SYR_SETUP.card(id) || { name: id }).name);
+    let h = `<div class="who"><b>Command cards</b> <button class="small" data-su="hand" data-player="p1">${name("p1")}’s hand</button> <button class="small" data-su="hand" data-player="p2">${name("p2")}’s hand</button>`;
+    const inPlay = [];
+    if (s.weather) inPlay.push(`${cn(s.weather.cardId)} <small class="muted">(Weather, ${name(s.weather.owner)}, round ${s.weather.round})</small>`);
+    (s.ongoing || []).filter(o => s.players[o.owner]).forEach(o => inPlay.push(`${cn(o.cardId)} <small class="muted">(Ongoing, ${name(o.owner)})</small> <button class="small" data-ro="discard" data-card="${esc(o.cardId)}" data-player="${o.owner}">Discard</button>`));
+    (s.cardLog || []).filter(r => r.round === s.round && !s.ongoing?.some(o => o.cardId === r.cardId) && !(s.weather && s.weather.cardId === r.cardId)).forEach(r => inPlay.push(`${cn(r.cardId)} <small class="muted">(${name(r.player)}, this round)</small>`));
+    if (inPlay.length) h += `<div class="kv">In play: ${inPlay.join(" · ")}</div>`;
+    const last = (s.cardLog || []).slice(-1)[0];
+    if (last && last.round === s.round) {
+      const k = SYR_SETUP.card(last.cardId) || {};
+      h += `<div class="kv"><b>${name(last.player)}</b> played <b>${esc(k.name || last.cardId)}</b>: <span class="muted">${esc(k.text || "")}</span></div>`;
+      h += (last.notes || []).map(n => `<div class="kv">${esc(n)}</div>`).join("") + (last.manual ? `<div class="kv bad">The table doesn’t automate this card yet: resolve its text by hand (Manual adjust can set tokens and positions).</div>` : "");
+    }
+    return h + `</div>`;
   }
 
   // ---------- Charge declaration ----------
@@ -323,6 +343,7 @@ window.SYR_ROUNDUI = (function () {
       case "goad": ctx.act("unit/goad", { unit: s.turn.goad.unit, accept: d.v === "1" }); break;
       case "guard": ctx.act("unit/guardSwap", { unit: s.turn.activating, with: d.with }); break;
       case "musician": ctx.act("musician/choose", { player: d.player, choice: d.choice }); break;
+      case "discard": ctx.act("cards/discard", { player: d.player, cardId: d.card }); break;
       case "resolve": ctx.act("melee/resolve", { melee: d.melee, choices: mchoice[d.melee] || {} }); break;
       case "cdist": cmv.dist = +d.v; break;
       case "cmove": { const cb = s.turn.combat; const r = ctx.act("melee/move", { melee: cb.pending.melee, kind: d.kind, unit: d.unit, target: d.target, dist: cmv.dist, followUp: cmv.follow }); if (r.ok) cmv = { dist: 2, follow: true }; break; }

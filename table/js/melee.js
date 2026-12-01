@@ -224,6 +224,7 @@ window.SYR_MELEE = (function () {
     const out = [];
     if (u.tokens.accPen) out.push({ label: "Health penalty", v: u.tokens.accPen });
     if (u.tokens.action === "hold" && !inDifficult(s, u)) out.push({ label: "Hold Action Token", v: 1 });
+    SYR_CARDS.accuracyMods(s, u).forEach(m => out.push(m));
     if (t.tokens.action === "hold" && t.stats.rules.includes("Shieldwall") && !M.negatedIn(s, t, "Shieldwall")) out.push({ label: "Shieldwall", v: -1 });
     return out;
   }
@@ -366,10 +367,36 @@ window.SYR_MELEE = (function () {
     return clash ? null : p;
   }
 
+  // A Stampeding Elephant trampling a friendly unit (ruling #41): its attacks and Collision Hits,
+  // one-sided, no strikes back, no Melee. Returns the strikes; Damage is applied here.
+  function trample(s, u, t) {
+    const ws = usable(s, u), d = defaultWeapon(s, u), w = d ? ws.find(x => x.name === d) : null;
+    const profiles = w ? [w].concat(conjunctionWith(s, u, w.name)) : [];
+    const strikes = []; let dmg = 0;
+    profiles.forEach((p, k) => {
+      const attacks = alive(u) * perModel(s, u, p) + (k === 0 ? u.stats.chars.filter(c => ["Lead Captain", "Tribal Leader"].includes(c)).length : 0);
+      if (!attacks) return;
+      const accMods = meleeAccMods(s, u, t), strMods = meleeStrMods(s, u, t);
+      const r = C.attack(s, { kind: "melee", attacks, accuracy: (+p.accuracy || 0) + accMods.reduce((a, m) => a + m.v, 0), strength: (+p.strength || 0) + strMods.reduce((a, m) => a + m.v, 0), profileStrength: +p.strength,
+        hitDieMod: CH.phalanxActive(s, t) ? 1 : 0, sunder: numRule(p, "Sunder"), saveMods: 0, suppressionPerHit: /Melee Suppression/.test(p.ability) ? 1 : 0, target: t, noGain: false });
+      Object.assign(r, { unit: u.id, target: t.id, weapon: p.name, length: p.length, accMods, strMods });
+      if (r.suppression) SYR_ROUNDS.loseMorale(s, t.owner, r.suppression, `Melee Suppression on ${t.name}`);
+      strikes.push(r); dmg += r.damage;
+    });
+    const coll = collisionHits(s, u, w);
+    if (coll) {
+      const str = 5 + meleeStrMods(s, u, t).reduce((a, m) => a + m.v, 0);
+      const r = C.attack(s, { kind: "melee", givenHits: coll, strength: str, profileStrength: 5, target: t });
+      Object.assign(r, { unit: u.id, target: t.id, weapon: "Collision", length: 0, collisionHits: coll });
+      strikes.push(r); dmg += r.damage;
+    }
+    const result = dmg ? C.applyDamage(s, t, dmg, `trampled by ${u.name}`) : null;
+    return { strikes, damage: dmg, result };
+  }
   // The main weapon's attacks (what a split divides).
   function mainAttacks(s, u, wname) {
     const w = usable(s, u).find(x => x.name === wname && !x.problem);
     return w ? attackers(s, u, w) * perModel(s, u, w) + u.stats.chars.filter(c => ["Lead Captain", "Tribal Leader"].includes(c)).length : 0;
   }
-  return { mainAttacks, findMelees, resolve, handlers, meleeWeapons, usable, defaultWeapon, attackers, perModel, collisionHits, conjunctionWith, chargeActive, engagedFlankOrRear, trainingNow };
+  return { trample, mainAttacks, findMelees, resolve, handlers, meleeWeapons, usable, defaultWeapon, attackers, perModel, collisionHits, conjunctionWith, chargeActive, engagedFlankOrRear, trainingNow };
 })();

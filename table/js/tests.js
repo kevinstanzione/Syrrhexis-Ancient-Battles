@@ -1006,6 +1006,109 @@
     return null;
   });
 
+  test("#41 A Stampeding Elephant tramples a friendly unit: one-sided, no Melee, then 1″ away", ok => {
+    const F = fight(195, F => {
+      const e = F.u("p2-u3"); e.type = "Elephant"; e.stats.rules.push("Stampede"); e.rtdChild = true; e.rtdSplit = true;
+      pose(F, "p2-u3", 24, 14, 180); pose(F, "p2-u2", 24, 14 + e.tray.d / 2 + 3 + F.u("p2-u2").tray.d / 2, 0);
+    }, { p2: "p2-u3" });
+    until(F, () => (F.st().rtdLog || []).length > 0);
+    const r = (F.st().rtdLog || [])[0], k = F.u("p2-u2"), e = F.u("p2-u3");
+    ok(r && r.target === "p2-u2" && r.trampled, "it charges the closest unit, a friend, and tramples it", JSON.stringify(r));
+    const tr = (F.st().combatLog || []).find(x => x.kind === "trample");
+    ok(tr && tr.strikes.length && tr.strikes.every(x => x.unit === "p2-u3"), "one-sided: only the Elephant strikes", tr && tr.strikes.length);
+    ok(!SYR_CHARGE.locked(F.st(), e) && Math.abs(dist(e, k) - 1) < 0.06, "no Melee; placed 1″ away", dist(e, k).toFixed(2));
+    ok(!(F.st().combatLog || []).some(x => x.unit === "p2-u2" || (x.strikes || []).some(y => y.unit === "p2-u2")), "the Karaš doesn't strike back (any Damage to the Elephant is from the Stony Plain)");
+    return F;
+  });
+
+  // ---------- Milestone 9: battle Command cards ----------
+  // Give a player a hand of cards (the Quick battle armies have no Command decks).
+  const deal = (F, p, ids) => { (F.st ? F.st() : F.S.state).players[p].cards = { deck: ids.slice(), hand: ids.map((_, i) => i), played: [], revealed: [] }; };
+  // Like fight(), but stops at the start of round 1 (before Order Tokens are placed).
+  function atRoundStart(seed, place) {
+    const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed });
+    SYR_SAMPLES.quickBattle(S);
+    const st = () => S.state, refused = [];
+    const d = (t, p) => { const r = S.dispatch(t, p); if (!r.ok) refused.push(`${t}: ${r.error}`); return r; };
+    const F = { S, st, d, u: id => st().units[id], refused };
+    place(F);
+    d("round/start", {});
+    return F;
+  }
+  const orderAll = F => ["p1", "p2"].forEach(p => { const ids = SYR_ROUNDS.onTable(F.st(), p).map(x => x.id), a = {}; ids.forEach((id, i) => { a[id] = i + 1; }); F.d("orders/assign", { player: p, assign: a }); });
+
+  test("Hold the Line: Closed Order units gain Disciplined until the End of the Round", ok => {
+    const F = fight(196, F => deal(F, "p1", ["hold-the-line", "local-guides", "disengage"]));
+    const s = F.st(), closed = JSON.parse(JSON.stringify(SYR_ROUNDS.onTable(s, "p1").filter(u => u.order === "closed")));
+    // Mid-activation it can't be played.
+    turnOf(F, "p1");
+    F.d("cards/battle", { player: "p1", slot: 0 });
+    ok(F.refused.some(r => /Finish the current activation/.test(r)), "not while a unit is activating", F.refused.join("; "));
+    F.d("unit/activate", { unit: F.st().turn.activating, plan: { action: "hold", steps: [] } });
+    if (F.st().turn.shooting) F.d("unit/holdFire", { unit: F.st().turn.shooting });
+    F.d("cards/battle", { player: "p1", slot: 0 });
+    ok(closed.every(u => F.u(u.id).stats.rules.includes("Disciplined")), "between activations: every Closed Order unit gains Disciplined", closed.map(u => F.u(u.id).name).join(", "));
+    ok(F.st().players.p1.cards.played.some(x => x.cardId === "hold-the-line"), "the card is played");
+    holdRest(F); F.d("round/advance", {}); F.d("morale/break", {}); F.d("morale/flee", {}); F.d("round/advance", {});
+    ok(F.st().phase === "end" && closed.every(u => F.u(u.id).stats.rules.filter(r => r === "Disciplined").length === u.stats.rules.filter(r => r === "Disciplined").length), "gone at the End of the Round (the Retinue keeps its own Disciplined)");
+    F.d("cards/battle", { player: "p1", slot: 1 });
+    ok(F.refused.some(r => /End of the Round/.test(r)), "no cards (except Weather) during the End of the Round");
+    return F;
+  });
+
+  test("Local Guides: up to two Warrior units, chosen", ok => {
+    const F = fight(197, F => deal(F, "p1", ["local-guides"]));
+    holdRest(F);
+    F.d("cards/battle", { player: "p1", slot: 0, targets: ["p1-u1", "p1-u2", "p1-u4"] });
+    ok(F.refused.some(r => /up to 2/.test(r)), "three targets are refused");
+    F.d("cards/battle", { player: "p1", slot: 0, targets: ["p1-u1", "p1-u2"] });
+    ok(F.u("p1-u1").stats.rules.includes("Surefooted") && F.u("p1-u2").stats.rules.includes("Surefooted") && !F.u("p1-u4").stats.rules.includes("Surefooted"), "the two chosen units gain Surefooted");
+    return F;
+  });
+
+  test("Words of the Rab-shaqe: at the start of a round, 3 Break Tokens to an enemy near the Commander", ok => {
+    const F = atRoundStart(198, F => { deal(F, "p2", ["words-of-the-rab-shaqe"]); pose(F, "p2-u1", 24, 14, 180); pose(F, "p1-u1", 24, 22, 0); pose(F, "p1-u3", 40, 30, 0); });
+    F.d("cards/battle", { player: "p2", slot: 0, targets: ["p1-u3"] });
+    ok(F.refused.some(r => /eligible/.test(r)), "a unit more than 12″ from the Commander can't be chosen");
+    F.d("cards/battle", { player: "p2", slot: 0, targets: ["p1-u1"] });
+    ok(F.u("p1-u1").tokens.break === 3, "the Hoplîtai gain 3 Break Tokens", F.u("p1-u1").tokens.break);
+    return F;
+  });
+
+  test("Start-of-round cards can't be played once the round is under way", ok => {
+    const F = atRoundStart(199, F => deal(F, "p2", ["words-of-the-rab-shaqe"]));
+    orderAll(F);
+    F.d("cards/battle", { player: "p2", slot: 0, targets: ["p1-u1"] });
+    ok(F.refused.some(r => /start of a round/.test(r)), "refused in the Activation Phase", F.refused.join("; "));
+    return F;
+  });
+
+  test("Weather: only by the Initiative winner at the End of the Round, for the next round", ok => {
+    const F = fight(200, F => { deal(F, "p1", ["downpour"]); deal(F, "p2", ["downpour"]); });
+    F.d("cards/battle", { player: "p1", slot: 0 });
+    ok(F.refused.some(r => /Weather/.test(r)), "not during the Activation Phase");
+    holdRest(F); F.d("round/advance", {}); F.d("morale/break", {}); F.d("morale/flee", {}); F.d("round/advance", {});
+    const first = F.st().turn.initiative.order[0], second = first === "p1" ? "p2" : "p1";
+    F.d("cards/battle", { player: second, slot: 0 });
+    ok(F.refused.some(r => /had the Initiative/.test(r)), "not by the player who didn't have the Initiative");
+    F.d("cards/battle", { player: first, slot: 0 });
+    ok(F.st().weather && F.st().weather.cardId === "downpour" && F.st().weather.round === 2, "Downpour is the Weather for round 2");
+    F.d("round/start", {}); orderAll(F); holdRest(F); F.d("round/advance", {}); F.d("morale/break", {}); F.d("morale/flee", {}); F.d("round/advance", {});
+    ok(!F.st().weather, "and ends at the End of round 2");
+    return F;
+  });
+
+  test("Chariots of the Storm-God: +1 Accuracy for the Chariots; cards the table can't automate are still played", ok => {
+    const F = fight(201, F => deal(F, "p2", ["chariots-of-the-storm-god", "disengage"]));
+    holdRest(F);
+    F.d("cards/battle", { player: "p2", slot: 0 });
+    ok(SYR_CARDS.accuracyMods(F.st(), F.u("p2-u3")).some(m => m.v === 1) && !SYR_CARDS.accuracyMods(F.st(), F.u("p2-u2")).length, "+1 Accuracy for the chariots only");
+    F.d("cards/battle", { player: "p2", slot: 1 });
+    const last = F.st().cardLog.slice(-1)[0];
+    ok(last && last.cardId === "disengage" && last.manual, "Disengage is played and shown for the players to resolve");
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

@@ -308,6 +308,8 @@
       case "unit/charge": return `${n} ${p.feign === "retreat" ? "Feign Retreat at" : p.feign ? "Feign Charge at" : "charges"} ${unitById(p.target) ? unitById(p.target).name : p.target}`;
       case "melee/resolve": return "Melee resolved";
       case "morale/break": return "Break tests";
+      case "cards/battle": return `${pn(p.player)} played ${cardOf(p.player, p.slot)}`;
+      case "cards/discard": return `${pn(p.player)} discarded ${(SYR_SETUP.card(p.cardId) || {}).name || p.cardId}`;
       case "unit/goad": return `${n}: ${p.accept ? "chases (goaded)" : "is not goaded"}`;
       case "unit/guardSwap": return `${n} (Guard) swaps Order Tokens with ${unitById(p.with) ? unitById(p.with).name : p.with}`;
       case "musician/choose": return `${pn(p.player)}’s Army Musician: ${p.choice === "none" ? "no change" : p.choice === "charge" ? "Hold → Charge" : "Charge → Hold"}`;
