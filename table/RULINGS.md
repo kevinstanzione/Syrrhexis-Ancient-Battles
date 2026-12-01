@@ -2,10 +2,11 @@
 
 Every rules question that came up while building the digital table (`table/`), in one place for review. Each entry says what the rule question was, what was decided, and what the table does. Section 1 is decided by Kevin. Kevin is collecting rulings here and the rulebook is not edited until he says so; section 2 lists choices the table made where the rulebook is silent, which still need a yes or a change; section 3 is still open; section 4 lists the rulebook text that should change as a result.
 
-Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #39 from Kevin's rulebook review).
+Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #40 from Kevin's rulebook review).
 
 **For the table session: rulings decided but not built into the table yet.** All built 2026-11-30 (58 scenarios pass); see the notes on each. Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
+- [ ] #40 Rename Run Them Down to Stampede in the table (rule name and messages).
 - [x] #14 Fleeing: keep the table's free About Face at the start (when it turns the unit toward its edge). Any other turn costs Move as normal (Turn Template, 1" each) out of the flee distance; check that the route never slides a Closed Order tray sideways or turns it for free. Built: a Closed Order flee route is now made only of straight-forward legs and Turn Template turns (45° at most, 1" + Unwieldy each, the normal turning rules incl. Wheeled Vehicle), paid out of the flee distance, with the divided-move rounding (#5). The free About Face happens only if it turns the unit toward its edge. (The Milestone 6 route used to slide trays diagonally; that is gone.)
 - [x] #15 Fleeing: may end touching a friendly unit, never overlapping one, never within 1" of an enemy; destroyed only if there is no such place. Built.
 - [x] #20 A unit with a Flee token takes no Break test; Break tokens gained while fleeing count against its Rally. Built.
@@ -68,6 +69,7 @@ Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out th
 | 37 | Characters whose loss gives the opponent Army Morale (Lord, Musician, Standard Bearer, Army Standard Bearer, Army Musician, Commander): several on one unit, and can it go above Starting Army Morale? (was J) | Each character counts, but the opponent's Army Morale can't rise above its Starting Army Morale (with the draft 6-round ending, Morale % decides the game). | 2026-11-30 |
 | 38 | Fleeing takes "the shortest route" to the edge: how exact must players be? | A judgment by eye, not a calculation. The controlling player moves the unit along what looks like the shortest way to its Friendly board edge, around anything it can't cross. If the players disagree, roll off and the winner picks the route. The table computes the route exactly, which is fine. | 2026-11-30 |
 | 39 | A Closed Order unit near a board edge turns with the Turn Template, and part of the tray would swing past the edge during the turn. | Allowed, as long as the unit ends the turn wholly on the board. Swinging past the edge mid-turn isn't moving off the board (Movement, rule 3: no unit may willingly move off the board). Only the board edge gets this leeway: a turn still may not swing through another unit or impassable terrain. The same goes for an Open Order model turning in place: a corner may poke past the edge only if the model then moves back wholly onto the board in the same move. No model or unit may end a turn or a move partly off the board, so a model that turns without moving (during a Hold, for example) may turn only as far as keeps it wholly on the board. | 2026-11-30 |
+| 40 | Rename Run Them Down: it is only used by scythed chariots (Raθā-Dāça) and by Elephants through Furious at Half Strength. | Renamed **Stampede**: after its first charge each model becomes its own unit and must charge the closest enemy every activation or Run toward it. Furious reads "gains Stampede and Suicidal". Update the rulebook (Special Rules, Action Tokens' Locked in Combat note, Elephants: Furious), js/rules.js, the Raθā-Dāça's rules in data/armies.js, and the table. | 2026-11-30 |
 
 ## 2. Choices the table makes: to confirm or change
 
@@ -122,6 +124,7 @@ None right now. (D was answered by #30 and #31, K by the #15 amendment, E to J b
 - Terrain: hazards apply on forced moves and Closed Order turns, listed (#25); Placing Terrain says the 1" gap is meant for Open Order models (#29).
 - Movement: Open Order models may pass through their own unit (#26); the 1" from enemies is checked only at the end of a move, and a move may not slip between an enemy Open Order unit's models (#27).
 - Movement, rule 3, and both Turning sections: a turn may swing part of a tray or model past the board edge if it ends the move wholly on the board; nothing may end partly off the board, so a turn without a move must stay on it (#39).
+- Rename Run Them Down to Stampede everywhere, including Elephants: Furious (#40).
 - Model Characteristics: war engine base sizes by class, with the Carroballista override shown on its profile (#28).
 - Unit Types and Shooting (Firing Angle): new Mounted Fire (Cavalry, Chariots) and Elevated Crew (Elephants) rules (#30), also in the builder's rule glossary (js/rules.js) and the Army Book Quick Reference; Parthian Shot ignores Firing Angle and its -2 replaces On the Move (#31). Maybe a Firing Angle diagram showing the three arcs.
 - Reserves: where an arriving unit is placed (#17); Initiative bonuses only count on the battlefield (#16).
