@@ -419,6 +419,7 @@ window.SYR_MOVE = (function () {
       need(["standard", "run", "hold"].includes(p.plan && p.plan.action), "Choose Standard Move, Run or Hold");
       need(!reserveMove || p.plan.action === "standard", "A unit arriving from Reserve makes a Standard Move");
       need(u.tokens.action !== "flee", "A Fleeing unit cannot choose an action");
+      need(!(u.rtdChild && p.plan.action === "hold"), "Stampede: it cannot Hold");
       // A Hold Action Token lasts until the unit's next activation.
       if (u.tokens.action === "hold" && !reserveMove) u.tokens.action = null;
       const r = simulate(s, u.id, p.plan);

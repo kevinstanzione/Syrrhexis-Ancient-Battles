@@ -150,9 +150,11 @@ window.SYR_ROUNDS = (function () {
   function startMorale(s) {
     // Suicidal units Eradicated earlier are removed at the end of the Combat Phase.
     SYR_SPECIAL.removeDoomed(s);
+    // Stampede units that charged or were charged split into one-model units.
+    const split = SYR_SPECIAL.splitRunThemDown(s);
     s.phase = "morale";
     // Open Order units out of Cohesion gain a Flee token at the start of the Morale Phase.
-    s.turn.morale = { step: "breaking", cohesion: SYR_PSYCH.cohesionCheck(s), tests: [], flees: [] };
+    s.turn.morale = { step: "breaking", cohesion: SYR_PSYCH.cohesionCheck(s), tests: [], flees: [], split };
     updateStep(s);
   }
 
@@ -212,6 +214,18 @@ window.SYR_ROUNDS = (function () {
         u.tokens.action = null;
       }
       s.turn.log.push({ player, token, unit: id, skipped: "Locked in Combat: no action" }); nextTurn(s, player); return;
+    }
+    // Stampede: it must Charge the closest enemy it can see, or Run toward it.
+    if (u.rtdChild) {
+      u.activatedRound = s.round;
+      if (u.tokens.action === "hold") u.tokens.action = null;
+      const rec = SYR_SPECIAL.rtdActivate(s, u);
+      s.rtdLog = s.rtdLog || []; s.rtdLog.push(rec);
+      if (!rec.none) {
+        s.turn.log.push({ player, token, unit: id, skipped: rec.charged ? `Stampede: charged ${s.units[rec.target].name}` : `Stampede: can't reach ${s.units[rec.target].name}, Runs ${Math.round(rec.ran * 10) / 10}″ toward it` });
+        afterActivation(s, u, false); return;
+      }
+      s.turn.log.push({ player, token, unit: id, skipped: "Stampede: no enemy in sight, so it activates as normal (but can't Hold)" });
     }
     // Goaded before it activated: it can't move or Run, and may only shoot weapons that suffer no
     // penalty for moving (Throwing Weapons), even with its Charge token.

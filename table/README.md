@@ -6,7 +6,19 @@ It reads the builder's own files (`../data/armies.js`, `../js/rules.js`, `../js/
 
 Every rules question and ruling from building the table is listed in [RULINGS.md](RULINGS.md).
 
-## Status: Milestone 7 (unit special rules)
+## Status: Milestone 8 (split attacks, walls, Stampede)
+
+**Dividing attacks.** A unit in base contact with several enemies may divide its attacks between them: the Melee panel shows how many attacks its main weapon has and a box for each enemy (they must add up). Weapons used in conjunction (Horses) follow the same split in proportion. Collision still goes to one enemy in front.
+
+**Defending a Wall.** A unit may Charge an enemy on the other side of a wall if it could reach it were the wall not there. The charger stops when it touches the wall; the defender, unless it already touches the wall, is drawn up to it (a Closed Order unit straight forward, each Open Order model straight toward the wall, up to its Move), keeping its Hold token. If it can't reach the wall the Charge fails. The two units are then Locked in Combat across the wall for as long as both touch it. The wall breaks the Charge: no +1 Strength, no Collision, no on-Charge weapons.
+
+**Stampede** (was Run Them Down, ruling #40). The first time a unit with Stampede charges or is charged, at the end of that Combat Phase it splits into one-model Open Order units, sharing its remaining Health and Contribution, each keeping its tokens and penalties. From then on each must Charge the closest enemy it has a line of fire to when it activates, or Run straight toward it if it can't reach (no Army Morale lost); they can't Hold, pass Break tests automatically, and take no forced action while Locked in Combat. **Furious**: an Elephant unit that reaches Half Strength gains Stampede and Suicidal. (The army data still calls it Run Them Down; the table reads either name.)
+
+The schema is now `syrrhexis-table/9`. Choices and open questions are in [RULINGS.md](RULINGS.md).
+
+Not automated yet: a Stampeding Elephant targeting a friendly unit (it targets the closest enemy for now); the Mallet and Chisel option; a Pile In where terrain other than impassable pieces is in the way; unit rules written as text that change Break tests (e.g. Sons of Mars, Guild Bonds, Enforcers, The Ten Thousand); battle Command cards.
+
+## Milestone 7 (unit special rules)
 
 **Feign Charge and Feign Retreat.** When a unit with either rule Charges, the panel offers it before measuring (greyed out where terrain negates it). The allowance is the unit's Move, so the enemy must be within its Move or the Charge fails as normal. On contact the enemy loses Army Morale equal to the unit's Unit Strength and takes the size and Terrify Break Tokens (and a Phalanx still gives its Break Token); there is no Pile In, no flank tokens, and the defender keeps its Action Token. Then the unit moves away up to its Move, stopping more than 1" from every enemy: a Closed Order unit makes an About Face and goes straight forward, an Open Order unit goes directly away from the defender. It gets a Run token.
 
@@ -32,7 +44,7 @@ Every rules question and ruling from building the table is listed in [RULINGS.md
 
 The schema is now `syrrhexis-table/8`; earlier saves are refused with a message. Choices the table makes where the rules are silent, and the open questions, are in [RULINGS.md](RULINGS.md).
 
-Not automated yet: Run Them Down; charging units defending a wall; splitting a unit's attacks between several enemies; a Pile In where terrain other than impassable pieces is in the way; unit rules written as text that change Break tests (e.g. Sons of Mars, Guild Bonds, Enforcers, The Ten Thousand); battle Command cards.
+Not automated in Milestone 7 (Stampede, walls and split attacks came in Milestone 8): a Pile In where terrain other than impassable pieces is in the way; unit rules written as text that change Break tests (e.g. Sons of Mars, Guild Bonds, Enforcers, The Ten Thousand); battle Command cards.
 
 ## Milestone 6 (psychology)
 
@@ -179,7 +191,7 @@ Rounds (Orders, Activation, Combat, Morale) come in Milestone 3; movement rules 
 | `js/charge.js` | Charges: the five steps, Bump, Charge Fails, Charge Results, Pile In |
 | `js/melee.js` | Melee: finding Melees, strikes, First Blood, Collision, Resolution, Combat Moves |
 | `js/psych.js` | Psychology: Break tests, Flee moves, Rallying, Fear tests, the Morale Phase steps |
-| `js/special.js` | Unit special rules: Feign moves, Goading, Skirmish Captain, Guard, Army Musician, Suicidal, characters' Army Morale |
+| `js/special.js` | Unit special rules: Feign moves, Goading, Skirmish Captain, Guard, Army Musician, Suicidal, Stampede, characters' Army Morale |
 | `js/rounds.js` | The Game Round: Reserves, Orders, Initiative, Activation, Morale update, End of the Round, game end |
 | `js/roundui.js` | Battle panel and the secret Order Token screen |
 | `js/state.js` | Game state, event reducer, undo/redo, save files, debug report |

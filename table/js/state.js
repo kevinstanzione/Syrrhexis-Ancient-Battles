@@ -9,8 +9,8 @@
 // and a hash of the state after it was applied. Replaying a save re-checks those hashes, so a
 // divergence (a rules change, a reducer bug) points at the first event that went wrong.
 window.SYR_STATE = (function () {
-  const SCHEMA = "syrrhexis-table/8";
-  const APP_VERSION = "0.8.1-rulings";
+  const SCHEMA = "syrrhexis-table/9";
+  const APP_VERSION = "0.9.0-m8";
   const AUTOSAVE_KEY = "syr-table-autosave";
   const MAX_ERRORS = 100, MAX_CRUMBS = 300;
 

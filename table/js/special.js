@@ -199,6 +199,87 @@ window.SYR_SPECIAL = (function () {
     });
   }
 
+  // ---------- Stampede ----------
+  // The first time the unit charges or is charged, at the end of that Combat Phase it splits apart:
+  // each model becomes its own Open Order unit (Unit Types, Splitting a Unit). From then on each
+  // must Charge the closest enemy it has a line of fire to at the start of its activation, or Run
+  // toward it if it can't reach (no Army Morale lost for these failed charges). They can't Hold,
+  // Flee or Rally, and pass Break tests automatically.
+  // Stampede was called Run Them Down until ruling #40; the army data may still use the old name.
+  const rtd = u => u.stats.rules.includes("Stampede") || u.stats.rules.includes("Run Them Down");
+  function markRunThemDown(u) { if (rtd(u) && !u.rtdSplit && !u.rtdChild) u.rtdPending = true; }
+  function splitRunThemDown(s) {
+    const out = [];
+    onTable(s).filter(u => u.rtdPending).forEach(u => {
+      const n = u.alive != null ? u.alive : u.modelCount;
+      u.rtdPending = false; u.rtdSplit = true;
+      if (n <= 1) { u.rtdChild = true; if (u.order === "closed") toOpen(u); out.push({ parent: u.id, children: [u.id] }); return; }
+      const poses = u.order === "closed" ? U.trayModelPoses(u).slice(0, n) : u.models.filter(m => m.x != null).slice(0, n).map(m => ({ x: m.x, y: m.y, facing: m.facing }));
+      const h = u.stats.health, left = Math.max(0, h.hp - (u.damage || 0));
+      const share = i => Math.floor(left / n) + (i < left % n ? 1 : 0);   // the remainder goes to the first ones
+      const contribLeft = Math.max(0, (u.stats.contribution || 0) - (u.moraleLost || 0));
+      const kids = [];
+      for (let i = 0; i < n; i++) {
+        const c = clone(u);
+        c.id = `${u.id}-${i + 1}`; c.name = `${u.name} ${i + 1}`;
+        c.modelCount = 1; c.alive = 1; c.order = "open"; c.ranks = null; c.files = null;
+        c.stats.health = { hp: h.hp / u.modelCount, weakened: h.weakened / u.modelCount, half: h.half / u.modelCount, mass: h.mass / u.modelCount };
+        c.damage = c.stats.health.hp - share(i);
+        c.stats.unitStrength = (u.stats.unitStrength || 0) / u.modelCount;
+        if (c.stats.unitStrengthOpen != null) c.stats.unitStrengthOpen = u.stats.unitStrengthOpen / u.modelCount;
+        c.stats.contribution = Math.floor(contribLeft / n) + (i < contribLeft % n ? 1 : 0); c.moraleLost = 0;
+        // Special Characters stay with the first chariot.
+        if (i > 0) c.stats.chars = [];
+        const p = poses[i] || { x: u.x, y: u.y, facing: u.facing };
+        c.models = [{ i: 0, kind: "model", w: u.base.w, d: u.base.d, x: p.x, y: p.y, facing: p.facing }];
+        c.x = p.x; c.y = p.y; c.facing = p.facing;
+        c.tokens = Object.assign({}, u.tokens, { order: null, orderUp: true });
+        c.rtdPending = false; c.rtdSplit = true; c.rtdChild = true;
+        s.units[c.id] = c; s.unitOrder.splice(s.unitOrder.indexOf(u.id) + 1 + i, 0, c.id);
+        kids.push(c.id);
+      }
+      u.status = "removed"; u.removedWhy = "Split apart (Stampede)"; u.splitInto = kids;
+      // Any wall link the parent had passes to nothing: the new units fight on by base contact.
+      out.push({ parent: u.id, children: kids });
+    });
+    return out;
+  }
+  function toOpen(u) { const p = U.trayModelPoses(u)[0] || { x: u.x, y: u.y, facing: u.facing }; u.order = "open"; u.models = [{ i: 0, kind: "model", w: u.base.w, d: u.base.d, x: p.x, y: p.y, facing: p.facing }]; }
+  // The closest enemy unit it has a line of fire to.
+  function rtdTarget(s, u) {
+    const cands = onTable(s).filter(o => o.owner !== u.owner).map(o => ({ o, d: minDist(U.footprints(u), U.footprints(o)) })).sort((a, b) => a.d - b.d);
+    for (const c of cands) { const l = SYR_SHOOT.lineOfFire(s, u, c.o, false); if (l && !l.blocked) return c.o; }
+    return null;
+  }
+  // The forced activation: Charge the closest enemy in sight, or Run straight toward it.
+  function rtdActivate(s, u) {
+    const t = rtdTarget(s, u), rec = { unit: u.id, round: s.round };
+    if (!t) { rec.none = true; return rec; }
+    rec.target = t.id;
+    const pl = CH().plan(s, u.id, t.id, {});
+    if (pl.ok) {
+      const res = CH().apply(s, pl);
+      s.chargeLog = s.chargeLog || [];
+      s.chargeLog.push(Object.assign({ round: s.round, distance: pl.distance, allowance: pl.allowance, forced: "Stampede" }, res));
+      u.lastMove = { action: "charge", round: s.round, moved: true, turned: false, charge: true };
+      rec.charged = true; return rec;
+    }
+    // Can't reach: it Runs toward the target instead (up to twice its Move, or its Move through
+    // Difficult ground), stopping more than 1" from every enemy.
+    const before = U.footprints(u), mv = M.moveValue(u), v = unitVec(U.centre(u), U.centre(t));
+    u.models.forEach(m => { if (m.x != null) m.facing = facingOf(v); });
+    let t2 = furthest(s, u, v, 2 * mv, { action: "run" });
+    const touched = M.terrainTouched(s, before.map(p => M.hull(p.concat(p.map(q => ({ x: q.x + v.x * t2, y: q.y + v.y * t2 }))))), u);
+    const capped = [...touched].some(g => g === "Marsh" || ((g === "Stony Plain" || g === "Woodland") && !M.surefooted(u, g)));
+    if (capped && t2 > mv) { t2 = furthest(s, u, v, mv, { action: "run" }); rec.capped = true; }
+    moveUnit(u, v, t2);
+    u.tokens.action = "run";
+    u.lastMove = { action: "run", round: s.round, moved: t2 > 0, turned: true };
+    rec.ran = t2; rec.notes = [];
+    hazards(s, u, before, "Stampede", rec.notes);
+    return rec;
+  }
+
   // ---------- Guard ----------
   // A unit with Guard that would begin its activation with a Hold token may instead swap its Order
   // Token with a friendly unit within 12" that hasn't activated this round, and loses the Hold token.
@@ -256,5 +337,5 @@ window.SYR_SPECIAL = (function () {
     }
   };
 
-  return { handlers, feignAway, goad, goadMove, fallBack, firstInPath, characterLoss, suicidal, removeDoomed, guardTargets, musicianQueue, furthest, GIVES_MORALE };
+  return { rtd, markRunThemDown, splitRunThemDown, rtdTarget, rtdActivate, handlers, feignAway, goad, goadMove, fallBack, firstInPath, characterLoss, suicidal, removeDoomed, guardTargets, musicianQueue, furthest, GIVES_MORALE };
 })();

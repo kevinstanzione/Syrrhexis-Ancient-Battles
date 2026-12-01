@@ -14,7 +14,13 @@ window.SYR_CHARGE = (function () {
   const minDist = (A, B) => { let d = Infinity; A.forEach(a => B.forEach(b => { d = Math.min(d, G.polyDistance(a, b)); })); return d; };
   const touching = (a, b) => minDist(U.footprints(a), U.footprints(b)) <= TOUCH;
   const onTable = s => s.unitOrder.map(id => s.units[id]).filter(u => u.status === "table");
-  const enemiesInContact = (s, u) => onTable(s).filter(o => o.owner !== u.owner && touching(u, o));
+  // Defending a Wall: a charge across a wall leaves the two units in base contact and Locked in
+  // Combat across it, for as long as both still touch the wall.
+  const touchesFeature = (u, f) => U.footprints(u).some(p => G.polyDistance(p, T.corners(f)) <= TOUCH);
+  function wallLinked(s, a, b) {
+    return (s.wallLinks || []).some(l => ((l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id)) && (() => { const f = s.terrain.features.find(x => x.id === l.wall); return f && touchesFeature(a, f) && touchesFeature(b, f); })());
+  }
+  const enemiesInContact = (s, u) => onTable(s).filter(o => o.owner !== u.owner && (touching(u, o) || wallLinked(s, u, o)));
   const locked = (s, u) => enemiesInContact(s, u).length > 0;
 
   // Model bases (Closed Order: the models left, front ranks first).
@@ -127,7 +133,66 @@ window.SYR_CHARGE = (function () {
     if (sp) r.notes.push(`Spearhead: +${sp} Move`);
     if (opts.feign) r.notes.push(`${opts.feign === "retreat" ? "Feign Retreat" : "Feign Charge"}: allowance is its Move (${mv}″)`);
     r.move = mv;
-    return u.order === "closed" ? planClosed(s, u, target, opts, r, allowance, mv) : planOpen(s, u, target, opts, r, allowance, mv);
+    if (opts.ignoreWall) r.ignoreWall = opts.ignoreWall;
+    const out = u.order === "closed" ? planClosed(s, u, target, opts, r, allowance, mv) : planOpen(s, u, target, opts, r, allowance, mv);
+    // A wall in the way: the charge may still be declared if it could reach the enemy were the wall
+    // not there; then the enemy defends the wall (Terrain, Defending a Wall).
+    if (!out.ok && out.wallHit && !opts.ignoreWall && !opts.feign) {
+      const through = plan(s, attackerId, targetId, Object.assign({}, opts, { ignoreWall: out.wallHit.id }));
+      if (through.ok) return wallDefence(s, u, target, through, out.wallHit, out);
+    }
+    return out;
+  }
+
+  // Defending a Wall: the charger stops when it touches the wall; the defender (unless it already
+  // touches the wall) is drawn up to it: a Closed Order unit straight forward, each Open Order model
+  // straight toward the wall, up to its Move. If it can't reach the wall, the Charge fails.
+  function wallDefence(s, u, target, r, wall, failed) {
+    const W = [T.corners(wall)];
+    r.wall = { id: wall.id, name: wall.name };
+    r.notes.push(`${target.name} is behind ${wall.name}: the charge stops at the wall and ${target.name} defends it`);
+    // The charger stops at the wall.
+    if (u.order === "closed") {
+      const p0 = r.align ? M.turnPose(u, u, r.align.dir, r.align.deg) : { x: u.x, y: u.y, facing: u.facing }, f = G.forward(p0.facing);
+      const tw = firstContact(t => trayAt(u, shift(p0, f, t)), W, r.distance + 0.1);
+      if (tw == null) return failed;
+      r.spent = r.spent - (r.distance || 0) + tw; r.pose = shift(p0, f, tw); r.distance = tw;
+    } else {
+      const lp = r.leaderPose, L = u.models[lp.i], v = { x: lp.x - L.x, y: lp.y - L.y }, len = Math.hypot(v.x, v.y) || 1, uv = { x: v.x / len, y: v.y / len };
+      const tw = firstContact(t => G.rectCorners(L.x + uv.x * t, L.y + uv.y * t, L.w, L.d, lp.facing), W, len + 0.1);
+      if (tw == null) return failed;
+      r.leaderPose = Object.assign({}, lp, { x: L.x + uv.x * tw, y: L.y + uv.y * tw }); r.distance = tw;
+    }
+    // The defender is drawn up to the wall.
+    const mvT = M.moveValue(target);
+    if (target.order === "closed") {
+      if (minDist(U.footprints(target), W) <= TOUCH) r.defPose = null;
+      else {
+        const p = { x: target.x, y: target.y, facing: target.facing }, f = G.forward(p.facing);
+        const t = firstContact(x => trayAt(target, shift(p, f, x)), W, mvT);
+        const ok = t != null && !M.sweepProblems(s, target, M.sweepForward(target, p, t), "charge").errors.some(e => !e.includes(wall.name));
+        if (!ok) { failed.fail = `${target.name} cannot reach ${wall.name} to defend it`; return failed; }
+        r.defPose = shift(p, f, t);
+      }
+    } else {
+      let reached = 0;
+      r.defModels = target.models.map(m => {
+        if (m.x == null) return { x: m.x, y: m.y, facing: m.facing };
+        const mp = G.rectCorners(m.x, m.y, m.w, m.d, m.facing);
+        if (G.polyDistance(mp, W[0]) <= TOUCH) { reached++; return { x: m.x, y: m.y, facing: m.facing }; }
+        const c = W[0].reduce((a, q) => ({ x: a.x + q.x / 4, y: a.y + q.y / 4 }), { x: 0, y: 0 });
+        // Straight toward the nearest point of the wall.
+        let best = null; for (let i = 0; i < 4; i++) { const q = closestOnSeg(m, W[0][i], W[0][(i + 1) % 4]); const dd = Math.hypot(q.x - m.x, q.y - m.y); if (!best || dd < best.d) best = { q, d: dd }; }
+        const dx = best.q.x - m.x, dy = best.q.y - m.y, l = Math.hypot(dx, dy) || 1, v = { x: dx / l, y: dy / l };
+        const t = firstContact(x => G.rectCorners(m.x + v.x * x, m.y + v.y * x, m.w, m.d, m.facing), W, mvT);
+        const go = t == null ? mvT : t;
+        if (t != null) reached++;
+        return { x: m.x + v.x * go, y: m.y + v.y * go, facing: m.facing };
+      });
+      if (!reached) { failed.fail = `${target.name} cannot reach ${wall.name} to defend it`; return failed; }
+    }
+    r.broken = "Wall";
+    return r;
   }
 
   function planClosed(s, u, target, opts, r, allowance, mv) {
@@ -219,9 +284,9 @@ window.SYR_CHARGE = (function () {
   function pathCheck(s, u, target, sweep, endPoly, r, dirV) {
     // Terrain: anything impassable, or a wall (charges can't cross walls), stops the Charge.
     const terr = s.terrain.features.filter(f => !T.isGround(f) && f.cardId !== "lilia" && G.polysOverlap(sweep, T.corners(f)));
-    const wall = terr.find(f => f.kind === "wall"), blocker = terr.find(f => f.kind !== "trench" && f.kind !== "wall");
+    const wall = terr.find(f => f.kind === "wall" && f.id !== r.ignoreWall), blocker = terr.find(f => f.kind !== "trench" && f.kind !== "wall");
     if (blocker) return `${blocker.name} is in the way`;
-    if (wall) return `${wall.name} is in the way (charging across walls comes later)`;
+    if (wall) { r.wallHit = wall; return `${wall.name} is in the way`; }
     if (terr.some(f => f.kind === "trench")) { if (["Cavalry", "Chariot", "Elephant"].includes(fam(u.type))) return "cannot cross the Fossa"; r.broken = "Fossa"; r.notes.push("Crossing the Fossa: the Charge is broken (no +1 Strength, no Collision)"); }
     if (!sweep.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS)) return "would leave the board";
     const inPath = onTable(s).filter(o => o.id !== u.id && o.id !== target.id && M.pathBody(o, u).some(p => G.polysOverlap(p, sweep)));
@@ -580,6 +645,15 @@ window.SYR_CHARGE = (function () {
       res.side = side0;
       return res;
     }
+    if (pl.wall) {
+      if (pl.defPose) Object.assign(t, pl.defPose);
+      if (pl.defModels) { t.models.forEach((m, i) => Object.assign(m, pl.defModels[i])); const c = U.centre(t); t.x = c.x; t.y = c.y; }
+      s.wallLinks = (s.wallLinks || []).filter(l => !((l.a === u.id && l.b === t.id) || (l.a === t.id && l.b === u.id)));
+      s.wallLinks.push({ a: u.id, b: t.id, wall: pl.wall.id, round: s.round });
+      res.wall = pl.wall.name;
+    }
+    // Stampede: the first time it charges or is charged, it splits at the end of the Combat Phase.
+    SYR_SPECIAL.markRunThemDown(u); SYR_SPECIAL.markRunThemDown(t);
     u.tokens.action = "charge";
     if (pl.broken) u.chargeBroken = { round: s.round, why: pl.broken }; else u.chargeBroken = null;
 
@@ -597,6 +671,13 @@ window.SYR_CHARGE = (function () {
     // Houndmaster: the defending player loses Army Morale equal to the unit's base Training.
     if (u.stats.chars.includes("Houndmaster")) { SYR_ROUNDS.loseMorale(s, t.owner, u.stats.training, `Houndmaster (${u.name})`); res.morale.push({ player: t.owner, amount: u.stats.training, why: "Houndmaster" }); }
 
+    // Across a wall there is no Pile In: the units fight across it (the wall breaks the Charge).
+    if (pl.wall) {
+      res.notes.push(`Locked in Combat across ${pl.wall.name}: no +1 Strength for the Charge, no Collision, no on-Charge weapons`);
+      hazard(u, fpU, "Charge"); hazard(t, fpT, "defending the wall");
+      res.side = side; res.arcCount = pl.arcCount;
+      return res;
+    }
     // Pile In.
     const maxPile = v => M.moveValue(v) * 2;
     if (u.order === "closed" && t.order === "closed") {
@@ -681,6 +762,6 @@ window.SYR_CHARGE = (function () {
     }
   };
 
-  return { plan, apply, handlers, touching, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
+  return { plan, apply, handlers, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
     _test: { pileOpenOpen, trail, pileClosedClosed } };   // internals, for tests.html
 })();

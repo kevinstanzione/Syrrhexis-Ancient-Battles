@@ -922,6 +922,90 @@
     return F;
   });
 
+  // ---------- Milestone 8: split attacks, walls, Stampede ----------
+  test("A unit in contact with two enemies may divide its attacks between them", ok => {
+    const F = fight(191, F => {
+      pose(F, "p1-u1", 24, 30, 0);
+      const h = F.u("p1-u1"), k = F.u("p2-u2"), m = F.u("p2-u1");
+      pose(F, "p2-u2", 24, 30 - h.tray.d / 2 - k.tray.d / 2 - 0.005, 180);                 // the Karaš in front
+      pose(F, "p2-u1", 24 - h.tray.w / 2 - m.tray.d / 2 - 0.005, 30, 90);                   // the Mešedi on its left flank
+    });
+    holdRest(F);
+    const mel = F.st().turn.combat.melees[0], h = F.u("p1-u1");
+    if (!ok(mel && mel.units.includes("p2-u1") && mel.units.includes("p2-u2"), "one Melee with all three units", mel && mel.units.join(","))) return F;
+    const wpn = SYR_MELEE.defaultWeapon(F.st(), h), total = SYR_MELEE.mainAttacks(F.st(), h, wpn);
+    F.d("melee/resolve", { melee: mel.id, choices: { "p1-u1": { weapon: wpn, split: { "p2-u2": total - 2, "p2-u1": 1 } } } });
+    ok(F.refused.some(r => /divide all/.test(r)), "a split that doesn't add up is refused", F.refused.join("; "));
+    F.d("melee/resolve", { melee: mel.id, choices: { "p1-u1": { weapon: wpn, split: { "p2-u2": total - 2, "p2-u1": 2 } } } });
+    const rec = F.st().combatLog.filter(r => r.kind === "melee").slice(-1)[0];
+    const mine = rec ? rec.strikes.filter(x => x.unit === "p1-u1" && x.weapon === wpn) : [];
+    const to = id => mine.filter(x => x.target === id).reduce((a, x) => a + x.attacks + (x.firstBlood || 0), 0);
+    ok(to("p2-u2") === total - 2 && to("p2-u1") === 2, `${total - 2} attacks at the Karaš, 2 at the Mešedi`, `${to("p2-u2")} / ${to("p2-u1")}`);
+    return F;
+  });
+
+  const addWall = (F, x, y, facing) => { const f = Object.assign({}, SYR_TERRAIN.FEATURES["field-wall"], { id: "test-wall", cardId: "field-wall", owner: "p2", x, y, facing, w: 8, d: 0.5 }); (F.st ? F.st() : F.S.state).terrain.features.push(f); return f; };
+  test("Charging an enemy behind a wall: both draw up to it and fight across it", ok => {
+    const F = fight(192, F => { addWall(F, 24, 21, 0); pose(F, "p2-u2", 24, 18, 180); pose(F, "p1-u1", 24, 24.5, 0); /* within 4″ (Stony Plain) were the wall not there */ }, { p1: "p1-u1" });
+    turnOf(F, "p1");
+    F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
+    const c = lastCharge(F), wall = F.st().terrain.features.find(f => f.id === "test-wall"), W = SYR_TERRAIN.corners(wall);
+    const touchW = u => U.footprints(u).some(p => G.polyDistance(p, W) <= 0.02);
+    ok(c && c.ok && c.wall, "the charge goes in across the wall", c && (c.fail || F.refused.join("; ")));
+    ok(touchW(F.u("p1-u1")) && touchW(F.u("p2-u2")), "the charger stops at the wall and the Karaš is drawn up to it");
+    ok(SYR_CHARGE.locked(F.st(), F.u("p1-u1")) && SYR_CHARGE.locked(F.st(), F.u("p2-u2")), "Locked in Combat across the wall");
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    holdRest(F);
+    const mel = F.st().turn.combat.melees[0];
+    if (!ok(mel, "a Melee across the wall")) return F;
+    F.d("melee/resolve", { melee: mel.id, choices: {} });
+    const rec = F.st().combatLog.filter(r => r.kind === "melee").slice(-1)[0], mine = rec.strikes.filter(x => x.unit === "p1-u1");
+    ok(mine.length && mine.every(x => x.weapon !== "Collision" && !(x.strMods || []).some(m => m.label === "Charge")), "the wall breaks the Charge: no +1 Strength, no Collision", mine.map(x => `${x.weapon} ${(x.strMods || []).map(m => m.label).join("/")}`).join("; "));
+    return F;
+  });
+
+  // Round 2: Orders and on to `p`'s next activation.
+  function nextRound(F) {
+    if (F.st().phase === "combat") F.d("round/advance", {});
+    if (F.st().phase === "morale") { F.d("morale/break", {}); F.d("morale/flee", {}); F.d("round/advance", {}); }
+    F.d("round/start", {});
+    ["p1", "p2"].forEach(p => { const ids = SYR_ROUNDS.onTable(F.st(), p).map(x => x.id), a = {}; ids.forEach((id, i) => { a[id] = i + 1; }); F.d("orders/assign", { player: p, assign: a }); });
+  }
+  test("Stampede: after its first charge the unit splits, then each model must charge", ok => {
+    const F = fight(193, F => { grant(F, "p2-u3", { rules: ["Run Them Down"] });   /* the army data's old name for Stampede */ pose(F, "p1-u1", 24, 30, 0); pose(F, "p2-u3", 24, 22, 180); }, { p2: "p2-u3" });
+    const u0 = JSON.parse(JSON.stringify(F.u("p2-u3")));
+    turnOf(F, "p2");
+    F.d("unit/charge", { unit: "p2-u3", target: "p1-u1" });
+    ok(lastCharge(F).ok && F.u("p2-u3").rtdPending, "the chariots charge: they will split at the end of the Combat Phase", lastCharge(F).fail);
+    holdRest(F);
+    (F.st().turn.combat.melees || []).forEach(m => { if (!F.st().turn.combat.pending) F.d("melee/resolve", { melee: m.id, choices: {} }); if (F.st().turn.combat.pending) F.d("melee/move", { melee: m.id, kind: "none" }); });
+    const left = F.u("p2-u3").alive, contribLeft = u0.stats.contribution - (F.u("p2-u3").moraleLost || 0);
+    F.d("round/advance", {});
+    const par = F.u("p2-u3"), kids = (par.splitInto || []).map(id => F.u(id));
+    if (!ok(par.status === "removed" && kids.length === left, `split into ${left} one-model Open Order units`, `${par.status}, ${kids.length}`)) return F;
+    ok(kids.every(k => k.order === "open" && k.models.length === 1 && k.rtdChild), "each is its own Open Order unit");
+    ok(kids.reduce((a, k) => a + k.stats.contribution, 0) === contribLeft, "they share the remaining Contribution", `${kids.reduce((a, k) => a + k.stats.contribution, 0)} vs ${contribLeft}`);
+    ok(Math.abs(kids.reduce((a, k) => a + (k.stats.health.hp - k.damage), 0) - Math.max(0, u0.stats.health.hp - F.u("p2-u3").damage)) < 1e-6, "and its remaining Health");
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    // Out of the Melee (a Locked unit takes no forced action), then the next round.
+    pose(F, "p1-u1", 24, 40, 0);
+    ok(kids.every(k => !SYR_CHARGE.locked(F.st(), k)), "(the hoplites are moved away so nothing is Locked)");
+    nextRound(F);
+    until(F, () => (F.st().rtdLog || []).length > 0);
+    const r = (F.st().rtdLog || [])[0];
+    ok(r && (r.charged || r.ran != null || r.none), "on activation it Charges the closest enemy it can see, or Runs toward it", JSON.stringify(r));
+    return F;
+  });
+
+  test("Furious: an Elephant unit at Half Strength gains Stampede and Suicidal", ok => {
+    const F = fight(194, F => {});
+    const u = F.u("p2-u3"); u.type = "Elephant";
+    const hp = u.stats.health.hp, toHalf = hp - u.stats.health.half;
+    SYR_COMBAT.applyDamage(F.st(), u, toHalf, "test");
+    ok(u.healthCat === "half" && u.stats.rules.includes("Stampede") && u.stats.rules.includes("Suicidal"), "Half Strength: Stampede and Suicidal", `${u.healthCat}: ${u.stats.rules.join(", ")}`);
+    return null;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

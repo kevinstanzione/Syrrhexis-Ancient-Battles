@@ -102,6 +102,12 @@ window.SYR_COMBAT = (function () {
       u.tokens.break += BREAK_ON_ENTER[cat] || 0;
       if (cat === "half") out.removedModels = removeHalf(u);
     }
+    // Furious (Elephants): reaching Half Strength gives Stampede and Suicidal.
+    if (u.type === "Elephant" && to >= CATS.indexOf("half") && from < CATS.indexOf("half")) {
+      ["Stampede", "Suicidal"].forEach(r => { if (!u.stats.rules.includes(r) && !(r === "Stampede" && u.stats.rules.includes("Run Them Down"))) u.stats.rules.push(r); });
+      out.furious = true;
+      if (u.stats.custom && u.stats.custom["Mallet and Chisel"]) out.malletAndChisel = true;   // the player's option: see RULINGS
+    }
     if (to > from) {
       const c = CATS[to];
       u.healthCat = c === "eradicated" ? "mass" : c;

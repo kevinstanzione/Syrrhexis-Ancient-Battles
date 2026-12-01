@@ -72,7 +72,8 @@ window.SYR_MELEE = (function () {
     const spec = (u.stats.weaponModels || {})[w.name] || { kind: "all" };
     if (u.order === "open") {
       const enemies = CH.enemiesInContact(s, u);
-      const inContact = u.models.filter(m => m.x != null && enemies.some(e => U.footprints(e).some(p => G.polyDistance(p, G.rectCorners(m.x, m.y, m.w, m.d, m.facing)) <= TOUCH))).length;
+      const walls = (s.wallLinks || []).filter(l => (l.a === u.id || l.b === u.id) && enemies.some(e => e.id === (l.a === u.id ? l.b : l.a))).map(l => s.terrain.features.find(f => f.id === l.wall)).filter(Boolean);
+      const inContact = u.models.filter(m => { if (m.x == null) return false; const mp = G.rectCorners(m.x, m.y, m.w, m.d, m.facing); return enemies.some(e => U.footprints(e).some(p => G.polyDistance(p, mp) <= TOUCH)) || walls.some(f => G.polyDistance(SYR_TERRAIN.corners(f), mp) <= TOUCH); }).length;
       return spec.kind === "count" ? Math.min(inContact, spec.n) : inContact;
     }
     const ranks = rankCounts(u), use = 1 + reachOf(w, s, u);
@@ -121,13 +122,29 @@ window.SYR_MELEE = (function () {
       // Gain/Lose: only the highest-Accuracy group on hits, the highest-Strength group on wounds.
       const topAcc = Math.max(...profiles.map(p => +p.accuracy || 0)), topStr = Math.max(...profiles.map(p => +p.strength || 0));
       let gotHitGain = false, gotWoundGain = false;
+      // Dividing attacks (Melee: "may divide its attacks between them"): ch.split gives how many
+      // of the main weapon's attacks go to each enemy in base contact; weapons used in conjunction
+      // follow the same split in proportion. Without a split, everything goes to one target.
+      const split = ch.split && Object.keys(ch.split).length ? ch.split : null;
       profiles.forEach((p, k) => {
         let attacks = attackers(s, u, p) * perModel(s, u, p);
         if (k === 0) attacks += u.stats.chars.filter(c => ["Lead Captain", "Tribal Leader"].includes(c)).length;
-        const g = { unit: u.id, target: target.id, weapon: p.name, length: p.length, attacks, profile: p };
-        g.noGainHit = !(+p.accuracy === topAcc && !gotHitGain); if (!g.noGainHit) gotHitGain = true;
-        g.noGainWound = !(+p.strength === topStr && !gotWoundGain); if (!g.noGainWound) gotWoundGain = true;
-        groups.push(g);
+        const noGainHit = !(+p.accuracy === topAcc && !gotHitGain); if (!noGainHit) gotHitGain = true;
+        const noGainWound = !(+p.strength === topStr && !gotWoundGain); if (!noGainWound) gotWoundGain = true;
+        let shares = [[target.id, attacks]];
+        if (split) {
+          const ids = Object.keys(split), want = ids.map(id => Math.max(0, Math.floor(+split[id] || 0)));
+          need(ids.every(id => enemies.some(e => e.id === id)), `${u.name} can only attack enemy units in base contact with it`);
+          if (k === 0) { need(want.reduce((a, b) => a + b, 0) === attacks, `${u.name}: divide all ${attacks} attacks (${want.reduce((a, b) => a + b, 0)} given)`); shares = ids.map((id, i) => [id, want[i]]); }
+          else {
+            // Largest remainder, in proportion to the main split.
+            const tot = want.reduce((a, b) => a + b, 0) || 1, raw = want.map(w => attacks * w / tot), base = raw.map(Math.floor);
+            let left = attacks - base.reduce((a, b) => a + b, 0);
+            raw.map((r, i) => [r - base[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { base[i]++; left--; } });
+            shares = ids.map((id, i) => [id, base[i]]);
+          }
+        }
+        shares.filter(([, n]) => n > 0).forEach(([tid, n]) => groups.push({ unit: u.id, target: tid, weapon: p.name, length: p.length, attacks: n, profile: p, noGainHit, noGainWound }));
       });
       // Collision: a Strength 5 strike at Length 0 against an enemy in front.
       const coll = collisionHits(s, u, w);
@@ -344,9 +361,15 @@ window.SYR_MELEE = (function () {
     const mid = { x: (c[0].x + c[1].x) / 2, y: (c[0].y + c[1].y) / 2 };
     const p = { x: mid.x + f.x * (t.tray.d / 2 + 0.001), y: mid.y + f.y * (t.tray.d / 2 + 0.001), facing: G.norm(u.facing + 180) };
     const nv = Object.assign(JSON.parse(JSON.stringify(t)), p);
-    const clash = onTable(s).some(o => o.id !== t.id && o.id !== u.id && Math.min(...U.footprints(nv).flatMap(a => U.footprints(o).map(b => G.polyDistance(a, b)))) <= EPS);
+    const clash = onTable(s).some(o => o.id !== t.id && o.id !== u.id && Math.min(...U.footprints(nv).flatMap(a => U.footprints(o).map(b => G.polyDistance(a, b)))) <= EPS)
+      || s.terrain.features.some(f => !SYR_TERRAIN.isGround(f) && f.cardId !== "lilia" && U.footprints(nv).some(p => G.polysOverlap(p, SYR_TERRAIN.corners(f))));   // e.g. a Pull across a wall
     return clash ? null : p;
   }
 
-  return { findMelees, resolve, handlers, meleeWeapons, usable, defaultWeapon, attackers, perModel, collisionHits, conjunctionWith, chargeActive, engagedFlankOrRear, trainingNow };
+  // The main weapon's attacks (what a split divides).
+  function mainAttacks(s, u, wname) {
+    const w = usable(s, u).find(x => x.name === wname && !x.problem);
+    return w ? attackers(s, u, w) * perModel(s, u, w) + u.stats.chars.filter(c => ["Lead Captain", "Tribal Leader"].includes(c)).length : 0;
+  }
+  return { mainAttacks, findMelees, resolve, handlers, meleeWeapons, usable, defaultWeapon, attackers, perModel, collisionHits, conjunctionWith, chargeActive, engagedFlankOrRear, trainingNow };
 })();

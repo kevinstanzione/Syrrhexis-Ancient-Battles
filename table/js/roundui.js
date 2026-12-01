@@ -48,7 +48,7 @@ window.SYR_ROUNDUI = (function () {
         if (chg.unit === u.id) body += chargePanel(s, u);
         else {
           const why = u.arrivedRound === s.round ? "can't Charge the round it arrives from Reserve" : u.isWarmachine ? "Warmachines can't Charge" : null;
-          body += `<p>Choose its action:</p><div class="choice">${btn("Standard Move", "act", { action: "standard" }, "primary")}${btn("Run", "act", { action: "run" })}${btn("Hold", "act", { action: "hold" })}${why ? "" : btn("Charge", "charge", {})}</div>${why ? `<p class="muted">${esc(u.name)} ${why}.</p>` : ""}`;
+          body += `<p>Choose its action:</p><div class="choice">${btn("Standard Move", "act", { action: "standard" }, "primary")}${btn("Run", "act", { action: "run" })}${u.rtdChild ? "" : btn("Hold", "act", { action: "hold" })}${why ? "" : btn("Charge", "charge", {})}</div>${why ? `<p class="muted">${esc(u.name)} ${why}.</p>` : ""}`;
           const gt = SYR_SPECIAL.guardTargets(s, u);
           if (gt.length) body += `<div class="who"><b>Guard</b> <span class="muted">(instead of activating now: swap Order Tokens with a friendly unit within 12″ that hasn’t activated; ${esc(u.name)} loses its Hold token)</span><div class="choice">${gt.map(g => btn(`Swap with ${esc(g.name)}`, "guard", { with: g.id }, "small")).join("")}</div></div>`;
         }
@@ -161,7 +161,7 @@ window.SYR_ROUNDUI = (function () {
           const foes = SYR_CHARGE.enemiesInContact(s, u), tgt = (ch[u.id] && ch[u.id].target) || (foes[0] && foes[0].id);
           h += `<div class="choice"><span><b>${esc(u.name)}</b> <small class="muted">${name(u.owner)}${SYR_MELEE.chargeActive(s, u) ? " · Charging" : ""}</small></span>`
             + (ws.length ? `<select data-mel="weapon" data-melee="${m.id}" data-unit="${u.id}">${ws.map(w => `<option value="${esc(w.name)}" ${w.name === cur ? "selected" : ""} ${w.problem ? "disabled" : ""}>${esc(w.name)} (L${w.length}, Acc ${esc(w.accuracy)}, Str ${esc(w.strength)})${w.problem ? ` – ${esc(w.problem)}` : ""}</option>`).join("")}</select>` : `<small class="muted">no melee weapon (Collision only)</small>`)
-            + (foes.length > 1 ? `<select data-mel="target" data-melee="${m.id}" data-unit="${u.id}">${foes.map(f => `<option value="${f.id}" ${f.id === tgt ? "selected" : ""}>→ ${esc(f.name)}</option>`).join("")}</select>` : "") + `</div>`;
+            + (foes.length > 1 ? splitHtml(s, m.id, u, cur, foes, tgt, ch[u.id]) : "") + `</div>`;
         });
         h += `<p><button class="primary" data-ro="resolve" data-melee="${m.id}">Resolve Melee</button></p></div>`;
       } else h += `<p>All Melees are resolved.</p><p><button class="primary" data-ro="advance">Continue to the Morale Phase</button></p>`;
@@ -170,6 +170,13 @@ window.SYR_ROUNDUI = (function () {
     if (cb.lastMove && cb.lastMove.forced) h += `<div class="kv muted">Fleeing winner${cb.lastMove.moves.length > 1 ? "s" : ""} must Withdraw as far as possible: ${cb.lastMove.moves.map(x => `${esc(s.units[x.unit].name)} ${fmt(x.dist)}\u2033`).join(", ")}</div>`;
     else if (cb.lastMove && cb.lastMove.kind !== "none") { const lm = cb.lastMove; h += `<div class="kv muted">Combat Move: ${esc(s.units[lm.unit] ? s.units[lm.unit].name : "")} ${lm.kind}${lm.target ? ` ${esc(s.units[lm.target].name)}` : ""} ${fmt(lm.dist)}\u2033${lm.followUp ? `, followed up ${fmt(lm.followUp)}\u2033` : ""}${lm.breakTokens ? ` · ${lm.breakTokens} Break Tokens (couldn't move 1\u2033)` : ""}</div>`; }
     return h;
+  }
+  // A unit touching several enemies may divide its attacks between them.
+  function splitHtml(s, mid, u, wname, foes, tgt, c) {
+    const total = SYR_MELEE.mainAttacks(s, u, wname);
+    const sp = (c && c.split) || { [tgt]: total };
+    const given = foes.reduce((a, f) => a + (+sp[f.id] || 0), 0);
+    return `<span class="muted"> ${total} attacks:</span>${foes.map(f => `<label class="tick">→ ${esc(f.name)} <input type="number" min="0" max="${total}" step="1" style="width:3.5em" data-mel="split" data-melee="${mid}" data-unit="${u.id}" data-foe="${f.id}" value="${+sp[f.id] || 0}"></label>`).join("")}${given !== total ? ` <small class="bad">(${given} of ${total} given)</small>` : ""}`;
   }
   function meleeHtml(s, rec) {
     const nm = id => esc(s.units[id] ? s.units[id].name : id);
@@ -380,7 +387,15 @@ window.SYR_ROUNDUI = (function () {
       const dd = e.target.dataset || {};
       if (dd.cmv === "follow") { cmv.follow = e.target.checked; return; }
       if (dd.chg === "target") { chg.target = e.target.value || null; chg.arc = null; chg.fallBack = null; if (chg.target) ctx.select(chg.target); ctx.render(); return; }
-      if (dd.mel) { const m = mchoice[dd.melee] = mchoice[dd.melee] || {}; m[dd.unit] = Object.assign(m[dd.unit] || {}, { [dd.mel]: e.target.value }); ctx.render(); }
+      if (dd.mel === "split") {
+        const m = mchoice[dd.melee] = mchoice[dd.melee] || {}, c = m[dd.unit] = m[dd.unit] || {}, s = st(), u = s.units[dd.unit];
+        const foes = SYR_CHARGE.enemiesInContact(s, u), cur = c.weapon || SYR_MELEE.defaultWeapon(s, u), total = SYR_MELEE.mainAttacks(s, u, cur);
+        const sp = c.split || { [c.target || foes[0].id]: total };
+        foes.forEach(f => { if (sp[f.id] == null) sp[f.id] = 0; });
+        sp[dd.foe] = Math.max(0, Math.floor(+e.target.value || 0));
+        c.split = sp; ctx.render(); return;
+      }
+      if (dd.mel) { const m = mchoice[dd.melee] = mchoice[dd.melee] || {}; m[dd.unit] = Object.assign(m[dd.unit] || {}, { [dd.mel]: e.target.value }); if (dd.mel === "weapon") delete m[dd.unit].split; ctx.render(); }
     });
     $("#screen").addEventListener("click", e => { try { onScreenClick(e); } catch (err) { ctx.fail(err, "orders.click"); } });
   }

@@ -51,9 +51,10 @@ window.SYR_PSYCH = (function () {
   // 1d6 + Training + modifiers, 7 or more; a 1 always fails.
   function breakTest(s, u) {
     const rec = { kind: "break", unit: u.id, round: s.round, tokens: u.tokens.break, training: trainingNow(u), mods: breakMods(s, u) };
-    if (massPanic(s, u.owner) && mercLevy(u)) rec.auto = "Mass Panic: Mercenary and Levy units fail automatically";
+    if (u.rtdChild) { rec.auto = "Stampede: passes automatically"; rec.pass = true; }
+    else if (massPanic(s, u.owner) && mercLevy(u)) rec.auto = "Mass Panic: Mercenary and Levy units fail automatically";
     else { rec.die = d6(s); rec.total = rec.die + rec.training + sum(rec.mods); }
-    rec.pass = !rec.auto && rec.die !== 1 && rec.total >= 7;
+    rec.pass = rec.pass || (!rec.auto && rec.die !== 1 && rec.total >= 7);
     if (rec.pass) {
       // All the tokens go if it wasn't Locked in Combat at any point this round and took no Damage.
       const quiet = u.lockedRound !== s.round && !SYR_CHARGE.locked(s, u) && u.damagedRound !== s.round;
