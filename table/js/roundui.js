@@ -20,6 +20,14 @@ window.SYR_ROUNDUI = (function () {
     let body = `<h2>${s.round ? `Round ${s.round} of ${R.LAST_ROUND}` : "Battle"} <small>${PHASES[s.phase] || s.phase}</small></h2>`;
     // A response window holds the game: the player may answer with a card from their hand.
     const win = SYR_CARDS.windowOpen(s);
+    if (win && win.ctx.bumpPlace) {
+      const bu = s.units[win.ctx.bumpPlace];
+      const dr = bumpDraft(s), why = SYR_CHARGE.bumpPlaceProblem(s, bu.id, dr.models), changed = dr.models.some((m, i) => m.x !== bu.models[i].x || m.y !== bu.models[i].y);
+      body += `<div class="who respond"><b>Bumped</b>: ${esc(bu.name)} was pushed aside by ${esc(s.units[win.ctx.charger] ? s.units[win.ctx.charger].name : "the Charge")}. <b>${name(win.player)}</b>: drag its models where you want them (each within its Move, ${SYR_MOVE.moveValue(bu)}″, of where it stood; in Cohesion; not touching the charger), or keep the table's placement.`
+        + (changed && why ? `<p class="bad">${esc(why)}</p>` : "")
+        + `<p><button class="primary" data-ro="bumpgo" ${changed && !why ? "" : "disabled"}>Place them here</button> <button data-ro="bumpreset" ${changed ? "" : "disabled"}>Reset</button> <button data-ro="bumpkeep">Keep the table's placement</button></p></div>` + cardsPanel(s);
+      el.innerHTML = body; return true;
+    }
     if (win && win.ctx.halfPick) {
       const hu = s.units[win.ctx.halfPick], cur = new Set(hu.models.map(m => `${m.x},${m.y}`));
       if (!halfSel || halfSel.unit !== hu.id) halfSel = { unit: hu.id, rm: win.ctx.before.map((m, i) => i).filter(i => win.ctx.before[i].kind !== "engine" && !cur.has(`${win.ctx.before[i].x},${win.ctx.before[i].y}`)) };
@@ -109,6 +117,15 @@ window.SYR_ROUNDUI = (function () {
     return true;
   }
 
+  // Bumped Open Order models being placed by hand: { unit, models } (UI only until confirmed).
+  let bumpSel = null;
+  function bumpDraft(s) {
+    const w = SYR_CARDS.windowOpen(s), id = w && w.ctx.bumpPlace;
+    if (!id) { bumpSel = null; return null; }
+    if (!bumpSel || bumpSel.unit !== id) bumpSel = { unit: id, models: s.units[id].models.map(m => ({ x: m.x, y: m.y, facing: m.facing })) };
+    return bumpSel;
+  }
+  function moveBumpModel(s, i, x, y) { const d = bumpDraft(s); if (d && d.models[i] && d.models[i].x != null) { d.models[i].x = x; d.models[i].y = y; } }
   let halfSel = null;   // Half Strength: the models the player has ticked
   // ---------- Command cards ----------
   function cardsPanel(s) {
@@ -405,6 +422,9 @@ window.SYR_ROUNDUI = (function () {
       case "concursatio": ctx.act("unit/concursatio", { unit: s.turn.concursatio.unit, dist: +d.d }); break;
       case "fidelitas": ctx.act("unit/fidelitas", { unit: d.unit, slot: +d.slot }); break;
       case "halfgo": ctx.act("unit/halfModels", { unit: halfSel.unit, player: SYR_CARDS.windowOpen(s).player, remove: halfSel.rm }); halfSel = null; break;
+      case "bumpgo": { const w = SYR_CARDS.windowOpen(s); const r = ctx.act("unit/bumpPlace", { unit: w.ctx.bumpPlace, player: w.player, models: bumpDraft(s).models }); if (r.ok) bumpSel = null; break; }
+      case "bumpreset": bumpSel = null; break;
+      case "bumpkeep": ctx.act("window/pass", { player: SYR_CARDS.windowOpen(s).player }); bumpSel = null; break;
       case "halfkeep": ctx.act("window/pass", { player: SYR_CARDS.windowOpen(s).player }); halfSel = null; break;
       case "discard": ctx.act("cards/discard", { player: d.player, cardId: d.card }); break;
       case "resolve": ctx.act("melee/resolve", { melee: d.melee, choices: mchoice[d.melee] || {} }); break;
@@ -418,7 +438,7 @@ window.SYR_ROUNDUI = (function () {
       default: break;
     }
     // Some choices only change this panel (Charge target, Alignment turn, side), so redraw.
-    if (["charge", "chargeback", "calign", "cdeg", "carc", "cdist", "cfeign", "cfall"].includes(d.ro)) ctx.render();
+    if (["bumpreset", "charge", "chargeback", "calign", "cdeg", "carc", "cdist", "cfeign", "cfall"].includes(d.ro)) ctx.render();
   }
 
   // ---------- Secret Order Token screen ----------
@@ -497,5 +517,5 @@ window.SYR_ROUNDUI = (function () {
     const p = deg > 45 ? M.turnPose(u, M.turnPose(u, p0, dir, 45), dir, deg - 45) : M.turnPose(u, p0, dir, deg);
     return { unit: u.id, pose: { x: p.x, y: p.y, facing: p.facing } };
   }
-  return { init, render, isOpen: () => !!screen, attackHtml, shotTarget: () => shot.target, alignPose };
+  return { init, render, isOpen: () => !!screen, attackHtml, shotTarget: () => shot.target, alignPose, bumpDraft, moveBumpModel };
 })();

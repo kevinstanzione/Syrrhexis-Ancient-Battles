@@ -65,8 +65,11 @@
   const withManual = p => (manual ? Object.assign({ manual: true }, p) : p);
 
   // ---------- What the player may do right now ----------
+  // Bumped Open Order models being placed by their player (a response window).
+  const bumpWin = () => { const w = window.SYR_CARDS && SYR_CARDS.windowOpen(st()); return w && w.ctx.bumpPlace ? w : null; };
   function canDrag(u) {
     if (manual) return true;
+    const bw = bumpWin(); if (bw && bw.ctx.bumpPlace === u.id) return true;
     return inDeploy() && st().setup.pending === u.id;
   }
   function canStartPlacing(u) {
@@ -131,7 +134,9 @@
       if (u.status !== "table") continue;
       if (u.order === "closed") { if (G.pointInPoly(pt, U.footprints(u)[0])) return { unit: id, model: null }; }
       else {
-        const i = u.models.findIndex(m => m.x != null && G.pointInPoly(pt, G.rectCorners(m.x, m.y, m.w, m.d, m.facing)));
+        const bw = bumpWin(), dr = bw && bw.ctx.bumpPlace === id && SYR_ROUNDUI.bumpDraft(st());
+        const ms = dr ? u.models.map((m, k) => Object.assign({}, m, dr.models[k])) : u.models;   // the hand-placed spots
+        const i = ms.findIndex(m => m.x != null && G.pointInPoly(pt, G.rectCorners(m.x, m.y, m.w, m.d, m.facing)));
         if (i >= 0) return { unit: id, model: i };
       }
     }
@@ -153,6 +158,8 @@
       let view = st();
       const mv = SYR_MOVEUI.view(view);
       if (mv) view = mv.state;
+      const bwv = bumpWin(), bdr = bwv && SYR_ROUNDUI.bumpDraft(st());
+      if (bdr) { const bu = unitById(bdr.unit), bp0 = poseOf(bu); bp0.models = bdr.models; view = Object.assign({}, view, { units: Object.assign({}, view.units, { [bu.id]: posed(bu, bp0) }) }); }
       if (drag && (drag.kind === "unit" || drag.kind === "model") && drag.preview) {
         view = Object.assign({}, view, { units: Object.assign({}, view.units, { [drag.unitId]: posed(unitById(drag.unitId), drag.preview) }) });
       }
@@ -241,6 +248,13 @@
     return "";
   }
 
+  // Hover text for a weapon's Ability column: the rule text of every weapon rule it names.
+  function abilityText(ab) {
+    if (!ab) return "";
+    const hits = (RULES.weaponPatterns || []).filter(([re]) => re.test(ab)).map(([, k]) => `${k.replace(/ \(X\)$/, "")}: ${typeof RULES.weapon[k] === "string" ? RULES.weapon[k] : ""}`);
+    return hits.length ? hits.join("\n\n") : ab;
+  }
+
   function renderInfo() {
     const u = selection && unitById(selection);
     if (!u) { $("#info").innerHTML = `<h2>Unit</h2><p class="muted">Select a unit on the table or in a roster.</p>`; return; }
@@ -263,9 +277,9 @@
         <div><b>${h.weakened}/${h.half}/${h.mass}</b><span>Breaks</span></div>
       </div>
       <table class="wpn"><tr><th>Weapon</th><th>L/R</th><th>Acc</th><th>Str</th><th>Ability</th></tr>
-        ${Object.entries(s.weapons).map(([n, w]) => `<tr><td>${esc(n)}</td><td>${esc(w.length)}</td><td>${esc(w.accuracy)}</td><td>${esc(w.strength)}</td><td>${esc(w.ability)}</td></tr>`).join("")}</table>
+        ${Object.entries(s.weapons).map(([n, w]) => `<tr><td>${esc(n)}</td><td>${esc(w.length)}</td><td>${esc(w.accuracy)}</td><td>${esc(w.strength)}</td><td title="${esc(abilityText(w.ability))}" class="${(RULES.weaponPatterns || []).some(([re]) => re.test(w.ability || "")) ? "hastip" : ""}">${esc(w.ability)}</td></tr>`).join("")}</table>
       <div class="tags">${tags.map(t => `<span title="${esc(custom[t] || ruleText(t) || "See the rulebook")}">${esc(t)}</span>`).join("")}</div>
-      ${granted.length ? `<div class="kv">Granted: <b>${esc(granted.join(", "))}</b></div>` : ""}
+      ${granted.length ? `<div class="kv">Granted: ${(u.grants || []).map((g, i) => `<b title="${esc(ruleText(g.rule) || "See the card")}">${esc(granted[i])}</b>`).join(", ")}</div>` : ""}
       <div class="kv">Armor: <b>${esc([s.body, s.shield, s.barding].filter(Boolean).join(", ") || "none")}</b></div>
       ${(s.armor.notes || []).map(n => `<div class="kv muted">${esc(n)}</div>`).join("")}
       ${s.armor.mixedNote ? `<div class="kv muted">${esc(s.armor.mixedNote)}</div>` : ""}
@@ -288,6 +302,8 @@
       case "player/rename": return `${p.player} renamed to ${p.name}`;
       case "unit/place": return `Placed ${n}${m}`;
       case "unit/setPose": return `Moved ${n}${m}`;
+      case "unit/bumpPlace": return `${pn(p.player)} placed the Bumped models of ${n}`;
+      case "unit/halfModels": return `${pn(p.player)} chose which models of ${n} are removed`;
       case "model/setPose": return `Moved a model of ${n}${m}`;
       case "unit/unplace": return `Took back ${n}${m}`;
       case "unit/setOrder": return `${n} to ${p.order === "open" ? "Open" : "Closed"} Order${m}`;
@@ -441,7 +457,11 @@
     if (hit) {
       selection = hit.unit;
       const u = unitById(hit.unit);
-      if (canDrag(u)) {
+      const bw = !manual && bumpWin();
+      if (bw && bw.ctx.bumpPlace === u.id && hit.model != null) {
+        const dr = SYR_ROUNDUI.bumpDraft(st()), base = poseOf(u); base.models = dr.models.map(m => Object.assign({}, m));
+        drag = { kind: "model", bump: true, unitId: u.id, model: hit.model, start: bp, base, preview: null, moved: false };
+      } else if (canDrag(u) && !bw) {
         const single = e.altKey && u.order === "open";
         drag = { kind: single ? "model" : "unit", unitId: u.id, model: hit.model, start: bp, base: poseOf(u), preview: null, moved: false };
       }
@@ -480,6 +500,7 @@
     const d = drag; drag = null;
     if (!d || d.kind === "pan" || !d.moved || !d.preview) { drawBoard(); return; }
     const u = unitById(d.unitId);
+    if (d.bump) { const m = d.preview.models[d.model]; SYR_ROUNDUI.moveBumpModel(st(), d.model, m.x, m.y); render(); return; }
     const bad = poseProblem(u, d.preview);
     if (bad) { toast(`Can't move ${u.name} there: ${bad}`, true); render(); return; }
     if (d.kind === "unit") act("unit/setPose", withManual(Object.assign({ unit: u.id }, d.preview)));

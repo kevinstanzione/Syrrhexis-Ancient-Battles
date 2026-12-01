@@ -236,6 +236,18 @@
     const c = F.st().chargeLog.slice(-1)[0];
     ok(c.ok, "the charge goes through", c.fail); ok(touching(F.u("p2-u2"), F.u("p1-u1")), "contact with the hoplites");
     ok(!audit(F.st()).length, "the screen ends clear, in Cohesion", audit(F.st()).join("; "));
+    // Its player may then place the Bumped models by hand.
+    const w = SYR_CARDS.windowOpen(F.st());
+    if (!ok(w && w.ctx.bumpPlace === "p1-u4" && w.player === "p1", "a window for p1 to place the Bumped models")) return F;
+    const ms = F.u("p1-u4").models.map(m => ({ x: m.x, y: m.y, facing: m.facing })), i = ms.findIndex(m => m.x != null);
+    const far = ms.map((m, k) => (k === i ? Object.assign({}, m, { x: w.ctx.from[k].x + 20 }) : m));
+    ok(!F.S.dispatch("unit/bumpPlace", { unit: "p1-u4", player: "p1", models: far }).ok, "a model may not go further than its Move");
+    const into = ms.map((m, k) => (k === i ? Object.assign({}, m, { x: F.u("p2-u2").x, y: F.u("p2-u2").y }) : m));
+    ok(!F.S.dispatch("unit/bumpPlace", { unit: "p1-u4", player: "p1", models: into }).ok, "nor onto the charger");
+    // Slide the whole screen 0.5" further from the charger: allowed.
+    const dir = Math.sign(ms[i].x - F.u("p2-u2").x) || 1, moved = ms.map(m => (m.x == null ? m : Object.assign({}, m, { x: m.x + 0.5 * dir })));
+    const r = F.S.dispatch("unit/bumpPlace", { unit: "p1-u4", player: "p1", models: moved });
+    ok(r.ok && !SYR_CARDS.windowOpen(F.st()) && Math.abs(F.u("p1-u4").models[i].x - moved[i].x) < 1e-9, "a legal placement is used and the window closes", r.error);
     return F;
   });
 

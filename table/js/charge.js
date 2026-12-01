@@ -638,7 +638,12 @@ window.SYR_CHARGE = (function () {
     (pl.bumps || []).forEach(b => {
       const bu = s.units[b.unit], fpB = U.footprints(bu);
       if (b.pose) Object.assign(bu, b.pose);
-      if (b.models) { bu.models.forEach((m, i) => Object.assign(m, b.models[i])); const c = U.centre(bu); bu.x = c.x; bu.y = c.y; }
+      if (b.models) {
+        const from = bu.models.map(m => ({ x: m.x, y: m.y, facing: m.facing }));
+        bu.models.forEach((m, i) => Object.assign(m, b.models[i])); const c = U.centre(bu); bu.x = c.x; bu.y = c.y;
+        // Its controlling player places the Bumped models (the table's placement stands if they keep it).
+        if (s.turn) { s.turn.windows = s.turn.windows || []; s.turn.windows.push({ player: bu.owner, cards: [], ctx: { bumpPlace: bu.id, from, charger: u.id }, round: s.round }); }
+      }
       if (terrifies(u, bu) && !bu.stats.rules.includes("Frenzy")) addBreak(bu, 1, `Terrify (${u.name})`, res);
       hazard(bu, fpB, "Bumped");
     });
@@ -760,7 +765,41 @@ window.SYR_CHARGE = (function () {
   }
 
   // ---------- Handler ----------
+  // Why a hand placement of Bumped Open Order models isn't allowed (null if it is): each model
+  // within its Move of where it stood, the unit in Cohesion, on the board, overlapping nothing,
+  // not touching the charger, and more than 1" from other enemy units.
+  function bumpPlaceProblem(s, unitId, models) {
+    const w = (s.turn && s.turn.windows || [])[0], ctx = w && w.ctx;
+    if (!ctx || ctx.bumpPlace !== unitId) return "No Bumped models to place";
+    const u = s.units[unitId], mv = M.moveValue(u);
+    if (!Array.isArray(models) || models.length !== u.models.length) return "Give a spot for every model";
+    const nv = clone(u);
+    for (let i = 0; i < models.length; i++) {
+      const f = ctx.from[i], m = models[i];
+      if (f.x == null) continue;
+      if (!m || !isFinite(m.x) || !isFinite(m.y)) return `Model ${i + 1} has no spot`;
+      if (Math.hypot(m.x - f.x, m.y - f.y) > mv + EPS) return `Model ${i + 1} would move more than its Move (${mv}″)`;
+      Object.assign(nv.models[i], { x: m.x, y: m.y, facing: m.facing != null ? m.facing : f.facing });
+    }
+    const ps = nv.models.filter(m => m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing));
+    if (ps.some((a, i) => ps.some((b, j) => j > i && G.polysOverlap(a, b)))) return "Two models overlap";
+    if (!SYR_SETUP.cohesion(nv)) return "The unit would be out of Cohesion";
+    const ch = s.units[ctx.charger];
+    if (ch && minDist(ps, U.footprints(ch)) <= TOUCH) return `Models may not touch ${ch.name}`;
+    if (!spotOk(s, nv, ch ? [ch.id] : [], null)) return "A model would be off the board, on another unit or impassable terrain, or within 1″ of an enemy";
+    return null;
+  }
+
   const handlers = {
+    // The controlling player places their Bumped Open Order models.
+    "unit/bumpPlace"(s, p) {
+      const w = SYR_CARDS.windowOpen(s); need(w && w.ctx.bumpPlace === p.unit && w.player === p.player, "No Bumped models to place");
+      const why = bumpPlaceProblem(s, p.unit, p.models); need(!why, why);
+      const u = s.units[p.unit];
+      u.models.forEach((m, i) => { if (m.x != null) Object.assign(m, { x: p.models[i].x, y: p.models[i].y, facing: p.models[i].facing != null ? p.models[i].facing : m.facing }); });
+      const c = U.centre(u); u.x = c.x; u.y = c.y;
+      s.turn.windows.shift();
+    },
     "unit/charge"(s, p) {
       need(s.phase === "activation" && s.turn && s.turn.activating === p.unit, "Only the unit whose Order Token was flipped can Charge");
       const u = s.units[p.unit];
@@ -831,6 +870,6 @@ window.SYR_CHARGE = (function () {
     }
   };
 
-  return { plan, apply, handlers, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
+  return { plan, apply, handlers, bumpPlaceProblem, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
     _test: { pileOpenOpen, trail, pileClosedClosed, bumpClosed, spotOk } };   // internals, for tests.html
 })();

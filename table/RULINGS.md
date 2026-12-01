@@ -97,6 +97,9 @@ Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out th
 
 The rulebook doesn't say, so the table picked the reading below. Each one is easy to change.
 
+**Bumped Open Order models (2026-12-01)**
+- The controlling player places each Bumped model by hand (the table offers its own placement first). Limits the table checks: each model ends within its unit's Move of where it stood, the unit stays in Cohesion, nothing overlaps, no model touches the charger, and no model ends within 1" of another enemy unit. These limits are the table's reading: the rulebook only says the player places the models.
+
 **Psychology (Milestone 6)**
 - Difficult ground on a Flee route limits it to the unit's Move, as for a Run, and terrain hazards apply.
 - Open Order models flee keeping their formation. Stray models (out of Cohesion) flee toward the edge too and must end within 1" of the main group, or the unit runs off the board.

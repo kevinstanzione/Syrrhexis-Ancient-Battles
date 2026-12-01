@@ -142,3 +142,4 @@ label.tick { display: block; font-size: 13px; margin: 3px 0; }
 .die { display: inline-block; min-width: 15px; text-align: center; border: 1px solid var(--line); border-radius: 3px; margin: 0 1px; font-family: "IBM Plex Mono", monospace; font-size: 11px; background: #fff; color: var(--muted); }
 .die.hit { background: var(--ink); color: #fff; border-color: var(--ink); }
 #setup select { font: inherit; font-size: 13px; padding: 3px; margin-left: 4px; }
+.wpn td.hastip { cursor: help; text-decoration: underline dotted; }
