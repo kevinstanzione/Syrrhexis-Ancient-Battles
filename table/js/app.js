@@ -121,8 +121,12 @@
     const h = SU.hardProblems(s, s.units[u.id]);
     return h.length ? h[0] : null;
   }
+  // Units in an illegal spot, worked out again only when the state changes (not on every redraw).
+  let probMemo = { view: null, bad: null };
   function problems(view) {
+    if (probMemo.view === view) return probMemo.bad;
     const bad = new Set();
+    probMemo = { view, bad };
     view.unitOrder.forEach(id => { const u = view.units[id]; if (u.status === "table" && SU.hardProblems(view, u).length) bad.add(id); });
     return bad;
   }

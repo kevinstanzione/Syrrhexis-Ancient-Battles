@@ -20,6 +20,20 @@ window.SYR_RENDER = (function () {
     cam.x += before.x - after.x; cam.y += before.y - after.y;
   }
 
+  // Text at a fixed screen size. Drawing a tiny font in board units and letting the transform
+  // scale it up makes browsers drop it at some zoom levels, so draw at the real pixel size instead.
+  function text(ctx, str, x, y, px, size, o) {
+    o = o || {};
+    ctx.save(); ctx.translate(x, y); if (o.rotate) ctx.rotate(o.rotate); ctx.scale(px, px);
+    ctx.font = `${o.weight || 600} ${size}px ${o.family || '"IBM Plex Sans", sans-serif'}`;
+    ctx.textAlign = o.align || "center"; ctx.textBaseline = o.baseline || "middle";
+    if (o.bg) { const w = ctx.measureText(str).width, a = o.align === "left" ? 0 : o.align === "right" ? -w : -w / 2; ctx.fillStyle = o.bg; ctx.fillRect(a - 3, -size * 0.65, w + 6, size * 1.3); }
+    ctx.fillStyle = o.color || COLORS.text; ctx.fillText(str, 0, 0);
+    ctx.restore();
+  }
+  // Width of a string at a screen size, in board inches.
+  function textWidth(ctx, str, px, size, weight) { ctx.save(); ctx.font = `${weight || 600} ${size}px "IBM Plex Sans", sans-serif`; const w = ctx.measureText(str).width * px; ctx.restore(); return w; }
+
   const COLORS = {
     bg: "#d9d2c2", felt: "#c8c09a", feltEdge: "#8b8160", grid: "rgba(60,50,30,0.10)", grid6: "rgba(60,50,30,0.22)",
     zone: { p1: "rgba(155,59,42,0.10)", p2: "rgba(45,90,123,0.10)" }, text: "#2b2418",
@@ -49,10 +63,8 @@ window.SYR_RENDER = (function () {
     if (terr.major) {
       const r = terr.major.rect;
       ctx.fillStyle = T.COLORS[terr.major.type]; ctx.globalAlpha = 0.85; ctx.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0); ctx.globalAlpha = 1;
-      texture(ctx, r, terr.major.type, px);
-      ctx.save(); ctx.translate((r.x0 + r.x1) / 2, b.h / 2); ctx.rotate(-Math.PI / 2);
-      ctx.fillStyle = "rgba(40,30,20,0.45)"; ctx.font = `600 ${16 * px}px Marcellus, serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(terr.major.type.toUpperCase(), 0, 0); ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.rect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0); ctx.clip(); texture(ctx, r, terr.major.type, px); ctx.restore();
+      text(ctx, terr.major.type.toUpperCase(), (r.x0 + r.x1) / 2, b.h / 2, px, 16, { rotate: -Math.PI / 2, family: "Marcellus, serif", color: "rgba(40,30,20,0.45)" });
     }
     terr.features.filter(T.isGround).forEach(f => drawFeature(ctx, f, px));
     // Grid: 1" faint when zoomed in, 6" always
@@ -64,10 +76,9 @@ window.SYR_RENDER = (function () {
     ctx.strokeStyle = COLORS.feltEdge; ctx.lineWidth = px * 2; ctx.strokeRect(0, 0, b.w, b.h);
 
     // Edge rulers every 6"
-    ctx.fillStyle = COLORS.text; ctx.font = `${11 * px}px "IBM Plex Mono", monospace`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-    for (let i = 0; i <= b.w; i += 6) ctx.fillText(i + "″", i, -4 * px);
-    ctx.textAlign = "right"; ctx.textBaseline = "middle";
-    for (let i = 0; i <= b.h; i += 6) ctx.fillText(i + "″", -5 * px, i);
+    const mono = { family: '"IBM Plex Mono", monospace', weight: 400 };
+    for (let i = 0; i <= b.w; i += 6) text(ctx, i + "″", i, -4 * px, px, 11, Object.assign({ baseline: "bottom" }, mono));
+    for (let i = 0; i <= b.h; i += 6) text(ctx, i + "″", -5 * px, i, px, 11, Object.assign({ align: "right" }, mono));
 
     terr.features.filter(f => !T.isGround(f)).forEach(f => drawFeature(ctx, f, px));
     if (view.featureGhost) drawFeature(ctx, view.featureGhost.f, px, { ghost: true, bad: view.featureGhost.bad });
@@ -102,20 +113,36 @@ window.SYR_RENDER = (function () {
     }
   }
 
-  // Simple deterministic speckle so each Major Terrain type reads at a glance.
+  // Simple deterministic speckle so each Major Terrain type reads at a glance. Drawn once into an
+  // offscreen image per type and size (redrawing every stone each frame made the board laggy), then
+  // copied in; the caller clips it to the terrain's shape.
+  const TEX_RES = 24;   // texture pixels per inch
+  const texCache = new Map();
   function texture(ctx, r, type, px) {
     const marks = { "Sand": ["rgba(150,120,60,0.35)", 0.08, 0.6], "Stony Plain": ["rgba(70,65,55,0.55)", 0.22, 1.1], "Marsh": ["rgba(40,80,70,0.5)", 0.1, 0.9], "Woodland": ["rgba(30,60,25,0.6)", 0.45, 1.6] }[type];
     if (!marks) return;
-    const [col, size, step] = marks;
-    ctx.fillStyle = col;
-    let k = 7;
-    for (let y = r.y0 + step / 2; y < r.y1; y += step) for (let x = r.x0 + step / 2; x < r.x1; x += step) {
-      k = (k * 9301 + 49297) % 233280; const j = k / 233280;
-      const cx = x + (j - 0.5) * step * 0.7, cy = y + (((k * 7) % 100) / 100 - 0.5) * step * 0.7;
-      ctx.beginPath();
-      if (type === "Marsh") ctx.fillRect(cx - size * 2, cy, size * 4, size * 0.6);
-      else { ctx.arc(cx, cy, size * (0.6 + j * 0.8), 0, Math.PI * 2); ctx.fill(); }
+    const w = r.x1 - r.x0, h = r.y1 - r.y0;
+    if (w <= 0 || h <= 0) return;
+    const key = `${type}:${w.toFixed(2)}x${h.toFixed(2)}`;
+    let img = texCache.get(key);
+    if (!img) {
+      img = document.createElement("canvas");
+      img.width = Math.max(1, Math.ceil(w * TEX_RES)); img.height = Math.max(1, Math.ceil(h * TEX_RES));
+      const c2 = img.getContext("2d"); c2.scale(TEX_RES, TEX_RES);
+      const [col, size, step] = marks;
+      c2.fillStyle = col;
+      let k = 7;
+      for (let y = step / 2; y < h; y += step) for (let x = step / 2; x < w; x += step) {
+        k = (k * 9301 + 49297) % 233280; const j = k / 233280;
+        const cx = x + (j - 0.5) * step * 0.7, cy = y + (((k * 7) % 100) / 100 - 0.5) * step * 0.7;
+        c2.beginPath();
+        if (type === "Marsh") c2.fillRect(cx - size * 2, cy, size * 4, size * 0.6);
+        else { c2.arc(cx, cy, size * (0.6 + j * 0.8), 0, Math.PI * 2); c2.fill(); }
+      }
+      if (texCache.size > 60) texCache.clear();
+      texCache.set(key, img);
     }
+    ctx.drawImage(img, r.x0, r.y0, w, h);
   }
 
   function drawFeature(ctx, f, px, o) {
@@ -130,15 +157,18 @@ window.SYR_RENDER = (function () {
     else if (f.kind === "marker") fill = f.cardId === "lilia" ? T.COLORS.lilia : T.COLORS.marker;
     else fill = /Brush/.test(f.name) ? T.COLORS.brush : T.COLORS.impass;
     poly(ctx, c); ctx.fillStyle = fill; ctx.fill();
-    if (f.kind === "ground" && f.ground) texture(ctx, G.bounds(c), f.ground === "Prepared" || f.ground === "Road" ? null : f.ground, px);
+    if (f.kind === "ground" && f.ground && f.ground !== "Prepared" && f.ground !== "Road") {
+      // Texture the piece in its own (unrotated) frame, clipped to its shape, so nothing spills over.
+      ctx.save(); poly(ctx, c); ctx.clip();
+      ctx.translate(f.x, f.y); ctx.rotate(G.rad(f.facing || 0));
+      texture(ctx, { x0: -f.w / 2, y0: -f.d / 2, x1: f.w / 2, y1: f.d / 2 }, f.ground, px);
+      ctx.restore();
+    }
     poly(ctx, c); ctx.strokeStyle = o.bad ? COLORS.overlap : "rgba(30,20,10,0.8)"; ctx.lineWidth = (o.bad ? 2.5 : 1) * px; ctx.setLineDash(f.kind === "ground" ? [px * 4, px * 3] : []); ctx.stroke(); ctx.setLineDash([]);
     if (f.facingEnemy) { ctx.strokeStyle = "#f6efe0"; ctx.lineWidth = 2 * px; ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); ctx.lineTo(c[1].x, c[1].y); ctx.stroke(); }
     if (Math.max(f.w, f.d) >= 1.5) {
-      ctx.fillStyle = f.kind === "ground" ? "rgba(40,30,20,0.75)" : "rgba(250,246,236,0.9)";
-      ctx.font = `600 ${10 * px}px "IBM Plex Sans", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       const name = f.name.replace(/ \(.*\)$/, "");
-      ctx.save(); ctx.translate(f.x, f.y); if (f.d > f.w * 2) ctx.rotate(-Math.PI / 2 + G.rad(f.facing)); else ctx.rotate(G.rad(f.facing));
-      ctx.fillText(name, 0, 0); ctx.restore();
+      text(ctx, name, f.x, f.y, px, 10, { color: f.kind === "ground" ? "rgba(40,30,20,0.75)" : "rgba(250,246,236,0.9)", rotate: f.d > f.w * 2 ? -Math.PI / 2 + G.rad(f.facing) : G.rad(f.facing) });
     }
     ctx.restore();
   }
@@ -172,7 +202,7 @@ window.SYR_RENDER = (function () {
       poly(ctx, c); ctx.strokeStyle = outline; ctx.lineWidth = lw; ctx.stroke();
       // Front edge
       ctx.strokeStyle = "#f6efe0"; ctx.lineWidth = 3 * px; ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); ctx.lineTo(c[1].x, c[1].y); ctx.stroke();
-      label(ctx, u, { x: u.x, y: u.y }, px, u.tray.w, o.selected || o.hover);
+      label(ctx, u, G.bounds(c), px, u.tray.w, o.selected || o.hover);
     } else {
       u.models.forEach(m => {
         if (m.x == null) return;
@@ -182,7 +212,7 @@ window.SYR_RENDER = (function () {
         ctx.strokeStyle = "#f6efe0"; ctx.lineWidth = 2 * px; ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); ctx.lineTo(c[1].x, c[1].y); ctx.stroke();
       });
       const ce = U.centre(u);
-      if (ce) { const bb = G.bounds(u.models.filter(m => m.x != null)); label(ctx, u, ce, px, Math.max(1.5, bb.x1 - bb.x0 + u.base.w), o.selected || o.hover); }
+      if (ce) { const bb = G.bounds(U.footprints(u).flat()); label(ctx, u, bb, px, Math.max(1.5, bb.x1 - bb.x0), o.selected || o.hover); }
     }
     if (!o.ghost) tokens(ctx, u, px);
     ctx.restore();
@@ -207,8 +237,7 @@ window.SYR_RENDER = (function () {
       else if (kind === "order") ctx.rect(x - r * 0.9, y - r * 0.9, r * 1.8, r * 1.8);
       else ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2 * px; ctx.stroke();
-      ctx.fillStyle = "#fff"; ctx.font = `700 ${9 * px}px "IBM Plex Sans", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(txt, x, kind === "break" ? y + r * 0.25 : y);
+      if (txt) text(ctx, txt, x, kind === "break" ? y + r * 0.25 : y, px, 9, { weight: 700, color: "#fff" });
     });
   }
 
@@ -217,19 +246,17 @@ window.SYR_RENDER = (function () {
     return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
   }
 
-  // Name label, cut down to fit the unit's width unless the unit is selected or hovered.
-  function label(ctx, u, at, px, maxW, full) {
-    const fs = 11 * px;
-    ctx.font = `600 ${fs}px "IBM Plex Sans", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    let text = u.name;
+  // Name label just below the unit (not on top of its models), cut down to the unit's width
+  // unless the unit is selected or hovered.
+  function label(ctx, u, bb, px, maxW, full) {
+    const size = full ? 11 : 10;
+    let s = u.name;
     if (!full) {
-      while (text.length > 1 && ctx.measureText(text).width > maxW - 4 * px) text = text.slice(0, -1);
-      if (text !== u.name) text = text.length > 2 ? text.slice(0, -1) + "…" : "";
-      if (!text) return;
+      while (s.length > 1 && textWidth(ctx, s, px, size) > maxW + 6 * px) s = s.slice(0, -1);
+      if (s !== u.name) s = s.length > 2 ? s.slice(0, -1) + "…" : "";
+      if (!s) return;
     }
-    const w = ctx.measureText(text).width;
-    ctx.fillStyle = "rgba(250,246,236,0.85)"; ctx.fillRect(at.x - w / 2 - 3 * px, at.y - fs * 0.65, w + 6 * px, fs * 1.3);
-    ctx.fillStyle = COLORS.text; ctx.fillText(text, at.x, at.y);
+    text(ctx, s, (bb.x0 + bb.x1) / 2, bb.y1 + 9 * px, px, size, { bg: full ? "rgba(250,246,236,0.92)" : "rgba(250,246,236,0.6)" });
   }
 
   return { createCamera, toScreen, toBoard, fit, zoomAt, draw };

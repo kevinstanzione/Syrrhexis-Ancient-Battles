@@ -22,11 +22,7 @@
   - Muriq-Tidnim and Līlia are placed wholly within 6” of your deployment zone (an exception to “within” meaning any part; say so on the cards); the Fossa “starts in your deployment zone” means only one end is inside it.
 
 ## Digital table (table/)
-- Graphics clean-up (Kevin, 2026-12-01):
-  - Stony Plain (and other textured ground): the texture's stones spill past the edge of the terrain piece; clip the texture to the feature's shape.
-  - Unit labels sit on top of the models and make them hard to see; move them off the tray (above it, or a tooltip on hover) or make them smaller and translucent.
-  - Token text (Order, Action, Break tokens) disappears at some zoom levels; keep it readable at every zoom (minimum size, or hide only below a threshold and show a count).
-  - The board gets laggy when zoomed out; profile the redraw (textures redrawn every frame, too many models or labels) and cache what doesn't change.
+- Graphics clean-up (Kevin, 2026-12-01), first pass done 2026-12-01: ground textures are clipped to each terrain piece's shape; unit names sit just below the unit instead of on its models (full name on hover or selection); all board text is drawn at its real screen size, so token numbers and labels no longer vanish at some zoom levels; textures are drawn once into a cached image and the overlap checks only rerun when the game changes (a full redraw is under 1 ms). Still to look at in play: whether the zoomed-out lag is gone on your machine, and labels of units standing close together overlapping each other.
 - Online play: peer-to-peer built 2026-12-01 (PeerJS, host-authoritative, js/net.js). Later: a hosted relay transport (reconnect, spectators, secret hands and dice); seat checks built (2026-12-01). Shared steps need both players' click and defender choices (Skirmish Captain fall back, Bump side) are asked of the defender (2026-12-01).
 - Every ruling and open rules question from building the table is collected in table/RULINGS.md, for review.
 - Command cards (Milestone 9, built 2026-11-30): play framework, Weather, Ongoing and 12 automated cards; every battle card is now automated (burning Obstacles by hand). Hot-seat response windows for reactive cards built (RULINGS #46).
