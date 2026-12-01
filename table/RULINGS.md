@@ -61,8 +61,7 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 
 ## 3. Open questions
 
-| # | Question | Options | Recommendation |
-|---|---|---|---|
+None right now. Add new ones as a table: | # | Question | Options | Recommendation |
 
 ## 4. Rulebook text that should change
 
