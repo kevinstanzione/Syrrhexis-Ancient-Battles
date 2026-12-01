@@ -1597,6 +1597,23 @@
     return F;
   });
 
+  test("Burning: Fire Brands and Flaming Ammunition set Flammable Obstacles alight", ok => {
+    const brush = (F, id, x, y) => { const f = Object.assign({}, SYR_TERRAIN.FEATURES["dense-brush"], { id, cardId: "dense-brush", owner: "p2", x, y, facing: 0 }); (F.st ? F.st() : F.S.state).terrain.features.push(f); return f; };
+    const F = fight(231, F => { deal(F, "p1", ["fire-brands"]); pose(F, "p1-u1", 24, 30, 0); brush(F, "t-brush", 24, 30 - F.u("p1-u1").tray.d / 2 - 3); });
+    holdRest(F);
+    F.d("cards/battle", { player: "p1", slot: 0, targets: ["p1-u1"] });
+    const f = F.st().terrain.features.find(x => x.id === "t-brush");
+    ok(f && f.burning && f.los === "blocks", "Fire Brands: the Dense Brush the Hoplîtai touch burns and blocks every line of fire", F.refused.join("; "));
+    // Flaming Ammunition: the Toxótai shoot a Dense Brush in range instead of a unit.
+    const F2 = fight(232, F => { pose(F, "p1-u3", 24, 36, 0); brush(F, "t-brush2", 24, 20); }, { p1: "p1-u3" });
+    F2.st().roundEffects = [{ cardId: "flaming-ammunition", owner: "p1", round: F2.st().round, targets: ["p1-u3"] }];
+    turnOf(F2, "p1"); F2.d("unit/activate", { unit: "p1-u3", plan: { action: "hold", steps: [] } });
+    const r = F2.d("unit/burnFeature", { unit: "p1-u3", feature: "t-brush2" });
+    const f2 = F2.st().terrain.features.find(x => x.id === "t-brush2");
+    ok(r.ok && f2 && f2.burning && F2.st().turn.shooting !== "p1-u3", "Flaming Ammunition: the Dense Brush burns and the Shooting Step ends", r.error);
+    return F2;
+  });
+
   test("Caltrops and Sound the Recall", ok => {
     const F = atRoundStart(230, F => { deal(F, "p1", ["caltrops"]); tok(F, "p1-u1", { action: "hold" }); pose(F, "p1-u1", 24, 30, 0); });
     F.d("cards/battle", { player: "p1", slot: 0, targets: ["p1-u1"] });

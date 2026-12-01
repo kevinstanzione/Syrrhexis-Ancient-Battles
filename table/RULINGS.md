@@ -112,6 +112,11 @@ Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out th
 
 The rulebook doesn't say, so the table picked the reading below. Each one is easy to change.
 
+**Burning (2026-12-01)**
+- Flaming Ammunition's shot at a Flammable Obstacle: range from the nearest part of the unit to the nearest part of the Obstacle; line of fire from the unit's centre to the Obstacle's centre, blocked only by terrain that blocks lines of fire (no dice, no Cover). It is the unit's shot for the round.
+- Fire Brands burns every Flammable Obstacle the chosen unit touches (the card says "a Flammable Obstacle").
+- The table doesn't release Rolling Wagons or abandon war engines, so a burnt wagon is always removed, and abandoned war engines don't come up.
+
 **Weapon text (2026-12-01)**
 - Dāça and Kamanda: decided, see #55 and #56.
 - Šukur: "With Shield equipped: -1 Accuracy and Unwieldy (1)" applies only with a Shield, as the builder (js/calc.js) already does.

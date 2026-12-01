@@ -24,7 +24,7 @@
 ## Digital table (table/)
 - Every ruling and open rules question from building the table is collected in table/RULINGS.md, for review.
 - Command cards (Milestone 9, built 2026-11-30): play framework, Weather, Ongoing and 12 automated cards; every battle card is now automated (burning Obstacles by hand). Hot-seat response windows for reactive cards built (RULINGS #46).
-- Automated as of 2026-12-01: every battle Command card (burning Obstacles and war engines by hand), every unit rule, Milestone 8 (split attacks, defending walls, Stampede). Closed Order alignment stops at terrain (#53); Open Order Pile In around non-impassable terrain is unchanged (models choose where they go).
+- Automated as of 2026-12-01: every battle Command card (burning Obstacles included, 2026-12-01), every unit rule, Milestone 8 (split attacks, defending walls, Stampede). Closed Order alignment stops at terrain (#53); Open Order Pile In around non-impassable terrain is unchanged (models choose where they go).
 - Player choices on screen: built 2026-12-01 (charge Leader and Focus, Bump side, Skirmish Captain redirect, Collision target, Half Strength models). The Leader model for an Open Order shot can be chosen too (2026-12-01). Bumped Open Order models are placed by hand too (2026-12-01): every player choice is on screen.
 
 ### Rulebook corrections (Kevin's read-through, 2026-11-04)

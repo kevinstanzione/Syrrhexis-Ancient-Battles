@@ -308,12 +308,15 @@ window.SYR_ROUNDUI = (function () {
     h += `<label>Target <select data-shot="target"><option value="">Choose…</option>${enemies.map(e => `<option value="${e.id}" ${e.id === shot.target ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></label>`;
     if (canAim || canVolley) h += `<div class="choice">${canAim ? `<label class="tick"><input type="checkbox" data-shot="aim" ${shot.aim ? "checked" : ""}> Aim (+1 Accuracy, one step less Cover)</label>` : ""}${canVolley ? `<label class="tick"><input type="checkbox" data-shot="volley" ${shot.volley ? "checked" : ""}> Volley (range ×1.5, -1 Acc and Str, shoots over friends)</label>` : ""}</div>`;
     if (u.order === "open" && shot.target) h += `<label>Leader (traces the line of fire) <select data-shot="leader"><option value="">Best line (table picks)</option>${u.models.map((m, i) => m.x == null ? "" : `<option value="${i}" ${shot.leader === i ? "selected" : ""}>Model ${i + 1}</option>`).join("")}</select></label>`;
+    const burns = s.terrain.features.filter(f => SYR_CARDS.burnable(f) && !SYR_SHOOT.burnProblem(s, u, f));
+    if (burns.length) h += `<div class="choice"><span>Flaming Ammunition: burn</span>${burns.map(f => `<button class="small" data-ro="burn" data-f="${esc(f.id)}">${esc(f.name)}</button>`).join("")}</div>`;
     h += `<p><button class="primary" data-ro="shoot" ${shot.weapon && shot.target ? "" : "disabled"}>Shoot</button> <button data-ro="holdfire">Don\u2019t shoot${rallies.length ? " or Rally" : ""}</button></p>`;
     return h + rallyH;
   }
 
   const dice = (arr, need) => arr.map(d => `<span class="die ${need && d >= need ? "hit" : ""}">${d}</span>`).join("");
   function attackHtml(s, r) {
+    if (r.burn) return `<div class="kv">${esc(s.units[r.shooter] ? s.units[r.shooter].name : "")}: Flaming Ammunition. ${esc(r.burn)}</div>`;
     const nm = id => esc(s.units[id] ? s.units[id].name : id);
     if (r.kind === "hit") return `<div class="atk"><b>${nm(r.target)}</b> takes ${r.givenHits} hit${r.givenHits > 1 ? "s" : ""} at Strength ${r.strength} (${esc(r.why)}). ${woundSave(r)}${resultHtml(r.result)}</div>`;
     if (r.failed) return `<div class="atk"><b>${nm(r.shooter)}</b> shot at <b>${nm(r.target)}</b> with ${esc(r.weapon)}: <span class="bad">${esc(r.failed)}</span>. The shot is lost.</div>`;
@@ -430,6 +433,7 @@ window.SYR_ROUNDUI = (function () {
       case "resolve": ctx.act("melee/resolve", { melee: d.melee, choices: mchoice[d.melee] || {} }); break;
       case "cdist": cmv.dist = +d.v; break;
       case "cmove": { const cb = s.turn.combat; const r = ctx.act("melee/move", { melee: cb.pending.melee, kind: d.kind, unit: d.unit, target: d.target, dist: cmv.dist, followUp: cmv.follow }); if (r.ok) cmv = { dist: 2, follow: true }; break; }
+      case "burn": ctx.act("unit/burnFeature", { unit: s.turn.shooting, feature: d.f }); break;
       case "shoot": ctx.act("unit/shoot", { unit: s.turn.shooting, target: shot.target, weapon: shot.weapon, aim: shot.aim, volley: shot.volley, leader: shot.leader != null ? shot.leader : undefined }); break;
       case "holdfire": ctx.act("unit/holdFire", { unit: s.turn.shooting }); break;
       case "rally": ctx.act("unit/rally", { unit: s.turn.shooting, target: d.target }); break;

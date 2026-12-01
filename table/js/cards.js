@@ -61,7 +61,7 @@ window.SYR_CARDS = (function () {
     "heads-for-rank": { round: true },
     "the-crescent": {},
     "single-combat": { mixed: true },
-    "fire-brands": { pick: 1, ok: (u, s) => SYR_CHARGE.locked(s, u) },
+    "fire-brands": { pick: 1, ok: (u, s) => SYR_CHARGE.locked(s, u) || featuresTouching(s, u).length > 0 },
     "embolon": { round: true },
     "blood-for-huitzilopochtli": { effect: "blood" },
     "barditus": { effect: "barditus" },
@@ -234,7 +234,19 @@ window.SYR_CARDS = (function () {
   // ---------- Effects that last the round ----------
   // Rules granted "until the end of the round" are added to the unit and taken off again at the End
   // of the Round (only the copies the card added).
+  // Burning (Fire Brands, Flaming Ammunition): a Flammable Obstacle burns, impassable and blocking
+  // every line of fire until the end of the next round, then is removed. A wagon from Rolling
+  // Wagons (the table never releases them) is simply removed.
+  const burnable = f => !!(f.flammable && (f.obstacle || f.impassable) && !f.burning);
+  function burn(s, f) {
+    if (f.cardId === "rolling-wagons") { s.terrain.features = s.terrain.features.filter(x => x !== f); return `${f.name} is removed (burnt)`; }
+    f.burning = { round: s.round, los: f.los }; f.los = "blocks";
+    return `${f.name} burns: impassable and blocking all lines of fire until the end of the next round, then removed`;
+  }
+  const featuresTouching = (s, u) => s.terrain.features.filter(f => burnable(f) && U.footprints(u).some(p => G.polyDistance(p, SYR_TERRAIN.corners(f)) <= 0.02));
   function endOfRound(s) {
+    // Obstacles that burned last round are gone now.
+    s.terrain.features = s.terrain.features.filter(f => !(f.burning && f.burning.round < s.round));
     endOfRoundDiscards(s);
     lagash(s);
     (s.roundWeapons || []).filter(g => g.round <= s.round).forEach(g => { const u = s.units[g.unit]; if (u) delete u.stats.weapons[g.key]; });
@@ -311,7 +323,9 @@ window.SYR_CARDS = (function () {
           rec.notes.push(`${t.name}: ${n} Hit${n === 1 ? "" : "s"} at Strength 6 (no Shield armor), ${r.damage} Damage, +2 Break Tokens`);
         });
         rec.targets = [u.id];
-        rec.notes.push(foes.length ? `${u.name} makes no other melee attacks this Combat Phase` : `${u.name} is not in base contact with an enemy Chariot or Warmachine (burning Obstacles: resolve by hand)`);
+        const burnt = featuresTouching(s, u).map(f => burn(s, f));
+        burnt.forEach(n => rec.notes.push(n));
+        rec.notes.push(foes.length ? `${u.name} makes no other melee attacks this Combat Phase` : burnt.length ? "" : `${u.name} is not in base contact with an enemy Chariot or Warmachine or a Flammable Obstacle`);
       } else if (cid === "blood-for-huitzilopochtli") {
         const shamans = onTable(s, p.player).filter(u => hasChar(u, "Shaman"));
         const list = onTable(s, p.player).filter(u => shamans.some(sh => dist(sh, u) <= 8 + EPS));
@@ -468,7 +482,7 @@ window.SYR_CARDS = (function () {
           if (!n && !rec.notes.length) rec.notes.push("No Pḏtyw unit within 12″ can shoot back");
         } else if (cid === "flaming-ammunition") {
           s.roundEffects = s.roundEffects || []; s.roundEffects.push({ cardId: cid, owner: p.player, round: s.round, targets: [x.unit] });
-          rec.notes.push(`${s.units[x.unit].name}'s Direct Fire and Piercing Shot weapons lose those rules this round; each damaging Hit adds a Break Token, and mounted targets take a Fear test (burning an Obstacle or war engine: resolve by hand)`);
+          rec.notes.push(`${s.units[x.unit].name}'s Direct Fire and Piercing Shot weapons lose those rules this round; each damaging Hit adds a Break Token, and mounted targets take a Fear test ; it may also shoot a Flammable Obstacle in range and line of fire to burn it`);
         } else rec.manual = true;
         rec.answer = REACTIVE[cid];
       } else rec.manual = true;   // the table doesn't automate this card: the players resolve its text
@@ -876,6 +890,6 @@ window.SYR_CARDS = (function () {
   const trumpets = (s, u) => !!eff(s, "trumpets-of-the-divisions", u.owner) && hasChar(u, "Musician");
   const riposte = (s, u) => chose(s, "riposte", u) && holding(s, u);
   const impetus = (s, u) => !!eff(s, "impetus", u.owner);
-  return { panoplia, furorUp, furorPen, custom, ruleRallyBlock, rallyRange, tenThousand, cannotHold, impetus, changping, trumpets, riposte, recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
+  return { burnable, burn, panoplia, furorUp, furorPen, custom, ruleRallyBlock, rallyRange, tenThousand, cannotHold, impetus, changping, trumpets, riposte, recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
     REACTIVE, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
 })();

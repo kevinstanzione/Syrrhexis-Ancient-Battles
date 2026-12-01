@@ -328,6 +328,19 @@ window.SYR_SHOOT = (function () {
     s.turn.shooting = null; SYR_ROUNDS.finishActivation(s, u);
   }
 
+  // Flaming Ammunition: the weapon that burns, and why a feature can't be burnt (null if it can).
+  const burnWeapon = (s, u) => usableWeapons(s, u).find(w => !w.problem && SYR_CARDS.flaming(s, u, w));
+  function burnProblem(s, u, f) {
+    const w = burnWeapon(s, u); if (!w) return "Needs Flaming Ammunition on a Direct Fire or Piercing Shot weapon";
+    const poly = T.corners(f), range = w.range || 0;
+    const d = Math.min(...U.footprints(u).map(p => G.polyDistance(p, poly)));
+    if (d > range + 1e-6) return `${f.name} is out of range (${Math.round(d * 10) / 10}″, range ${range}″)`;
+    const c = { x: f.x, y: f.y }, a = U.centre(u);
+    const blocked = s.terrain.features.find(o => o !== f && o.los === "blocks" && segCrossesPoly(a, c, T.corners(o)));
+    if (blocked) return `No line of fire: blocked by ${blocked.name}`;
+    return null;
+  }
+
   const handlers = {
     "unit/shoot"(s, p) {
       need(s.phase === "activation" && s.turn && s.turn.shooting === p.unit, "Only the unit in its Shooting Step can shoot");
@@ -381,6 +394,15 @@ window.SYR_SHOOT = (function () {
       }
       s.turn.concursatio = null;
     },
+    // Flaming Ammunition: shoot a Flammable Obstacle within range and line of fire to burn it.
+    "unit/burnFeature"(s, p) {
+      need(s.phase === "activation" && s.turn && s.turn.shooting === p.unit, "Only the unit in its Shooting Step can shoot");
+      const u = s.units[p.unit], f = s.terrain.features.find(x => x.id === p.feature);
+      need(f && SYR_CARDS.burnable(f), "Choose a Flammable Obstacle");
+      const why = burnProblem(s, u, f); need(!why, why);
+      s.combatLog = s.combatLog || []; s.combatLog.push({ round: s.round, shooter: u.id, feature: f.id, weapon: why === null ? burnWeapon(s, u).name : "", burn: SYR_CARDS.burn(s, f) });
+      finishShooting(s, u, null);
+    },
     "unit/holdFire"(s, p) {
       need(s.phase === "activation" && s.turn && s.turn.shooting === p.unit, "Only the unit in its Shooting Step can skip it");
       finishShooting(s, s.units[p.unit]);
@@ -389,5 +411,5 @@ window.SYR_SHOOT = (function () {
   const strip = pl => ({ fail: pl.fail, distance: pl.distance, range: pl.range, cover: pl.cover, mods: pl.mods, strMods: pl.strMods, notes: pl.notes, accuracy: pl.accuracy, strength: pl.strength, attacks: pl.attacks, models: pl.models,
     lof: pl.lof ? { from: pl.lof.from, to: pl.lof.to, blocked: pl.lof.blocked } : null });
 
-  return { handlers, shotMode, arcRule, parseLR, rangedWeapons, usableWeapons, canShoot, plan, perModel, modelsWith, inFiringArc, lineOfFire, arcOf, COVER };
+  return { handlers, burnProblem, shotMode, arcRule, parseLR, rangedWeapons, usableWeapons, canShoot, plan, perModel, modelsWith, inFiringArc, lineOfFire, arcOf, COVER };
 })();
