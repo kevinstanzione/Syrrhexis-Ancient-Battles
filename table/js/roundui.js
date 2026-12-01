@@ -148,7 +148,7 @@ window.SYR_ROUNDUI = (function () {
       h += `<div class="choice"><span>Alignment turn (optional, before measuring; costs 1\u2033${SYR_MOVE.unwieldy(u) ? ` + ${SYR_MOVE.unwieldy(u)}\u2033 Unwieldy` : ""})</span>`
         + `<button class="small" data-ro="calign" data-dir="L">⟲ Left</button><button class="small" data-ro="calign" data-dir="R">Right ⟳</button>`
         + (a ? `<button class="small" data-ro="cdeg" data-d="-5">−5°</button><button class="small" data-ro="cdeg" data-d="5">+5°</button><button class="small" data-ro="calign" data-dir="">No turn</button>` : "") + `</div>`;
-      if (a) h += `<p class="muted">Turning ${a.dir === "L" ? "left" : "right"} ${a.deg}° first.</p>`;
+      if (a) h += `<p class="muted">Turning <b>${a.dir === "L" ? "left" : "right"} ${a.deg}°</b> first (shown on the board). Trim it with −5° / +5°. It may end partly off the board if the Charge brings the unit back on.</p>`;
     } else h += `<p class="muted">Open Order: the model closest to the target leads the Charge; the rest follow when they Pile In.</p>`;
     if (t && t.order === "closed") {
       const ar = SYR_CHARGE.chooseArc(s, u, t, chg.arc, chg.align ? SYR_MOVE.turnPose(u, u, chg.align.dir, chg.align.deg) : null);
@@ -487,5 +487,13 @@ window.SYR_ROUNDUI = (function () {
     });
     $("#screen").addEventListener("click", e => { try { onScreenClick(e); } catch (err) { ctx.fail(err, "orders.click"); } });
   }
-  return { init, render, isOpen: () => !!screen, attackHtml, shotTarget: () => shot.target };
+  // Where the Charge's Alignment turn would leave the unit (shown on the board as a ghost).
+  function alignPose(s) {
+    const u = chg.unit && chg.align && s.units[chg.unit];
+    if (!u || u.order !== "closed" || !s.turn || s.turn.activating !== u.id) return null;
+    const M = SYR_MOVE, dir = chg.align.dir, deg = chg.align.deg, p0 = { x: u.x, y: u.y, facing: u.facing };
+    const p = deg > 45 ? M.turnPose(u, M.turnPose(u, p0, dir, 45), dir, deg - 45) : M.turnPose(u, p0, dir, deg);
+    return { unit: u.id, pose: { x: p.x, y: p.y, facing: p.facing } };
+  }
+  return { init, render, isOpen: () => !!screen, attackHtml, shotTarget: () => shot.target, alignPose };
 })();

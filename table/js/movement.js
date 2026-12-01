@@ -126,8 +126,9 @@ window.SYR_MOVE = (function () {
     const pts = U.footprints(o).flat();
     return pts.length ? [hull(pts)] : [];
   }
-  // edgeOk: part of a turn that may swing past the board edge, as long as the turn ends wholly on
-  // the board (ruling #39). Units and impassable terrain still block it.
+  // edgeOk: a turn may swing past the board edge, and may even finish partly off it, if the rest of
+  // the move brings the unit wholly back on (ruling #39, 2026-12-01). Units and impassable terrain
+  // still block it; where the move ends is checked separately.
   function checkSweep(state, u, poly, r, action, edgeOk) {
     if (!edgeOk && !onBoard(state, poly)) r.errors.add("would leave the board");
     const hit = others(state, u).find(o => pathBody(o, u).some(z => G.polysOverlap(poly, z)));
@@ -184,6 +185,8 @@ window.SYR_MOVE = (function () {
   // `before` and `after` are the unit's footprints at the start and end of the move.
   function applyHazards(s, u, before, after, why) {
     if (!["Chariot", "Elephant", "Warmachine", "Cavalry"].includes(family(u.type))) return null;
+    // A unit that didn't move takes no hazard (e.g. a defender that others piled onto).
+    if (before.every((p, i) => after[i] && p.every((q, k) => Math.abs(q.x - after[i][k].x) < 1e-6 && Math.abs(q.y - after[i][k].y) < 1e-6))) return null;
     const polys = before.map((p, i) => hull(p.concat(after[i] || p)));
     const touched = window.SYR_CARDS && s.turn ? SYR_CARDS.dropMarsh(s, u, terrainTouched(s, polys, u)) : terrainTouched(s, polys, u);
     const lilia = ["Cavalry", "Chariot", "Elephant"].includes(family(u.type)) && s.terrain.features.some(f => f.cardId === "lilia" && polys.some(p => G.polysOverlap(p, T.corners(f))));
@@ -243,7 +246,8 @@ window.SYR_MOVE = (function () {
       if (u.order === "closed") {
         if (st.t === "fwd") {
           if (!(st.d > 0)) { r.errors.add("Forward moves must be positive"); continue; }
-          const sw = sweepForward(u, pose, st.d); checkSweep(state, u, sw, r, action); sweepPolys.push(sw);
+          // A move may step on from a pose a turn left partly off the board, never off it (#39).
+          const sw = sweepForward(u, pose, st.d); checkSweep(state, u, sw, r, action, !onBoard(state, trayPoly(u, pose))); sweepPolys.push(sw);
           const f = G.forward(pose.facing); pose = { x: pose.x + f.x * st.d, y: pose.y + f.y * st.d, facing: pose.facing };
           leg += st.d; sinceTurn += st.d;
         } else if (st.t === "turn") {
@@ -257,7 +261,7 @@ window.SYR_MOVE = (function () {
             const need = chariotGap(lastTurn === st.dir);
             if (sinceTurn < need - EPS) r.errors.add(`Wheeled Vehicle: move ${need}″ between ${lastTurn === st.dir ? "turns in the same direction" : "turns in alternate directions"}`);
           }
-          const sw = sweepTurn(u, pose, st.dir, deg); sw.forEach((p, k) => { checkSweep(state, u, p, r, action, k < sw.length - 1); sweepPolys.push(p); });
+          const sw = sweepTurn(u, pose, st.dir, deg); sw.forEach(p => { checkSweep(state, u, p, r, action, true); sweepPolys.push(p); });
           pose = turnPose(u, pose, st.dir, deg);
           // Rhombus: the first turn each activation is free; Right Wheel: the first turn is free if it's to the right.
           const freeTurn = turns === 0 && ((u.stats.custom && u.stats.custom["Rhombus"]) || (u.stats.custom && u.stats.custom["Right Wheel"] && st.dir === "R"));
@@ -350,7 +354,6 @@ window.SYR_MOVE = (function () {
     const specials = plan.steps.filter(s => s.t === "special");
     const tr = window.SYR_CARDS && state.turn && SYR_CARDS.trumpets(state, u);   // Trumpets of the Divisions
     if (action !== "standard" && !(tr && action === "hold" && specials.every(x => x.by === "musician"))) { r.errors.add("Special moves need a unit without an Action Token (Standard Move only)"); return; }
-    const k = tr && specials.some(x => x.by === "musician") ? 2 : 1;   // up to 2" instead of 1"
     const by = {};
     const enemyEdgeDir = state.players[u.owner].edge === "bottom" ? -1 : 1;   // y direction toward the enemy board edge
     specials.forEach(s => {
@@ -367,6 +370,8 @@ window.SYR_MOVE = (function () {
         if (d > range + EPS) { r.effects.tokens = "run"; r.notes.push(`Commander order failed (${fmt(d)}″, range ${range}″): Run Action Token`); return; }
         r.notes.push(`Commander order (${fmt(d)}″)`);
       }
+      // Up to 1" (#54), or up to 2" for a Musician with Trumpets of the Divisions; s.d chooses less.
+      const kMax = tr && s.by === "musician" ? 2 : 1, k = s.d != null ? Math.min(kMax, Math.max(0, +s.d)) : kMax;
       const big = ["Chariot", "Elephant"].includes(family(u.type));
       if (u.order === "closed") {
         if (big && !["fwd", "back"].includes(s.move)) { r.errors.add("Chariots and Elephants only shift 1″ forward or back"); return; }
@@ -380,7 +385,7 @@ window.SYR_MOVE = (function () {
         } else if (s.move === "turnL" || s.move === "turnR") {
           const deg = Math.min(45, Math.max(0, +s.deg || 45)), dir = s.move === "turnL" ? "L" : "R";
           const swT = sweepTurn(u, u, dir, deg);
-          swT.forEach((p, k) => { checkSweep(state, u, p, r, action, k < swT.length - 1); r.sweepsExtra = (r.sweepsExtra || []).concat([p]); });
+          swT.forEach(p => { checkSweep(state, u, p, r, action, true); r.sweepsExtra = (r.sweepsExtra || []).concat([p]); });
           Object.assign(u, turnPose(u, u, dir, deg));
         } else r.errors.add(`Unknown special move ${s.move}`);
       } else {

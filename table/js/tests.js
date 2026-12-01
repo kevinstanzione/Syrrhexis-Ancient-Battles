@@ -901,11 +901,73 @@
     ok(sw.slice(0, -1).some(q => !on(q)) && on(sw[sw.length - 1]), "the tray swings past the edge mid-turn and ends on the board");
     const r = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "standard", steps: [{ t: "turn", dir: "L", deg: 45 }] });
     ok(r.ok, "the turn is allowed", r.errors.join("; "));
-    // A Closed Order turn that ends partly off the board is still refused.
+    // A Closed Order turn may finish partly off the board if the move then brings it back on (2026-12-01).
     pose(F, "p1-u1", 2.4, 24, 0);
     ok(!on(SYR_MOVE.sweepTurn(F.u("p1-u1"), F.u("p1-u1"), "R", 45).slice(-1)[0]), "(facing straight ahead 2.4″ from the edge, a 45° right turn ends partly off the board)");
     const r2 = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "standard", steps: [{ t: "turn", dir: "R", deg: 45 }] });
-    ok(!r2.ok && r2.errors.some(e => /board/.test(e)), "a turn that ends partly off the board is refused", r2.errors.join("; "));
+    ok(!r2.ok && r2.errors.some(e => /board/.test(e)), "a move that ends partly off the board is refused", r2.errors.join("; "));
+    const r3 = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "run", steps: [{ t: "turn", dir: "R", deg: 45 }, { t: "fwd", d: 3.5 }] });
+    ok(r3.ok, "turning partly off the board and then moving back wholly on is allowed", r3.errors.join("; "));
+    const r4 = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "standard", steps: [{ t: "turn", dir: "L", deg: 45 }, { t: "fwd", d: 1 }, { t: "turn", dir: "R", deg: 45 }] });
+    ok(!r4.ok, "a straight move that steps off the board is still refused", r4.errors.join("; "));
+    return F;
+  });
+
+  test("#39 A Charge's Alignment turn may end partly off the board if the Charge brings it back on", ok => {
+    const F = fight(192, F => {
+      pose(F, "p1-u1", 2.4, 30, 0);
+      const u = F.u("p1-u1"), t = SYR_MOVE.turnPose(u, { x: u.x, y: u.y, facing: 0 }, "R", 45), f = G.forward(45), g = u.tray.d / 2 + 4.5 + F.u("p2-u2").tray.d / 2;
+      pose(F, "p2-u2", t.x + f.x * g, t.y + f.y * g, 225);
+    }, { p1: "p1-u1" });
+    turnOf(F, "p1");
+    const r = F.d("unit/charge", { unit: "p1-u1", target: "p2-u2", align: { dir: "R", deg: 45 } });
+    const c = (F.st().chargeLog || []).slice(-1)[0];
+    ok(r.ok && c && c.ok, "the Charge is allowed and reaches its target", r.error || (c && c.fail) || F.refused.join("; "));
+    ok(U.footprints(F.u("p1-u1")).every(p => p.every(q => q.x >= -1e-6 && q.y >= -1e-6 && q.x <= 48 + 1e-6 && q.y <= 48 + 1e-6)), "it ends wholly on the board");
+    return F;
+  });
+
+  test("#53 Charge alignment stops at terrain the unit isn't in, and deals no terrain hazards", ok => {
+    // Crumbled Ruins (Stony Plain ground) from x=24 to x=30. A narrow defender just right of them;
+    // centring the wider chariots on it would slide them into the ruins.
+    const F = fight(194, F => {
+      F.S.state.terrain.features.push(Object.assign({}, SYR_TERRAIN.FEATURES["crumbled-ruins"], { id: "test-ruins", cardId: "crumbled-ruins", owner: "p1", x: 27, y: 27, facing: 0 }));
+      F.u("p1-u1").tray.w = 2;
+      pose(F, "p1-u1", 31.2, 30, 0);
+      pose(F, "p2-u3", 30.3 + F.u("p2-u3").tray.w / 2, 30 - F.u("p1-u1").tray.d / 2 - 3 - F.u("p2-u3").tray.d / 2, 180);
+    }, { p1: "p1-u1", p2: "p2-u3" });
+    const stony = F.st().terrain.features.filter(f => SYR_TERRAIN.isGround(f) && SYR_TERRAIN.corners(f).every(q => q.x > 17 && q.x < 31));
+    const inStony = id => U.footprints(F.u(id)).some(p => stony.some(f => G.polysOverlap(p, SYR_TERRAIN.corners(f))));
+    ok(stony.length && !inStony("p2-u3") && !inStony("p1-u1"), "(neither starts in the Stony Plain)");
+    turnOf(F, "p2"); F.d("unit/charge", { unit: "p2-u3", target: "p1-u1" });
+    const c = F.st().chargeLog.slice(-1)[0];
+    ok(c.ok && touching(F.u("p2-u3"), F.u("p1-u1")), "the Charge goes in", c.fail);
+    ok(!inStony("p2-u3") && !inStony("p1-u1"), "alignment slid nobody into the Stony Plain", `${F.u("p2-u3").x.toFixed(2)}`);
+    ok(!c.notes.some(n => /Pile In/.test(n)), "no terrain hazard from the alignment (only the Charge move's own)", c.notes.join("; "));
+    return F;
+  });
+
+  test("#54 Musician Special Moves are up to 1″ and the turn up to 45°", ok => {
+    const F = fight(195, F => { pose(F, "p1-u1", 24, 30, 0); grant(F, "p1-u1", { chars: ["Musician"] }); }, { p1: "p1-u1" });
+    turnOf(F, "p1");
+    const r = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "standard", steps: [{ t: "fwd", d: 1 }, { t: "special", by: "musician", move: "fwd", d: 0.5 }] });
+    ok(r.ok && Math.abs(r.unit.y - (30 - 1.5)) < 0.01, "a ½″ Musician move", r.errors.join("; ") + ` y=${r.unit && r.unit.y}`);
+    const r2 = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "standard", steps: [{ t: "special", by: "musician", move: "turnR", deg: 20 }] });
+    ok(r2.ok && Math.abs(r2.unit.facing - 20) < 0.01, "a 20° Musician turn", r2.errors.join("; "));
+    return F;
+  });
+
+  test("Charged Open Order models pile in without overlapping the charger; an overlapping unit can still Flee", ok => {
+    const F = fight(193, F => { poseOpen(F, "p1-u4", 40, 30, 0); pose(F, "p2-u3", 41.3, 30 - 1.5 - 7 - F.u("p2-u3").tray.d / 2, 180); }, { p1: "p1-u4", p2: "p2-u3" });
+    turnOf(F, "p2"); F.d("unit/charge", { unit: "p2-u3", target: "p1-u4" });
+    ok(!audit(F.st()).length, "no model overlaps the charger after the Pile In", audit(F.st()).join("; "));
+    // An old save with a model inside an enemy tray: the unit may still flee out of it.
+    const u = F.u("p1-u4"), e = F.u("p2-u3"), m = u.models.find(x => x.x != null);
+    const fe = U.footprints(e)[0], ys = fe.map(q => q.y), front = Math.max(...ys);
+    m.x = e.x; m.y = front + m.d / 2 - 0.2;
+    tok(F, "p1-u4", { action: "flee" });
+    const rec = SYR_PSYCH.flee(F.st(), F.u("p1-u4"));
+    ok(!rec.destroyed, "it flees instead of being destroyed for having nowhere to go", rec.destroyed);
     return F;
   });
 

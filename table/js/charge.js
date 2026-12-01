@@ -214,14 +214,15 @@ window.SYR_CHARGE = (function () {
       const deg = Math.min(rhombus ? 90 : 45, opts.align.deg), dir = opts.align.dir === "L" ? "L" : "R";
       if (deg > 45) { M.sweepTurn(u, pose, dir, 45).forEach(p => { sweeps.push(p); }); M.sweepTurn(u, M.turnPose(u, pose, dir, 45), dir, deg - 45).forEach(p => { sweeps.push(p); }); }
       else M.sweepTurn(u, pose, dir, deg).forEach(p => { sweeps.push(p); });
-      // The turn may swing past the board edge if it ends on the board (#39).
-      const prob = sweeps.map((p, k) => M.sweepProblems(s, u, p, "charge", k < sweeps.length - 1).errors).flat().filter(e => !e.includes(target.name));
+      // The turn may swing past the board edge, even finish partly off it, if the Charge ends wholly on it (#39).
+      const prob = sweeps.map(p => M.sweepProblems(s, u, p, "charge", true).errors).flat().filter(e => !e.includes(target.name));
       if (prob.length) { r.fail = `Alignment turn: ${prob[0]}`; return r; }
       pose = deg > 45 ? M.turnPose(u, M.turnPose(u, pose, dir, 45), dir, deg - 45) : M.turnPose(u, pose, dir, deg);
       const freeAlign = rhombus || (SYR_CARDS.custom(u, "Right Wheel") && dir === "R");   // Rhombus, Right Wheel
       spent += (freeAlign ? 0 : 1 + M.unwieldy(u)) + (deg > 45 ? 1 + M.unwieldy(u) : 0);
       if (deg > 45) r.notes.push("Rhombus: two Alignment turns, the first free");
       r.align = { dir, deg };
+      r.startOff = !trayAt(u, pose).every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS);
     }
     const f = G.forward(pose.facing);
     // Step 1: where to.
@@ -302,7 +303,9 @@ window.SYR_CHARGE = (function () {
     if (blocker) return `${blocker.name} is in the way`;
     if (wall) { r.wallHit = wall; return `${wall.name} is in the way`; }
     if (terr.some(f => f.kind === "trench")) { if (["Cavalry", "Chariot", "Elephant"].includes(fam(u.type))) return "cannot cross the Fossa"; r.broken = "Fossa"; r.notes.push("Crossing the Fossa: the Charge is broken (no +1 Strength, no Collision)"); }
-    if (!sweep.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS)) return "would leave the board";
+    const onB = poly => poly.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS);
+    // After an Alignment turn that ended partly off the board, the Charge only has to end wholly on it (#39).
+    if (!onB(sweep) && !(r.startOff && onB(endPoly))) return "would leave the board";
     const inPath = onTable(s).filter(o => o.id !== u.id && o.id !== target.id && M.pathBody(o, u).some(p => G.polysOverlap(p, sweep)));
     if (!inPath.length) return null;
     if (inPath.length > 1) return `more than one unit in the way (${inPath.map(o => o.name).join(", ")})`;
@@ -390,13 +393,15 @@ window.SYR_CHARGE = (function () {
     const f = G.forward(pose.facing), maxT = Math.max(0, allowance - spent);
     const ok = t => {
       const sw = M.sweepForward(u, pose, t);
-      if (M.sweepProblems(s, u, sw, "charge").errors.length) return false;
+      if (M.sweepProblems(s, u, sw, "charge", r.startOff).errors.length) return false;
       const v = Object.assign(clone(u), shift(pose, f, t));
       return spotOk(s, v, [], null);
     };
     let best = 0;
     for (let t = Math.floor(maxT * 20 + 1e-6) / 20; t > 0; t = Math.round((t - 0.05) * 100) / 100) if (ok(t)) { best = t; break; }
     if (!ok(0)) best = 0;
+    // An Alignment turn that left it partly off the board must be followed by a move back on (#39).
+    if (r.startOff && !ok(best)) { r.fail = `Alignment turn: the Charge would fail (${r.fail}) and end partly off the board`; r.refuse = true; return r; }
     r.failPose = shift(pose, f, best); r.failDistance = best; r.ok = false;
     return r;
   }
@@ -441,8 +446,11 @@ window.SYR_CHARGE = (function () {
         const d = minDist(fp, U.footprints(o));
         if (d <= EPS || (o.owner !== mover.owner && d <= TOUCH)) return false;
       }
-      return !s.terrain.features.some(f => !T.isGround(f) && f.cardId !== "lilia" && fp.some(p => G.polysOverlap(p, T.corners(f))));
+      // #53: alignment never carries a unit into a terrain feature it isn't already in.
+      return !s.terrain.features.some(f => (T.isGround(f) ? !startIn[mover.id].has(f.id) : f.cardId !== "lilia") && fp.some(p => G.polysOverlap(p, T.corners(f))));
     };
+    const inFeatures = v => new Set(s.terrain.features.filter(f => U.footprints(v).some(p => G.polysOverlap(p, T.corners(f)))).map(f => f.id));
+    const startIn = { [att.id]: inFeatures(att), [def.id]: inFeatures(def) };
     // The point where the two trays touch (the pivot for turning).
     const contactPoint = () => {
       let best = null, bd = Infinity;
@@ -515,7 +523,8 @@ window.SYR_CHARGE = (function () {
     const slots = [];
     for (let k = 0; k < nSlots; k++) { const o = (k - (nSlots - 1) / 2) * (w + 0.02); slots.push({ x: mid.x + av.x * o + n.x * (d / 2 + 0.003), y: mid.y + av.y * o + n.y * (d / 2 + 0.003), used: false }); }
     const order = nv.models.map((m, i) => ({ m, i })).filter(o => o.m.x != null).sort((a, b) => G.segPointDist(a.m, seg[0], seg[1]) - G.segPointDist(b.m, seg[0], seg[1]));
-    const others = onTable(s).filter(o => o.id !== mover.id && !avoidIds.includes(o.id));
+    // Every other unit, the one being piled onto included: models touch it but never overlap it.
+    const others = onTable(s).filter(o => o.id !== mover.id);
     const placed = [];
     const free = (x, y, m) => {
       const poly = G.rectCorners(x, y, m.w, m.d, m.facing === undefined ? face : (m.facing === null ? face : m.facing));
@@ -713,6 +722,8 @@ window.SYR_CHARGE = (function () {
     // Pile In.
     const maxPile = v => M.moveValue(v) * 2;
     if (u.order === "closed" && t.order === "closed") {
+      // Hazards for the Charge move only: alignment never deals terrain hazards (#53).
+      hazard(u, fpU, "Charge");
       const p = pileClosedClosed(s, u, t, side);
       Object.assign(u, p.att);
       if (p.def) Object.assign(t, p.def);
@@ -731,8 +742,7 @@ window.SYR_CHARGE = (function () {
       ms = pileOpenOpen(s, t, u, maxPile(t), true);
       t.models.forEach((m, i) => Object.assign(m, ms[i])); c = U.centre(t); t.x = c.x; t.y = c.y;
     }
-    hazard(u, fpU, "Charge and Pile In");
-    hazard(t, fpT, "Pile In");
+    if (!(u.order === "closed" && t.order === "closed")) { hazard(u, fpU, "Charge and Pile In"); hazard(t, fpT, "Pile In"); }
     res.side = side; res.arcCount = pl.arcCount;
     return res;
   }

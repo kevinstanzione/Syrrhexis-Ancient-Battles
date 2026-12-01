@@ -142,7 +142,8 @@ window.SYR_PSYCH = (function () {
     const W = s.board.w, H = s.board.h;
     if (!edgeOk && sw.some(p => p.some(q => q.x < -EPS || q.y < -EPS || q.x > W + EPS || q.y > H + EPS))) return "edge";
     const fam = M.family(u.type);
-    for (const o of onTable(s)) if (o.id !== u.id && o.owner !== u.owner && M.pathBody(o, u).some(z => sw.some(p => G.polysOverlap(p, z)))) return "enemy";
+    // A model that already overlaps an enemy (an old save) may still move out of it (where it stops must still be clear).
+    for (const o of onTable(s)) if (o.id !== u.id && o.owner !== u.owner && M.pathBody(o, u).some(z => sw.some((p, i) => !G.polysOverlap(shrink(pa[i]), z) && G.polysOverlap(p, z)))) return "enemy";
     for (const f of s.terrain.features) {
       if (T.isGround(f) || f.cardId === "lilia" || !sw.some(p => G.polysOverlap(p, T.corners(f)))) continue;
       if (f.kind === "trench" && !["Cavalry", "Chariot", "Elephant", "Warmachine"].includes(fam)) continue;

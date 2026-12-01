@@ -162,6 +162,8 @@
         const u = unitById(placing.unitId), p = poseAt(u, mouse.x, mouse.y, placing.facing);
         ghost = { unit: posed(u, p), overlap: !!poseProblem(u, p) };
       }
+      const ap = !ghost && window.SYR_ROUNDUI && SYR_ROUNDUI.alignPose ? SYR_ROUNDUI.alignPose(st()) : null;
+      if (ap) ghost = { unit: posed(unitById(ap.unit), ap.pose), overlap: false };
       const pf = pendingFeature();
       if (pf && mouse) {
         const f = SU.makeFeature(st(), pf.player, pf.cardId, { x: mouse.x, y: mouse.y, facing: featurePose.facing, length: featurePose.length }, 0);

@@ -78,9 +78,15 @@ window.SYR_MOVEUI = (function () {
     if (k === "backspace" || k === "delete") { undoStep(); return true; }
     if (k === "q" || k === "e") {
       if (closed) {
-        const last = plan.steps[plan.steps.length - 1], dir = k === "q" ? "L" : "R";
-        if (e.shiftKey && last && last.t === "turn") { last.deg = Math.max(5, Math.min(45, last.deg + (last.dir === dir ? 5 : -5))); ctx.render(); }
-        else push({ t: "turn", dir, deg: 45 });
+        const dir = k === "q" ? "L" : "R";
+        // Shift+Q / E turn 5° (like Shift+W): it grows the last turn if it went the same way, and
+        // takes 5° off it if it went the other way (taking the last 5° off removes the turn).
+        if (e.shiftKey) {
+          const ld = lastTurnDir();
+          if (ld === dir && lastTurn().deg < 45) { trimTurn(5); ctx.render(); }
+          else if (ld && ld !== dir) { if (lastTurn().deg <= 5) undoStep(); else { trimTurn(-5); ctx.render(); } }
+          else push({ t: "turn", dir, deg: 5 });
+        } else push({ t: "turn", dir, deg: 45 });
       } else if (sim && sim.unit) {
         const fNow = sim.unit.models[0].facing;
         push({ t: "face", i: -1, facing: G.norm(fNow + (k === "q" ? -45 : 45)) });
@@ -153,7 +159,7 @@ window.SYR_MOVEUI = (function () {
       body += `<div class="meter-row"><span>Allowance <b>${f1(sim.allowance || 0)}″</b></span><span>Spent <b>${closed ? f1(sim.spent || 0) : f1(Math.max(0, ...(sim.modelSpent || [0])) + (sim.flags.leftTray ? sim.spent : 0))}″</b></span><span>Left <b>${f1(sim.remaining || 0)}″</b></span></div>`;
       if (plan.action !== "hold") {
         body += closed
-          ? `<p class="muted">Drag the tray forward, or W to go the full amount (Shift+W: ½″ more). Q / E turn 45° (Shift+Q / E trims the last turn by 5°), R about face, Backspace undoes a step.</p>
+          ? `<p class="muted">Drag the tray forward, or W to go the full amount (Shift+W: ½″ more). Q / E turn 45°, Shift+Q / E turn 5° (adding to or taking off the last turn; the −5° / +5° buttons trim it too, Musician turns included), R about face, Backspace undoes a step.</p>
              <div class="choice"><button class="small" data-mv="turn" data-dir="L">⟲ Turn left</button><button class="small" data-mv="turn" data-dir="R">Turn right ⟳</button><button class="small" data-mv="about">About Face</button>${u.canChooseOrder && u.order === "closed" && !plan.steps.some(x => x.t === "open") ? `<button class="small" data-mv="open">Leave tray (½ allowance)</button>` : ""}</div>`
           : `<p class="muted">Drag a model to move it; Shift-drag moves them all. W moves them all forward the full amount (Shift+W: ½″ more). Q / E turn every model 45° in place (free). Backspace undoes a step.</p>`;
       } else body += `<p class="muted">Holding: the unit stays put${u.order === "open" ? " (models may turn in place with Q / E)" : ""}.</p>`;
@@ -167,6 +173,10 @@ window.SYR_MOVEUI = (function () {
           body += specials.includes(by) ? `<p class="muted">${label} used.</p>` : `<div class="choice"><span>${label}</span>${opts.map(([m, l]) => `<button class="small" data-mv="special" data-by="${by}" data-move="${m}">${l}</button>`).join("")}</div>`;
         });
       }
+      const lt = lastTurn();
+      if (lt) body += `<div class="choice"><span>Last turn: <b>${lt.deg || 45}°</b></span><button class="small" data-mv="trim" data-by="-5" ${(lt.deg || 45) <= 5 ? "disabled" : ""}>−5°</button><button class="small" data-mv="trim" data-by="5" ${(lt.deg || 45) >= 45 ? "disabled" : ""}>+5°</button></div>`;
+      const ls = lastShift();
+      if (ls) { const mx = shiftMax(ls), dd = ls.d != null ? ls.d : mx; body += `<div class="choice"><span>${ls.by === "musician" ? "Musician" : "Commander"} move: <b>${f1(dd)}″</b> (up to ${mx}″)</span><button class="small" data-mv="shift" data-by="-0.25" ${dd <= 0.25 ? "disabled" : ""}>−¼″</button><button class="small" data-mv="shift" data-by="0.25" ${dd >= mx ? "disabled" : ""}>+¼″</button></div>`; }
       sim.notes.forEach(n => { body += `<div class="kv muted">${esc(n)}</div>`; });
       if (sim.effects.breakTokens) body += `<div class="kv bad">Gains ${sim.effects.breakTokens} Break Token${sim.effects.breakTokens > 1 ? "s" : ""}</div>`;
       sim.effects.hits.forEach(h => { body += `<div class="kv bad">Suffers ${h.n} hit${h.n > 1 ? "s" : ""} at Strength ${h.strength} (${esc(h.why)})</div>`; });
@@ -180,6 +190,15 @@ window.SYR_MOVEUI = (function () {
     el.innerHTML = body;
     return true;
   }
+  // The last step, if it is a turn that can be trimmed (a Turn Template turn, or a Musician or Commander turn).
+  function lastTurn() { const l = plan && plan.steps[plan.steps.length - 1]; return l && (l.t === "turn" || (l.t === "special" && /^turn/.test(l.move))) ? l : null; }
+  function lastTurnDir() { const l = lastTurn(); return !l ? null : l.t === "turn" ? l.dir : l.move === "turnL" ? "L" : "R"; }
+  // Make the last turn bigger (+) or smaller (-), 5° to 45°.
+  function trimTurn(by) { const l = lastTurn(); if (!l) return false; l.deg = Math.max(5, Math.min(45, (l.deg || 45) + by)); return true; }
+  // The last step, if it is a Musician or Commander shift (up to 1", #54): its distance can be trimmed.
+  function lastShift() { const l = plan && plan.steps[plan.steps.length - 1]; return l && l.t === "special" && !/^turn/.test(l.move) ? l : null; }
+  function shiftMax(l) { const s = st(), u = unit(); return l.by === "musician" && SYR_CARDS.trumpets(s, u) ? 2 : 1; }
+  function trimShift(by) { const l = lastShift(); if (!l) return false; const mx = shiftMax(l); l.d = Math.max(0.25, Math.min(mx, (l.d != null ? l.d : mx) + by)); return true; }
   function describeStep(x) {
     switch (x.t) {
       case "fwd": return `forward ${f1(x.d)}″`;
@@ -189,7 +208,7 @@ window.SYR_MOVEUI = (function () {
       case "model": return `model ${x.i + 1}`;
       case "group": return `all ${f1(Math.hypot(x.dx, x.dy))}″`;
       case "face": return "turn models";
-      case "special": return `${x.by} ${x.move}`;
+      case "special": return /^turn/.test(x.move) ? `${x.by} turn ${x.move === "turnL" ? "left" : "right"} ${x.deg || 45}°` : `${x.by} ${x.move}${x.d != null ? ` ${f1(x.d)}″` : ""}`;
       default: return x.t;
     }
   }
@@ -203,6 +222,8 @@ window.SYR_MOVEUI = (function () {
       case "about": push({ t: "about" }); break;
       case "open": push({ t: "open" }); break;
       case "special": push({ t: "special", by: d.by, move: d.move, deg: 45 }); break;
+      case "trim": if (trimTurn(+d.by)) ctx.render(); break;
+      case "shift": if (trimShift(+d.by)) ctx.render(); break;
       case "finish": finish(); break;
       case "undo": undoStep(); break;
       case "cancel": cancel(); break;
