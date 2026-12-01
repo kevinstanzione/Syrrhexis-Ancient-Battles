@@ -50,7 +50,7 @@ window.SYR_TERRAIN = (function () {
 
   const COLORS = {
     "Sand": "#e2cf93", "Stony Plain": "#b3ab9c", "Marsh": "#8fa785", "Woodland": "#6f8f57",
-    ground: { "Stony Plain": "rgba(150,140,125,0.75)", "Marsh": "rgba(110,150,120,0.7)", "Prepared": "rgba(220,200,150,0.55)", "Road": "rgba(190,170,130,0.85)" },
+    ground: { "Stony Plain": "rgba(150,140,125,0.75)", "Marsh": "rgba(110,150,120,0.7)", "Prepared": "rgba(220,200,150,0.55)", "Caltrops": "rgba(90,80,70,0.55)", "Road": "rgba(190,170,130,0.85)" },
     wall: "#6b4d32", trench: "#4a3a2a", impass: "#7a7468", brush: "#3f5a33", marker: "#8a6d3b", lilia: "#5a4636"
   };
 

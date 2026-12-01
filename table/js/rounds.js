@@ -330,7 +330,7 @@ window.SYR_ROUNDS = (function () {
       if (s.phase === "combat") {
         const cb = s.turn.combat;
         need(!cb || !cb.musician || !cb.musician.queue.length, "The Army Musician decision comes first");
-        need(!cb || (!cb.pending && cb.melees.every(m => m.resolved)), "Resolve every Melee first");
+        need(!cb || (!cb.pending && !cb.recall && cb.melees.every(m => m.resolved)), "Resolve every Melee first");
         startMorale(s);
       }
       else if (s.phase === "morale") {

@@ -53,6 +53,7 @@ window.SYR_MOVE = (function () {
     if (feats.some(f => f.ground === "Road" && inF(f))) return null;             // the Straight Road ignores terrain
     const prepared = feats.some(f => f.ground === "Prepared" && inF(f));
     if (prepared) return null;                                                    // Major Terrain types have no effect in Prepared Ground
+    if (feats.some(f => f.ground === "Caltrops" && inF(f))) return "Caltrops";     // Difficult Terrain (and hits for mounted units)
     let g = null;
     feats.forEach(f => {
       if (!f.ground || !inF(f) || (f.ground !== "Stony Plain" && f.ground !== "Marsh")) return;
@@ -175,6 +176,8 @@ window.SYR_MOVE = (function () {
     if (touched.has("Marsh") && big && !surefooted(u, "Marsh")) out.breakTokens += 2;
     if (touched.has("Woodland") && (fam === "Chariot" || fam === "Elephant") && !surefooted(u, "Woodland")) out.breakTokens += 2;
     if (lilia) { out.breakTokens += 1; out.hits.push({ n, strength: 5, why: "Līlia" }); }
+    // Caltrops: a Cavalry, Chariot or Elephant unit moving into the strip: 1 Hit at Strength 4 per model in contact.
+    if (touched.has("Caltrops") && ["Cavalry", "Chariot", "Elephant"].includes(fam)) { out.hits.push({ n: u.order === "closed" ? Math.min(u.files || n, n) : n, strength: 4, why: "Caltrops" }); out.caltrops = true; }
     return out;
   }
   // Apply hazards for a move that isn't an activation (charge, Pile In, Bump, Combat Move):
@@ -185,6 +188,7 @@ window.SYR_MOVE = (function () {
     const touched = window.SYR_CARDS && s.turn ? SYR_CARDS.dropMarsh(s, u, terrainTouched(s, polys, u)) : terrainTouched(s, polys, u);
     const lilia = ["Cavalry", "Chariot", "Elephant"].includes(family(u.type)) && s.terrain.features.some(f => f.cardId === "lilia" && polys.some(p => G.polysOverlap(p, T.corners(f))));
     const hz = hazards(u, touched, lilia);
+    if (hz.caltrops) u.chargeBroken = { round: s.round, why: "Caltrops" };   // it loses the +1 Strength from its Charge token this round
     if (!hz.breakTokens && !hz.hits.length) return null;
     u.tokens.break += hz.breakTokens;
     hz.hits.forEach(h => SYR_COMBAT.resolveHits(s, u, h.n, h.strength, `${h.why} (${why})`));

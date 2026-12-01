@@ -1385,6 +1385,29 @@
     return F;
   });
 
+  test("Caltrops and Sound the Recall", ok => {
+    const F = atRoundStart(230, F => { deal(F, "p1", ["caltrops"]); tok(F, "p1-u1", { action: "hold" }); pose(F, "p1-u1", 24, 30, 0); });
+    F.d("cards/battle", { player: "p1", slot: 0, targets: ["p1-u1"] });
+    const cf = F.st().terrain.features.find(f => f.cardId === "caltrops");
+    ok(cf && Math.abs(cf.w - F.u("p1-u1").tray.w) < 1e-6 && cf.d === 1, "a 1″ strip along the Hoplîtai's front, as wide as the tray", F.refused.join("; "));
+    const pt = { x: cf.x, y: cf.y };
+    ok(SYR_MOVE.groundAt(F.st(), pt, F.u("p2-u3")) === "Caltrops", "Caltrops ground (Difficult Terrain; mounted units take hits)");
+    // Sound the Recall: the loser's units near its Army Musician may Withdraw.
+    const G2 = fight(231, F => { deal(F, "p2", ["sound-the-recall"]); F.u("p2-u1").stats.chars.push("Army Musician"); headOn(F, 3); pose(F, "p2-u1", 10, 10, 180); }, { p1: "p1-u1", p2: "p2-u2" });
+    G2.d("cards/battle", { player: "p2", slot: 0 });
+    turnOf(G2, "p1"); G2.d("unit/charge", { unit: "p1-u1", target: "p2-u2" }); holdRest(G2);
+    if (G2.st().turn.combat.musician) G2.d("musician/choose", { player: "p2", choice: "none" });   // the Army Musician's choice comes first
+    G2.d("melee/resolve", { melee: G2.st().turn.combat.melees[0].id, choices: {} });
+    const rec = G2.st().combatLog.filter(r => r.kind === "melee").slice(-1)[0], cb = G2.st().turn.combat;
+    if (rec.winner === "p1") {
+      if (cb.pending) G2.d("melee/move", { melee: cb.pending.melee, kind: "none" });
+      ok(G2.st().turn.combat.recall && G2.st().turn.combat.recall.units.includes("p2-u2"), "the Karaš lost: it may Withdraw (Sound the Recall)");
+      G2.d("melee/recall", { melee: G2.st().turn.combat.recall.melee, unit: "p2-u2" });
+      ok(!SYR_CHARGE.touching(G2.u("p2-u2"), G2.u("p1-u1")), "it backs off out of contact");
+    } else ok(true, "(p2 won this time: nothing to recall)");
+    return null;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

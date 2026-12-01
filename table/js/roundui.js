@@ -178,6 +178,10 @@ window.SYR_ROUNDUI = (function () {
     if (cb.musician && cb.musician.log.length) h += cb.musician.log.map(x => `<div class="kv muted">Army Musician (${name(x.player)}): ${x.choice === "none" ? "no change" : `${x.units.length} unit${x.units.length === 1 ? "" : "s"} ${x.choice === "charge" ? "Hold → Charge" : "Charge → Hold"}`}</div>`).join("");
     if (!cb.melees.length) return h + `<p>No Melees this round.</p><p><button class="primary" data-ro="advance">Continue to the Morale Phase</button></p>`;
     h += `<p class="muted">${cb.melees.length} Melee${cb.melees.length > 1 ? "s" : ""}, resolved from the largest total Unit Strength down.</p>`;
+    if (!cb.pending && cb.recall) {
+      const rc = cb.recall;
+      h += `<div class="who"><b>Sound the Recall</b>: ${name(rc.player)}’s losing units near the Army Musician may Withdraw up to 2″.<div class="choice">${rc.units.map(id => `<button class="small" data-ro="recall" data-unit="${id}">Withdraw ${esc(s.units[id].name)}</button>`).join("")}<button class="small" data-ro="recall">Done</button></div></div>`;
+    }
     if (cb.pending) {
       const m = cb.melees.find(x => x.id === cb.pending.melee), w = cb.pending.winner;
       const movers = m.units.map(id => s.units[id]).filter(u => u.status === "table" && u.owner === w && u.order === "closed" && SYR_CHARGE.enemiesInContact(s, u).length);
@@ -189,7 +193,7 @@ window.SYR_ROUNDUI = (function () {
         h += `<div class="choice"><span>${esc(u.name)}</span>${foes.map(f => `<button class="small" data-ro="cmove" data-kind="push" data-unit="${u.id}" data-target="${f.id}">Push ${esc(f.name)}</button>`).join("")}<button class="small" data-ro="cmove" data-kind="withdraw" data-unit="${u.id}">Withdraw</button>${canPull ? foes.map(f => `<button class="small" data-ro="cmove" data-kind="pull" data-unit="${u.id}" data-target="${f.id}">Pull ${esc(f.name)}</button>`).join("") : ""}</div>`;
       });
       h += `<p><button data-ro="cmove" data-kind="none">No Combat Move</button></p></div>`;
-    } else {
+    } else if (!cb.recall) {
       const m = cb.melees.find(x => !x.resolved);
       if (m) {
         const ch = mchoice[m.id] = mchoice[m.id] || {};
@@ -364,6 +368,7 @@ window.SYR_ROUNDUI = (function () {
       case "musician": ctx.act("musician/choose", { player: d.player, choice: d.choice }); break;
       case "challenge": ctx.act("cards/challenge", { player: SYR_CARDS.windowOpen(s).player, accept: d.v === "1" }); break;
       case "inspire": ctx.act("unit/inspire", { unit: d.unit, target: d.target }); break;
+      case "recall": ctx.act("melee/recall", { melee: s.turn.combat.recall.melee, unit: d.unit || null }); break;
       case "discard": ctx.act("cards/discard", { player: d.player, cardId: d.card }); break;
       case "resolve": ctx.act("melee/resolve", { melee: d.melee, choices: mchoice[d.melee] || {} }); break;
       case "cdist": cmv.dist = +d.v; break;

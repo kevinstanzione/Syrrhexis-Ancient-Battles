@@ -282,11 +282,15 @@ window.SYR_MELEE = (function () {
       const cb = s.turn.combat, m = cb && cb.melees.find(x => x.id === p.melee);
       need(m && !m.resolved, "No such Melee to resolve");
       need(!cb.pending, "Finish the last Melee's Combat Move first");
+      need(!cb.recall, "Finish the Sound the Recall Withdrawals first");
       need(!cb.musician || !cb.musician.queue.length, "The Army Musician decision comes first");
       need(cb.melees.filter(x => !x.resolved)[0].id === m.id, "Melees are resolved from the largest total Unit Strength down");
       const rec = resolve(s, m, p.choices || {});
       m.resolved = true; m.winner = rec.winner;
       SYR_CARDS.afterMelee(s, m, rec);   // Lead from the Front, Ranks of Merit, Heads for Rank
+      // Sound the Recall: the losing side's units near its Army Musician may Withdraw (after the winner's move).
+      const loser = rec.winner === "p1" ? "p2" : "p1", rec2 = SYR_CARDS.recallUnits(s, m, loser);
+      cb.recall = rec2.length ? { melee: m.id, player: loser, units: rec2.map(u => u.id) } : null;
       s.combatLog = s.combatLog || [];
       s.combatLog.push(Object.assign({ kind: "melee" }, rec));
       // A Fleeing unit that wins must Withdraw as far back as possible: that is the winner's Combat Move.
@@ -310,6 +314,22 @@ window.SYR_MELEE = (function () {
       // The winner may make one Combat Move with a Closed Order unit still in the Melee.
       const movers = m.units.map(id => s.units[id]).filter(u => u.status === "table" && u.owner === rec.winner && u.order === "closed" && CH.enemiesInContact(s, u).length);
       cb.pending = movers.length ? { melee: m.id, winner: rec.winner } : null;
+    },
+    // Sound the Recall: a losing unit Withdraws up to 2" (or the player is done).
+    "melee/recall"(s, p) {
+      const cb = s.turn.combat, rc = cb && cb.recall; need(rc && rc.melee === p.melee && !cb.pending, "No Withdrawal to make");
+      if (p.unit) {
+        need(rc.units.includes(p.unit), "That unit can't Withdraw");
+        const u = s.units[p.unit], before = U.footprints(u), foes = CH.enemiesInContact(s, u);
+        let back;
+        if (u.order === "closed") back = { x: -G.forward(u.facing).x, y: -G.forward(u.facing).y };
+        else { const c = U.centre(u), fc = foes.reduce((a, f) => { const x = U.centre(f); return { x: a.x + x.x / foes.length, y: a.y + x.y / foes.length }; }, { x: 0, y: 0 }); const dx = c.x - fc.x, dy = c.y - fc.y, l = Math.hypot(dx, dy) || 1; back = { x: dx / l, y: dy / l }; }
+        const t = slide(s, u, back, 2, [], []); moveBy(u, back, t);
+        M.applyHazards(s, u, before, U.footprints(u), "Combat Move");
+        rc.units = rc.units.filter(id => id !== p.unit);
+        (rc.done = rc.done || []).push({ unit: u.id, dist: t });
+      }
+      if (!p.unit || !rc.units.length) cb.recall = null;
     },
     "melee/move"(s, p) {
       need(s.phase === "combat", "Not the Combat Phase");

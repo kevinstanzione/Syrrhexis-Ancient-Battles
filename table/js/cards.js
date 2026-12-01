@@ -80,6 +80,8 @@ window.SYR_CARDS = (function () {
     "thousand-gods-of-hatti": { effect: "hatti" },
     "fulcum": { effect: "fulcum" },
     "shields-of-lagash": { ongoing: true },
+    "caltrops": { pick: 1, ok: (u, s) => u.order === "closed" && u.tokens.action === "hold" && !SYR_CHARGE.locked(s, u) },
+    "sound-the-recall": { round: true },
     "brq": { round: true }, "all-of-mankind": { round: true }, "caturanga": { round: true },
     "favorable-omens": { ongoing: true },
     "death-whistle": {},
@@ -367,6 +369,12 @@ window.SYR_CARDS = (function () {
           if (pil) { const [n, w] = pil, key = `${n} (Testūdō)`; u.stats.weapons[key] = { length: "6", accuracy: w.accuracy, strength: String((+w.strength || 0) - 1), ability: (w.ability || "").replace(/,?\s*Sunder \(\d+\)/i, "").replace(/Throwing Weapon,?\s*/i, "") }; s.roundWeapons.push({ unit: u.id, key, round: s.round }); }
         });
         rec.notes.push(list.length ? `${list.map(u => u.name).join(", ")}: Phalanx, and the Pīlum in Melee` : "No unit has Testūdō");
+      } else if (cid === "caltrops") {
+        // A strip 1" deep along the unit's front edge, as wide as its tray; it stays for the rest of the game.
+        const u = s.units[chosen[0]], f = G.forward(u.facing), off = u.tray.d / 2 + 0.5;
+        s.terrain.seq = (s.terrain.seq || 0) + 1;
+        s.terrain.features.push({ id: `caltrops-${s.terrain.seq}`, cardId: "caltrops", name: "Caltrops", kind: "ground", ground: "Caltrops", owner: p.player, x: u.x + f.x * off, y: u.y + f.y * off, w: u.tray.w, d: 1, facing: u.facing });
+        rec.targets = [u.id]; rec.notes.push(`A strip of caltrops along ${u.name}'s front: Difficult Terrain; Cavalry, Chariots and Elephants moving into it lose their Charge Strength bonus and take Strength 4 hits`);
       } else if (cid === "change-of-orders") {
         const [a, b] = chosen.map(id => s.units[id]), o = s.turn.orders[p.player];
         const ta = o.assign[a.id], tb = o.assign[b.id];
@@ -758,6 +766,12 @@ window.SYR_CARDS = (function () {
       });
     });
   }
-  return { flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
+  // Sound the Recall: losing units within 30" of the Army Musician may Withdraw.
+  function recallUnits(s, melee, loser) {
+    if (!eff(s, "sound-the-recall", loser)) return [];
+    const am = charUnit(s, loser, "Army Musician"); if (!am) return [];
+    return melee.units.map(id => s.units[id]).filter(u => u && u.status === "table" && u.owner === loser && SYR_CHARGE.enemiesInContact(s, u).length && dist(am, u) <= 30 * cmdRange(s) + EPS && !netted(s, u));
+  }
+  return { recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
     REACTIVE, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
 })();
