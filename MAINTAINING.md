@@ -12,6 +12,7 @@ It is a static website: plain HTML, CSS and JavaScript, with no server, database
 | `css/style.css` | Styles, including the print layout |
 | `data/armies.js` | All army profiles, points, options and characters. **This is the file you edit when points change.** |
 | `js/rules.js` | Rules text shown on the list sheet (special rules, character abilities, unit types) |
+| `js/quickref.js` | The two-page Quick Reference printed after the list. Update it when the rulebook or a ruling changes |
 | `js/calc.js` | Calculations: points, armor, health breaks, Unit Strength, Army Morale |
 | `js/app.js` | The interface |
 | `.nojekyll` | Tells GitHub Pages to serve the files as they are |

@@ -62,6 +62,7 @@
   const deckNames = () => { const seen = []; deck().forEach(c => { if (!seen.includes(c)) seen.push(c); }); return seen.map(c => c.name + (copiesOf(c.id) > 1 ? ` ×${copiesOf(c.id)}` : "")); };
   const deckUnique = () => { const seen = []; deck().forEach(c => { if (!seen.includes(c)) seen.push(c); }); return seen; };
   const showCmds = () => toggles.cmds !== false; // on unless turned off (older saved settings lack the key)
+  const showQref = () => toggles.qref !== false; // two-page Quick Reference after the list; on unless turned off
   const mercIds = () => state.units.filter(s => s.src === "mercs").map(s => s.unitId);
   const summarizeState = () => NHB.summarize(army(), state.units, state.size, { pools: { mercs: MERCS }, mercSlots: mercSlots() });
   const save = () => store.set("nhb-current", state);
@@ -564,6 +565,7 @@
         ${t("chars", "Character abilities")}
         ${t("types", "Unit type rules")}
         <label class="check"><input type="checkbox" id="tg-cmds" data-act="toggle" data-k="cmds" ${showCmds() ? "checked" : ""}> Command cards <span class="label">to cut out</span></label>
+        <label class="check"><input type="checkbox" id="tg-qref" data-act="toggle" data-k="qref" ${showQref() ? "checked" : ""}> Quick reference <span class="label">2 pages</span></label>
       </div>
       ${sum.armyWarn.length ? `<div class="warnbox">${sum.armyWarn.map(esc).join("<br>")}</div>` : ""}
       <article class="sheet" id="sheet">
@@ -582,7 +584,8 @@
         ${app}
         <div class="foot">List builder v${esc(DATA.meta.version)} · profiles synced from your army decks on ${esc(DATA.meta.synced)}.</div>
       </article>
-      <div class="actions">${window.NHB_CAN_PRINT ? `<button class="btn primary" data-act="print">Print or save as PDF</button>` : ""}<button class="btn${window.NHB_CAN_PRINT ? "" : " primary"}" data-act="copy">Copy list as text</button><span class="toast" id="copied"></span></div>
+      ${window.NHB_QUICKREF ? `<div class="qref${showQref() ? "" : " qr-off"}" id="qref">${window.NHB_QUICKREF.html}</div>` : ""}
+      <div class="actions">${window.NHB_CAN_PRINT ? `<button class="btn primary" data-act="print">Print or save as PDF</button>${window.NHB_QUICKREF ? `<button class="btn" data-act="print-qref">Print quick reference only</button>` : ""}` : ""}<button class="btn${window.NHB_CAN_PRINT ? "" : " primary"}" data-act="copy">Copy list as text</button><span class="toast" id="copied"></span></div>
       <div id="copyfall"></div>`;
   }
 
@@ -693,6 +696,14 @@
       case "export": exportLists([state], `syrrhexis-${fileSafe(state.name || army().name)}.json`); break;
       case "export-all": exportLists(Object.values(lists), `syrrhexis-lists-${new Date().toISOString().slice(0, 10)}.json`); toast = `Saved ${Object.keys(lists).length} lists to a file.`; render(); break;
       case "print": window.print(); break;
+      case "print-qref": {
+        // Print just the two Quick Reference pages, whether or not they're ticked for the list.
+        document.body.classList.add("qr-only");
+        const done = () => { document.body.classList.remove("qr-only"); window.removeEventListener("afterprint", done); };
+        window.addEventListener("afterprint", done);
+        window.print();
+        break;
+      }
       case "copy": {
         const text = listText(render.sum);
         const done = () => { const el = $("#copied"); if (el) el.textContent = "Copied."; };

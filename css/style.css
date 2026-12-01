@@ -287,3 +287,46 @@ label.btn { cursor: pointer; }
 @media (max-width: 620px) { .sheet .appendix dl { columns: 1; } }
 @media print { .sheet .su + .appendix { break-before: page; margin-top: 0; } }
 .sheet .appendix { break-inside: avoid; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+/* Quick Reference: two fixed pages after the list (or printed alone). Fixed light parchment colors, like the Command cards.
+   Each page is 7.4 × 9.9 in so it fits US Letter and A4 inside the browser's default margins. */
+.qref { margin-top: 18px; }
+.qref.qr-off { display: none; }
+.qr-page { width: 7.4in; height: 9.9in; margin: 0 auto 18px; padding: 0.22in 0.24in 0.16in; display: flex; flex-direction: column; overflow: hidden;
+  background: #fbf6ec; color: #1c2320; border: 0.6mm solid #96601f; border-radius: 2.5mm; font: 7.3pt/1.28 var(--body);
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.qr-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 0.4mm solid #96601f; padding-bottom: 3pt; margin-bottom: 5pt; }
+.qr-game { font-size: 6.4pt; letter-spacing: .1em; text-transform: uppercase; color: #96601f; }
+.qr-head h2 { font-family: var(--display); font-size: 16pt; line-height: 1.1; color: #1c2320; }
+.qr-pg { font-family: var(--display); font-size: 10pt; color: #96601f; }
+.qr-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.16in; }
+.qr-col { min-width: 0; }
+.qr-box { margin-bottom: 5pt; }
+.qr-box h3 { font-family: var(--display); font-size: 9.6pt; color: #7a4c16; border-bottom: 0.3mm solid #c9a878; padding-bottom: 1pt; margin-bottom: 2.5pt; }
+.qr-box p { margin: 0 0 2.5pt; }
+.qr-box ul, .qr-box ol { margin: 0 0 2.5pt; padding-left: 10pt; }
+.qr-box li { margin-bottom: 1.4pt; }
+.qr-box b { font-weight: 600; }
+.qr-seq { padding-left: 11pt; }
+.qr-note { color: #4d5852; }
+.qr-dim { color: #6d756f; font-weight: 400; }
+.qr-t { width: 100%; border-collapse: collapse; margin: 1pt 0 3pt; font-size: 6.9pt; line-height: 1.22; }
+.qr-t th { text-align: left; font-weight: 600; color: #7a4c16; border-bottom: 0.3mm solid #c9a878; padding: 0.8pt 2.5pt; }
+.qr-t td { border-bottom: 0.2mm solid #e3d3b8; padding: 0.8pt 2.5pt; vertical-align: top; }
+.qr-t td:last-child { white-space: normal; }
+.qr-c td, .qr-c th { text-align: center; }
+.qr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6pt; align-items: start; }
+.qr-two .qr-t td:last-child { text-align: right; white-space: nowrap; }
+.qr-two .qr-c td:last-child { text-align: center; }
+.qr-foot { font-size: 5.6pt; color: #7d857f; text-align: center; border-top: 0.3mm solid #c9a878; padding-top: 2pt; margin-top: 3pt; }
+@media print {
+  .qref { margin: 0; break-before: page; }
+  .qr-page { margin: 0; border: 0; border-radius: 0; break-inside: avoid; }
+  .qr-page + .qr-page { break-before: page; }
+  body.qr-only .sheet, body.qr-only .toggles, body.qr-only .actions { display: none !important; }
+  body.qr-only .qref { display: block !important; break-before: auto; }
+}
+.qr-hit th { text-align: left; width: 1%; white-space: nowrap; }
+.qr-hit td { padding: 0.8pt 1pt; }
+.qr-cat td:nth-child(-n+2) { white-space: nowrap; }
+.qr-act td:nth-child(-n+2) { white-space: nowrap; }

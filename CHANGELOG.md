@@ -6,6 +6,15 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.51.0 — 2026-12-01
+
+Two-page Quick Reference for the table.
+
+- Army List: a new **Quick reference** option (on by default) prints two reference pages after your list: *Playing a Round* (round sequence, Command cards, actions, moving, charging, shooting) and *Combat and Morale* (hit and wound table, melee, Combat Moves, terrain, armor, Unit Health, Army Morale, tests, ending the game). Untick it if you already have a printed copy.
+- **Print quick reference only** prints just the two pages, with or without a list.
+- Follows Rulebook 1.0 plus the rulings decided so far (e.g. a natural 1 fails a Rally, Mounted Fire and Elevated Crew firing arcs, fleeing units take no Break test). It moves into the rulebook's appendix at v1.1.
+- Sized to fit both US Letter and A4.
+
 ## 0.50.0 — 2026-12-01
 
 Printed army list cleaned up and restyled.
