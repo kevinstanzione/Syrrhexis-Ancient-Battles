@@ -135,6 +135,18 @@ Generic, Limit 2 each. Each targets 2 friendly units within 3” of each other t
 - Roman plutei: wheeled mantlets screening siege engines and crews (Pavise-style protection for war engines).
 - Baggage Camp (idea, 2026-11-26): a deployed camp marker that costs Army Morale if sacked. A fortified camp works as a small siege objective, which gives light cavalry and Ambush units something to raid.
 
+### Outline notes (2026-12-01)
+- **Siege-only units:** some armies gain unique units that exist only for sieges, such as dismounted and light versions of existing troops. Likely listed as variants of the base unit so the builder can swap them in when a siege scenario is selected.
+- **General-purpose units:** sappers, engineers and general siege equipment available to every army.
+- **Ladders, ropes and climbing:** rules for scaling walls and ramparts.
+- **Closed Order to Open Order:** ways to turn normally Closed Order infantry into Open Order, for example so a unit can climb a ladder or rampart.
+  - Idea: an obstacle or fortification such as a bell tower or signal tower that can order a Closed Order unit to switch to Open Order.
+  - The opposite (Open Order to Closed Order) is fair too, via the same kind of structure.
+  - Open question: permanent for the battle, or switchable by an order or card? Consider pricing it as a trade-off (Closed Order loses frontal strength but Open Order gains mobility on ladders, in breaches and in streets).
+- **Command cards:** new siege cards, including artillery attacks. Give them a clear limit on how often they fire and what they can hit (units, walls, gates), or fortifications won't matter much.
+- **Fortification rules:** wall sections with a durability or breach value, so sappers, engineers, ladders and artillery have something concrete to act on. This section probably decides how much of the rest is needed, so draft it first.
+- **Campaign:** a 3-game series ending in a siege battle. The first two games could decide who holds the stronger fortifications, how much siege equipment each side brings, or how many reinforcements arrive.
+
 ## Army ideas
 - Future armies to try eventually (2026-11-28, not for the 1.0 release): **Republic Rome**, probably the game's biggest gap, and the **Xiongnu**.
 - Done: Shieldwall went to the Sumerian Eren and Aga-ús Retinue, and to the European Barbarians through the Wall of Shields Command card.
