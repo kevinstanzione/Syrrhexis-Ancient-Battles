@@ -22,7 +22,7 @@
   - Muriq-Tidnim and Līlia are placed wholly within 6” of your deployment zone (an exception to “within” meaning any part; say so on the cards); the Fossa “starts in your deployment zone” means only one end is inside it.
 
 ## Digital table (table/)
-- Online play: peer-to-peer built 2026-12-01 (PeerJS, host-authoritative, js/net.js). Later: a hosted relay transport (reconnect, spectators, secret hands and dice), and seat checks so each player can only act for their own side.
+- Online play: peer-to-peer built 2026-12-01 (PeerJS, host-authoritative, js/net.js). Later: a hosted relay transport (reconnect, spectators, secret hands and dice); seat checks built (2026-12-01). Still to do: defender choices made inside the attacker's action (Skirmish Captain fall back) should ask the defender online.
 - Every ruling and open rules question from building the table is collected in table/RULINGS.md, for review.
 - Command cards (Milestone 9, built 2026-11-30): play framework, Weather, Ongoing and 12 automated cards; every battle card is now automated (burning Obstacles by hand). Hot-seat response windows for reactive cards built (RULINGS #46).
 - Automated as of 2026-12-01: every battle Command card (burning Obstacles included, 2026-12-01), every unit rule, Milestone 8 (split attacks, defending walls, Stampede). Closed Order alignment stops at terrain (#53); Open Order Pile In around non-impassable terrain is unchanged (models choose where they go).

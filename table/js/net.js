@@ -101,6 +101,8 @@ window.SYR_NET = (function () {
     if (role === "host") {
       if (m.t === "hello" || m.t === "needSync") sendSync();
       else if (m.t === "do") {
+        const why = seatProblem(ctx.store.state, m.type, m.payload, other(seat));
+        if (why) { send({ t: "err", message: why }); return; }
         const r = orig.dispatch(m.type, m.payload, { by: other(seat) });
         if (r.ok) send({ t: "ev", ev: r.event }); else send({ t: "err", message: r.error });
       } else if (m.t === "undo") { if (orig.undo()) sendSync(); }
@@ -113,12 +115,31 @@ window.SYR_NET = (function () {
     }
   }
 
+  // ---------- Seat checks ----------
+  // Who must make an action online: the player it names, else the owner of the unit it acts on,
+  // else either player (shared steps such as starting the round or resolving a Melee).
+  // Manual adjust stays open to both (every manual change is flagged in the log).
+  function actor(state, type, payload) {
+    const p = payload || {};
+    if (p.manual) return null;
+    if (p.player === "p1" || p.player === "p2") return p.player;
+    const u = p.unit && state.units && state.units[p.unit];
+    return u ? u.owner : null;
+  }
+  function seatProblem(state, type, payload, who) {
+    const a = actor(state, type, payload);
+    return a && a !== who ? `That is ${name(a)}’s to do` : null;
+  }
+
   // ---------- Routing the store's actions while online ----------
   function keep() { ["dispatch", "undo", "redo", "newGame", "loadFile", "reset", "saveFile"].forEach(k => { if (!orig[k]) orig[k] = ctx.store[k]; }); }
   function unwrap() { Object.keys(orig).forEach(k => { ctx.store[k] = orig[k]; delete orig[k]; }); }
   function wrapHost() {
     keep(); const s = ctx.store;
-    s.dispatch = (type, payload, meta) => { const r = orig.dispatch(type, payload, Object.assign({ by: seat }, meta || {})); if (r.ok) send({ t: "ev", ev: r.event }); return r; };
+    s.dispatch = (type, payload, meta) => {
+      const why = seatProblem(s.state, type, payload, seat); if (why) return { ok: false, error: why, rule: true };
+      const r = orig.dispatch(type, payload, Object.assign({ by: seat }, meta || {})); if (r.ok) send({ t: "ev", ev: r.event }); return r;
+    };
     s.undo = () => { const r = orig.undo(); if (r) sendSync(); return r; };
     s.redo = () => { const r = orig.redo(); if (r) sendSync(); return r; };
     s.newGame = o => { const r = orig.newGame(o); sendSync(); return r; };
@@ -130,6 +151,7 @@ window.SYR_NET = (function () {
     s.dispatch = (type, payload) => {
       // Check it against the rules here first, so a refusal shows at once; the host applies it.
       const st = s.state, ev = { seq: s.events.length + 1, type, payload: clone(payload || {}), at: "", round: st.round, phase: st.phase, by: seat };
+      const why = seatProblem(st, type, payload, seat); if (why) return { ok: false, error: why, rule: true };
       try { SYR_STATE.apply(st, ev); } catch (e) { return { ok: false, error: e.message, rule: !!e.rule }; }
       if (!live()) return { ok: false, error: "Not connected to the host" };
       send({ t: "do", type, payload: ev.payload });
@@ -181,7 +203,7 @@ window.SYR_NET = (function () {
   }
 
   return {
-    init, host, join, leave,
+    init, host, join, leave, actor,
     online: () => status === "connected",
     seat: () => (status === "connected" || status === "waiting" ? seat : null),   // the player at this browser, when online
     role: () => role
