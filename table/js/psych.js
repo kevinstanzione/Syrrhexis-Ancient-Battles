@@ -53,6 +53,7 @@ window.SYR_PSYCH = (function () {
   function breakTest(s, u) {
     const rec = { kind: "break", unit: u.id, round: s.round, tokens: u.tokens.break, training: trainingNow(u), mods: breakMods(s, u) };
     if (u.rtdChild) { rec.auto = "Stampede: passes automatically"; rec.pass = true; }
+    else if (u.autoPassBreak && u.autoPassBreak >= s.round - 0 && !u.autoPassUsed) { rec.auto = "Thousand Gods of Hatti: passes its next Break test"; rec.pass = true; u.autoPassUsed = true; }
     else if (massPanic(s, u.owner) && mercLevy(u) && !SYR_CARDS.ndr(s, u)) rec.auto = "Mass Panic: Mercenary and Levy units fail automatically";
     else { rec.die = d6(s); rec.total = rec.die + rec.training + sum(rec.mods); }
     rec.pass = rec.pass || (!rec.auto && rec.die !== 1 && rec.total >= 7);

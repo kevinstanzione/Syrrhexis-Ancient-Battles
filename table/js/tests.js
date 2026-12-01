@@ -1360,6 +1360,18 @@
     return F;
   });
 
+  test("Inspiring and Thousand Gods of Hatti", ok => {
+    const F = fight(228, F => { deal(F, "p2", ["thousand-gods-of-hatti"]); F.u("p1-u2").stats.rules.push("Inspiring"); pose(F, "p1-u2", 24, 40, 0); pose(F, "p1-u1", 31, 40, 0); pose(F, "p2-u1", 24, 8, 180); pose(F, "p2-u2", 30, 8, 180); });
+    holdRest(F);
+    ok(SYR_CARDS.inspireTargets(F.st(), F.u("p1-u2")).some(o => o.id === "p1-u1"), "the Retinue (Inspiring, on Hold) can inspire the Hoplîtai");
+    F.d("unit/inspire", { unit: "p1-u2", target: "p1-u1" });
+    ok(F.u("p1-u2").tokens.action !== "hold" && SYR_CARDS.inspired(F.st(), F.u("p1-u1")), "it gives up its Hold token: +1 Accuracy for the Hoplîtai this phase", F.refused.join("; "));
+    F.d("cards/battle", { player: "p2", slot: 0 });
+    ok(F.u("p2-u2").stats.rules.includes("Frenzy") && SYR_CARDS.meleeMods(F.st(), F.u("p2-u2"), F.u("p1-u1"), Object.values(F.u("p2-u2").stats.weapons)[0]).str.some(m => /Thousand/.test(m.label)), "Thousand Gods: the Karaš Ḫatti near the Mešedi Retinue gain Frenzy and +1 Strength", F.refused.join("; "));
+    ok(!F.u("p2-u1").stats.rules.includes("Frenzy") || F.u("p2-u1").stats.rules.filter(r => r === "Frenzy").length < 2, "not the Retinue itself");
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

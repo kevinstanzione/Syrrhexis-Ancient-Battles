@@ -350,7 +350,7 @@ window.SYR_MOVE = (function () {
         const cmd = state.unitOrder.map(id => state.units[id]).find(o => o.owner === u.owner && o.status === "table" && o.stats.chars.includes("Commander") && !SYR_CARDS.retinueOff(state, o));
         if (!cmd) { r.errors.add("No Commander on the table"); return; }
         if (SYR_CARDS.specialMoveBlocked(state, u)) { r.errors.add("Din of Battle: no Commander or Musician Special Moves within 12″ of the enemy Army Musician"); return; }
-        const range = (u.stats.chars.includes("Standard Bearer") ? 18 : 6) * SYR_CARDS.cmdRange(state);
+        const range = (u.stats.chars.includes("Standard Bearer") ? 18 : 6) * SYR_CARDS.cmdRange(state) * (SYR_CARDS.amun(state, u.owner) ? 2 : 1);   // Amun My Father: doubled
         const d = cmd.id === u.id ? 0 : Math.min(...U.footprints(cmd).flatMap(a => U.footprints(u).map(b => G.polyDistance(a, b))));
         if (d > range + EPS) { r.effects.tokens = "run"; r.notes.push(`Commander order failed (${fmt(d)}″, range ${range}″): Run Action Token`); return; }
         r.notes.push(`Commander order (${fmt(d)}″)`);

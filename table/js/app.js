@@ -309,6 +309,7 @@
       case "melee/resolve": return "Melee resolved";
       case "morale/break": return "Break tests";
       case "cards/battle": return `${pn(p.player)} played ${cardOf(p.player, p.slot)}`;
+      case "unit/inspire": return `${n} inspires ${p.target ? (unitById(p.target) || {}).name || p.target : "every friendly unit within 12″"}`;
       case "cards/discard": return `${pn(p.player)} discarded ${(SYR_SETUP.card(p.cardId) || {}).name || p.cardId}`;
       case "unit/goad": return `${n}: ${p.accept ? "chases (goaded)" : "is not goaded"}`;
       case "unit/guardSwap": return `${n} (Guard) swaps Order Tokens with ${unitById(p.with) ? unitById(p.with).name : p.with}`;

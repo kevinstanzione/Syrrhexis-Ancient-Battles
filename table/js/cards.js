@@ -76,6 +76,8 @@ window.SYR_CARDS = (function () {
     "othismos": { round: true },
     "crossing-the-orontes": { round: true },
     "visa": { round: true, pick: 2, ok: u => /[ĀA]ṭavika|Atavika/i.test(u.name) },
+    "amun-my-father": { round: true },
+    "thousand-gods-of-hatti": { effect: "hatti" },
     "brq": { round: true }, "all-of-mankind": { round: true }, "caturanga": { round: true },
     "favorable-omens": { ongoing: true },
     "death-whistle": {},
@@ -337,6 +339,19 @@ window.SYR_CARDS = (function () {
           s.moraleLog.push({ player: p.player, amount: back, why: `Triplex Acies (${u.name})`, round: s.round, phase: s.phase });
           rec.notes.push(`It moves up to ${u.healthCat === "full" ? "full Health" : u.healthCat} and regains ${back} Army Morale`);
         }
+      } else if (cid === "thousand-gods-of-hatti") {
+        // Units within 18" of a Mešedi Retinue (not the Retinue itself), by name.
+        const rets = onTable(s, p.player).filter(u => /Me[sš]edi Retinue/i.test(u.name));
+        const near = onTable(s, p.player).filter(u => !rets.some(r2 => r2.id === u.id) && rets.some(r2 => dist(r2, u) <= 18 + EPS));
+        const A = near.filter(u => /Gi[sš]\.Ban Arzawa|[SŠ]ukur\.Tur Ka[sš]ka|An[sš]e\.Kur\.Ra Mittanni/i.test(u.name));
+        const B = near.filter(u => /Kara[sš] [HḪ]atti|Gi[sš]\.Ban [HḪ]atti|[SŠ]ukur\.Tur [HḪ]atti|An[sš]e\.Kur\.Ra [HḪ]atti|^Me[sš]edi$/i.test(u.name));
+        const L = near.filter(u => u.stats.rules.includes("Levy"));
+        s.roundGrants = s.roundGrants || [];
+        A.forEach(u => { u.stats.rules.push("Aim"); s.roundGrants.push({ unit: u.id, rule: "Aim", card: cid, round: s.round }); });
+        B.forEach(u => { u.stats.rules.push("Frenzy"); s.roundGrants.push({ unit: u.id, rule: "Frenzy", card: cid, round: s.round }); });
+        L.forEach(u => { u.autoPassBreak = s.round; });
+        s.roundEffects = s.roundEffects || []; s.roundEffects.push({ cardId: cid, owner: p.player, round: s.round, move: A.map(u => u.id), str: B.map(u => u.id) });
+        rec.notes.push(`+1 Move and Aim: ${A.map(u => u.name).join(", ") || "none"}; +1 Strength in melee and Frenzy: ${B.map(u => u.name).join(", ") || "none"}; Levy units pass their next Break test: ${L.map(u => u.name).join(", ") || "none"}`);
       } else if (cid === "change-of-orders") {
         const [a, b] = chosen.map(id => s.units[id]), o = s.turn.orders[p.player];
         const ta = o.assign[a.id], tb = o.assign[b.id];
@@ -433,6 +448,16 @@ window.SYR_CARDS = (function () {
       c.played.push(rec);
       s.cardLog = s.cardLog || []; s.cardLog.push(Object.assign({ player: p.player }, rec));
       if (answering) closeWindow(s);
+    },
+    // Inspiring: give up the Hold token for +1 Accuracy (one unit, or all within 12" with Amun My Father).
+    "unit/inspire"(s, p) {
+      need(s.phase === "combat", "Inspiring is used in the Combat Phase");
+      const u = s.units[p.unit]; need(u && inspireTargets(s, u).length, "It needs Inspiring and a Hold token, and a friendly unit within 12″");
+      const all = amun(s, u.owner);
+      need(all || inspireTargets(s, u).some(o => o.id === p.target), "Choose a friendly unit within 12″");
+      u.tokens.action = null;
+      s.inspired = (s.inspired || []).filter(i => i.round === s.round);
+      s.inspired.push({ round: s.round, owner: u.owner, by: u.id, target: all ? null : p.target, all });
     },
     // Single Combat: the challenged player accepts or refuses.
     "cards/challenge"(s, p) {
@@ -562,6 +587,8 @@ window.SYR_CARDS = (function () {
     if (chose(s, "cut-them-down", u) && u.tokens.action === "charge" && /Cleaving Blade/.test(a) && SYR_COMBAT.armorNow(t, { kind: "melee", strength: +w.strength }).value <= 1) out.acc.push({ label: "Cut Them Down", v: 1 });
     if (eff(s, "lead-from-the-front", u.owner) && hasChar(u, "Commander")) out.str.push({ label: "Lead from the Front", v: 1 });
     if (chose(s, "single-combat", u)) out.acc.push({ label: "Single Combat", v: 1 });
+    const hg = eff(s, "thousand-gods-of-hatti", u.owner); if (hg && hg.str.includes(u.id)) out.str.push({ label: "Thousand Gods of Hatti", v: 1 });
+    if (inspired(s, u)) out.acc.push({ label: "Inspired", v: 1 });
     if (chose(s, "scythicon-poison", u)) out.str.push({ label: "Scythicon Poison", v: -1 });
     if (chose(s, "visa", u)) { out.str.push({ label: "Visa", v: -1 }); out.visa = true; }
     if (u.sweepRound === s.round && u.tokens.action === "charge") out.str.push({ label: "Sweeping Flood", v: 1 });
@@ -606,6 +633,7 @@ window.SYR_CARDS = (function () {
     if (am && !["Chariot", "Elephant"].includes(fam(u.type)) && dist(am, u) <= 18 * cmdRange(s) + EPS) { b += 1; notes.push("Sound the Advance +1 Move"); }
     const asb = kind === "charge" && ong(s, "follow-the-eagle", u.owner) && charUnit(s, u.owner, "Army Standard Bearer");
     if (asb && dist(asb, u) <= 12 * cmdRange(s) + EPS) { b += 1; notes.push("Follow the Eagle +1 Move"); }
+    const hg = eff(s, "thousand-gods-of-hatti", u.owner); if (hg && hg.move.includes(u.id)) { b += 1; notes.push("Thousand Gods of Hatti +1 Move"); }
     if (eff(s, "running-stele", u.owner) && WARRIORS.includes(u.type)) { b += 1; notes.push("Running Stele +1 Move"); }   // ruling #47
     return { bonus: b, notes };
   }
@@ -684,6 +712,11 @@ window.SYR_CARDS = (function () {
   // Crossing the Orontes: non-Mercenary units treat Marsh as Difficult Terrain only (no Move limit, no Marsh hazards).
   const orontes = (s, u) => !!eff(s, "crossing-the-orontes", u.owner) && !u.stats.rules.includes("Mercenary");
   const dropMarsh = (s, u, set) => { if (!orontes(s, u)) return set; const o = new Set(set); o.delete("Marsh"); return o; };
-  return { holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
+  // Inspiring (unit rule): in the Combat Phase the unit may give up its Hold token to give one
+  // friendly unit within 12" +1 Accuracy until the end of the phase (Amun My Father: every one).
+  const amun = (s, p) => !!eff(s, "amun-my-father", p);
+  function inspired(s, u) { return s.phase === "combat" && (s.inspired || []).some(i => i.round === s.round && i.owner === u.owner && (i.all ? dist(s.units[i.by], u) <= 12 + EPS : i.target === u.id)); }
+  function inspireTargets(s, u) { return u.stats.rules.includes("Inspiring") && u.tokens.action === "hold" ? onTable(s, u.owner).filter(o => o.id !== u.id && dist(o, u) <= 12 + EPS) : []; }
+  return { amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
     REACTIVE, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
 })();

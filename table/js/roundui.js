@@ -171,6 +171,10 @@ window.SYR_ROUNDUI = (function () {
       const p = cb.musician.queue[0];
       return `<div class="who"><b>Army Musician</b>: ${name(p)} may turn all their units’ Hold tokens into Charge tokens, or all Charge tokens into Hold tokens (not Chariots or Elephants).<div class="choice"><button class="small" data-ro="musician" data-player="${p}" data-choice="charge">Hold → Charge</button><button class="small" data-ro="musician" data-player="${p}" data-choice="hold">Charge → Hold</button><button class="small" data-ro="musician" data-player="${p}" data-choice="none">No change</button></div></div>`;
     }
+    // Inspiring units with a Hold token may give +1 Accuracy this phase.
+    R.onTable(s).forEach(u => { const ts = SYR_CARDS.inspireTargets(s, u); if (!ts.length) return; const all = SYR_CARDS.amun(s, u.owner);
+      h += `<div class="choice"><span>${esc(u.name)} (Inspiring, ${name(u.owner)}): remove its Hold token for +1 Accuracy this phase</span>${all ? `<button class="small" data-ro="inspire" data-unit="${u.id}">Every friendly unit within 12″ (Amun My Father)</button>` : ts.map(o => `<button class="small" data-ro="inspire" data-unit="${u.id}" data-target="${o.id}">${esc(o.name)}</button>`).join("")}</div>`; });
+    (s.inspired || []).filter(i => i.round === s.round).forEach(i => { h += `<div class="kv muted">${esc(s.units[i.by].name)} inspires ${i.all ? "every friendly unit within 12″" : esc(s.units[i.target].name)}: +1 Accuracy this phase</div>`; });
     if (cb.musician && cb.musician.log.length) h += cb.musician.log.map(x => `<div class="kv muted">Army Musician (${name(x.player)}): ${x.choice === "none" ? "no change" : `${x.units.length} unit${x.units.length === 1 ? "" : "s"} ${x.choice === "charge" ? "Hold → Charge" : "Charge → Hold"}`}</div>`).join("");
     if (!cb.melees.length) return h + `<p>No Melees this round.</p><p><button class="primary" data-ro="advance">Continue to the Morale Phase</button></p>`;
     h += `<p class="muted">${cb.melees.length} Melee${cb.melees.length > 1 ? "s" : ""}, resolved from the largest total Unit Strength down.</p>`;
@@ -359,6 +363,7 @@ window.SYR_ROUNDUI = (function () {
       case "guard": ctx.act("unit/guardSwap", { unit: s.turn.activating, with: d.with }); break;
       case "musician": ctx.act("musician/choose", { player: d.player, choice: d.choice }); break;
       case "challenge": ctx.act("cards/challenge", { player: SYR_CARDS.windowOpen(s).player, accept: d.v === "1" }); break;
+      case "inspire": ctx.act("unit/inspire", { unit: d.unit, target: d.target }); break;
       case "discard": ctx.act("cards/discard", { player: d.player, cardId: d.card }); break;
       case "resolve": ctx.act("melee/resolve", { melee: d.melee, choices: mchoice[d.melee] || {} }); break;
       case "cdist": cmv.dist = +d.v; break;
