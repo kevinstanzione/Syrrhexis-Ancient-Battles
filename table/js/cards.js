@@ -36,6 +36,38 @@ window.SYR_CARDS = (function () {
   };
   const def = id => DEFS[id] || null;
 
+  // ---------- Response windows (hot-seat answer to reactive cards, RULINGS P) ----------
+  // A card that answers something ("Play when...", "Play after...") gets a window at that moment if
+  // the deciding player's DECK still has an unplayed copy. Decks are shown before the game, so the
+  // pause reveals nothing about the hand; the player passes the device, then plays it or declines.
+  const REACTIVE = {
+    "trumpeting-charge": "a friendly Elephant declares a Charge",
+    "staggering-impact": "a friendly Charge makes contact with an enemy that had a Hold token",
+    "breaking-the-ranks": "a friendly Elephant's Charge makes contact with a Closed Order unit",
+    "bow-of-the-kushite-king": "an enemy shot at a friendly unit",
+    "golden-spearmen": "a Mešedi unit entered Half Strength",
+    "raid-the-baggage": "a friendly unit ended its move touching the enemy's board edge",
+    "flaming-ammunition": "a friendly unit with a Direct Fire or Piercing Shot weapon activates",
+    "disengage": "a friendly unit Locked in Combat starts its activation",
+  };
+  function inDeck(s, p, cid) { const c = s.players[p] && s.players[p].cards; return !!c && c.deck.some((id, i) => id === cid && !c.played.some(x => x.slot === i)); }
+  function trigger(s, player, cids, ctx) {
+    if (!s.turn) return false;
+    const list = cids.filter(cid => inDeck(s, player, cid));
+    if (!list.length) return false;
+    s.turn.windows = s.turn.windows || [];
+    s.turn.windows.push({ player, cards: list, ctx: ctx || {}, round: s.round });
+    return true;
+  }
+  const windowOpen = s => (s.turn && s.turn.windows && s.turn.windows.length ? s.turn.windows[0] : null);
+  function closeWindow(s) {
+    const w = s.turn.windows.shift();
+    const r = w.ctx.resume;
+    if (r && r.kind === "activation") R().beginActivation(s, r.player, s.units[r.unit], r.token, { windowDone: true });
+    if (r && r.kind === "charge") SYR_CHARGE.handlers["unit/charge"](s, Object.assign({}, r.payload, { afterWindow: true }));
+  }
+  const fear = (s, u) => SYR_PSYCH.fearTest(s, u);
+
   // ---------- Timing ----------
   // From the card's own words. Returns { kind, phase?, text }.
   function timingOf(c) {
@@ -92,6 +124,14 @@ window.SYR_CARDS = (function () {
     if (["setup", "ready", "over"].includes(s.phase)) return "Played during the battle";
     const tm = timingOf(k);
     if (tm.kind === "list") return "Used when building the army";
+    const w = windowOpen(s);
+    if (w) {
+      if (w.player !== player) return "Waiting for the other player to respond";
+      if (!w.cards.includes(cid)) return "Not an answer to this moment";
+      if (/Cannot be played during Downpour/i.test(k.text) && s.weather && s.weather.cardId === "downpour" && s.weather.round === s.round) return "Cannot be played during Downpour";
+      return null;
+    }
+    if (REACTIVE[cid]) return `Played when ${REACTIVE[cid]}: the table offers it then`;
     const req = requirement(s, player, k); if (req) return req;
     if (/Cannot be played during Downpour/i.test(k.text) && s.weather && s.weather.cardId === "downpour" && s.weather.round === s.round) return "Cannot be played during Downpour";
     if (tm.kind === "weather") {
@@ -171,11 +211,47 @@ window.SYR_CARDS = (function () {
         s.roundEffects = s.roundEffects || [];
         s.roundEffects.push({ cardId: cid, owner: p.player, round: s.round, mod: true });
         rec.notes.push(`${d.mod.label}: +${d.mod.v} Accuracy until the end of the round`);
+      } else if (REACTIVE[cid]) {
+        const w = windowOpen(s), x = w.ctx;
+        if (cid === "trumpeting-charge") {
+          const t = s.units[x.target];
+          [t].concat(onTable(s, t.owner).filter(o => o.id !== t.id && dist(o, t) <= 6 + EPS)).forEach(o => {
+            const f = fear(s, o);
+            rec.notes.push(`${o.name} Fear test ${f.die} + ${f.training}${f.mods.map(m => ` ${m.v > 0 ? "+" : "-"} ${Math.abs(m.v)} ${m.label}`).join("")} = ${f.total}: ${f.pass ? "passed" : "failed, +1 Break Token and loses its Hold token"}`);
+            if (!f.pass) { o.tokens.break += 1; if (o.tokens.action === "hold") o.tokens.action = null; }
+          });
+        } else if (cid === "staggering-impact") {
+          const t = s.units[x.target], f = fear(s, t);
+          rec.notes.push(`${t.name} Fear test ${f.die} + ${f.training}${f.mods.map(m => ` ${m.v > 0 ? "+" : "-"} ${Math.abs(m.v)} ${m.label}`).join("")} = ${f.total}: ${f.pass ? "passed" : "failed, loses its Hold token"}`);
+          if (!f.pass && t.tokens.action === "hold") t.tokens.action = null;
+        } else if (cid === "breaking-the-ranks") {
+          const t = s.units[x.target]; t.negatedBy = { round: s.round, list: ["Phalanx", "Shieldwall", "Pavise", "Reach", "Collision"] };
+          rec.notes.push(`${t.name} loses Phalanx, Shieldwall and Pavise, its weapons lose Reach, and it makes no Collision Hits until the end of the round`);
+        } else if (cid === "golden-spearmen") {
+          const u = s.units[x.unit], un = x.undo;
+          if (un) { u.models = un.models; u.alive = un.alive; u.tokens.break = Math.max(0, u.tokens.break - un.breakTokens); }
+          rec.notes.push(`${u.name} removes no models and gains no Break Tokens for entering Half Strength (it keeps the penalties)`);
+        } else if (cid === "raid-the-baggage") {
+          const foe = other(p.player), a = s.players[foe].army, loss = Math.ceil(a.startMorale * 0.1);
+          R().loseMorale(s, foe, loss, "Raid the Baggage");
+          rec.notes.push(`${s.players[foe].name || foe} loses ${loss} Army Morale`);
+        } else if (cid === "disengage") {
+          const u = s.units[x.unit], moved = disengage(s, u);
+          u.noChargeRound = s.round;
+          rec.notes.push(`${u.name} moves back ${Math.round(moved * 10) / 10}″ and is no longer Locked in Combat; it may not Charge this round`);
+        } else rec.manual = true;   // Bow of the Kushite King, Flaming Ammunition: the players resolve the text
+        rec.answer = REACTIVE[cid];
       } else rec.manual = true;   // the table doesn't automate this card: the players resolve its text
       if (tm.kind === "weather") { s.weather = { cardId: cid, owner: p.player, round: s.round + 1 }; rec.notes.push("Weather for the next round"); }
       if (/^Ongoing\./.test(k.text)) { s.ongoing = s.ongoing || []; s.ongoing.push({ cardId: cid, owner: p.player, round: s.round }); }
       c.played.push(rec);
       s.cardLog = s.cardLog || []; s.cardLog.push(Object.assign({ player: p.player }, rec));
+      if (windowOpen(s)) closeWindow(s);
+    },
+    // The player passes on the window (whether or not they hold the card).
+    "window/pass"(s, p) {
+      const w = windowOpen(s); need(w && w.player === p.player, "No response to make");
+      closeWindow(s);
     },
     // An Ongoing card's own condition ended it (the players say so).
     "cards/discard"(s, p) {
@@ -185,5 +261,20 @@ window.SYR_CARDS = (function () {
     }
   };
 
-  return { handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
+  // Disengage: straight back up to 2" (Open Order: each model directly away from the enemies it
+  // touches), not into base contact with any enemy, ending clear of everything.
+  function disengage(s, u) {
+    const foes = SYR_CHARGE.enemiesInContact(s, u);
+    const clearAt = nv => { const fp = U.footprints(nv); return onTable(s).every(o => o.id === u.id || (o.owner === u.owner ? !U.footprints(o).some(p => fp.some(q => G.polysOverlap(p, q))) : minDist(fp, U.footprints(o)) > 0.02)) && fp.every(p => p.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS)); };
+    const shift = t => {
+      const nv = JSON.parse(JSON.stringify(u));
+      if (nv.order === "closed") { const b = G.forward(nv.facing); nv.x -= b.x * t; nv.y -= b.y * t; }
+      else nv.models.forEach(m => { if (m.x == null) return; const f = foes.slice().sort((a, b) => minDist([G.rectCorners(m.x, m.y, m.w, m.d, m.facing)], U.footprints(a)) - minDist([G.rectCorners(m.x, m.y, m.w, m.d, m.facing)], U.footprints(b)))[0]; const c = f ? U.centre(f) : { x: m.x, y: m.y - 1 }; const dx = m.x - c.x, dy = m.y - c.y, l = Math.hypot(dx, dy) || 1; m.x += dx / l * t; m.y += dy / l * t; });
+      if (nv.order !== "closed") { const c = U.centre(nv); nv.x = c.x; nv.y = c.y; }
+      return nv;
+    };
+    for (let t = 2; t > 0.04; t = Math.round((t - 0.05) * 100) / 100) { const nv = shift(t); if (clearAt(nv)) { const before = U.footprints(u); Object.assign(u, { x: nv.x, y: nv.y }); u.models = nv.models; M.applyHazards(s, u, before, U.footprints(u), "Disengage"); return t; } }
+    return 0;
+  }
+  return { REACTIVE, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
 })();

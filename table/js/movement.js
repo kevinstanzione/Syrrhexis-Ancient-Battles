@@ -158,6 +158,7 @@ window.SYR_MOVE = (function () {
   const NEGATED = ["Feign Charge", "Feign Retreat", "Phalanx", "Shieldwall", "Pavise", "Reach", "Collision", "Momentum", "Evasion"];
   function negatedIn(s, u, ability) {
     if (!NEGATED.includes(ability)) return false;
+    if (u.negatedBy && u.negatedBy.round === s.round && u.negatedBy.list.includes(ability)) return true;   // e.g. Breaking the Ranks
     const gs = groundsUnder(s, u);
     const types = ability === "Evasion" ? ["Marsh"] : ["Stony Plain", "Marsh", "Woodland"];
     return types.some(t => gs.has(t) && !(["Evasion", "Feign Charge", "Feign Retreat"].includes(ability) && surefooted(u, t)));
@@ -437,6 +438,7 @@ window.SYR_MOVE = (function () {
       const turned = steps.some(x => x.t === "turn" || x.t === "face" || x.t === "about" || (x.t === "special" && /^turn/.test(x.move)));
       u.lastMove = { action: p.plan.action, spent: r.spent, modelSpent: u.order === "open" ? r.modelSpent : undefined, allowance: r.allowance, notes: r.notes, round: s.round, reserve: reserveMove || undefined, moved: moved || turned && u.order === "closed", turned };
       if (!reserveMove) u.activatedRound = s.round;
+      SYR_SPECIAL.raidCheck(s, u);
       SYR_ROUNDS.afterActivation(s, u, reserveMove);
     }
   };

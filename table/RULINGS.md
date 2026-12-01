@@ -2,7 +2,7 @@
 
 Every rules question that came up while building the digital table (`table/`), in one place for review. Each entry says what the rule question was, what was decided, and what the table does. Section 1 is decided by Kevin. Kevin is collecting rulings here and the rulebook is not edited until he says so; section 2 lists choices the table made where the rulebook is silent, which still need a yes or a change; section 3 is still open; section 4 lists the rulebook text that should change as a result.
 
-Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #45 from Kevin's rulebook review).
+Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #46 from Kevin's rulebook review).
 
 **For the table session: rulings decided but not built into the table yet.** All built 2026-11-30 (58 scenarios pass); see the notes on each. Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
@@ -76,6 +76,7 @@ Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out th
 | 43 | Defending a Wall (was M): Collision across the wall, and an Open Order defender whose models can't all reach it. | Neither unit gets Collision across a wall. Open Order models that can't reach the wall still move their full Move toward it; the Charge fails only if no model reaches it. | 2026-11-30 |
 | 44 | Mallet and Chisel (was O) says "would gain Run Them Down and Suicidal". | Reword it to Stampede with #40. The table will offer the choice when the card is built. | 2026-11-30 |
 | 45 | The Straight Road (Qin): does it have to stay in your deployment zone? | No, like the Fossa (#4): it is anchored at your board edge and runs 24" toward the opposite edge, so its far 12" lies outside your 12" zone, as its card already says. The pattern: features a card anchors in your zone (Fossa, Straight Road) may run out of it; area markers placed "within X" (Līlia, Muriq-Tidnim) must be wholly within (#3). | 2026-11-30 |
+| 46 | Hot-seat play and reactive cards (was P): cards that answer something ("Play when...", "Play after...") need a moment to be played, without a pause giving away the hand. | A response window opens whenever the deciding player's deck (shown before the game, so public) still has an unplayed copy of a card that answers what just happened; the game waits while that player checks their hand on the pass screen and plays it or declines, so the pause reveals nothing new. Decided by Kevin in the table session; built. | 2026-11-30 |
 
 ## 2. Choices the table makes: to confirm or change
 
@@ -122,6 +123,11 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 - Hold the Line and Wall of Shields apply to the units that qualify when the card is played.
 - The Colors Must Not Fall: the 1 Damage goes through the Health table as normal (Army Morale for a lower category).
 
+**Response windows (#46)**
+- The windows and their moments: Trumpeting Charge when an Elephant declares a Charge (before anything is measured); Staggering Impact (target had a Hold token and Unit Strength allows) and Breaking the Ranks (Elephant into Closed Order) right after the charge makes contact, which gives the same result as before Collision and Break Tokens since neither depends on the Hold token; Bow of the Kushite King after a resolved Shooting attack; Golden Spearmen when a Mešedi unit enters Half Strength (the removed models and its 2 Break Tokens are restored); Raid the Baggage when a unit's move or charge ends touching the enemy's board edge; Disengage and Flaming Ammunition at the start of the unit's activation.
+- Reactive cards can only be played in their window. Bow of the Kushite King and Flaming Ammunition are played as text for the players to resolve.
+- Disengage moves a Closed Order unit straight back up to 2" (an Open Order model directly away from the closest enemy it touches), as far as it can end clear of every unit.
+
 **Shooting (Milestone 4)**
 - The table removes the rearmost Open Order models at Half Strength (the rules let the player choose).
 - Line of fire runs from the tray centre (or the best Leader model of an Open Order unit) to the target's tray centre (or its closest reachable model).
@@ -130,11 +136,7 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 
 (D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37.)
 
-Add new ones to this table.
-
-| # | Question | Options | Recommendation |
-|---|---|---|---|
-| P | Hot-seat play and reactive cards ("Play when...", "Play after..."): some answer the opponent's action (Bow of the Kushite King after an enemy shot, Golden Spearmen when your unit enters Half Strength in their attack) or interrupt an action halfway (Staggering Impact on contact, Trumpeting Charge before the charger moves, Disengage when a Locked unit activates). The table resolves each action in one step, so there is no moment to play them, and pausing only for a player who holds the card would reveal their hand. | (a) A response window whenever the opponent's deck (shown before the game, so public) has an unplayed card that answers what just happened: the table pauses, passes the device, and the player plays it or says no, so the pause reveals nothing new. (b) A window at every trigger point for both players, whatever their decks (no leak, many interruptions). (c) Keep it manual: such cards can be played at any time and resolved by hand. | (a). Today the table does (c). |
+None right now. Add new ones as a table: | # | Question | Options | Recommendation |
 
 ## 4. Rulebook text that should change
 

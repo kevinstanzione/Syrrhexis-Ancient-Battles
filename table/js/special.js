@@ -368,5 +368,11 @@ window.SYR_SPECIAL = (function () {
     }
   };
 
-  return { rtd, markRunThemDown, splitRunThemDown, rtdTarget, rtdActivate, handlers, feignAway, goad, goadMove, fallBack, firstInPath, characterLoss, suicidal, removeDoomed, guardTargets, musicianQueue, furthest, GIVES_MORALE };
+  // Raid the Baggage: a unit without a Flee token ends its move touching the enemy's board edge.
+  function raidCheck(s, u) {
+    if (!u || u.status !== "table" || u.tokens.action === "flee") return;
+    const foe = u.owner === "p1" ? "p2" : "p1", y = s.players[foe].edge === "bottom" ? s.board.h : 0;
+    if (U.footprints(u).some(p => p.some(q => Math.abs(q.y - y) <= 0.02))) SYR_CARDS.trigger(s, u.owner, ["raid-the-baggage"], { unit: u.id });
+  }
+  return { raidCheck, rtd, markRunThemDown, splitRunThemDown, rtdTarget, rtdActivate, handlers, feignAway, goad, goadMove, fallBack, firstInPath, characterLoss, suicidal, removeDoomed, guardTargets, musicianQueue, furthest, GIVES_MORALE };
 })();

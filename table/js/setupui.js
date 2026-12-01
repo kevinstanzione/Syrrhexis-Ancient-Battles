@@ -180,6 +180,8 @@ window.SYR_SETUPUI = (function () {
       h += `<div class="respond"><p>${name(po.player)} played <b>${esc(cardName(po.cardId))}</b>, an Obstacle.</p>
         ${sap.length ? `<button class="primary" data-sc="sap" data-i="${sap[0]}">Play Sappers (lose ${cost} Army Morale)</button> ` : ""}<button data-sc="nosap">Don’t respond</button></div>`;
     }
+    const win = s.phase !== "setup" && SYR_CARDS.windowOpen(s);
+    if (win && win.player === p) h += `<div class="respond"><p>You may answer now with ${win.cards.map(id => `<b>${esc(cardName(id))}</b>`).join(" or ")}, if it is in your hand.</p><p><button data-sc="nores">Don’t respond</button></p></div>`;
     if (screen.play) h += targetPicker();
     const battle = s.phase !== "setup";
     c.hand.forEach(i => {
@@ -260,6 +262,7 @@ window.SYR_SETUPUI = (function () {
         break;
       }
       case "playCancel": screen.play = null; break;
+      case "nores": if (ctx.act("window/pass", { player: p }).ok) { closeScreen(); return; } break;
       default: break;
     }
     renderScreen();

@@ -188,8 +188,15 @@ window.SYR_ROUNDS = (function () {
   }
 
   // A flipped unit's activation begins (also after a Guard swap).
-  function beginActivation(s, player, u, token) {
+  function beginActivation(s, player, u, token, opts) {
     const id = u.id, big = ["Chariot", "Elephant"].includes(SYR_MOVE.family(u.type));
+    // Response window at the start of the activation: Disengage (Locked in Combat), Flaming Ammunition.
+    if (!(opts && opts.windowDone) && u.tokens.action !== "flee") {
+      const cands = [];
+      if (SYR_CHARGE.locked(s, u)) cands.push("disengage");
+      if (SYR_SHOOT.rangedWeapons(u).some(w => /Direct Fire|Piercing Shot/.test(w.ability || ""))) cands.push("flaming-ammunition");
+      if (cands.length && SYR_CARDS.trigger(s, player, cands, { unit: id, resume: { kind: "activation", player, unit: id, token } })) return;
+    }
     // A Fleeing unit tries to Rally itself and takes no other action; if it fails it Flees in the
     // Fleeing Step. A Fleeing Chariot or Elephant that didn't Rally may still shoot (Stable Firing, -2).
     if (u.tokens.action === "flee") {

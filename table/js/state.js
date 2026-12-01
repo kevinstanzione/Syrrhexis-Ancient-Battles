@@ -174,6 +174,9 @@ window.SYR_STATE = (function () {
   function apply(state, ev) {
     const h = handlers[ev.type] || (window.SYR_SETUP && SYR_SETUP.handlers[ev.type]) || (window.SYR_MOVE && SYR_MOVE.handlers[ev.type]) || (window.SYR_ROUNDS && SYR_ROUNDS.handlers[ev.type]) || (window.SYR_SHOOT && SYR_SHOOT.handlers[ev.type]) || (window.SYR_CHARGE && SYR_CHARGE.handlers[ev.type]) || (window.SYR_MELEE && SYR_MELEE.handlers[ev.type]) || (window.SYR_PSYCH && SYR_PSYCH.handlers[ev.type]) || (window.SYR_SPECIAL && SYR_SPECIAL.handlers[ev.type]) || (window.SYR_CARDS && SYR_CARDS.handlers[ev.type]);
     if (!h) need(false, `Unknown event type "${ev.type}"`);
+    // A response window (reactive Command cards) holds the game until its player answers.
+    const w = state.turn && state.turn.windows && state.turn.windows[0];
+    if (w && !["cards/battle", "window/pass", "game/note"].includes(ev.type) && !(ev.payload && ev.payload.manual)) need(false, `Waiting for ${state.players[w.player].name || w.player} to respond to a card window`);
     const next = clone(state);
     h(next, ev.payload || {});
     return next;

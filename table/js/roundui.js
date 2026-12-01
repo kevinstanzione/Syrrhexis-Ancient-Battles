@@ -18,6 +18,15 @@ window.SYR_ROUNDUI = (function () {
     const t = s.turn || {};
     const btn = (label, act, data, cls) => `<button class="${cls || ""}" data-ro="${act}" ${Object.entries(data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ")}>${label}</button>`;
     let body = `<h2>${s.round ? `Round ${s.round} of ${R.LAST_ROUND}` : "Battle"} <small>${PHASES[s.phase] || s.phase}</small></h2>`;
+    // A response window holds the game: the player may answer with a card from their hand.
+    const win = SYR_CARDS.windowOpen(s);
+    if (win) {
+      const names = win.cards.map(id => esc((SYR_SETUP.card(id) || { name: id }).name)).join(" or ");
+      body += `<div class="who respond"><b>${name(win.player)}</b> may respond: their deck has ${names}, which can be played now. Pass the device so they can check their hand (the pause doesn’t show whether it is in their hand).<p><button class="primary" data-su="hand" data-player="${win.player}">${name(win.player)}: open your hand</button></p></div>`;
+      body += cardsPanel(s);
+      el.innerHTML = body;
+      return true;
+    }
 
     if (s.phase === "ready") {
       const res = R.inReserve(s).length;

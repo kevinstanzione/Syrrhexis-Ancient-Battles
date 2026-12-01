@@ -100,7 +100,12 @@ window.SYR_COMBAT = (function () {
       out.moraleLost += cost;
       u.moraleLost = (u.moraleLost || 0) + cost;
       u.tokens.break += BREAK_ON_ENTER[cat] || 0;
-      if (cat === "half") out.removedModels = removeHalf(u);
+      if (cat === "half") {
+        const undo = { models: JSON.parse(JSON.stringify(u.models)), alive: u.alive != null ? u.alive : u.modelCount, breakTokens: BREAK_ON_ENTER.half || 0 };
+        out.removedModels = removeHalf(u);
+        // Golden Spearmen: a Mešedi unit entering Half Strength (response window).
+        if (/Me[sš]edi/i.test(u.name)) SYR_CARDS.trigger(s, u.owner, ["golden-spearmen"], { unit: u.id, undo });
+      }
     }
     // Furious (Elephants): reaching Half Strength gives Stampede and Suicidal.
     if (u.type === "Elephant" && to >= CATS.indexOf("half") && from < CATS.indexOf("half")) {

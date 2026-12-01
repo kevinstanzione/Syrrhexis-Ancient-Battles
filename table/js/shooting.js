@@ -324,6 +324,8 @@ window.SYR_SHOOT = (function () {
       if (res.suppression) SYR_ROUNDS.loseMorale(s, target.owner, res.suppression, `Suppression on ${target.name}`);
       rec.result = C.applyDamage(s, target, res.damage, `shot by ${u.name}`);
       s.combatLog.push(rec);
+      // Bow of the Kushite King: after an enemy resolves a Shooting attack against a friendly unit.
+      SYR_CARDS.trigger(s, target.owner, ["bow-of-the-kushite-king"], { attacker: u.id, target: target.id });
       u.lastShot = { round: s.round, target: target.id, weapon: w.name };
       finishShooting(s, u);
     },

@@ -1099,13 +1099,82 @@
   });
 
   test("Chariots of the Storm-God: +1 Accuracy for the Chariots; cards the table can't automate are still played", ok => {
-    const F = fight(201, F => deal(F, "p2", ["chariots-of-the-storm-god", "disengage"]));
+    const F = fight(201, F => deal(F, "p2", ["chariots-of-the-storm-god", "fire-brands"]));
     holdRest(F);
     F.d("cards/battle", { player: "p2", slot: 0 });
     ok(SYR_CARDS.accuracyMods(F.st(), F.u("p2-u3")).some(m => m.v === 1) && !SYR_CARDS.accuracyMods(F.st(), F.u("p2-u2")).length, "+1 Accuracy for the chariots only");
     F.d("cards/battle", { player: "p2", slot: 1 });
     const last = F.st().cardLog.slice(-1)[0];
-    ok(last && last.cardId === "disengage" && last.manual, "Disengage is played and shown for the players to resolve");
+    ok(last && last.cardId === "fire-brands" && last.manual, "Fire Brands is played and shown for the players to resolve");
+    return F;
+  });
+
+  // ---------- Response windows (RULINGS P) ----------
+  // The Hoplîtai Locked in Combat with the Karaš, first to activate for p1.
+  const lockedHoplites = (seed, hand) => fight(seed, F => {
+    if (hand) { const deck = ["disengage", "hold-the-line", "local-guides", "last-stand"]; (F.st ? F.st() : F.S.state).players.p1.cards = { deck, hand: hand, played: [], revealed: [] }; }
+    pose(F, "p2-u2", 24, 20, 180); pose(F, "p1-u1", 24, 20 + F.u("p2-u2").tray.d / 2 + F.u("p1-u1").tray.d / 2 + 0.005, 0);
+  }, { p1: "p1-u1" });
+  const flipTo = (F, id) => { for (let g = 0; g < 20 && !SYR_CARDS.windowOpen(F.st()) && F.st().turn.activating !== id; g++) { const t = F.st().turn; if (t.shooting) { F.d("unit/holdFire", { unit: t.shooting }); continue; } if (t.activating) { F.d("unit/activate", { unit: t.activating, plan: { action: "hold", steps: [] } }); continue; } const o = t.orders[t.active]; if (o.next <= o.count) F.d("activation/flip", { player: t.active }); else F.d("activation/pass", { player: t.active }); } };
+
+  test("Response window: Disengage when a Locked unit activates", ok => {
+    const F = lockedHoplites(202, [0, 1, 2]);
+    ok(SYR_CHARGE.locked(F.st(), F.u("p1-u1")), "the Hoplîtai are Locked in Combat");
+    flipTo(F, "p1-u1");
+    const w = SYR_CARDS.windowOpen(F.st());
+    ok(w && w.player === "p1" && w.cards.includes("disengage"), "a window opens for p1 (its deck has Disengage)", JSON.stringify(w));
+    F.d("activation/pass", { player: "p2" });
+    ok(F.refused.some(r => /respond/.test(r)), "nothing else can happen until p1 answers");
+    F.d("cards/battle", { player: "p1", slot: 0 });
+    const u = F.u("p1-u1");
+    ok(!SYR_CARDS.windowOpen(F.st()) && !SYR_CHARGE.locked(F.st(), u), "Disengage: it backs off and is no longer Locked", F.refused.slice(-1).join(""));
+    ok(F.st().turn.activating === "p1-u1", "then activates as normal");
+    F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
+    ok(F.refused.some(r => /Disengaged/.test(r)), "but may not Charge this round");
+    return F;
+  });
+
+  test("Response window: opened from the deck, so it reveals nothing about the hand", ok => {
+    const F = lockedHoplites(203, [1, 2, 3]);     // Disengage is in the deck, not in the hand
+    flipTo(F, "p1-u1");
+    ok(SYR_CARDS.windowOpen(F.st()), "the window still opens");
+    ok(/Not in your hand/.test(SYR_CARDS.playable(F.st(), "p1", 0) || ""), "Disengage can't be played: it isn't in the hand");
+    F.d("window/pass", { player: "p1" });
+    ok(!SYR_CARDS.windowOpen(F.st()) && (F.st().turn.log || []).some(l => l.unit === "p1-u1" && /Locked/.test(l.skipped || "")), "declining: the Locked unit takes no action, as normal");
+    return F;
+  });
+
+  test("Response window: Staggering Impact when a charge hits a unit on Hold", ok => {
+    const F = fight(204, F => { deal(F, "p1", ["staggering-impact"]); headOn(F, 3); tok(F, "p2-u2", { action: "hold" }); }, { p1: "p1-u1" });
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
+    const w = SYR_CARDS.windowOpen(F.st());
+    ok(w && w.cards.includes("staggering-impact"), "a window after contact (target on Hold, Unit Strength 24 ≥ 20)");
+    F.d("cards/battle", { player: "p1", slot: 0 });
+    const rec = F.st().cardLog.slice(-1)[0];
+    ok(rec && /Fear test/.test((rec.notes || []).join(" ")) && ((/failed/.test(rec.notes.join(" "))) === (F.u("p2-u2").tokens.action !== "hold")), "the Karaš takes a Fear test and loses its Hold token if it fails", rec && rec.notes.join("; "));
+    return F;
+  });
+
+  test("Response window: Raid the Baggage at the enemy's board edge", ok => {
+    const F = fight(205, F => { deal(F, "p1", ["raid-the-baggage"]); pose(F, "p1-u1", 24, F.u("p1-u1").tray.d / 2 + 0.6, 0); }, { p1: "p1-u1" });
+    turnOf(F, "p1");
+    F.d("unit/activate", { unit: "p1-u1", plan: { action: "standard", steps: [{ t: "fwd", d: 0.6 }] } });
+    ok(SYR_CARDS.windowOpen(F.st()), "a window when it ends touching the enemy edge", F.refused.join("; "));
+    const m0 = F.st().players.p2.army.morale, start = F.st().players.p2.army.startMorale;
+    F.d("cards/battle", { player: "p1", slot: 0 });
+    ok(m0 - F.st().players.p2.army.morale === Math.ceil(start * 0.1), "the enemy loses 10% of its Starting Army Morale", m0 - F.st().players.p2.army.morale);
+    return F;
+  });
+
+  test("Response window: Golden Spearmen keeps a Mešedi unit's models at Half Strength", ok => {
+    const F = fight(206, F => deal(F, "p2", ["golden-spearmen"]));
+    holdRest(F);
+    const u = F.u("p2-u1"), n0 = u.models.length, b0 = u.tokens.break;
+    SYR_COMBAT.applyDamage(F.st(), u, u.stats.health.hp - u.stats.health.half, "test");
+    ok(u.healthCat === "half" && SYR_CARDS.windowOpen(F.st()), "Half Strength: a window for p2");
+    F.d("cards/battle", { player: "p2", slot: 0 });
+    const v = F.u("p2-u1");
+    ok(v.models.length === n0 && v.tokens.break === b0 + 1 && v.healthCat === "half", "no models removed, no Break Tokens for Half Strength (only Weakened's 1), still the penalties", `${v.models.length}/${n0}, break ${v.tokens.break}`);
     return F;
   });
 

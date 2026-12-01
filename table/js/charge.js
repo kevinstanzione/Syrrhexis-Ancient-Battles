@@ -118,6 +118,7 @@ window.SYR_CHARGE = (function () {
     if (!target || target.status !== "table" || (target.owner === u.owner && !opts.friendly)) { r.fail = "Choose an enemy unit to Charge"; return r; }
     if (u.arrivedRound === s.round) { r.fail = "A unit cannot Charge in the round it arrives from Reserve"; return r; }
     if (locked(s, u)) { r.fail = "A unit Locked in Combat cannot Charge"; return r; }
+    if (u.noChargeRound === s.round) { r.fail = "It Disengaged this round and may not Charge"; r.refuse = true; return r; }
     if (u.isWarmachine) { r.fail = "Warmachines cannot Charge"; return r; }
     const mv = M.moveValue(u);
     // Feign Charge / Feign Retreat: declared before measuring; only its Move as allowance, so it
@@ -729,6 +730,8 @@ window.SYR_CHARGE = (function () {
       // Check the declaration itself before anything happens (feign rules, Reserve, Locked...).
       const pre = plan(s, p.unit, p.target, opts);
       need(!pre.refuse && (pre.ok || pre.failPose || pre.failModels || pre.failDistance != null), pre.fail || "Cannot Charge");
+      // Trumpeting Charge: when an Elephant declares a Charge, before it moves (response window).
+      if (!p.afterWindow && u.type === "Elephant" && SYR_CARDS.trigger(s, u.owner, ["trumpeting-charge"], { target: target.id, resume: { kind: "charge", payload: p } })) return;
       if (u.tokens.action === "hold") u.tokens.action = null;
       // Skirmish Captain: before measuring, the defender may take a Fear test and fall back.
       let fb = null;
@@ -743,8 +746,15 @@ window.SYR_CHARGE = (function () {
         else pl.noMoraleLoss = true;
       }
       need(pl.ok || pl.failPose || pl.failModels || pl.failDistance != null, pl.fail || "Cannot Charge");
+      const tgt0 = s.units[pl.target], hadHold = tgt0.tokens.action === "hold";
       const res = apply(s, pl);
       if (fb) res.fallBack = fb;
+      // Response windows on contact: Staggering Impact, Breaking the Ranks; and Raid the Baggage.
+      if (res.ok && !pl.feign) {
+        if (hadHold && US(u) >= US(tgt0)) SYR_CARDS.trigger(s, u.owner, ["staggering-impact"], { target: tgt0.id });
+        if (u.type === "Elephant" && tgt0.order === "closed") SYR_CARDS.trigger(s, u.owner, ["breaking-the-ranks"], { target: tgt0.id });
+      }
+      SYR_SPECIAL.raidCheck(s, u);
       s.chargeLog = s.chargeLog || [];
       const logRec = Object.assign({ round: s.round, align: pl.align || null, distance: pl.distance, allowance: pl.allowance, feign: pl.feign || null }, res);
       s.chargeLog.push(logRec);
