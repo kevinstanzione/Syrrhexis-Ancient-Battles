@@ -2,10 +2,14 @@
 
 Every rules question that came up while building the digital table (`table/`), in one place for review. Each entry says what the rule question was, what was decided, and what the table does. Section 1 is decided by Kevin. Kevin is collecting rulings here and the rulebook is not edited until he says so; section 2 lists choices the table made where the rulebook is silent, which still need a yes or a change; section 3 is still open; section 4 lists the rulebook text that should change as a result.
 
-Last updated 2026-12-01 (rulings #6, #14, #15, #19 to #67 from Kevin's rulebook review; #39 and #57 amended).
+Last updated 2026-12-01 (rulings #6, #14, #15, #19 to #78 from Kevin's rulebook review; #39 and #57 amended).
 
 **For the table session: rulings decided but not built into the table yet.** Items ticked below were built 2026-11-30 and 2026-12-01; the unticked ones at the top were decided 2026-12-01 and still need building or checking. Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
+- [ ] #69 Fleeing order: the player with Initiative flees all their units first, in the order they pick, then the other player (replaces Initiative then roster order).
+- [ ] #70 Stray Open Order models when fleeing: the unit flees as one body and the opponent places the strays back into Cohesion (replaces "end within 1" or run off the board").
+- [ ] #71 Skirmish Captain fall back: the defender picks the distance, up to Move (direction stays directly away from the charger's centre).
+- [ ] #75 Stampede split: the player assigns the Health remainder and each Special Character.
 - [x] #65 Pull follow-up and Bumps: already built (it doesn't move if it can't reach the front without a Bump); nothing to change, now a ruling. Built: confirmed, no change.
 - [x] #66 Abandoned war engines at the end of the game: the owner loses whatever is left of each still-abandoned engine's Contribution, as for a destroyed unit, before Army Morale % is compared. Engines recovered by then don't count. Built: at the end of the last round, before Morale % is compared, each engine still abandoned costs its owner whatever is left of its unit's Contribution (nothing more if the unit was already destroyed).
 - [x] #67 Released Rolling Wagons follow the Chariot terrain rules: a wagon stops where a Chariot couldn't go or would be hurt (walls, impassable terrain, the board edge, a Marsh, a Stony Plain, a Woodland, the Fossa, Līlia, Caltrops) and is removed there with no effect. Sand doesn't stop it. Replaces the table choice that walls don't stop wagons. Built: a released wagon now also stops at walls, the Fossa, Līlia and any Marsh, Stony Plain, Woodland or Caltrops ground (Major Terrain included) and is removed with no effect; Sand doesn't stop it. Scenario added.
@@ -121,70 +125,23 @@ Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out th
 | 66 | An abandoned war engine "counts as destroyed at the end of the game": what does that cost, now that Army Morale % decides the game? | At the end of the game, its owner loses whatever is left of its Contribution, as for a destroyed unit (Psychology: a unit that leaves the battlefield loses what's left of its Contribution). An engine recovered by then doesn't count. | 2026-12-01 |
 | 67 | Released Rolling Wagons and terrain: what stops a wagon? (The table first let walls pass.) | **A released wagon suffers what a Chariot would** (Kevin): Chariots can't cross walls and Marsh stops wheeled vehicles dead. A wagon has no Health or Break Tokens, so anything that would stop or harm a moving Chariot stops the wagon there, and it is removed with no effect: walls, impassable terrain, the board edge, Marsh, Stony Plain, Woodland, and Chariot-stopping features such as the Fossa, Līlia and Caltrops. Sand doesn't stop it. | 2026-12-01 |
 | 57 | (was W) A Charge's Alignment turn swings part of the tray past the board edge (#39), and the Charge then fails or is blocked before the tray is back on the board. On a real table it can't be refused in advance, since a Charge is declared without measuring (#33). | Keep the turn only if the unit can make it and its move then brings it wholly back onto the board. That move is the Charge, or the failed-Charge move ("as far as it can"), so a Charge that falls short or is blocked keeps its turn as long as the tray ends wholly on the board. If the unit can't make the turn (blocked, or it needs more than 45°), or can't end wholly back on the board, undo the turn: the Charge fails from the unit's original facing, with the failed-Charge move straight forward from there, the Run token and the Army Morale loss. No unit ever ends partly off the board. **Tightened 2026-12-01 (Kevin):** (1) It covers every turn made as part of a Charge: the Alignment turn, both Rhombus turns, the enemy's follow-up after a Pull ("as if it had charged"; undoing it means the enemy doesn't move, as Pull already says), and Feign Charge and Feign Retreat (checked at contact; the 180° About Face afterwards leaves the tray on the same spot). (2) The check is made after Pile In: alignment may rotate a part back onto the board but never past it (#58). (3) Undoing the turn means the Charge is resolved without it, straight forward from the original facing; it nearly always fails. (4) Army Morale is lost as for any failed Charge, so none for a forced Stampede charge or a Skirmish Captain redirect. | 2026-12-01 |
+| 68 | Fleeing through Difficult Terrain. | A Flee through Difficult Terrain is limited to the unit's Move, as for a Run, and terrain hazards apply (#7, #25). | 2026-12-01 |
+| 69 | In what order do fleeing units move? (The table went by Initiative, then roster order.) | The player with Initiative moves all their fleeing units first, in any order they choose, then the other player does the same. | 2026-12-01 |
+| 70 | Stray Open Order models (out of Cohesion) when the unit flees. (The table made them end within 1" of the group or the whole unit ran off the board.) | The unit flees as one body. At the end of the flee move, the **opponent** places the stray models back into Cohesion. | 2026-12-01 |
+| 71 | Skirmish Captain fall back: which direction and how far? | Directly away from the charging unit's centre, as far as the defender chooses, up to its Move. | 2026-12-01 |
+| 72 | A Suicidal unit Eradicated outside the Combat Phase (for example by terrain while Fleeing). | It stays until the end of that round's Combat Phase. | 2026-12-01 |
+| 73 | Army Musician when there are no Melees. | Its choice is still made at the start of the Combat Phase, since it still sets Hold tokens for the next round. | 2026-12-01 |
+| 74 | May a unit Locked in Combat Rally another unit? | No: a Locked unit takes no action. | 2026-12-01 |
+| 75 | Stampede split: leftover Health, Special Characters, new units with no target. | The controlling player assigns any Health remainder and chooses which new unit each Special Character goes with. A new unit with no enemy in sight activates normally but can't Hold. A new unit that is Locked in Combat takes no forced action. | 2026-12-01 |
+| 76 | Inspiring: how long does the +1 Accuracy last? | For melee attacks in that Combat Phase. | 2026-12-01 |
+| 77 | Command card timing in general. | One rules box in the Command Cards chapter: (1) a card that names no timing is played between two unit activations, or at the start or end of any Phase except the End of the Round; (2) "at the start of a round" means before the first Phase does anything; (3) a rule granted "until the end of the round" ends in the End of the Round Phase (a unit that has the rule of its own keeps it); (4) which units qualify for a card is fixed when it is played (Hold the Line, Wall of Shields, The Thousand Gods of Hatti, the paired weapon cards); (5) Damage from a card goes through the Health table as normal (The Colors Must Not Fall). | 2026-12-01 |
+| 78 | The table's readings of individual Command cards (section 2, Card readings). | All accepted as written (Kevin trusts them); fix each card's wording in the builder data and Army Book to match. | 2026-12-01 |
 
 ## 2. Choices the table makes: to confirm or change
 
-The rulebook doesn't say, so the table picked the reading below. Each one is easy to change.
+Reviewed with Kevin 2026-12-01. Core-rule choices became #68 to #77. The rest were already settled by a ruling (#14, #32 to #38, #41 to #43, #48, #50, #55, #56, #63, #64), already in the rulebook (Line of Fire, Hold tokens at activation, Mass Panic, the player removing Half Strength models), or table mechanics only (response windows, on-screen choices). Still open: Furious timing (see section 3).
 
-**Burning (2026-12-01)**
-- Flaming Ammunition's shot at a Flammable Obstacle: range from the nearest part of the unit to the nearest part of the Obstacle; line of fire from the unit's centre to the Obstacle's centre. Blocking: see #63. Fire Brands: see #64.
-- Known gaps (see the to-do list): the table doesn't release Rolling Wagons or abandon war engines, so a burnt wagon is always removed, and abandoned war engines never come up.
-
-**Weapon text (2026-12-01)**
-- Dāça and Kamanda: decided, see #55 and #56.
-- Šukur: "With Shield equipped: -1 Accuracy and Unwieldy (1)" applies only with a Shield, as the builder (js/calc.js) already does.
-
-**Bumped Open Order models (2026-12-01)**
-- The controlling player places each Bumped model by hand (the table offers its own placement first). The limits the table checks (within the unit's Move of where each model stood, 1" Cohesion, not touching or overlapping the attacker's final position, not within 1" of any other enemy unit, not overlapping a friendly unit) are the rulebook's own (Movement, Bump), so this matches the rulebook and needs no ruling.
-
-**Psychology (Milestone 6)**
-- Difficult ground on a Flee route limits it to the unit's Move, as for a Run, and terrain hazards apply.
-- Open Order models flee keeping their formation. Stray models (out of Cohesion) flee toward the edge too and must end within 1" of the main group, or the unit runs off the board.
-- Units flee one at a time in Initiative order, then roster order.
-- A fleeing unit takes the shortest route around enemies and terrain it can't cross, toward its own board edge, as far as it can.
-- Mass Panic: Mercenary and Levy units fail Break tests automatically (no roll).
-- Monument (+2) and Wagon Laager (+1) apply to Break tests; the Wagon Laager also to Fear tests. See the open question in section 3 about Rally tests.
-
-**Charges and melee (Milestone 5)**
-- Each unit attacks one enemy (no splitting attacks between several). Note: the rulebook does let a unit divide its attacks between all the enemy units in base contact with it (Melee, opening paragraph and Attack Rolls), so this is a deviation to list like #11 or to fix, not a gap in the rules, and the table picks the Collision target when several enemies touch the front.
-- The table picks the Leader for an Open Order charge or shot, the Focus model when charging Open Order, and which side a Closed Order unit is Bumped to. Bumped Open Order models all step to one side.
-- A Pile In where non-impassable terrain is in the way isn't handled.
-
-**Unit special rules (Milestone 7)**
-- Feign Charge / Feign Retreat, Open Order: with no Pile In, the Leader alone would be in contact and the rest left behind, so the rest of the unit moves with the Leader by the same vector (as in ruling #10) if it has room. Otherwise the unit can end out of Cohesion. See question E.
-- Feign move away: if the unit can't get clear at all it stays where it is, still in contact (so it is in the Melee). See question F.
-- Goading: the chasing unit's turn toward the goader is free, at most 45° (an Alignment turn). A goaded unit that hasn't activated takes no action when it does (keeps its Charge token, no Hold). It may shoot only weapons usable without penalty while moving (#34): Throwing Weapons, and Shooting Platform units at targets within half range.
-- Skirmish Captain: the fall back is always as far as possible (up to its Move), directly away from the charging unit's centre. If the charger can no longer reach it, the table always takes the "may charge the first enemy in its path" option when that Charge would succeed. Later: make it the charging player's choice.
-- Throwing while Locked: the Hold token is removed at the unit's activation whether or not it throws (a Hold token lasts until the next activation).
-- A Fleeing Chariot or Elephant chooses each activation: try to Rally itself, or shoot (Stable Firing) (#35).
-- A Fleeing winner's forced Withdraw is that Melee's Combat Move: every Fleeing unit on the winning side withdraws, and no other Combat Move is made. Open Order units withdraw directly away from the enemies they touch. See question I.
-- Characters' Army Morale for the opponent: each such character on the unit gives its Training, capped so the opponent never rises above its Starting Army Morale (#37). Any removal counts, as #22 says.
-- Suicidal: a unit Eradicated after the Combat Phase (for example by terrain while Fleeing) stays until the end of the next Combat Phase.
-- Army Musician: offered at the start of the Combat Phase even when there are no Melees (it still changes Hold tokens for the next round).
-- A unit Locked in Combat can't Rally another unit (it "takes no action").
-
-**Split attacks, walls, Stampede (Milestone 8)**
-- Dividing attacks: the player gives how many of the main weapon's attacks go to each enemy in base contact; weapons used in conjunction (Horses) follow the same split in proportion; character bonus attacks are part of the main weapon's count. An Open Order unit's attacks may go to any enemy the unit touches, not only the one each model touches. See question L.
-- Defending a Wall, Open Order defender: each model moves straight toward the nearest point of the wall, up to its Move; models that can't reach it still move their full Move toward it (possibly out of Cohesion), and the Charge fails only if no model reaches the wall. See question M.
-- Across a wall neither unit gets Collision (no side of either unit touches the other). See question M.
-- Stampede: the unit splits at the end of the Combat Phase in which it first charged or was charged (a Feign Charge or Feign Retreat doesn't count). Any Health remainder goes to the first new units (the rules let the player assign it); Special Characters stay with the first new unit. A new unit with no enemy in sight activates as normal but can't Hold. A new unit that is Locked in Combat takes no forced action (as Action Tokens says). See question N.
-- Furious: an Elephant unit gains Stampede and Suicidal the moment it reaches Half Strength, so Suicidal already applies to the Damage that took it there or beyond.
-
-**Command cards (Milestone 9)**
-- A card that names no timing may be played between two unit activations, or at the start or end of any Phase except the End of the Round: the table allows it whenever nothing is half done (no unit mid-activation or in its Shooting Step, no Combat Move or goading choice pending, no Reserve unit mid-move).
-- "Play before the Initiative roll" (Brq) is treated as the end of the Orders Phase, since the table rolls Initiative as the Activation Phase starts.
-- "At the start of a round" means its first phase (Reserves, or Orders) before any unit has arrived or any Order Token is placed.
-- A rule granted "until the end of the round" is removed at the End of the Round Phase (only the copy the card gave: a unit that has the rule of its own keeps it).
-- Hold the Line and Wall of Shields apply to the units that qualify when the card is played.
-- The Colors Must Not Fall: the 1 Damage goes through the Health table as normal (Army Morale for a lower category).
-
-**Response windows (#46)**
-- The windows and their moments: Trumpeting Charge when an Elephant declares a Charge (before anything is measured); Staggering Impact (target had a Hold token and Unit Strength allows) and Breaking the Ranks (Elephant into Closed Order) right after the charge makes contact, which gives the same result as before Collision and Break Tokens since neither depends on the Hold token; Bow of the Kushite King after a resolved Shooting attack; Golden Spearmen when a Mešedi unit enters Half Strength (the removed models and its 2 Break Tokens are restored); Raid the Baggage when a unit's move or charge ends touching the enemy's board edge; Disengage and Flaming Ammunition at the start of the unit's activation.
-- Reactive cards can only be played in their window. Bow of the Kushite King and Flaming Ammunition are played as text for the players to resolve.
-- Disengage moves a Closed Order unit straight back up to 2" (an Open Order model directly away from the closest enemy it touches), as far as it can end clear of every unit.
-
-**Command cards, second pass**
-- Scorching Heat: Armor Value without the unit type's bonus (Elephants: 1, #48).
+**Card readings (accepted, #78)**
 - Single Combat: the challenged player answers on the shared screen (accepting or refusing is not secret). The +1 Accuracy applies to the winner's melee attacks for the rest of the round.
 - Fire Brands: the Hits ignore Shield armor by lowering the save by the Shield's Armor bonus; Models in base contact: an Open Order unit's touching models, or a Closed Order unit's front rank. Burning Obstacles are not automated.
 - Druidic Curse: the enemy units are tested in the order the player picks them.
@@ -208,16 +165,19 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 - Ipsus: an enemy Cavalry or Chariot move that would end within 6" of the chosen Elephant is refused, unless it is a Charge against it.
 - The Eclipse: each Retinue unit's Fear test happens as the round starts; a unit that fails can't give Commander orders or the Army Musician's choice this round, and doesn't count for cards that require its Special Character's unit.
 - Paired weapon cards (Mark the Officers, Cut Them Down and the others): both chosen units must use the weapon and be within 3" of each other when the card is played.
+- The windows and their moments: Trumpeting Charge when an Elephant declares a Charge (before anything is measured); Staggering Impact (target had a Hold token and Unit Strength allows) and Breaking the Ranks (Elephant into Closed Order) right after the charge makes contact, which gives the same result as before Collision and Break Tokens since neither depends on the Hold token; Bow of the Kushite King after a resolved Shooting attack; Golden Spearmen when a Mešedi unit enters Half Strength (the removed models and its 2 Break Tokens are restored); Raid the Baggage when a unit's move or charge ends touching the enemy's board edge; Disengage and Flaming Ammunition at the start of the unit's activation.
+- Disengage moves a Closed Order unit straight back up to 2" (an Open Order model directly away from the closest enemy it touches), as far as it can end clear of every unit.
 
-**Shooting (Milestone 4)**
-- The table removes the rearmost Open Order models at Half Strength (the rules let the player choose).
-- Line of fire runs from the tray centre (or the best Leader model of an Open Order unit) to the target's tray centre (or its closest reachable model).
+Add new table choices here as they come up.
 
 ## 3. Open questions
 
 (D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37, P by #46, Q to T by #47 to #50, U and V by #51 and #52, W by #57, X by #59 and #61, Y by #60.)
 
-None right now. Add new ones as a table: | # | Question | Options | Recommendation |
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| Z | Furious: an Elephant unit gains Suicidal on reaching Half Strength. If one big blow takes it from above Half Strength straight to Eradicated, is it already Suicidal for that Damage? | (a) Yes: it stays until the end of the Combat Phase (and still strikes if it hasn't yet). (b) No: it didn't have Suicidal when the Damage landed, so it is removed at once. | The table does (a). |
+
 
 ## 4. Rulebook text that should change
 
@@ -234,6 +194,8 @@ None right now. Add new ones as a table: | # | Question | Options | Recommendati
 - Terrain: hazards apply on forced moves and Closed Order turns, listed (#25); Placing Terrain says the 1" gap is meant for Open Order models (#29).
 - Movement: Open Order models may pass through their own unit (#26); the 1" from enemies is checked only at the end of a move, and a move may not slip between an enemy Open Order unit's models (#27).
 - Movement, rule 3: replace "if they are forced to they are removed from play" with #58's rule (forced moves stop at the edge; only Fleeing units leave the board). Bump, Pile In (Closed Order Versus Closed Order) and Goading: the board edge (#58). A failed Closed Order move is undone and ends the Movement Step, with the Corner Marker marking the start (#59). Open Order movement, model by model, and the Cohesion fallback (#60). Closed Order commitment: measuring a step starts it, what locks when, what stays editable, and the 0.5" minimum for a measured forward move (#61). Supplies: maybe a second Corner Marker per player, for a move that needs both the start mark and an About Face (#59).
+- Psychology, Fleeing: Difficult Terrain limits a Flee to Move (#68); the player with Initiative flees first (#69); the opponent places stray Open Order models back into Cohesion (#70). Skirmish Captain fall back (#71). Suicidal outside the Combat Phase (#72). Army Musician with no Melees (#73). Locked units can't Rally others (#74). Stampede split (#75). Inspiring lasts the Combat Phase (#76). Command Cards chapter: a timing rules box (#77). Card wording from #78 in the builder data and Army Book.
+- Not yet listed above, add in the v1.1 pass: Pull follow-up is a real Charge with no Bump (#62, #65); Flaming Ammunition line of fire (#63) and Fire Brands burns one Obstacle (#64); abandoned engines cost what's left of their Contribution at game end (#66); released Rolling Wagons stop where a Chariot couldn't go (#67); Bribed Mercenaries and Rally to the Standard (#49); Open Order Pile In and failed Open Order Charges (#9, #10); Fossa and wagon spacing (#4, #6, #29).
 - Movement, rule 3, and both Turning sections: a turn may swing part of a tray or model past the board edge if it ends the move wholly on the board; nothing may end partly off the board, so a turn without a move must stay on it (#39). Charge Fails: a Charge whose Alignment turn went past the edge keeps the turn only if its move ends wholly back on the board; otherwise the turn is undone and the Charge fails from the original facing (#57).
 - Rename Run Them Down to Stampede everywhere, including Elephants: Furious (#40).
 - Stampede: Feign moves don't trigger it; a friendly unit charged by a Stampeding Elephant is trampled one-sided (#41).
