@@ -684,7 +684,7 @@ window.SYR_CHARGE = (function () {
     // Phalanx: charging one in its front arc gives the attacker a Break Token, unless its melee weapon is longer.
     if (t.stats.rules.includes("Phalanx") && side === "front" && phalanxActive(s, t) && longest(u) <= longest(t)) addBreak(u, 1, `charged a Phalanx (${t.name}) from the front`, res);
     // Houndmaster: the defending player loses Army Morale equal to the unit's base Training.
-    if (u.stats.chars.includes("Houndmaster")) { SYR_ROUNDS.loseMorale(s, t.owner, u.stats.training, `Houndmaster (${u.name})`); res.morale.push({ player: t.owner, amount: u.stats.training, why: "Houndmaster" }); }
+    if (u.stats.chars.includes("Houndmaster")) { const hm = u.stats.training * (SYR_CARDS.custom(u, "Dogs of War") ? 2 : 1); SYR_ROUNDS.loseMorale(s, t.owner, hm, `Houndmaster (${u.name})`); res.morale.push({ player: t.owner, amount: hm, why: SYR_CARDS.custom(u, "Dogs of War") ? "Houndmaster, doubled (Dogs of War)" : "Houndmaster" }); }
 
     // Across a wall there is no Pile In: the units fight across it (the wall breaks the Charge).
     if (pl.wall) {
@@ -774,6 +774,7 @@ window.SYR_CHARGE = (function () {
       }
       need(pl.ok || pl.failPose || pl.failModels || pl.failDistance != null, pl.fail || "Cannot Charge");
       const tgt0 = s.units[pl.target], hadHold = tgt0.tokens.action === "hold";
+      if (SYR_CARDS.custom(u, "Hammer of Cannae")) u.cannae = { round: s.round, ids: onTable(s).filter(o => o.owner !== u.owner && locked(s, o)).map(o => o.id) };
       pl.hammer = SYR_CARDS.hammer(s, u, tgt0);
       SYR_CARDS.scorch(s, u, "Charges");
       const res = apply(s, pl);

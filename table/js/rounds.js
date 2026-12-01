@@ -41,6 +41,8 @@ window.SYR_ROUNDS = (function () {
     const left = Math.max(0, (u.stats.contribution || 0) - (u.moraleLost || 0));
     u.moraleLost = (u.moraleLost || 0) + left;
     loseMorale(s, u.owner, left, `${u.name}: ${why}`);
+    // Sworn Companions: leaving the battle while Fleeing costs its full Contribution again.
+    if (u.stats.custom && u.stats.custom["Sworn Companions"] && u.tokens.action === "flee" && !u.swornPaid) { u.swornPaid = true; loseMorale(s, u.owner, u.stats.contribution || 0, `${u.name}: Sworn Companions`); }
     // Lord, Musician, Standard Bearer, Army Standard Bearer, Army Musician, Commander: the
     // opponent gains Army Morale equal to the unit's Training when it is eliminated.
     SYR_SPECIAL.characterLoss(s, u);
@@ -75,6 +77,8 @@ window.SYR_ROUNDS = (function () {
     const list = onTable(s, p), b = [];
     ["Army Standard Bearer", "Army Musician", "Commander"].forEach(c => { if (list.some(u => u.stats.chars.includes(c))) b.push(c); });   // (still counts under The Eclipse)
     if (list.some(u => u.stats.rules.includes("Tactician") && u.tokens.action === "hold")) b.push("Tactician");
+    // Leading from the Front: a unit with it, a Commander and a Charge token (doesn't stack).
+    if (list.some(u => u.stats.custom && u.stats.custom["Leading from the Front"] && u.stats.chars.includes("Commander") && u.tokens.action === "charge")) b.push("Leading from the Front");
     return b;
   }
   function rollInitiative(s) {

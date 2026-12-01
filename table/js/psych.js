@@ -54,7 +54,7 @@ window.SYR_PSYCH = (function () {
     const rec = { kind: "break", unit: u.id, round: s.round, tokens: u.tokens.break, training: trainingNow(u), mods: breakMods(s, u) };
     if (u.rtdChild) { rec.auto = "Stampede: passes automatically"; rec.pass = true; }
     else if (u.autoPassBreak && u.autoPassBreak >= s.round - 0 && !u.autoPassUsed) { rec.auto = "Thousand Gods of Hatti: passes its next Break test"; rec.pass = true; u.autoPassUsed = true; }
-    else if (massPanic(s, u.owner) && mercLevy(u) && !SYR_CARDS.ndr(s, u)) rec.auto = "Mass Panic: Mercenary and Levy units fail automatically";
+    else if (massPanic(s, u.owner) && mercLevy(u) && !SYR_CARDS.ndr(s, u) && !SYR_CARDS.tenThousand(u)) rec.auto = "Mass Panic: Mercenary and Levy units fail automatically";
     else { rec.die = d6(s); rec.total = rec.die + rec.training + sum(rec.mods); }
     rec.pass = rec.pass || (!rec.auto && rec.die !== 1 && rec.total >= 7);
     if (rec.pass) {
@@ -97,12 +97,13 @@ window.SYR_PSYCH = (function () {
     if (self && (target.healthCat === "half" || target.healthCat === "mass") && !SYR_CARDS.piye(s, target)) return "cannot Rally itself at Half Strength or worse";
     if (self && SYR_CARDS.bribed(s, by)) return "Bribed Mercenaries: it cannot Rally this round";
     if (SYR_CARDS.changping(s, target)) return "Changping: it cannot be Rallied";
+    const ur = SYR_CARDS.ruleRallyBlock(s, by, target); if (ur) return ur;
     const anyone = SYR_CARDS.rallyAnyone(s, target);   // Rally to the Standard, Ndr
     if (!self) {
       if (by.tokens.action !== "hold") return "only a unit that Holds can Rally another unit";
       if (SYR_CHARGE.locked(s, by)) return "a unit Locked in Combat can't Rally";
       if (SYR_CARDS.bribed(s, by)) return "Bribed Mercenaries: it cannot Rally this round";
-      if (distUnits(by, target) > 12 + EPS) return "more than 12″ away";
+      if (distUnits(by, target) > SYR_CARDS.rallyRange(s, by, target) + EPS) return `more than ${SYR_CARDS.rallyRange(s, by, target)}″ away`;
       if (has(by, "Mercenary") && !has(target, "Mercenary")) return "Mercenaries can only Rally Mercenaries";
       if (!anyone && has(target, "Mercenary") && !(has(by, "Noble") || (has(by, "Mercenary") && by.stats.training > target.stats.training))) return "a Mercenary can only be Rallied by a Noble, or a Mercenary with higher Training";
     }

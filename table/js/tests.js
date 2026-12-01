@@ -1473,6 +1473,25 @@
     return null;
   });
 
+  // ---------- Unit rules written as text ----------
+  const giveCustom = (F, id, k) => { const u = F.u(id); u.stats.custom = Object.assign({}, u.stats.custom, { [k]: "…" }); };
+  test("Unit rules: Sons of Mars, Anxious, Naked Fury, Guild Bonds", ok => {
+    const F = fight(237, F => {
+      giveCustom(F, "p2-u2", "Sons of Mars"); giveCustom(F, "p1-u1", "Naked Fury"); giveCustom(F, "p1-u3", "Guild Bonds"); giveCustom(F, "p1-u4", "Guild Bonds");
+      pose(F, "p2-u1", 24, 10, 180); pose(F, "p2-u2", 30, 10, 180); pose(F, "p2-u3", 18, 10, 180);
+      pose(F, "p1-u3", 24, 36, 0); poseOpen(F, "p1-u4", 30, 38, 0);
+    }, { p1: "p1-u1" });
+    ok(SYR_PSYCH.breakMods(F.st(), F.u("p2-u2")).some(m => m.label === "Sons of Mars"), "Sons of Mars: +1 to Break tests");
+    ok(SYR_PSYCH.breakMods(F.st(), F.u("p1-u3")).some(m => m.label === "Guild Bonds"), "Guild Bonds: +1 within 6″ of another unit with it");
+    turnOf(F, "p1");
+    F.d("unit/activate", { unit: "p1-u1", plan: { action: "hold", steps: [] } });
+    ok(F.refused.some(r => /Naked Fury/.test(r)), "Naked Fury: it can't Hold", F.refused.join("; "));
+    const s = F.st(); F.u("p2-u1").tokens.action = "hold"; F.u("p2-u2").tokens.action = "flee"; const e = F.u("p2-u3"); e.type = "Elephant"; e.tokens.action = "flee";
+    ok(/Sons of Mars/.test(SYR_PSYCH.rallyBlock(s, F.u("p2-u1"), F.u("p2-u2")) || ""), "Sons of Mars: the Noble Mešedi can't Rally it");
+    ok(/Anxious/.test(SYR_PSYCH.rallyBlock(s, F.u("p2-u1"), e) || ""), "Anxious: only Elephants can Rally Elephants");
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

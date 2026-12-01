@@ -573,6 +573,42 @@ window.SYR_CARDS = (function () {
     return true;
   }
 
+  // ---------- Unit rules written as text (custom rules on the profile) ----------
+  const custom = (u, k) => !!(u && u.stats.custom && u.stats.custom[k]);
+  function ruleBreakMods(s, u) {
+    const out = [];
+    if (/[ṢS][āa]b [ŠS]arri|Itu.ay[ūu]/i.test(u.name) && onTable(s, u.owner).some(o => o.id !== u.id && custom(o, "Enforcers") && dist(o, u) <= 6 + EPS)) out.push({ label: "Enforcers", v: 1 });
+    if (custom(u, "Guild Bonds") && onTable(s, u.owner).some(o => o.id !== u.id && custom(o, "Guild Bonds") && dist(o, u) <= 6 + EPS)) out.push({ label: "Guild Bonds", v: 1 });
+    if (custom(u, "Sons of Mars")) out.push({ label: "Sons of Mars", v: 1 });
+    return out;
+  }
+  // Rally restrictions from unit rules, and Elephants' Anxious (only Elephants Rally Elephants).
+  function ruleRallyBlock(s, by, t) {
+    const self = by.id === t.id, rg = u => hasChar(u, "Ranger Captain") || hasChar(u, "Tribal Leader");
+    if (custom(t, "Fickle") && !rg(by)) return self ? "Fickle: it can't Rally itself without a Ranger Captain or Tribal Leader" : "Fickle: only a unit with a Ranger Captain or Tribal Leader can Rally it";
+    if (!self && custom(t, "Sons of Mars") && by.stats.rules.includes("Noble")) return "Sons of Mars: Noble units can't Rally it";
+    if (!self && t.type === "Elephant" && by.type !== "Elephant" && !custom(by, "Hastyadhyakṣa")) return "Anxious: only Elephant units can Rally Elephants";
+    return null;
+  }
+  // Hastyadhyakṣa with a Commander Rallies Elephants within 18".
+  const rallyRange = (s, by, t) => (t.type === "Elephant" && custom(by, "Hastyadhyakṣa") && hasChar(by, "Commander") ? 18 : 12);
+  const tenThousand = u => custom(u, "The Ten Thousand");
+  const cannotHold = (s, u) => custom(u, "Naked Fury") ? "Naked Fury: it cannot take the Hold action" : (custom(u, "Crimisus") && M.inDifficult(s, u) ? "Crimisus: it cannot Hold in Difficult Terrain" : null);
+  const crimisus = (s, u) => custom(u, "Crimisus") && M.inDifficult(s, u);
+  // Melee and shooting modifiers from unit rules.
+  function ruleMeleeMods(s, u, t, w) {
+    const out = { acc: [], str: [] };
+    if (custom(u, "Chariot Runners") && SYR_CHARGE.enemiesInContact(s, t).some(o => o.owner === u.owner && o.id !== u.id && fam(o.type) === "Chariot")) out.acc.push({ label: "Chariot Runners", v: 1 });
+    if (custom(u, "Hammer of Cannae") && u.tokens.action === "charge" && u.cannae && u.cannae.round === s.round && u.cannae.ids.includes(t.id)) out.str.push({ label: "Hammer of Cannae", v: 1 });
+    if (SYR_CHARGE.enemiesInContact(s, u).some(o => custom(o, "Dogs of War") && holding(s, o))) out.acc.push({ label: "Dogs of War", v: -1 });
+    return out;
+  }
+  function ruleShootMods(s, u, t, w) {
+    const out = { str: [] };
+    if (custom(u, "Footed Bow") && holding(s, u) && /Dhanus/i.test(w.name) && !M.groundsUnder(s, u).has("Marsh")) out.str.push({ label: "Footed Bow", v: 1 });
+    return out;
+  }
+
   // ---------- Hooks: what the cards in play change ----------
   const eff = (s, cid, owner) => (s.roundEffects || []).find(e => e.cardId === cid && e.round === s.round && (!owner || e.owner === owner)) || null;
   const chose = (s, cid, u) => (s.roundEffects || []).some(e => e.cardId === cid && e.round === s.round && e.owner === u.owner && (e.targets || []).includes(u.id));
@@ -601,12 +637,14 @@ window.SYR_CARDS = (function () {
     if (ong(s, "in-the-shade", t.owner) && t.stats.rules.includes("Phalanx")) out.supp -= 1;
     if (chose(s, "scythicon-poison", u)) { out.str.push({ label: "Scythicon Poison", v: -1 }); out.suppSet = t.stats.training; }
     if (chose(s, "visa", u)) { out.str.push({ label: "Visa", v: -1 }); out.visa = true; }
+    ruleShootMods(s, u, t, w).str.forEach(m => out.str.push(m));
+    if (crimisus(s, t)) out.armorDown = 1;
     return out;
   }
   // Synaspismos: units with the Makedonikḗ Aspís get +1 Armor on Hold (and can't Charge or Run).
   const aspis = u => (u.stats.armor.parts || []).some(pp => /Makedonik/i.test(pp.name));
   const synaspismos = (s, u) => !!eff(s, "synaspismos", u.owner) && aspis(u);
-  const armorBonus = (s, t) => (synaspismos(s, t) && t.tokens.action === "hold" ? 1 : 0);
+  const armorBonus = (s, t) => (synaspismos(s, t) && t.tokens.action === "hold" ? 1 : 0) - (crimisus(s, t) ? 1 : 0);   // Crimisus: -1 Armor in Difficult Terrain
   // Sweeping Flood: the Mugerri Šarri Retinue's Spearhead reaches 24".
   const spearheadRange = (s, o) => (eff(s, "sweeping-flood", o.owner) && /Mugerri/i.test(o.name) ? 24 : 12);
   // Storm of Javelins: Volley with a Throwing Weapon after the Hold action.
@@ -619,6 +657,7 @@ window.SYR_CARDS = (function () {
     if (chose(s, "single-combat", u)) out.acc.push({ label: "Single Combat", v: 1 });
     const hg = eff(s, "thousand-gods-of-hatti", u.owner); if (hg && hg.str.includes(u.id)) out.str.push({ label: "Thousand Gods of Hatti", v: 1 });
     if (inspired(s, u)) out.acc.push({ label: "Inspired", v: 1 });
+    const rm = ruleMeleeMods(s, u, t, w); rm.acc.forEach(m => out.acc.push(m)); rm.str.forEach(m => out.str.push(m));
     if (chose(s, "scythicon-poison", u)) out.str.push({ label: "Scythicon Poison", v: -1 });
     if (chose(s, "visa", u)) { out.str.push({ label: "Visa", v: -1 }); out.visa = true; }
     if (u.sweepRound === s.round && u.tokens.action === "charge") out.str.push({ label: "Sweeping Flood", v: 1 });
@@ -639,6 +678,7 @@ window.SYR_CARDS = (function () {
     if (eff(s, "war-hymn", u.owner) && u.order === "closed" && u.lastMove && u.lastMove.round === s.round && ["standard", "charge"].includes(u.lastMove.action)) out.push({ label: "War Hymn", v: 1 });
     const bd = eff(s, "barditus", u.owner); if (bd && bd.roll <= 3) out.push({ label: "Barditus", v: -1 });
     if (changping(s, u)) out.push({ label: "Changping", v: -1 });
+    ruleBreakMods(s, u).forEach(m => out.push(m));
     if (ong(s, "groups-of-five", u.owner) && !u.stats.rules.includes("Mercenary") && onTable(s, u.owner).some(o => o.id !== u.id && !o.stats.rules.includes("Mercenary") && dist(o, u) <= 6 + EPS)) out.push({ label: "Groups of Five", v: 1 });
     return out;
   }
@@ -666,6 +706,7 @@ window.SYR_CARDS = (function () {
     if (asb && dist(asb, u) <= 12 * cmdRange(s) + EPS) { b += 1; notes.push("Follow the Eagle +1 Move"); }
     const hg = eff(s, "thousand-gods-of-hatti", u.owner); if (hg && hg.move.includes(u.id)) { b += 1; notes.push("Thousand Gods of Hatti +1 Move"); }
     if (eff(s, "running-stele", u.owner) && WARRIORS.includes(u.type)) { b += 1; notes.push("Running Stele +1 Move"); }   // ruling #47
+    if (crimisus(s, u)) { b -= 1; notes.push("Crimisus -1 Move"); }
     return { bonus: b, notes };
   }
   // Follow the Eagle: no Army Morale lost for a failed Charge within 12" of the Army Standard Bearer.
@@ -784,6 +825,6 @@ window.SYR_CARDS = (function () {
   const trumpets = (s, u) => !!eff(s, "trumpets-of-the-divisions", u.owner) && hasChar(u, "Musician");
   const riposte = (s, u) => chose(s, "riposte", u) && holding(s, u);
   const impetus = (s, u) => !!eff(s, "impetus", u.owner);
-  return { impetus, changping, trumpets, riposte, recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
+  return { custom, ruleRallyBlock, rallyRange, tenThousand, cannotHold, impetus, changping, trumpets, riposte, recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
     REACTIVE, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
 })();

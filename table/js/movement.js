@@ -441,6 +441,7 @@ window.SYR_MOVE = (function () {
       need(u.tokens.action !== "flee", "A Fleeing unit cannot choose an action");
       need(!(u.rtdChild && p.plan.action === "hold"), "Stampede: it cannot Hold");
       need(!(p.plan.action === "run" && SYR_CARDS.synaspismos(s, u)), "Synaspismos: it cannot Run this round");
+      if (p.plan.action === "hold" || p.plan.action === "testudo") { const ch = SYR_CARDS.cannotHold(s, u); need(!ch, ch); }
       // A Hold Action Token lasts until the unit's next activation.
       if (u.tokens.action === "hold" && !reserveMove) u.tokens.action = null;
       const r = simulate(s, u.id, p.plan);

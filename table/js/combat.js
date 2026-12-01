@@ -107,6 +107,8 @@ window.SYR_COMBAT = (function () {
         if (/Me[sš]edi/i.test(u.name)) SYR_CARDS.trigger(s, u.owner, ["golden-spearmen"], { unit: u.id, undo });
       }
     }
+    // Sacred Band: at Half Strength or Mass Casualties it gains Frenzy and Suicidal.
+    if (u.stats.custom && u.stats.custom["Sacred Band"] && to >= CATS.indexOf("half") && from < CATS.indexOf("half")) ["Frenzy", "Suicidal"].forEach(r => { if (!u.stats.rules.includes(r)) u.stats.rules.push(r); });
     // Furious (Elephants): reaching Half Strength gives Stampede and Suicidal.
     if (u.type === "Elephant" && to >= CATS.indexOf("half") && from < CATS.indexOf("half")) {
       ["Stampede", "Suicidal"].forEach(r => { if (!u.stats.rules.includes(r) && !(r === "Stampede" && u.stats.rules.includes("Run Them Down"))) u.stats.rules.push(r); });

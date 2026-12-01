@@ -16,6 +16,8 @@ Every rules question and ruling from building the table is listed in [RULINGS.md
 
 Also built: rulings #41 (a Stampeding Elephant tramples a friendly unit one-sided, then is placed 1" away) and the Feign rule for Stampede. The schema is now `syrrhexis-table/10`.
 
+**Unit rules written as text** (first batch): Enforcers, Guild Bonds, Sons of Mars, The Ten Thousand, Sacred Band, Fickle, Hastyadhyakṣa, Crimisus, Hammer of Cannae, Sworn Companions, Naked Fury, Leading from the Front, Chariot Runners, Footed Bow and Dogs of War, plus Elephants' Anxious (only Elephants can Rally Elephants), which was missing. Rules that only change the army list (Unit Strength, Army Morale, which units may be taken) are already in the stats the table reads.
+
 ## Milestone 8 (split attacks, walls, Stampede)
 
 **Dividing attacks.** A unit in base contact with several enemies may divide its attacks between them: the Melee panel shows how many attacks its main weapon has and a box for each enemy (they must add up). Weapons used in conjunction (Horses) follow the same split in proportion. Collision still goes to one enemy in front.
