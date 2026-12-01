@@ -152,6 +152,8 @@ window.SYR_SHOOT = (function () {
     s.unitOrder.map(id => s.units[id]).filter(o => o.status === "table" && o.id !== shooter.id && o.id !== target.id).forEach(o => {
       const crosses = U.footprints(o).some(p => segCrossesPoly(a, b, p));
       if (!crosses) return;
+      const pyrgos = shooter.stats.custom && shooter.stats.custom["Pýrgos"] && o.order === "closed";   // the crew shoots over Closed Order units
+      if (pyrgos) return;
       if (o.owner === shooter.owner) { if (!volley) out.blocked = `blocked by ${o.name} (friendly)`; return; }
       if (o.order === "closed") out.blocked = `blocked by ${o.name}`;
       else if (out.cover < 1) { out.cover = 1; out.why.push(`Light Cover from ${o.name}`); }
@@ -270,7 +272,8 @@ window.SYR_SHOOT = (function () {
     add(r.strMods, "Health penalty", u.tokens.strPen || 0);
     if (target.tokens.action === "flee") add(r.strMods, "Target is Fleeing", 1);
     if (target.testudo) add(r.mods, "Testūdō", -2);
-    if (md && md.kind === "pila" && !SYR_CARDS.impetus(s, u)) add(r.mods, "Iacite Pīla", -2);
+    if (md && md.kind === "pila" && md.jts) add(r.mods, "Javelins then Steel", -1);
+    else if (md && md.kind === "pila" && !SYR_CARDS.impetus(s, u)) add(r.mods, "Iacite Pīla", -2);
     if (/Direct Fire/.test(w.ability) && !cm.noDirectFire && dist <= w.range * (/Recurve Bow/.test(w.ability) ? 0.5 : 0.25) + EPS) add(r.strMods, "Direct Fire", 1);
     cm.str.forEach(m => add(r.strMods, m.label, m.v));
     r.strength = (+w.strength || 0) + r.strMods.reduce((a, m) => a + m.v, 0);
@@ -338,6 +341,8 @@ window.SYR_SHOOT = (function () {
       Object.assign(rec, res);
       if (res.suppression) SYR_ROUNDS.loseMorale(s, target.owner, res.suppression, `Suppression on ${target.name}`);
       if (pl.flaming) { const fn = SYR_CARDS.afterFlamingHit(s, u, target, res); if (fn) rec.flaming = fn; }
+      // Syrízousa Molybdís: +1 Army Morale lost for each pair of hits with the Sphendónē.
+      if (SYR_CARDS.custom(u, "Syrízousa Molybdís") && /Sphend/i.test(w.name) && res.hits >= 2) { const x = Math.floor(res.hits / 2); SYR_ROUNDS.loseMorale(s, target.owner, x, `Syrízousa Molybdís (${u.name})`); rec.whistling = x; }
       if (pl.visa && res.damage) { target.tokens.break += res.damage; rec.visa = res.damage; }   // Visa: a Break Token per damaging Hit
       rec.result = C.applyDamage(s, target, res.damage, `shot by ${u.name}`);
       s.combatLog.push(rec);

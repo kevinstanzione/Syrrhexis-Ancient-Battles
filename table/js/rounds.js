@@ -112,6 +112,8 @@ window.SYR_ROUNDS = (function () {
     s.round += 1;
     s.turn = { orders: null, active: null, activating: null, reserves: null, initiative: null, morale: null, log: [] };
     s.turn.eclipse = SYR_CARDS.eclipseRetinues(s);   // The Eclipse: Retinue Fear tests
+    // Fidēlitās: Disciplined while the unit has its Commander.
+    units(s).forEach(u => { if (u.stats.custom && u.stats.custom["Fidēlitās"]) { const has = u.stats.rules.includes("Disciplined"), cmd = u.stats.chars.includes("Commander"); if (cmd && !has) u.stats.rules.push("Disciplined"); if (!cmd && has && u.fidelitas) u.stats.rules = u.stats.rules.filter(r => r !== "Disciplined"); u.fidelitas = true; } });
     units(s).forEach(u => { u.tokens.order = null; u.tokens.orderUp = false; u.arrivedRound = u.arrivedRound || null; });
     if (s.round >= 2 && inReserve(s).length) {
       s.phase = "reserves";
@@ -161,6 +163,9 @@ window.SYR_ROUNDS = (function () {
     // Every group of units in base contact is a Melee, resolved largest total Unit Strength first.
     s.turn.combat = { melees: SYR_MELEE.findMelees(s), pending: null, lastMove: null };
     // Army Musician: before Combat, each player with one may swap all Hold and Charge tokens.
+    // Runners: units without a Run, Charge or Flee token and not Locked get bonus attacks (chosen target within 6").
+    const rn = onTable(s).filter(u => u.stats.custom && u.stats.custom["Runners"] && !["run", "charge", "flee"].includes(u.tokens.action) && !SYR_CHARGE.locked(s, u) && onTable(s).some(o => o.owner !== u.owner && Math.min(...U.footprints(u).flatMap(a => U.footprints(o).map(b => G.polyDistance(a, b)))) <= 6 + EPS));
+    if (rn.length) s.turn.combat.runners = rn.map(u => u.id);
     const mq = SYR_SPECIAL.musicianQueue(s);
     if (mq.length) s.turn.combat.musician = { queue: mq, log: [] };
     // Remember who fought this round: a Break test only removes 1 token from them.
@@ -170,6 +175,8 @@ window.SYR_ROUNDS = (function () {
   function startMorale(s) {
     // Suicidal units Eradicated earlier are removed at the end of the Combat Phase.
     SYR_SPECIAL.removeDoomed(s);
+    // Furor: units that charged this round flip their token (-1 Training from now on).
+    onTable(s).filter(u => u.furorCharged === s.round && SYR_CARDS.furorUp(u)).forEach(u => { u.furor = "down"; });
     // Stampede units that charged or were charged split into one-model units.
     const split = SYR_SPECIAL.splitRunThemDown(s);
     s.phase = "morale";
@@ -335,6 +342,7 @@ window.SYR_ROUNDS = (function () {
       if (s.phase === "combat") {
         const cb = s.turn.combat;
         need(!cb || !cb.musician || !cb.musician.queue.length, "The Army Musician decision comes first");
+        need(!cb || !(cb.runners || []).length, "The Runners' bonus attacks come first");
         need(!cb || (!cb.pending && !cb.recall && cb.melees.every(m => m.resolved)), "Resolve every Melee first");
         startMorale(s);
       }

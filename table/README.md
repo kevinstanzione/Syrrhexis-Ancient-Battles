@@ -16,7 +16,7 @@ Every rules question and ruling from building the table is listed in [RULINGS.md
 
 Also built: rulings #41 (a Stampeding Elephant tramples a friendly unit one-sided, then is placed 1" away) and the Feign rule for Stampede. The schema is now `syrrhexis-table/10`.
 
-**Unit rules written as text** (first batch): Enforcers, Guild Bonds, Sons of Mars, The Ten Thousand, Sacred Band, Fickle, Hastyadhyakṣa, Crimisus, Hammer of Cannae, Sworn Companions, Naked Fury, Leading from the Front, Chariot Runners, Footed Bow and Dogs of War, plus Elephants' Anxious (only Elephants can Rally Elephants), which was missing. Rules that only change the army list (Unit Strength, Army Morale, which units may be taken) are already in the stats the table reads.
+**Unit rules written as text** (first batch): Enforcers, Guild Bonds, Sons of Mars, The Ten Thousand, Sacred Band, Fickle, Hastyadhyakṣa, Crimisus, Hammer of Cannae, Sworn Companions, Naked Fury, Leading from the Front, Chariot Runners, Footed Bow and Dogs of War, plus Elephants' Anxious (only Elephants can Rally Elephants), which was missing. Second batch: Furor (face-up token, +1 Strength in melee; flips after the unit charges for -1 Training; lost if charged first), Cuneus, Horse Runners, Kāmboja Horses, Javelins then Steel (the Iacite Pīla tick-box, with the Iaculum at -1), Backstabbers, Pardon, Runners (bonus attacks before Combat, target chosen on screen), Fidēlitās' Disciplined, Mallet and Chisel (the choice is offered on screen), Syrízousa Molybdís and Pýrgos. Rules that only change the army list (Unit Strength, Army Morale, which units may be taken) are already in the stats the table reads.
 
 ## Milestone 8 (split attacks, walls, Stampede)
 

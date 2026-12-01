@@ -137,7 +137,7 @@ window.SYR_CHARGE = (function () {
       r.feign = opts.feign;
     }
     const sp = opts.feign ? 0 : spearhead(s, u);
-    let allowance = opts.feign ? mv : mv * 2 + sp;
+    let allowance = opts.feign ? mv + (opts.feign === "charge" && SYR_CARDS.custom(u, "Kāmboja Horses") ? 2 : 0) : mv * 2 + sp;
     if (sp) r.notes.push(`Spearhead: +${sp} Move`);
     if (opts.feign) r.notes.push(`${opts.feign === "retreat" ? "Feign Retreat" : "Feign Charge"}: allowance is its Move (${mv}″)`);
     r.move = mv;
@@ -606,6 +606,7 @@ window.SYR_CHARGE = (function () {
       if (pl.failPose) Object.assign(u, pl.failPose);
       if (pl.failModels) { u.models.forEach((m, i) => Object.assign(m, pl.failModels[i])); const c = U.centre(u); u.x = c.x; u.y = c.y; }
       u.tokens.action = "run";
+      if (SYR_CARDS.furorUp(u) && !pl.feign) u.furorCharged = s.round;
       hazard(u, fpU, "failed Charge");
       // A charge whose target fell back (Skirmish Captain) costs no Army Morale.
       const loss = pl.noMoraleLoss || SYR_CARDS.eagleNoLoss(s, u) ? 0 : US(u);
@@ -661,6 +662,10 @@ window.SYR_CHARGE = (function () {
       s.wallLinks.push({ a: u.id, b: t.id, wall: pl.wall.id, round: s.round });
       res.wall = pl.wall.name;
     }
+    // Furor: a charging unit keeps its bonus this round and flips the token after Combat; a unit
+    // charged while its token is face-up loses it.
+    if (SYR_CARDS.furorUp(u)) u.furorCharged = s.round;
+    if (SYR_CARDS.furorUp(t)) { t.furor = "gone"; res.notes.push(`${t.name} loses its Furor token (charged)`); }
     // Stampede: the first time it charges or is charged, it splits at the end of the Combat Phase.
     SYR_SPECIAL.markRunThemDown(u); SYR_SPECIAL.markRunThemDown(t);
     u.tokens.action = "charge";
@@ -680,6 +685,8 @@ window.SYR_CHARGE = (function () {
     const side = hammered ? "left" : t.order === "closed" ? pl.arc : null;
     if (side === "left" || side === "right") addBreak(t, 1, "Exposed Flank", res);
     if (side === "rear") addBreak(t, 2, "Exposed rear", res);
+    // Backstabbers: a target without a Hold token, in Open Order or charged in the flank or rear.
+    if (SYR_CARDS.custom(u, "Backstabbers") && t.tokens.action !== "hold" && (t.order === "open" || ["left", "right", "rear"].includes(side))) addBreak(t, 1, "Backstabbers", res);
     if (t.tokens.action === "charge" && (side && side !== "front" || (US(u) > US(t) && !frenzy))) { t.tokens.action = null; res.notes.push(`${t.name} loses its Charge Action Token`); }
     // Phalanx: charging one in its front arc gives the attacker a Break Token, unless its melee weapon is longer.
     if (t.stats.rules.includes("Phalanx") && side === "front" && phalanxActive(s, t) && longest(u) <= longest(t)) addBreak(u, 1, `charged a Phalanx (${t.name}) from the front`, res);
@@ -747,9 +754,10 @@ window.SYR_CHARGE = (function () {
       // Trumpeting Charge: when an Elephant declares a Charge, before it moves (response window).
       if (!p.afterWindow && u.type === "Elephant" && SYR_CARDS.trigger(s, u.owner, ["trumpeting-charge"], { target: target.id, resume: { kind: "charge", payload: p } })) return;
       // Iacite Pīla: it may first make a Shooting attack against the unit it charges, at -2 Accuracy.
-      if (p.pila && u.stats.custom && u.stats.custom["Iacite Pīla"]) {
-        const w = SYR_SHOOT.rangedWeapons(u).find(x => /P[īi]lum/i.test(x.name)) || SYR_SHOOT.rangedWeapons(u)[0];
-        u.shotMode = { round: s.round, kind: "pila", target: target.id };
+      const jts = SYR_CARDS.custom(u, "Javelins then Steel");
+      if (p.pila && (SYR_CARDS.custom(u, "Iacite Pīla") || jts)) {
+        const w = SYR_SHOOT.rangedWeapons(u).find(x => (jts ? /Iacul/i : /P[īi]lum/i).test(x.name)) || SYR_SHOOT.rangedWeapons(u)[0];
+        u.shotMode = { round: s.round, kind: "pila", target: target.id, jts };
         const sp = w && SYR_SHOOT.plan(s, u, target, w.name, {});
         if (sp && sp.ok) {
           const r0 = C.attack(s, { kind: "shoot", attacks: sp.attacks, accuracy: sp.accuracy, strength: sp.strength, profileStrength: +w.strength, hitDieMod: sp.hitDieMod, sunder: sp.sunder, saveMods: sp.saveMods, extraHitsPerHit: sp.piercing, suppressionPerHit: sp.suppressionPerHit, target, noGain: sp.noGain });

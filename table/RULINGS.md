@@ -156,6 +156,9 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 - Hammer of Cannae: "an enemy unit that was already Locked in Combat when this unit declared its Charge" is any enemy unit Locked in Combat at that moment.
 - Dogs of War: the -1 applies to every enemy unit in base contact with the Houndsmen while they have a Hold token, against any target.
 - Sacred Band: it gains Frenzy and Suicidal on reaching Half Strength and keeps them.
+- Furor: a failed Charge still counts as the unit Charging (its token flips after Combat); a Feign Charge or Retreat doesn't.
+- Runners: the bonus attacks are offered as the Combat Phase starts, before the Army Musician's choice; the player picks the target or none.
+- Fidēlitās: its once-per-game sacrifice (1 Damage and losing the Commander to recover a used Command card) is not automated.
 - Ipsus: an enemy Cavalry or Chariot move that would end within 6" of the chosen Elephant is refused, unless it is a Charge against it.
 - The Eclipse: each Retinue unit's Fear test happens as the round starts; a unit that fails can't give Commander orders or the Army Musician's choice this round, and doesn't count for cards that require its Special Character's unit.
 - Paired weapon cards (Mark the Officers, Cut Them Down and the others): both chosen units must use the weapon and be within 3" of each other when the card is played.

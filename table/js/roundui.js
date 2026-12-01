@@ -20,6 +20,11 @@ window.SYR_ROUNDUI = (function () {
     let body = `<h2>${s.round ? `Round ${s.round} of ${R.LAST_ROUND}` : "Battle"} <small>${PHASES[s.phase] || s.phase}</small></h2>`;
     // A response window holds the game: the player may answer with a card from their hand.
     const win = SYR_CARDS.windowOpen(s);
+    if (win && win.ctx.mallet) {
+      const mu = s.units[win.ctx.mallet];
+      body += `<div class="who respond"><b>Mallet and Chisel</b>: ${esc(mu.name)} reached Half Strength. <b>${name(win.player)}</b>: remove the whole unit (it counts as destroyed) instead of it gaining Stampede and Suicidal?<p><button data-ro="mallet" data-v="1">Remove it</button> <button class="primary" data-ro="mallet" data-v="0">Keep it</button></p></div>` + cardsPanel(s);
+      el.innerHTML = body; return true;
+    }
     if (win && win.ctx.challenge) {
       const c = win.ctx.challenge;
       body += `<div class="who respond"><b>Single Combat</b>: ${esc(s.units[c.a].name)} challenges ${esc(s.units[c.b].name)}. <b>${name(win.player)}</b>: accept (each rolls 1d6 + Training; the winner gets +1 Accuracy in this Combat, the loser a Break Token) or refuse (lose ${2 * s.units[c.b].stats.training} Army Morale)?<p><button class="primary" data-ro="challenge" data-v="1">Accept</button> <button data-ro="challenge" data-v="0">Refuse</button></p></div>` + cardsPanel(s);
@@ -168,6 +173,10 @@ window.SYR_ROUNDUI = (function () {
     const cb = s.turn.combat || { melees: [] };
     let h = "";
     const last = (s.combatLog || []).filter(r => r.kind === "melee" && r.round === s.round).slice(-1)[0];
+    if ((cb.runners || []).length) {
+      const ru = s.units[cb.runners[0]], foes = R.onTable(s, R.other(ru.owner)).filter(o => Math.min(...SYR_UNITS.footprints(ru).flatMap(a => SYR_UNITS.footprints(o).map(b => SYR_GEOM.polyDistance(a, b)))) <= 6.000001);
+      return `<div class="who"><b>Runners</b>: ${esc(ru.name)} (${name(ru.owner)}) makes ${ru.alive != null ? ru.alive : ru.modelCount} bonus attacks at Accuracy 5, Strength 5 against an enemy unit within 6″.<div class="choice">${foes.map(f => `<button class="small" data-ro="runners" data-unit="${ru.id}" data-target="${f.id}">${esc(f.name)}</button>`).join("")}<button class="small" data-ro="runners" data-unit="${ru.id}">None</button></div></div>`;
+    }
     if (cb.musician && cb.musician.queue.length) {
       const p = cb.musician.queue[0];
       return `<div class="who"><b>Army Musician</b>: ${name(p)} may turn all their units’ Hold tokens into Charge tokens, or all Charge tokens into Hold tokens (not Chariots or Elephants).<div class="choice"><button class="small" data-ro="musician" data-player="${p}" data-choice="charge">Hold → Charge</button><button class="small" data-ro="musician" data-player="${p}" data-choice="hold">Charge → Hold</button><button class="small" data-ro="musician" data-player="${p}" data-choice="none">No change</button></div></div>`;
@@ -370,6 +379,8 @@ window.SYR_ROUNDUI = (function () {
       case "challenge": ctx.act("cards/challenge", { player: SYR_CARDS.windowOpen(s).player, accept: d.v === "1" }); break;
       case "inspire": ctx.act("unit/inspire", { unit: d.unit, target: d.target }); break;
       case "recall": ctx.act("melee/recall", { melee: s.turn.combat.recall.melee, unit: d.unit || null }); break;
+      case "mallet": ctx.act("unit/mallet", { player: SYR_CARDS.windowOpen(s).player, remove: d.v === "1" }); break;
+      case "runners": ctx.act("unit/runners", { unit: d.unit, target: d.target || null }); break;
       case "discard": ctx.act("cards/discard", { player: d.player, cardId: d.card }); break;
       case "resolve": ctx.act("melee/resolve", { melee: d.melee, choices: mchoice[d.melee] || {} }); break;
       case "cdist": cmv.dist = +d.v; break;

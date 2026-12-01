@@ -489,6 +489,17 @@ window.SYR_CARDS = (function () {
       s.inspired = (s.inspired || []).filter(i => i.round === s.round);
       s.inspired.push({ round: s.round, owner: u.owner, by: u.id, target: all ? null : p.target, all });
     },
+    // Mallet and Chisel: remove the whole unit instead of it gaining Stampede and Suicidal.
+    "unit/mallet"(s, p) {
+      const w = windowOpen(s); need(w && w.ctx.mallet && w.player === p.player, "No decision to make");
+      const u = s.units[w.ctx.mallet];
+      if (p.remove) {
+        u.stats.rules = u.stats.rules.filter(r => r !== "Stampede" && r !== "Suicidal"); u.doomed = null;
+        u.status = "removed"; u.removedWhy = "Mallet and Chisel: the mahouts drove in the chisels";
+        R().loseRestOfContribution(s, u, "destroyed (Mallet and Chisel)");
+      }
+      s.turn.windows.shift();
+    },
     // Single Combat: the challenged player accepts or refuses.
     "cards/challenge"(s, p) {
       const w = windowOpen(s); need(w && w.ctx.challenge && w.player === p.player, "No challenge to answer");
@@ -590,6 +601,11 @@ window.SYR_CARDS = (function () {
     if (!self && t.type === "Elephant" && by.type !== "Elephant" && !custom(by, "Hastyadhyakṣa")) return "Anxious: only Elephant units can Rally Elephants";
     return null;
   }
+  // Furor: a face-up token gives +1 Strength in melee; after the unit Charges it flips at the end of
+  // that Combat Phase (-1 Training for the rest of the battle); being charged while face-up removes it.
+  const furorUp = u => custom(u, "Furor") && u.furor !== "down" && u.furor !== "gone";
+  const furorPen = u => (custom(u, "Furor") && u.furor === "down" ? -1 : 0);
+  const germanicCav = (s, p) => onTable(s, p).filter(o => ["Cavalry", "Light Cavalry", "Skirmishing Cavalry"].includes(o.type) && SYR_SETUP.people(o) === "Germanic");
   // Hastyadhyakṣa with a Commander Rallies Elephants within 18".
   const rallyRange = (s, by, t) => (t.type === "Elephant" && custom(by, "Hastyadhyakṣa") && hasChar(by, "Commander") ? 18 : 12);
   const tenThousand = u => custom(u, "The Ten Thousand");
@@ -601,6 +617,8 @@ window.SYR_CARDS = (function () {
     if (custom(u, "Chariot Runners") && SYR_CHARGE.enemiesInContact(s, t).some(o => o.owner === u.owner && o.id !== u.id && fam(o.type) === "Chariot")) out.acc.push({ label: "Chariot Runners", v: 1 });
     if (custom(u, "Hammer of Cannae") && u.tokens.action === "charge" && u.cannae && u.cannae.round === s.round && u.cannae.ids.includes(t.id)) out.str.push({ label: "Hammer of Cannae", v: 1 });
     if (SYR_CHARGE.enemiesInContact(s, u).some(o => custom(o, "Dogs of War") && holding(s, o))) out.acc.push({ label: "Dogs of War", v: -1 });
+    if (furorUp(u)) out.str.push({ label: "Furor", v: 1 });
+    if (custom(u, "Horse Runners") && SYR_CHARGE.enemiesInContact(s, t).some(o => germanicCav(s, u.owner).some(c => c.id === o.id))) out.acc.push({ label: "Horse Runners", v: 1 });
     return out;
   }
   function ruleShootMods(s, u, t, w) {
@@ -707,6 +725,8 @@ window.SYR_CARDS = (function () {
     const hg = eff(s, "thousand-gods-of-hatti", u.owner); if (hg && hg.move.includes(u.id)) { b += 1; notes.push("Thousand Gods of Hatti +1 Move"); }
     if (eff(s, "running-stele", u.owner) && WARRIORS.includes(u.type)) { b += 1; notes.push("Running Stele +1 Move"); }   // ruling #47
     if (crimisus(s, u)) { b -= 1; notes.push("Crimisus -1 Move"); }
+    if (custom(u, "Horse Runners") && germanicCav(s, u.owner).some(c => dist(c, u) <= 2 + EPS)) { b += 2; notes.push("Horse Runners +2 Move"); }
+    if (custom(u, "Kāmboja Horses") && (kind === "run" || kind === "feign")) { b += 2; notes.push("Kāmboja Horses +2 Move"); }
     return { bonus: b, notes };
   }
   // Follow the Eagle: no Army Morale lost for a failed Charge within 12" of the Army Standard Bearer.
@@ -825,6 +845,6 @@ window.SYR_CARDS = (function () {
   const trumpets = (s, u) => !!eff(s, "trumpets-of-the-divisions", u.owner) && hasChar(u, "Musician");
   const riposte = (s, u) => chose(s, "riposte", u) && holding(s, u);
   const impetus = (s, u) => !!eff(s, "impetus", u.owner);
-  return { custom, ruleRallyBlock, rallyRange, tenThousand, cannotHold, impetus, changping, trumpets, riposte, recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
+  return { furorUp, furorPen, custom, ruleRallyBlock, rallyRange, tenThousand, cannotHold, impetus, changping, trumpets, riposte, recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
     REACTIVE, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
 })();

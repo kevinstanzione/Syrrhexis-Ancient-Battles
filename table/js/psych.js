@@ -17,7 +17,7 @@ window.SYR_PSYCH = (function () {
   const has = (u, r) => M.hasRule(u, r);
   const hasChar = (u, c) => (u.stats.chars || []).includes(c);
   const mercLevy = u => has(u, "Mercenary") || has(u, "Levy");
-  const trainingNow = u => u.stats.training + (u.tokens.trnPen || 0);
+  const trainingNow = u => u.stats.training + (u.tokens.trnPen || 0) + SYR_CARDS.furorPen(u);
   const minDist = (A, B) => { let d = Infinity; A.forEach(a => B.forEach(b => { d = Math.min(d, G.polyDistance(a, b)); })); return d; };
   const distUnits = (a, b) => minDist(U.footprints(a), U.footprints(b));
   const massPanic = (s, p) => R().category(s, p).name === "Mass Panic";
@@ -31,7 +31,7 @@ window.SYR_PSYCH = (function () {
   const sum = mods => mods.reduce((a, m) => a + m.v, 0);
   // A Taskmaster's unit suffers 1 Damage (no save) whenever it passes a Break or Rally test.
   function taskmaster(s, u, rec) {
-    if (!hasChar(u, "Taskmaster") || u.status !== "table") return;
+    if (!hasChar(u, "Taskmaster") || u.status !== "table" || u.pardoned) return;   // Pardon
     rec.taskmaster = C().applyDamage(s, u, 1, "Taskmaster");
   }
 

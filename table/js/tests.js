@@ -1492,6 +1492,20 @@
     return F;
   });
 
+  test("Furor: +1 Strength, flipped after charging, lost when charged", ok => {
+    const F = fight(238, F => { giveCustom(F, "p1-u1", "Furor"); giveCustom(F, "p2-u2", "Furor"); headOn(F, 3); }, { p1: "p1-u1", p2: "p2-u3" });
+    const w = SYR_MELEE.defaultWeapon(F.st(), F.u("p1-u1"));
+    ok(SYR_CARDS.meleeMods(F.st(), F.u("p1-u1"), F.u("p2-u2"), F.u("p1-u1").stats.weapons[w]).str.some(m => m.label === "Furor"), "a face-up Furor token: +1 Strength in melee");
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
+    ok(lastCharge(F).ok && !SYR_CARDS.furorUp(F.u("p2-u2")), "the Karaš, charged while face-up, loses its token");
+    const t0 = SYR_PSYCH.trainingNow(F.u("p1-u1"));
+    holdRest(F);
+    (F.st().turn.combat.melees || []).forEach(m => { if (!F.st().turn.combat.pending) F.d("melee/resolve", { melee: m.id, choices: {} }); if (F.st().turn.combat.pending) F.d("melee/move", { melee: m.id, kind: "none" }); });
+    F.d("round/advance", {});
+    ok(F.u("p1-u1").furor === "down" && SYR_PSYCH.trainingNow(F.u("p1-u1")) === t0 - 1, "after the Combat Phase the charger's token flips: -1 Training", F.u("p1-u1").furor);
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

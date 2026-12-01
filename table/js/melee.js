@@ -177,7 +177,7 @@ window.SYR_MELEE = (function () {
       tier.forEach(g => {
         const u = s.units[g.unit], t = s.units[g.target];
         if (g.collision) {
-          const str = 5 + meleeStrMods(s, u, t).reduce((a, m) => a + m.v, 0);
+          const str = 5 + meleeStrMods(s, u, t).reduce((a, m) => a + m.v, 0) + (SYR_CARDS.custom(u, "Cuneus") && SYR_CARDS.furorUp(u) && u.tokens.action === "charge" ? 1 : 0);   // Cuneus
           const r = C.attack(s, { kind: "melee", givenHits: g.collision, strength: str, profileStrength: 5, target: t });
           Object.assign(r, { unit: u.id, target: t.id, weapon: "Collision", length: 0, collisionHits: g.collision, strMods: meleeStrMods(s, u, t) });
           rec.strikes.push(r); dmg[t.id] += r.damage;
@@ -300,7 +300,7 @@ window.SYR_MELEE = (function () {
     if (u.order === "closed") { u.x += v.x * t; u.y += v.y * t; }
     else { u.models.forEach(m => { if (m.x != null) { m.x += v.x * t; m.y += v.y * t; } }); const c = U.centre(u); u.x = c.x; u.y = c.y; }
   }
-  const trainingNow = u => u.stats.training + (u.tokens.trnPen || 0);
+  const trainingNow = u => u.stats.training + (u.tokens.trnPen || 0) + SYR_CARDS.furorPen(u);
 
   const handlers = {
     "melee/resolve"(s, p) {
@@ -310,10 +310,14 @@ window.SYR_MELEE = (function () {
       need(!cb.pending, "Finish the last Melee's Combat Move first");
       need(!cb.recall, "Finish the Sound the Recall Withdrawals first");
       need(!cb.musician || !cb.musician.queue.length, "The Army Musician decision comes first");
+      need(!(cb.runners || []).length, "The Runners' bonus attacks come first");
       need(cb.melees.filter(x => !x.resolved)[0].id === m.id, "Melees are resolved from the largest total Unit Strength down");
       const rec = resolve(s, m, p.choices || {});
       m.resolved = true; m.winner = rec.winner;
       SYR_CARDS.afterMelee(s, m, rec);   // Lead from the Front, Ranks of Merit, Heads for Rank
+      // Pardon: the first Melee it wins as its side's only unit.
+      const sole = m.units.map(id => s.units[id]).filter(u => u && u.owner === rec.winner);
+      if (sole.length === 1 && SYR_CARDS.custom(sole[0], "Pardon") && !sole[0].pardoned) { sole[0].pardoned = true; rec.notes.push(`${sole[0].name} is Pardoned: no more Damage from its Taskmaster`); }
       // Sound the Recall: the losing side's units near its Army Musician may Withdraw (after the winner's move).
       const loser = rec.winner === "p1" ? "p2" : "p1", rec2 = SYR_CARDS.recallUnits(s, m, loser);
       cb.recall = rec2.length ? { melee: m.id, player: loser, units: rec2.map(u => u.id) } : null;

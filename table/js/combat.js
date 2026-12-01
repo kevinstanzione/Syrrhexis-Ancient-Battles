@@ -113,7 +113,7 @@ window.SYR_COMBAT = (function () {
     if (u.type === "Elephant" && to >= CATS.indexOf("half") && from < CATS.indexOf("half")) {
       ["Stampede", "Suicidal"].forEach(r => { if (!u.stats.rules.includes(r) && !(r === "Stampede" && u.stats.rules.includes("Run Them Down"))) u.stats.rules.push(r); });
       out.furious = true;
-      if (u.stats.custom && u.stats.custom["Mallet and Chisel"]) out.malletAndChisel = true;   // the player's option: see RULINGS
+      if (u.stats.custom && u.stats.custom["Mallet and Chisel"] && s.turn) { out.malletAndChisel = true; s.turn.windows = s.turn.windows || []; s.turn.windows.push({ player: u.owner, cards: [], ctx: { mallet: u.id }, round: s.round }); }
     }
     if (to > from) {
       const c = CATS[to];

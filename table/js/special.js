@@ -77,7 +77,7 @@ window.SYR_SPECIAL = (function () {
   // straight forward; an Open Order unit's models go directly away from the defender. Up to its
   // Move, as far as possible, stopping more than 1" from every enemy. Then a Run token.
   function feignAway(s, u, def, res) {
-    const before = U.footprints(u), mv = M.moveValue(u);
+    const before = U.footprints(u), mv = M.moveValue(u) + (res.feign === "charge" && SYR_CARDS.custom(u, "Kāmboja Horses") ? 2 : 0);   // Kāmboja Horses
     let v;
     if (u.order === "closed") { u.facing = G.norm(u.facing + 180); v = G.forward(u.facing); }
     else {
@@ -353,6 +353,19 @@ window.SYR_SPECIAL = (function () {
       s.turn.log.push({ player: u.owner, token: a, unit: u.id, skipped: `Guard: swapped Order Tokens with ${o.name} (Hold token removed)` });
       s.turn.activating = null;
       R().beginActivation(s, u.owner, o, a);
+    },
+    // Runners: bonus attacks (one per Chariot model) at Accuracy 5, Strength 5, unmodified.
+    "unit/runners"(s, p) {
+      const cb = s.phase === "combat" && s.turn.combat; need(cb && (cb.runners || []).includes(p.unit), "No Runners attacks to make");
+      const u = s.units[p.unit];
+      if (p.target) {
+        const t = s.units[p.target]; need(t && t.owner !== u.owner && t.status === "table" && minDist(U.footprints(u), U.footprints(t)) <= 6 + EPS, "Choose an enemy unit within 6″");
+        const n = u.alive != null ? u.alive : u.modelCount;
+        const r = SYR_COMBAT.attack(s, { kind: "melee", attacks: n, accuracy: 5, strength: 5, profileStrength: 5, target: t, noGain: true });
+        r.result = SYR_COMBAT.applyDamage(s, t, r.damage, `Runners (${u.name})`);
+        s.combatLog = s.combatLog || []; s.combatLog.push(Object.assign({ round: s.round, shooter: u.id, target: t.id, weapon: "Runners", runners: true }, r));
+      }
+      cb.runners = cb.runners.filter(id => id !== p.unit);
     },
     "musician/choose"(s, p) {
       const mu = s.phase === "combat" && s.turn.combat && s.turn.combat.musician;
