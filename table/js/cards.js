@@ -78,6 +78,8 @@ window.SYR_CARDS = (function () {
     "visa": { round: true, pick: 2, ok: u => /[ĀA]ṭavika|Atavika/i.test(u.name) },
     "amun-my-father": { round: true },
     "thousand-gods-of-hatti": { effect: "hatti" },
+    "fulcum": { effect: "fulcum" },
+    "shields-of-lagash": { ongoing: true },
     "brq": { round: true }, "all-of-mankind": { round: true }, "caturanga": { round: true },
     "favorable-omens": { ongoing: true },
     "death-whistle": {},
@@ -227,6 +229,9 @@ window.SYR_CARDS = (function () {
   // of the Round (only the copies the card added).
   function endOfRound(s) {
     endOfRoundDiscards(s);
+    lagash(s);
+    (s.roundWeapons || []).filter(g => g.round <= s.round).forEach(g => { const u = s.units[g.unit]; if (u) delete u.stats.weapons[g.key]; });
+    s.roundWeapons = (s.roundWeapons || []).filter(g => g.round > s.round);
     (s.roundGrants || []).filter(g => g.round <= s.round).forEach(g => {
       const u = s.units[g.unit]; if (!u) return;
       const i = u.stats.rules.lastIndexOf(g.rule); if (i >= 0) u.stats.rules.splice(i, 1);
@@ -352,6 +357,16 @@ window.SYR_CARDS = (function () {
         L.forEach(u => { u.autoPassBreak = s.round; });
         s.roundEffects = s.roundEffects || []; s.roundEffects.push({ cardId: cid, owner: p.player, round: s.round, move: A.map(u => u.id), str: B.map(u => u.id) });
         rec.notes.push(`+1 Move and Aim: ${A.map(u => u.name).join(", ") || "none"}; +1 Strength in melee and Frenzy: ${B.map(u => u.name).join(", ") || "none"}; Levy units pass their next Break test: ${L.map(u => u.name).join(", ") || "none"}`);
+      } else if (cid === "fulcum") {
+        // Units with Testūdō: Phalanx, and their Pīlum in Melee (Length 6, -1 Strength, no Sunder).
+        const list = onTable(s, p.player).filter(u => u.stats.custom && u.stats.custom["Testūdō"]);
+        s.roundGrants = s.roundGrants || []; s.roundWeapons = s.roundWeapons || [];
+        list.forEach(u => {
+          u.stats.rules.push("Phalanx"); s.roundGrants.push({ unit: u.id, rule: "Phalanx", card: cid, round: s.round });
+          const pil = Object.entries(u.stats.weapons || {}).find(([n]) => /P[īi]lum/i.test(n));
+          if (pil) { const [n, w] = pil, key = `${n} (Testūdō)`; u.stats.weapons[key] = { length: "6", accuracy: w.accuracy, strength: String((+w.strength || 0) - 1), ability: (w.ability || "").replace(/,?\s*Sunder \(\d+\)/i, "").replace(/Throwing Weapon,?\s*/i, "") }; s.roundWeapons.push({ unit: u.id, key, round: s.round }); }
+        });
+        rec.notes.push(list.length ? `${list.map(u => u.name).join(", ")}: Phalanx, and the Pīlum in Melee` : "No unit has Testūdō");
       } else if (cid === "change-of-orders") {
         const [a, b] = chosen.map(id => s.units[id]), o = s.turn.orders[p.player];
         const ta = o.assign[a.id], tb = o.assign[b.id];
@@ -439,7 +454,10 @@ window.SYR_CARDS = (function () {
             o.shotMode = null; n++;
           }
           if (!n && !rec.notes.length) rec.notes.push("No Pḏtyw unit within 12″ can shoot back");
-        } else rec.manual = true;   // Flaming Ammunition: the players resolve the text
+        } else if (cid === "flaming-ammunition") {
+          s.roundEffects = s.roundEffects || []; s.roundEffects.push({ cardId: cid, owner: p.player, round: s.round, targets: [x.unit] });
+          rec.notes.push(`${s.units[x.unit].name}'s Direct Fire and Piercing Shot weapons lose those rules this round; each damaging Hit adds a Break Token, and mounted targets take a Fear test (burning an Obstacle or war engine: resolve by hand)`);
+        } else rec.manual = true;
         rec.answer = REACTIVE[cid];
       } else rec.manual = true;   // the table doesn't automate this card: the players resolve its text
       if (tm.kind === "weather") { s.weather = { cardId: cid, owner: p.player, round: s.round + 1 }; rec.notes.push("Weather for the next round"); }
@@ -717,6 +735,29 @@ window.SYR_CARDS = (function () {
   const amun = (s, p) => !!eff(s, "amun-my-father", p);
   function inspired(s, u) { return s.phase === "combat" && (s.inspired || []).some(i => i.round === s.round && i.owner === u.owner && (i.all ? dist(s.units[i.by], u) <= 12 + EPS : i.target === u.id)); }
   function inspireTargets(s, u) { return u.stats.rules.includes("Inspiring") && u.tokens.action === "hold" ? onTable(s, u.owner).filter(o => o.id !== u.id && dist(o, u) <= 12 + EPS) : []; }
-  return { amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
+  // Flaming Ammunition hooks.
+  const flaming = (s, u, w) => chose(s, "flaming-ammunition", u) && /Direct Fire|Piercing Shot/.test((w && w.ability) || "");
+  function afterFlamingHit(s, u, t, r) {
+    if (!r.damage && !r.hits) return null;
+    const notes = [];
+    if (r.damage) { t.tokens.break += r.damage; notes.push(`+${r.damage} Break Token${r.damage > 1 ? "s" : ""}`); }
+    if (r.hits && ["Cavalry", "Chariot", "Elephant"].includes(fam(t.type))) { const f = SYR_PSYCH.fearTest(s, t); if (!f.pass) t.tokens.break += 1; notes.push(`Fear test ${f.total}: ${f.pass ? "passed" : "failed, +1 Break Token"}`); }
+    return notes.join("; ");
+  }
+  // Shields of Lagash: at the End of the Round, friendly units with a Shield on Hold, not Locked,
+  // move straight forward up to half their Move, stopping 1" from enemies; they keep the Hold token.
+  const shielded = u => (u.stats.armor.parts || []).some(pp => /Shield/i.test(pp.name));
+  function lagash(s) {
+    ["p1", "p2"].forEach(p => {
+      if (!ong(s, "shields-of-lagash", p)) return;
+      if (onTable(s, p).some(u => shielded(u) && SYR_CHARGE.locked(s, u))) { discard(s, "shields-of-lagash", p, "a friendly unit with a Shield is Locked in Combat"); return; }
+      onTable(s, p).filter(u => shielded(u) && u.tokens.action === "hold").forEach(u => {
+        const before = U.footprints(u), t = SYR_SPECIAL.furthest(s, u, G.forward(u.facing), M.moveValue(u) / 2, {});
+        if (t > 0) { if (u.order === "closed") { const f = G.forward(u.facing); u.x += f.x * t; u.y += f.y * t; } else { const f = G.forward(u.facing); u.models.forEach(m => { if (m.x != null) { m.x += f.x * t; m.y += f.y * t; } }); const c = U.centre(u); u.x = c.x; u.y = c.y; } M.applyHazards(s, u, before, U.footprints(u), "Shields of Lagash"); }
+        (s.cardLog = s.cardLog || []).push({ player: p, cardId: "shields-of-lagash", round: s.round, notes: [`${u.name} advances ${Math.round(t * 10) / 10}″ (Shields of Lagash)`] });
+      });
+    });
+  }
+  return { flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
     REACTIVE, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
 })();

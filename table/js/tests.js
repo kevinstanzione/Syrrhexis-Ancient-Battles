@@ -1372,6 +1372,19 @@
     return F;
   });
 
+  test("Shields of Lagash and Flaming Ammunition", ok => {
+    const F = fight(229, F => { deal(F, "p1", ["shields-of-lagash"]); pose(F, "p1-u1", 24, 36, 0); pose(F, "p1-u3", 10, 30, 0); pose(F, "p2-u2", 10, 24, 180); });
+    F.d("cards/battle", { player: "p1", slot: 0 });
+    holdRest(F);
+    const y0 = F.u("p1-u1").y;
+    F.d("round/advance", {}); F.d("morale/break", {}); F.d("morale/flee", {}); F.d("round/advance", {});
+    ok(Math.abs((y0 - F.u("p1-u1").y) - SYR_MOVE.moveValue(F.u("p1-u1")) / 2) < 0.06 && F.u("p1-u1").tokens.action === "hold", "the Hoplîtai (Heavy Shield, on Hold) advance half their Move and keep the Hold token", (y0 - F.u("p1-u1").y).toFixed(2));
+    F.st().roundEffects = [{ cardId: "flaming-ammunition", owner: "p1", round: F.st().round, targets: ["p1-u3"] }];
+    const pl = SYR_SHOOT.plan(F.st(), F.u("p1-u3"), F.u("p2-u2"), "Tóxon");
+    ok(pl.flaming && !pl.strMods.some(m => m.label === "Direct Fire"), "Flaming Ammunition: the Tóxon loses Direct Fire", pl.fail);
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

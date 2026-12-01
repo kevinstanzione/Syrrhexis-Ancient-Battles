@@ -239,6 +239,7 @@ window.SYR_SHOOT = (function () {
     const moved = u.lastMove && u.lastMove.round === s.round && u.lastMove.moved;
     const turned = u.lastMove && u.lastMove.round === s.round && u.lastMove.turned;
     const cm = SYR_CARDS.shootMods(s, u, target, { weapon: w, dist, volley, aim, moved, close: dist <= w.range / 2 + EPS });
+    if (SYR_CARDS.flaming(s, u, w)) { cm.noDirectFire = true; r.flaming = true; r.notes.push("Flaming Ammunition: no Direct Fire or Piercing Shot"); }
     cm.acc.forEach(m => add(r.mods, m.label, m.v));
     if (moved && !throwing && !platform && !parthian) add(r.mods, "On the Move", -1);
     else if (moved && platform && !throwing && !parthian) r.notes.push("Shooting Platform: no On the Move penalty within half range");
@@ -289,7 +290,7 @@ window.SYR_SHOOT = (function () {
 
     r.sunder = numRule(w, "Sunder") + cm.sunder;
     r.saveMods = (/Hooking/.test(w.ability) && ["Cavalry", "Chariot"].includes(family(target.type))) ? 1 : 0;
-    r.piercing = target.order === "closed" ? numRule(w, "Piercing Shot") : 0;
+    r.piercing = target.order === "closed" && !r.flaming ? numRule(w, "Piercing Shot") : 0;
     let sup = numRule(w, "Massive Suppression") || 1;
     if (/Suppression from 1 to 2/i.test(w.ability)) sup = 2;
     if (/Suppression from 1 to the enemy.s Training/i.test(w.ability)) sup = target.stats.training;
@@ -333,6 +334,7 @@ window.SYR_SHOOT = (function () {
         hitDieMod: pl.hitDieMod, sunder: pl.sunder, saveMods: pl.saveMods, extraHitsPerHit: pl.piercing, suppressionPerHit: pl.suppressionPerHit, target, noGain: pl.noGain });
       Object.assign(rec, res);
       if (res.suppression) SYR_ROUNDS.loseMorale(s, target.owner, res.suppression, `Suppression on ${target.name}`);
+      if (pl.flaming) { const fn = SYR_CARDS.afterFlamingHit(s, u, target, res); if (fn) rec.flaming = fn; }
       if (pl.visa && res.damage) { target.tokens.break += res.damage; rec.visa = res.damage; }   // Visa: a Break Token per damaging Hit
       rec.result = C.applyDamage(s, target, res.damage, `shot by ${u.name}`);
       s.combatLog.push(rec);

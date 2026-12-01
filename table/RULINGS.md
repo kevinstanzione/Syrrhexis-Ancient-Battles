@@ -143,6 +143,8 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 - Visa: "each Hit that causes damage" is counted as each point of Damage (each unsaved wound).
 - Thousand Gods of Hatti: which units are within 18" of a Mešedi Retinue is decided when the card is played; Levy units pass their next Break test this round.
 - Inspiring: the +1 Accuracy is for melee attacks in that Combat Phase.
+- Fulcum: the Pīlum's Melee profile is added for the round (Length 6, -1 Strength, no Sunder) to every unit with Testūdō, whether or not it Held.
+- Shields of Lagash: "a Shield or Heavy Shield" is any armor piece with Shield in its name; the advance happens as the End of the Round begins, and the card is discarded instead if a friendly shielded unit is Locked in Combat then.
 - Ipsus: an enemy Cavalry or Chariot move that would end within 6" of the chosen Elephant is refused, unless it is a Charge against it.
 - The Eclipse: each Retinue unit's Fear test happens as the round starts; a unit that fails can't give Commander orders or the Army Musician's choice this round, and doesn't count for cards that require its Special Character's unit.
 - Paired weapon cards (Mark the Officers, Cut Them Down and the others): both chosen units must use the weapon and be within 3" of each other when the card is played.
