@@ -1178,6 +1178,89 @@
     return F;
   });
 
+  // ---------- More Command cards ----------
+  const setWeather = (F, cid) => { F.st().weather = { cardId: cid, owner: "p1", round: F.st().round }; };
+  test("Downpour: -1 Accuracy for every shot and no Direct Fire", ok => {
+    const F = fight(210, F => { pose(F, "p1-u3", 24, 30, 0); pose(F, "p2-u2", 24, 24, 180); });
+    setWeather(F, "downpour");
+    const pl = SYR_SHOOT.plan(F.st(), F.u("p1-u3"), F.u("p2-u2"), "Tóxon");
+    ok(pl.ok && pl.mods.some(m => m.label === "Downpour" && m.v === -1), "Downpour -1 Accuracy", pl.fail || pl.mods.map(m => m.label).join(","));
+    ok(!pl.strMods.some(m => m.label === "Direct Fire"), "Direct Fire has no effect (the Toxótai are within a quarter of its range)");
+    return null;
+  });
+  test("Trasimene Fog: no shooting or Charges beyond 12″", ok => {
+    const F = fight(211, F => { pose(F, "p1-u3", 24, 34, 0); pose(F, "p2-u2", 24, 18, 180); pose(F, "p1-u5", 10, 34, 0); pose(F, "p2-u4", 10, 18, 180); }, { p1: "p1-u5" });
+    setWeather(F, "trasimene-fog");
+    const pl = SYR_SHOOT.plan(F.st(), F.u("p1-u3"), F.u("p2-u2"), "Tóxon");
+    ok(!pl.ok && /12/.test(pl.fail), "a shot at 14″ has no line of fire", pl.fail);
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u5", target: "p2-u4" });
+    ok(F.refused.some(r => /12″ away/.test(r)), "a Charge at more than 12″ can't be declared", F.refused.join("; "));
+    return null;
+  });
+  test("Scorching Heat: a Run costs Army Morale equal to the unit's Armor", ok => {
+    const F = fight(212, F => pose(F, "p1-u1", 24, 30, 0), { p1: "p1-u1" });
+    setWeather(F, "scorching-heat");
+    turnOf(F, "p1");
+    const m0 = F.st().players.p1.army.morale, a = F.u("p1-u1").stats.armor, want = a.value - (a.typeMod || 0);
+    F.d("unit/activate", { unit: "p1-u1", plan: { action: "run", steps: [{ t: "fwd", d: 2 }] } });
+    ok(m0 - F.st().players.p1.army.morale === want, `the Hoplîtai Run: ${want} Army Morale lost`, m0 - F.st().players.p1.army.morale);
+    return null;
+  });
+  test("Bribed Mercenaries: the unit can't move or shoot, and the player pays 10%", ok => {
+    const F = fight(213, F => { deal(F, "p1", ["bribed-mercenaries"]); F.u("p2-u4").stats.rules.push("Mercenary"); }, { p2: "p2-u4" });
+    const m0 = F.st().players.p1.army.morale, start = F.st().players.p1.army.startMorale;
+    F.d("cards/battle", { player: "p1", slot: 0, targets: ["p2-u4"] });
+    ok(m0 - F.st().players.p1.army.morale === Math.ceil(start * 0.1), "10% of Starting Army Morale lost", m0 - F.st().players.p1.army.morale);
+    turnOf(F, "p2");
+    const sim = SYR_MOVE.simulate(F.st(), "p2-u4", { action: "standard", steps: [{ t: "group", dx: 0, dy: 1 }] });
+    ok(!sim.ok, "it can't move", sim.errors.join("; "));
+    ok(!SYR_SHOOT.canShoot(F.st(), F.u("p2-u4")), "and can't shoot");
+    return F;
+  });
+  test("War Hymn: +1 to Break tests for Closed Order units that moved", ok => {
+    const F = fight(214, F => { deal(F, "p1", ["war-hymn"]); pose(F, "p1-u1", 24, 30, 0); }, { p1: "p1-u1" });
+    F.d("cards/battle", { player: "p1", slot: 0 });
+    ok(F.st().players.p1.cards.played.length === 1, "played at the start of the Activation Phase", F.refused.join("; "));
+    turnOf(F, "p1");
+    F.d("unit/activate", { unit: "p1-u1", plan: { action: "standard", steps: [{ t: "fwd", d: 1 }] } });
+    ok(SYR_PSYCH.breakMods(F.st(), F.u("p1-u1")).some(m => m.label === "War Hymn"), "the Hoplîtai made a Standard Move: +1");
+    return F;
+  });
+  test("Sound the Advance: +1 Move near the Army Musician, discarded when a unit is charged", ok => {
+    const F = fight(215, F => { deal(F, "p1", ["sound-the-advance"]); F.u("p1-u2").stats.chars.push("Army Musician"); pose(F, "p1-u1", 24, 34, 0); pose(F, "p1-u2", 30, 40, 0); pose(F, "p2-u3", 24, 22, 180); }, { p2: "p2-u3" });
+    F.d("cards/battle", { player: "p1", slot: 0 });
+    ok((F.st().ongoing || []).some(o => o.cardId === "sound-the-advance"), "Ongoing: in play");
+    ok(SYR_CARDS.moveBonus(F.st(), F.u("p1-u1"), "move").bonus === 1, "+1 Move within 18″ of the Army Musician");
+    turnOf(F, "p2"); F.d("unit/charge", { unit: "p2-u3", target: "p1-u1" });
+    ok(lastCharge(F).ok && !(F.st().ongoing || []).some(o => o.cardId === "sound-the-advance"), "discarded when the Hoplîtai are charged", lastCharge(F).fail);
+    return F;
+  });
+  test("Follow the Eagle: +1 Move to Charge and no Army Morale lost for a failed Charge", ok => {
+    const F = fight(216, F => { deal(F, "p1", ["follow-the-eagle"]); F.u("p1-u2").stats.chars.push("Army Standard Bearer"); pose(F, "p1-u1", 24, 34, 0); pose(F, "p1-u2", 30, 40, 0); pose(F, "p2-u2", 24, 20, 180); }, { p1: "p1-u1" });
+    F.d("cards/battle", { player: "p1", slot: 0 });
+    turnOf(F, "p1");
+    const m0 = F.st().players.p1.army.morale;
+    F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
+    const c = lastCharge(F);
+    ok(c && !c.ok && (c.notes || []).some(n => /Follow the Eagle/.test(n)), "the Charge gets +1 Move (and still falls short)", c && c.fail);
+    ok(F.st().players.p1.army.morale === m0, "no Army Morale lost for the failed Charge");
+    return F;
+  });
+  test("Change of Orders: two units near the Commander swap Order Tokens", ok => {
+    const F = atRoundStart(217, F => { deal(F, "p2", ["change-of-orders"]); });
+    F.d("orders/assign", { player: "p2", assign: { "p2-u1": 1, "p2-u2": 2, "p2-u3": 3, "p2-u4": 4 } });
+    F.d("cards/battle", { player: "p2", slot: 0, targets: ["p2-u1", "p2-u2"] });
+    ok(F.u("p2-u1").tokens.order === 2 && F.u("p2-u2").tokens.order === 1, "swapped", F.refused.join("; "));
+    return F;
+  });
+  test("Paired weapon cards: the two units must be within 3″ of each other", ok => {
+    const F = fight(218, F => { deal(F, "p2", ["close-the-distance"]); Object.values(F.u("p2-u1").stats.weapons)[0].ability += ", Thrusting Blade"; Object.values(F.u("p2-u2").stats.weapons)[0].ability += ", Thrusting Blade"; pose(F, "p2-u1", 10, 10, 180); pose(F, "p2-u2", 30, 10, 180); });
+    holdRest(F);
+    F.d("cards/battle", { player: "p2", slot: 0, targets: ["p2-u1", "p2-u2"] });
+    ok(F.refused.some(r => /within 3″/.test(r)), "refused when they are far apart", F.refused.join("; "));
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

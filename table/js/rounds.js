@@ -82,7 +82,9 @@ window.SYR_ROUNDS = (function () {
     let a, b;
     do {
       const r = RNG.d6(s.rng, 2); s.rng.draws = r.draws;
-      a = r.dice[0] + bonus.p1.length; b = r.dice[1] + bonus.p2.length;
+      // The Eclipse: every Initiative bonus becomes a penalty of the same size.
+      const sign = SYR_CARDS.eclipse(s) ? -1 : 1;
+      a = r.dice[0] + sign * bonus.p1.length; b = r.dice[1] + sign * bonus.p2.length;
       rolls.push({ p1: r.dice[0], p2: r.dice[1], t1: a, t2: b });
     } while (a === b);
     const first = a > b ? "p1" : "p2";
@@ -337,6 +339,7 @@ window.SYR_ROUNDS = (function () {
   function afterActivation(s, u, wasReserve) {
     if (wasReserve) { s.turn.reserves.moving = null; advanceReserves(s, u.owner); return; }
     s.turn.activating = null;
+    SYR_CARDS.sandstorm(s, u);
     // Shooting Step: a unit with a ranged weapon it can use may shoot (or hold its fire).
     if (u.status === "table" && (SYR_SHOOT.canShoot(s, u) || SYR_PSYCH.rallyTargets(s, u).length)) { s.turn.shooting = u.id; return; }
     nextTurn(s, u.owner);

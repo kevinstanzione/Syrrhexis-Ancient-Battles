@@ -120,7 +120,12 @@ window.SYR_CHARGE = (function () {
     if (locked(s, u)) { r.fail = "A unit Locked in Combat cannot Charge"; return r; }
     if (u.noChargeRound === s.round) { r.fail = "It Disengaged this round and may not Charge"; r.refuse = true; return r; }
     if (u.isWarmachine) { r.fail = "Warmachines cannot Charge"; return r; }
-    const mv = M.moveValue(u);
+    const mb = SYR_CARDS.moveBonus(s, u, "charge");
+    const mv = M.moveValue(u) + mb.bonus;
+    mb.notes.forEach(n => r.notes.push(n));
+    if (SYR_CARDS.bribed(s, u)) { r.fail = "Bribed Mercenaries: it cannot move this round"; r.refuse = true; return r; }
+    const lim = SYR_CARDS.rangeLimit(s);
+    if (lim && minDist(U.footprints(u), U.footprints(target)) > lim + EPS) { r.fail = `Weather: no Charge against a unit more than ${lim}″ away`; r.refuse = true; return r; }
     // Feign Charge / Feign Retreat: declared before measuring; only its Move as allowance, so it
     // must be within its Move of the defender (otherwise it fails like any other Charge).
     if (opts.feign) {
@@ -600,7 +605,7 @@ window.SYR_CHARGE = (function () {
       u.tokens.action = "run";
       hazard(u, fpU, "failed Charge");
       // A charge whose target fell back (Skirmish Captain) costs no Army Morale.
-      const loss = pl.noMoraleLoss ? 0 : US(u);
+      const loss = pl.noMoraleLoss || SYR_CARDS.eagleNoLoss(s, u) ? 0 : US(u);
       if (loss) { SYR_ROUNDS.loseMorale(s, u.owner, loss, `${u.name}: failed Charge`); res.morale.push({ player: u.owner, amount: loss, why: "failed Charge" }); }
       else res.notes.push("No Army Morale lost: the target fell back");
       res.moved = pl.failDistance || 0;
@@ -661,9 +666,13 @@ window.SYR_CHARGE = (function () {
     // Charge Results: Terrify by size and by rule, Exposed Flanks, the defender's own Charge token.
     const frenzy = t.stats.rules.includes("Frenzy");
     const ratio = US(t) > 0 ? Math.floor(US(u) / US(t)) : 0;
-    if (!frenzy && ratio >= 2) addBreak(t, ratio - 1, `charged by a unit ${ratio}× its Unit Strength`, res);
-    if (!frenzy && terrifies(u, t)) addBreak(t, 1, `Terrify (${u.name})`, res);
-    const side = t.order === "closed" ? pl.arc : null;
+    const calm = SYR_CARDS.noTerrify(s, t);   // Purification before Amun
+    if (!frenzy && !calm && ratio >= 2) addBreak(t, ratio - 1, `charged by a unit ${ratio}× its Unit Strength`, res);
+    if (!frenzy && !calm && (terrifies(u, t) || SYR_CARDS.terrifyAll(s, u))) addBreak(t, 1, `Terrify (${u.name})`, res);
+    // Hammer and Anvil: into an enemy already Locked with a friend, it counts as a flank charge.
+    const hammered = pl.hammer;
+    if (hammered) { t.flankedRound = s.round; res.notes.push("Hammer and Anvil: counts as a charge to the flank"); }
+    const side = hammered ? "left" : t.order === "closed" ? pl.arc : null;
     if (side === "left" || side === "right") addBreak(t, 1, "Exposed Flank", res);
     if (side === "rear") addBreak(t, 2, "Exposed rear", res);
     if (t.tokens.action === "charge" && (side && side !== "front" || (US(u) > US(t) && !frenzy))) { t.tokens.action = null; res.notes.push(`${t.name} loses its Charge Action Token`); }
@@ -747,6 +756,8 @@ window.SYR_CHARGE = (function () {
       }
       need(pl.ok || pl.failPose || pl.failModels || pl.failDistance != null, pl.fail || "Cannot Charge");
       const tgt0 = s.units[pl.target], hadHold = tgt0.tokens.action === "hold";
+      pl.hammer = SYR_CARDS.hammer(s, u, tgt0);
+      SYR_CARDS.scorch(s, u, "Charges");
       const res = apply(s, pl);
       if (fb) res.fallBack = fb;
       // Response windows on contact: Staggering Impact, Breaking the Ranks; and Raid the Baggage.
@@ -755,6 +766,7 @@ window.SYR_CHARGE = (function () {
         if (u.type === "Elephant" && tgt0.order === "closed") SYR_CARDS.trigger(s, u.owner, ["breaking-the-ranks"], { target: tgt0.id });
       }
       SYR_SPECIAL.raidCheck(s, u);
+      if (res.ok) SYR_CARDS.onCharged(s, u, tgt0);
       s.chargeLog = s.chargeLog || [];
       const logRec = Object.assign({ round: s.round, align: pl.align || null, distance: pl.distance, allowance: pl.allowance, feign: pl.feign || null }, res);
       s.chargeLog.push(logRec);

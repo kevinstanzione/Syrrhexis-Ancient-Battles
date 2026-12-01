@@ -152,7 +152,7 @@ window.SYR_MOVE = (function () {
   function groundsUnder(s, u) { return u.status === "table" ? terrainTouched(s, U.footprints(u), u) : new Set(); }
   // Difficult Terrain: no +1 Strength from a Charge token, no +1 Accuracy from a Hold token.
   // Surefooted units ignore it in the terrain they are Surefooted in.
-  function inDifficult(s, u) { return [...groundsUnder(s, u)].some(g => !surefooted(u, g)); }
+  function inDifficult(s, u) { if (window.SYR_CARDS && s.turn && SYR_CARDS.downpourChariot(s, u)) return true; return [...groundsUnder(s, u)].some(g => !surefooted(u, g)); }
   // Abilities a Stony Plain, Marsh or Woodland negates. Surefooted units keep Evasion, Feign
   // Charge and Feign Retreat in terrain they are Surefooted in; Evasion is only negated in a Marsh.
   const NEGATED = ["Feign Charge", "Feign Retreat", "Phalanx", "Shieldwall", "Pavise", "Reach", "Collision", "Momentum", "Evasion"];
@@ -199,10 +199,13 @@ window.SYR_MOVE = (function () {
     if (!u0 || u0.status !== "table") { r.errors.add("Unit is not on the table"); return finish(r, null); }
     const u = JSON.parse(JSON.stringify(u0));
     const action = plan.action, steps = plan.steps || [];
-    const mv = moveValue(u);
+    const mbo = window.SYR_CARDS && state.turn ? SYR_CARDS.moveBonus(state, u0, action === "run" ? "run" : "move") : { bonus: 0, notes: [] };
+    const mv = moveValue(u) + mbo.bonus;
     const fam = family(u.type);
     r.move = mv;
     let base = action === "run" ? mv * 2 : action === "hold" ? 0 : mv;
+    mbo.notes.forEach(n => r.notes.push(n));
+    if (window.SYR_CARDS && state.turn && SYR_CARDS.bribed(state, u0) && action !== "hold") base = 0;
 
     // Marsh at the start of the activation (Elephants, Chariots, Warmachines).
     const startPolys = U.footprints(u);
@@ -341,10 +344,12 @@ window.SYR_MOVE = (function () {
       if (by[s.by]) { r.errors.add(`Only one ${s.by} special move`); return; }
       by[s.by] = true;
       if (s.by === "musician" && !u.stats.chars.includes("Musician")) { r.errors.add(`${u.name} has no Musician`); return; }
+      if (s.by === "musician" && SYR_CARDS.specialMoveBlocked(state, u)) { r.errors.add("Din of Battle: no Musician Special Moves within 12″ of the enemy Army Musician"); return; }
       if (s.by === "commander") {
         const cmd = state.unitOrder.map(id => state.units[id]).find(o => o.owner === u.owner && o.status === "table" && o.stats.chars.includes("Commander"));
         if (!cmd) { r.errors.add("No Commander on the table"); return; }
-        const range = u.stats.chars.includes("Standard Bearer") ? 18 : 6;
+        if (SYR_CARDS.specialMoveBlocked(state, u)) { r.errors.add("Din of Battle: no Commander or Musician Special Moves within 12″ of the enemy Army Musician"); return; }
+        const range = (u.stats.chars.includes("Standard Bearer") ? 18 : 6) * SYR_CARDS.cmdRange(state);
         const d = cmd.id === u.id ? 0 : Math.min(...U.footprints(cmd).flatMap(a => U.footprints(u).map(b => G.polyDistance(a, b))));
         if (d > range + EPS) { r.effects.tokens = "run"; r.notes.push(`Commander order failed (${fmt(d)}″, range ${range}″): Run Action Token`); return; }
         r.notes.push(`Commander order (${fmt(d)}″)`);
@@ -438,6 +443,7 @@ window.SYR_MOVE = (function () {
       const turned = steps.some(x => x.t === "turn" || x.t === "face" || x.t === "about" || (x.t === "special" && /^turn/.test(x.move)));
       u.lastMove = { action: p.plan.action, spent: r.spent, modelSpent: u.order === "open" ? r.modelSpent : undefined, allowance: r.allowance, notes: r.notes, round: s.round, reserve: reserveMove || undefined, moved: moved || turned && u.order === "closed", turned };
       if (!reserveMove) u.activatedRound = s.round;
+      if (p.plan.action === "run") SYR_CARDS.scorch(s, u, "Runs");
       SYR_SPECIAL.raidCheck(s, u);
       SYR_ROUNDS.afterActivation(s, u, reserveMove);
     }

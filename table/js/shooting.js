@@ -59,6 +59,7 @@ window.SYR_SHOOT = (function () {
     const platformUnit = !!(u.stats.custom && u.stats.custom["Shooting Platform"]);
     if (md && md.kind === "locked" && !throwing) return "only Throwing Weapons while Locked in Combat";
     if (md && md.kind === "goaded" && !throwing && !platformUnit) return "goaded: only weapons with no penalty for moving (Throwing Weapons)";
+    if (SYR_CARDS.bribed(s, u)) return "Bribed Mercenaries: cannot shoot this round";
     if ((t === "run" || t === "flee") && !big && !(md && md.kind === "parthian")) return "cannot shoot with a Run or Flee Action Token";
     if (t === "charge" && !(md && md.kind === "goaded")) return "cannot shoot with a Charge Action Token";
     if (/Wide Attack/.test(w.ability) && u.order === "closed") return "Wide Attack weapons can't be used in Closed Order";
@@ -196,7 +197,7 @@ window.SYR_SHOOT = (function () {
     if (!target || target.status !== "table" || target.owner === u.owner) { r.fail = "Choose an enemy unit on the table"; return r; }
     const volley = !!opts.volley, aim = !!opts.aim;
     const tookHold = u.tokens.action === "hold" && u.lastMove && u.lastMove.action === "hold" && u.lastMove.round === s.round;
-    if (volley && !(M.hasRule(u, "Volley") && tookHold)) { r.fail = "Volley needs the Volley rule and the Hold action this activation"; return r; }
+    if (volley && !((M.hasRule(u, "Volley") || (SYR_CARDS.volleyThrow(s, u) && /Throwing Weapon/.test(w.ability))) && tookHold)) { r.fail = "Volley needs the Volley rule and the Hold action this activation"; return r; }
     if (aim && !(M.hasRule(u, "Aim") && tookHold)) { r.fail = "Aim needs the Aim rule and the Hold action this activation"; return r; }
     if (aim && volley) { r.fail = "Aim and Volley can't be used in the same round"; return r; }
     const throwing = /Throwing Weapon/.test(w.ability);
@@ -211,6 +212,8 @@ window.SYR_SHOOT = (function () {
     const dist = minDist(modelPolys(u), modelPolys(target));
     r.distance = dist; r.range = reach;
     if (dist > reach + EPS) { r.fail = `out of range (${fmt(dist)}″, range ${fmt(reach)}″)`; return r; }
+    const lim = SYR_CARDS.rangeLimit(s);
+    if (lim && dist > lim + EPS) { r.fail = `no line of fire beyond ${lim}″ (Weather)`; return r; }
     // Throwing at an enemy it is in base contact with needs no firing arc or line of fire.
     const lof = lockedThrow ? { cover: 0, why: [], from: U.centre(u), to: U.centre(target) } : lineOfFire(s, u, target, volley);
     const parthian = md && md.kind === "parthian";
@@ -233,15 +236,17 @@ window.SYR_SHOOT = (function () {
     const add = (list, label, v) => { if (v) list.push({ label, v }); };
     const moved = u.lastMove && u.lastMove.round === s.round && u.lastMove.moved;
     const turned = u.lastMove && u.lastMove.round === s.round && u.lastMove.turned;
+    const cm = SYR_CARDS.shootMods(s, u, target, { weapon: w, dist, volley, aim, moved, close: dist <= w.range / 2 + EPS });
+    cm.acc.forEach(m => add(r.mods, m.label, m.v));
     if (moved && !throwing && !platform && !parthian) add(r.mods, "On the Move", -1);
     else if (moved && platform && !throwing && !parthian) r.notes.push("Shooting Platform: no On the Move penalty within half range");
-    if (/Braced Shot/.test(w.ability) && (moved || turned)) add(r.mods, "Braced Shot (moved)", -1);
+    if (/Braced Shot/.test(w.ability) && (moved || turned) && !cm.noBraced) add(r.mods, "Braced Shot (moved)", -1);
     const uw = numRule(w, "Unwieldy");
     if (uw && u.order === "open" && (moved || turned)) add(r.mods, `Unwieldy (${uw}) in Open Order`, -uw);
     if (dist <= w.range / 2 + EPS) add(r.mods, "Close Range", 1);
     if (u.tokens.action === "hold" && !inDifficult(s, u)) add(r.mods, "Hold Action Token", 1);
     if (aim) add(r.mods, "Aim", 1);
-    if (volley) add(r.mods, "Volley", -1);
+    if (volley && !cm.noVolleyPenalty) add(r.mods, "Volley", -1);
     const big = ["Chariot", "Elephant"].includes(family(u.type));
     if (big && (u.tokens.action === "run" || u.tokens.action === "flee")) add(r.mods, "Stable Firing", -2);
     else if (md && md.kind === "parthian") add(r.mods, "Parthian Shot", -2);
@@ -259,7 +264,8 @@ window.SYR_SHOOT = (function () {
     if (volley) add(r.strMods, "Volley", -1);
     add(r.strMods, "Health penalty", u.tokens.strPen || 0);
     if (target.tokens.action === "flee") add(r.strMods, "Target is Fleeing", 1);
-    if (/Direct Fire/.test(w.ability) && dist <= w.range * (/Recurve Bow/.test(w.ability) ? 0.5 : 0.25) + EPS) add(r.strMods, "Direct Fire", 1);
+    if (/Direct Fire/.test(w.ability) && !cm.noDirectFire && dist <= w.range * (/Recurve Bow/.test(w.ability) ? 0.5 : 0.25) + EPS) add(r.strMods, "Direct Fire", 1);
+    cm.str.forEach(m => add(r.strMods, m.label, m.v));
     r.strength = (+w.strength || 0) + r.strMods.reduce((a, m) => a + m.v, 0);
 
     // Attacks: each model with the weapon (Throwing Weapons: front two ranks only in Closed
@@ -278,14 +284,14 @@ window.SYR_SHOOT = (function () {
     r.hitDieMod = phalanxOn ? 1 : 0;
     if (phalanxOn) r.notes.push("Phalanx: -1 to each hit die");
 
-    r.sunder = numRule(w, "Sunder");
+    r.sunder = numRule(w, "Sunder") + cm.sunder;
     r.saveMods = (/Hooking/.test(w.ability) && ["Cavalry", "Chariot"].includes(family(target.type))) ? 1 : 0;
     r.piercing = target.order === "closed" ? numRule(w, "Piercing Shot") : 0;
     let sup = numRule(w, "Massive Suppression") || 1;
     if (/Suppression from 1 to 2/i.test(w.ability)) sup = 2;
     if (/Suppression from 1 to the enemy.s Training/i.test(w.ability)) sup = target.stats.training;
     if (target.type === "Elephant") { sup *= 2; r.notes.push("Anxious: double Suppression against Elephants"); }
-    r.suppressionPerHit = sup;
+    r.suppressionPerHit = Math.max(0, sup + cm.supp);
     r.noGain = !!u.isWarmachine;
     r.weapon = w;
     if (/No Wound roll|bonus Melee attack|even if not in base contact|On hit(?!, increase the amount of Morale)/i.test(w.ability)) r.notes.push(`Not automated yet: "${w.ability}"`);

@@ -76,7 +76,8 @@ window.SYR_MELEE = (function () {
       const inContact = u.models.filter(m => { if (m.x == null) return false; const mp = G.rectCorners(m.x, m.y, m.w, m.d, m.facing); return enemies.some(e => U.footprints(e).some(p => G.polyDistance(p, mp) <= TOUCH)) || walls.some(f => G.polyDistance(SYR_TERRAIN.corners(f), mp) <= TOUCH); }).length;
       return spec.kind === "count" ? Math.min(inContact, spec.n) : inContact;
     }
-    const ranks = rankCounts(u), use = 1 + reachOf(w, s, u);
+    // Set the Spears: on Hold only the front rank strikes with the Reach weapon.
+    const ranks = rankCounts(u), use = SYR_CARDS.setSpears(s, u) ? 1 : 1 + reachOf(w, s, u);
     let n = 0;
     ranks.slice(0, use).forEach((c, k) => { if (spec.kind === "front" && k > 0) return; if (spec.kind === "rest" && k === 0) return; n += c; });
     if (spec.kind === "count") n = Math.min(n, spec.n);
@@ -84,14 +85,14 @@ window.SYR_MELEE = (function () {
   }
 
   // Closed Order sides touched by enemies; a unit engaged on a flank or the rear loses Collision.
-  function engagedFlankOrRear(s, u) { return u.order === "closed" && CH.enemiesInContact(s, u).some(o => ["left", "right", "rear"].includes(CH.sideTouched(u, o))); }
+  function engagedFlankOrRear(s, u) { if (u.flankedRound === s.round) return true; return u.order === "closed" && CH.enemiesInContact(s, u).some(o => ["left", "right", "rear"].includes(CH.sideTouched(u, o))); }
   // Collision bonus Hits: full ranks not contributing attacks (every full rank if no weapon).
   function collisionHits(s, u, w) {
     if (u.order !== "closed") return 0;
     if (engagedFlankOrRear(s, u)) return 0;
     if (u.chargeBroken && u.chargeBroken.round === s.round) return 0;
     if (M.negatedIn(s, u, "Collision")) return 0;
-    const ranks = rankCounts(u), contributing = w ? 1 + reachOf(w, s, u) : 0;
+    const ranks = rankCounts(u), contributing = w ? (SYR_CARDS.setSpears(s, u) ? 1 : 1 + reachOf(w, s, u)) : 0;
     return ranks.filter((c, k) => k >= contributing && c === u.files).length;
   }
 
@@ -144,7 +145,9 @@ window.SYR_MELEE = (function () {
             shares = ids.map((id, i) => [id, base[i]]);
           }
         }
-        shares.filter(([, n]) => n > 0).forEach(([tid, n]) => groups.push({ unit: u.id, target: tid, weapon: p.name, length: p.length, attacks: n, profile: p, noGainHit, noGainWound }));
+        // Bribed Mercenaries make no melee attacks; Close the Distance adds Length.
+        if (SYR_CARDS.bribed(s, u)) return;
+        shares.filter(([, n]) => n > 0).forEach(([tid, n]) => groups.push({ unit: u.id, target: tid, weapon: p.name, length: p.length + SYR_CARDS.lengthBonus(s, u, p), attacks: n, profile: p, noGainHit, noGainWound }));
       });
       // Collision: a Strength 5 strike at Length 0 against an enemy in front.
       const coll = collisionHits(s, u, w);
@@ -187,7 +190,8 @@ window.SYR_MELEE = (function () {
         }
         g.struck = true;
         const p = g.profile;
-        const accMods = meleeAccMods(s, u, t), strMods = meleeStrMods(s, u, t).slice();
+        const cmm = SYR_CARDS.meleeMods(s, u, t, p);
+        const accMods = meleeAccMods(s, u, t).concat(cmm.acc), strMods = meleeStrMods(s, u, t).concat(cmm.str);
         // Cleaving Blade (X): +2 Strength unless the target's Armor is X or more (always against Elephants).
         const cleave = /Cleaving Blade \((\d+)\)/.exec(p.ability || "");
         if (cleave && (t.type === "Elephant" || C.armorNow(t, { kind: "melee", strength: +p.strength }).value < +cleave[1])) strMods.push({ label: `Cleaving Blade (${cleave[1]})`, v: 2 });
@@ -198,10 +202,10 @@ window.SYR_MELEE = (function () {
         if (/Hooking/.test(p.ability) && ["Cavalry", "Chariot"].includes(fam(t.type))) { saveMods += 1; saveNotes.push("Hooking -1"); }
         // Parrying Blade: +1 Armor in melee for a defender holding with it as its chosen weapon.
         const tChoice = (choices && choices[t.id]) || {}, tW = meleeWeapons(t).find(x => x.name === (tChoice.weapon || defaultWeapon(s, t)));
-        const parry = tW && /Parrying Blade/.test(tW.ability) && t.tokens.action === "hold" ? 1 : 0;
+        const parry = (tW && /Parrying Blade/.test(tW.ability) && t.tokens.action === "hold" ? 1 : 0) + (SYR_CARDS.setSpears(s, t) ? 1 : 0);
         const r = C.attack(s, { kind: "melee", attacks, accuracy: acc, strength: str, profileStrength: +p.strength,
           hitDieMod: CH.phalanxActive(s, t) ? 1 : 0, sunder: numRule(p, "Sunder"), saveMods, armorBonus: parry, armorBonusWhy: "Parrying Blade on Hold",
-          suppressionPerHit: /Melee Suppression/.test(p.ability) ? 1 : 0, target: t, noGainHit: g.noGainHit, noGainWound: g.noGainWound, noGain: !!u.isWarmachine });
+          suppressionPerHit: Math.max(0, (/Melee Suppression/.test(p.ability) ? 1 : 0) + cmm.supp), target: t, noGainHit: g.noGainHit, noGainWound: g.noGainWound, noGain: !!u.isWarmachine });
         Object.assign(r, { unit: u.id, target: t.id, weapon: p.name, length: p.length, firstBlood: g.firstBlood || 0, accMods, strMods, saveNotes, phalanx: CH.phalanxActive(s, t) });
         if (r.suppression) SYR_ROUNDS.loseMorale(s, t.owner, r.suppression, `Melee Suppression on ${t.name}`);
         rec.strikes.push(r);
@@ -281,6 +285,7 @@ window.SYR_MELEE = (function () {
       need(cb.melees.filter(x => !x.resolved)[0].id === m.id, "Melees are resolved from the largest total Unit Strength down");
       const rec = resolve(s, m, p.choices || {});
       m.resolved = true; m.winner = rec.winner;
+      SYR_CARDS.afterMelee(s, m, rec);   // Lead from the Front, Ranks of Merit, Heads for Rank
       s.combatLog = s.combatLog || [];
       s.combatLog.push(Object.assign({ kind: "melee" }, rec));
       // A Fleeing unit that wins must Withdraw as far back as possible: that is the winner's Combat Move.

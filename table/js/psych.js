@@ -44,6 +44,7 @@ window.SYR_PSYCH = (function () {
     const mon = s.terrain.features.find(f => f.cardId === "monument" && f.owner === u.owner && minDist(U.footprints(u), [T.corners(f)]) <= 6 + EPS);
     if (mon) m.push({ label: "Monument", v: 2 });
     if (laager(s, u)) m.push({ label: "Wagon Laager", v: 1 });
+    SYR_CARDS.breakMods(s, u).forEach(x => m.push(x));
     return m;
   }
   // Wagon Laager: friendly units within 12" of the wagon fort gain +1 to Break and Fear tests.
@@ -52,7 +53,7 @@ window.SYR_PSYCH = (function () {
   function breakTest(s, u) {
     const rec = { kind: "break", unit: u.id, round: s.round, tokens: u.tokens.break, training: trainingNow(u), mods: breakMods(s, u) };
     if (u.rtdChild) { rec.auto = "Stampede: passes automatically"; rec.pass = true; }
-    else if (massPanic(s, u.owner) && mercLevy(u)) rec.auto = "Mass Panic: Mercenary and Levy units fail automatically";
+    else if (massPanic(s, u.owner) && mercLevy(u) && !SYR_CARDS.ndr(s, u)) rec.auto = "Mass Panic: Mercenary and Levy units fail automatically";
     else { rec.die = d6(s); rec.total = rec.die + rec.training + sum(rec.mods); }
     rec.pass = rec.pass || (!rec.auto && rec.die !== 1 && rec.total >= 7);
     if (rec.pass) {
@@ -66,6 +67,7 @@ window.SYR_PSYCH = (function () {
       u.tokens.break = 0;
       u.tokens.action = "flee";
       rec.moraleLost = loseQuarter(s, u, "failed a Break Test");
+      SYR_CARDS.onBreakFail(s, u);
     }
     return rec;
   }
@@ -78,8 +80,10 @@ window.SYR_PSYCH = (function () {
     if (u.tokens.break) mods.push({ label: `${u.tokens.break} Break Token${u.tokens.break > 1 ? "s" : ""}`, v: -u.tokens.break });
     if (u.tokens.action === "hold") mods.push({ label: "Hold", v: 1 });
     if (laager(s, u)) mods.push({ label: "Wagon Laager", v: 1 });
+    SYR_CARDS.fearMods(s, u).forEach(x => mods.push(x));
     const die = d6(s), total = die + trainingNow(u) + sum(mods);
-    return { kind: "fear", unit: u.id, die, training: trainingNow(u), mods, total, pass: die !== 1 && total >= 7 };
+    const auto = SYR_CARDS.fearAutoPass(s, u);   // Purification before Amun
+    return { kind: "fear", unit: u.id, die, training: trainingNow(u), mods, total, pass: auto || (die !== 1 && total >= 7), auto: auto ? "Purification before Amun: passes automatically" : undefined };
   }
 
   // ---------- Rallying ----------
@@ -90,14 +94,17 @@ window.SYR_PSYCH = (function () {
     if (target.owner !== by.owner) return "not friendly";
     const self = by.id === target.id;
     if (self && (target.healthCat === "half" || target.healthCat === "mass")) return "cannot Rally itself at Half Strength or worse";
+    if (self && SYR_CARDS.bribed(s, by)) return "Bribed Mercenaries: it cannot Rally this round";
+    const anyone = SYR_CARDS.rallyAnyone(s, target);   // Rally to the Standard, Ndr
     if (!self) {
       if (by.tokens.action !== "hold") return "only a unit that Holds can Rally another unit";
       if (SYR_CHARGE.locked(s, by)) return "a unit Locked in Combat can't Rally";
+      if (SYR_CARDS.bribed(s, by)) return "Bribed Mercenaries: it cannot Rally this round";
       if (distUnits(by, target) > 12 + EPS) return "more than 12″ away";
       if (has(by, "Mercenary") && !has(target, "Mercenary")) return "Mercenaries can only Rally Mercenaries";
-      if (has(target, "Mercenary") && !(has(by, "Noble") || (has(by, "Mercenary") && by.stats.training > target.stats.training))) return "a Mercenary can only be Rallied by a Noble, or a Mercenary with higher Training";
+      if (!anyone && has(target, "Mercenary") && !(has(by, "Noble") || (has(by, "Mercenary") && by.stats.training > target.stats.training))) return "a Mercenary can only be Rallied by a Noble, or a Mercenary with higher Training";
     }
-    if (massPanic(s, target.owner) && mercLevy(target) && !nobleNear(s, target)) return "Mass Panic: Mercenary and Levy units cannot be Rallied (no Noble within 24″)";
+    if (massPanic(s, target.owner) && mercLevy(target) && !nobleNear(s, target) && !anyone) return "Mass Panic: Mercenary and Levy units cannot be Rallied (no Noble within 24″)";
     return null;
   }
   const rallyTargets = (s, by) => onTable(s, by.owner).filter(t => t.id !== by.id && !rallyBlock(s, by, t));
@@ -107,6 +114,7 @@ window.SYR_PSYCH = (function () {
     if (target.tokens.break) mods.push({ label: `${target.tokens.break} Break Token${target.tokens.break > 1 ? "s" : ""} on ${target.name}`, v: -target.tokens.break });
     if (!self && has(by, "Noble")) mods.push({ label: "Noble", v: 2 });
     if (self && hasChar(by, "Rear Captain")) mods.push({ label: "Rear Captain", v: 1 });
+    SYR_CARDS.rallyMods(s, by, target).forEach(x => mods.push(x));
     const die = d6(s), total = die + trainingNow(by) + sum(mods);
     const rec = { kind: "rally", by: by.id, unit: target.id, self, round: s.round, die, training: trainingNow(by), mods, total, pass: die !== 1 && total >= 7 };
     if (rec.pass) { target.tokens.action = null; taskmaster(s, by, rec); }
@@ -330,6 +338,7 @@ window.SYR_PSYCH = (function () {
   function flee(s, u) {
     const rec = { kind: "flee", unit: u.id, round: s.round, notes: [] };
     rec.moraleLost = loseQuarter(s, u, "Fleeing");
+    SYR_CARDS.scorch(s, u, "Flees");
     const mv = M.moveValue(u);
     let D = 2 * mv;
     const before = U.footprints(u).map(p => p.slice());
@@ -404,7 +413,7 @@ window.SYR_PSYCH = (function () {
   // Start of the Morale Phase: Open Order units out of Cohesion gain a Flee token.
   function cohesionCheck(s) {
     const out = [];
-    onTable(s).filter(u => u.order === "open" && !SYR_SETUP.cohesion(u) && u.tokens.action !== "flee").forEach(u => { u.tokens.action = "flee"; out.push(u.id); });
+    onTable(s).filter(u => u.order === "open" && !SYR_SETUP.cohesion(u) && u.tokens.action !== "flee").forEach(u => { u.tokens.action = "flee"; out.push(u.id); SYR_CARDS.onFlee(s, u); });
     return out;
   }
   // Players go in Initiative order; within a player, units in roster order.

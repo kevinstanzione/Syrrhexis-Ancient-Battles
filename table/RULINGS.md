@@ -128,15 +128,30 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 - Reactive cards can only be played in their window. Bow of the Kushite King and Flaming Ammunition are played as text for the players to resolve.
 - Disengage moves a Closed Order unit straight back up to 2" (an Open Order model directly away from the closest enemy it touches), as far as it can end clear of every unit.
 
+**Command cards, second pass**
+- "+1 Move" from a card (Sound the Advance, Follow the Eagle, Running Stele) raises the Move value, so a Run or Charge (twice the Move) gains +2. See question Q.
+- Running Stele's "+2 Move while they have a Run Action Token" is applied when the unit Runs.
+- Downpour: "treat the whole battlefield as Difficult Terrain" for Chariots means no +1 Accuracy from Hold and no Charge bonus; it does not limit their move to their Move value. See question R.
+- Scorching Heat: Armor Value without the unit type's bonus; Elephants (no crew armor in the table) use their Armor Value. See question R.
+- Bribed Mercenaries: no melee attacks, but its Collision Hits still happen (they are hits, not attacks). See question S.
+- Rally to the Standard and Ndr: "may be Rallied by any of your units" also lifts the Mass Panic ban on Rallying them. See question S.
+- Change of Orders ("at the end of the Orders Phase"): the table rolls Initiative as soon as both players have placed their Order Tokens, so only the player who placed theirs first can play it. See question T.
+- Paired weapon cards (Mark the Officers, Cut Them Down and the others): both chosen units must use the weapon and be within 3" of each other when the card is played.
+
 **Shooting (Milestone 4)**
 - The table removes the rearmost Open Order models at Half Strength (the rules let the player choose).
 - Line of fire runs from the tray centre (or the best Leader model of an Open Order unit) to the target's tray centre (or its closest reachable model).
 
 ## 3. Open questions
 
-(D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37.)
+(D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37, P by #46.)
 
-None right now. Add new ones as a table: | # | Question | Options | Recommendation |
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| Q | Cards that give "+1 Move" (Sound the Advance, Follow the Eagle, Running Stele): does a Run or Charge (twice the Move) gain +1 or +2? | (a) +2: it raises the Move value. (b) +1 to the distance. | (a), which the table does: it is the literal reading of "+1 Move". |
+| R | Downpour: does "the whole battlefield as Difficult Terrain" for Chariots also limit their moves to their Move value, as moving into a Stony Plain does? And Scorching Heat "Elephants count their crew's armor": what is it for an elephant crew in Light Armor and Shields? | Downpour: (a) only the Difficult Terrain effects (no Hold or Charge bonus); (b) also the Move limit. Elephants: needs the crew's armor on the profile. | Downpour (a), which the table does. For Elephants, add the crew armor to the profiles; the table uses their Armor Value meanwhile. |
+| S | Bribed Mercenaries "makes no melee attacks": does it still cause Collision Hits? Rally to the Standard and Ndr "may be Rallied by any of your units": does that also lift Mass Panic's "cannot be Rallied"? | Collision: (a) yes, (b) no. Mass Panic: (a) lifted, (b) not. | Collision (a); Mass Panic (a). The table does both. |
+| T | Change of Orders is played "at the end of the Orders Phase" and Brq "before the Initiative roll". The table rolls Initiative as soon as both players have placed their tokens, so the second player never gets that moment. | (a) A short "end of the Orders Phase" step before Initiative, offered only when a deck (public) has such a card. (b) Treat the start of the Activation Phase as that moment. | (a): the same idea as the response windows. |
 
 ## 4. Rulebook text that should change
 
