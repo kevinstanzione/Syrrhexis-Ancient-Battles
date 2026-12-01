@@ -24,7 +24,7 @@
   - Rallying: say that a roll of 1 always fails a Rally test (a Rally is a kind of Break test), as it does for Break and Fear tests.
   - Break test pass: “not Locked in Combat” means not at any point this round (a unit that fought and was pushed apart still removes only 1 token).
   - Fleeing: a Closed Order unit makes a free About Face before it flees (like Feign Retreat). Ruling: a fleeing unit may not end within 1” of an enemy (worth saying in the Fleeing step).
-  - Fleeing, to confirm: do Fleeing units still take Break tests (and lose 25% again on a fail)? Does Difficult ground limit a Flee to Move, as for a Run?
+  - Fleeing units take no Break tests (decided 2026-11-30, table/RULINGS.md #20); Break tokens gained while fleeing count against the Rally. Difficult ground limits a Flee to Move, as for a Run (agreed).
   - Muriq-Tidnim and Līlia are placed wholly within 6” of your deployment zone (an exception to “within” meaning any part; say so on the cards); the Fossa “starts in your deployment zone” means only one end is inside it.
 
 ## Digital table (table/)
