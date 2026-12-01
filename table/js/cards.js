@@ -132,7 +132,8 @@ window.SYR_CARDS = (function () {
     const w = s.turn.windows.shift();
     const r = w.ctx.resume;
     if (r && r.kind === "activation") R().beginActivation(s, r.player, s.units[r.unit], r.token, { windowDone: true });
-    if (r && r.kind === "charge") SYR_CHARGE.handlers["unit/charge"](s, Object.assign({}, r.payload, { afterWindow: true }));
+    // (A defender's choice resumes the Charge as if just declared, so later windows still open.)
+    if (r && r.kind === "charge") SYR_CHARGE.handlers["unit/charge"](s, Object.assign({}, r.payload, r.fresh ? {} : { afterWindow: true }));
     if (r && r.kind === "startActivation") R().startActivation(s);
   }
   const fear = (s, u) => SYR_PSYCH.fearTest(s, u);
@@ -610,6 +611,18 @@ window.SYR_CARDS = (function () {
       closeWindow(s);
     },
     // The player passes on the window (whether or not they hold the card).
+    // Defender choices during a Charge (see unit/charge): answered by the defender.
+    "unit/fallBackChoice"(s, p) {
+      const w = windowOpen(s); need(w && w.ctx.fallBackAsk && w.player === p.player, "No fall back to decide");
+      w.ctx.resume.payload = Object.assign({}, w.ctx.resume.payload, { fallBack: !!p.fall });
+      closeWindow(s);
+    },
+    "unit/bumpSideChoice"(s, p) {
+      const w = windowOpen(s); need(w && w.ctx.bumpAsk && w.player === p.player, "No Bump to decide");
+      need(p.side == null || ["left", "right", "back"].includes(p.side), "Choose left, right or back");
+      w.ctx.resume.payload = Object.assign({}, w.ctx.resume.payload, { bumpSide: p.side || null, bumpAnswered: true });
+      closeWindow(s);
+    },
     "window/pass"(s, p) {
       const w = windowOpen(s); need(w && w.player === p.player, "No response to make");
       closeWindow(s);

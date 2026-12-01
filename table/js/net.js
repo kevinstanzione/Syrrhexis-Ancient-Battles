@@ -93,8 +93,9 @@ window.SYR_NET = (function () {
 
   // ---------- Messages ----------
   function sendSync() {
+    waiting = null;   // a resync (undo, a new game...) drops any half-agreed shared step
     const f = orig.saveFile ? orig.saveFile() : ctx.store.saveFile();
-    send({ t: "sync", initial: f.initial, events: f.events, seat: other(seat) });
+    send({ t: "sync", initial: f.initial, events: f.events, seat: other(seat) }); send({ t: "waiting", waiting: null });
   }
   function receive(m) {
     if (!m || !m.t) return;
@@ -103,6 +104,7 @@ window.SYR_NET = (function () {
       else if (m.t === "do") {
         const why = seatProblem(ctx.store.state, m.type, m.payload, other(seat));
         if (why) { send({ t: "err", message: why }); return; }
+        if (isShared(ctx.store.state, m.type, m.payload)) { sharedRequest(m.type, m.payload, other(seat)); return; }
         const r = orig.dispatch(m.type, m.payload, { by: other(seat) });
         if (r.ok) send({ t: "ev", ev: r.event }); else send({ t: "err", message: r.error });
       } else if (m.t === "undo") { if (orig.undo()) sendSync(); }
@@ -111,6 +113,7 @@ window.SYR_NET = (function () {
       if (m.t === "sync") { seat = m.seat; orig.reset(m.initial, m.events, { quiet: true }); changed(); }
       else if (m.t === "ev") { if (ctx.store.applyRemote(m.ev) !== true) send({ t: "needSync" }); }
       else if (m.t === "err") ctx.toast(m.message, true);
+      else if (m.t === "waiting") { remoteWaiting = m.waiting; changed(); if (m.waiting && m.waiting.from !== seat) ctx.toast(`${name(m.waiting.from)} is ready to ${stepName(m.waiting.type)}: click it too to go on`); }
       else if (m.t === "busy") { ctx.toast("That game already has two players", true); leave(); }
     }
   }
@@ -126,6 +129,36 @@ window.SYR_NET = (function () {
     const u = p.unit && state.units && state.units[p.unit];
     return u ? u.owner : null;
   }
+  // Shared steps (no player or unit of their own, e.g. starting a round, resolving a Melee, the
+  // Morale steps) go ahead only once both players have asked for them. The host keeps the first
+  // request; when the other player makes the same request, it is applied. For a Melee, each
+  // player's own choices (weapons, Collision target, split attacks) are kept for their own units.
+  let waiting = null;   // { key, type, payload, from }
+  const sharedKey = (type, payload) => type + (payload && payload.melee ? ":" + payload.melee : "");
+  const isShared = (state, type, payload) => !(payload && payload.manual) && actor(state, type, payload) === null && !/^(game\/note|game\/options)$/.test(type);
+  function merge(state, first, second) {
+    if (first.type !== "melee/resolve") return second.payload;
+    const out = Object.assign({}, second.payload, { choices: {} });
+    [first, second].forEach(req => Object.entries((req.payload && req.payload.choices) || {}).forEach(([id, c]) => { const u = state.units[id]; if (u && u.owner === req.from) out.choices[id] = c; }));
+    return out;
+  }
+  // Host: a shared request from `from`. Returns the dispatch result, or { ok: true, waiting: true }.
+  function sharedRequest(type, payload, from) {
+    const key = sharedKey(type, payload);
+    if (waiting && waiting.key === key && waiting.from !== from) {
+      const first = waiting; waiting = null;
+      const r = orig.dispatch(type, merge(ctx.store.state, first, { type, payload, from }), { by: from });
+      if (r.ok) send({ t: "ev", ev: r.event }); else send({ t: "err", message: r.error });
+      send({ t: "waiting", waiting: null }); changed();
+      return r;
+    }
+    waiting = { key, type, payload: clone(payload || {}), from };
+    send({ t: "waiting", waiting: { key, type, from } }); changed();
+    return { ok: true, waiting: true };
+  }
+  const stepName = t => ({ "round/start": "start the round", "round/advance": "go on to the next phase", "morale/break": "take the Break tests", "morale/flee": "make the Flee moves", "melee/resolve": "resolve the Melee", "setup/begin": "begin setup" }[t] || t);
+  let remoteWaiting = null;   // on the guest: what the host is holding
+
   function seatProblem(state, type, payload, who) {
     const a = actor(state, type, payload);
     return a && a !== who ? `That is ${name(a)}’s to do` : null;
@@ -133,11 +166,19 @@ window.SYR_NET = (function () {
 
   // ---------- Routing the store's actions while online ----------
   function keep() { ["dispatch", "undo", "redo", "newGame", "loadFile", "reset", "saveFile"].forEach(k => { if (!orig[k]) orig[k] = ctx.store[k]; }); }
-  function unwrap() { Object.keys(orig).forEach(k => { ctx.store[k] = orig[k]; delete orig[k]; }); }
+  function unwrap() {
+    waiting = null; remoteWaiting = null; Object.keys(orig).forEach(k => { ctx.store[k] = orig[k]; delete orig[k]; }); }
   function wrapHost() {
     keep(); const s = ctx.store;
     s.dispatch = (type, payload, meta) => {
       const why = seatProblem(s.state, type, payload, seat); if (why) return { ok: false, error: why, rule: true };
+      if (live() && isShared(s.state, type, payload)) {
+        // Check it first, then wait for the other player to ask for the same step.
+        try { SYR_STATE.apply(s.state, { seq: s.events.length + 1, type, payload: clone(payload || {}), at: "", round: s.state.round, phase: s.state.phase, by: seat }); } catch (e) { return { ok: false, error: e.message, rule: !!e.rule }; }
+        const r = sharedRequest(type, payload, seat);
+        if (r.waiting) ctx.toast(`Waiting for ${name(other(seat))} to ${stepName(type)} too`);
+        return r;
+      }
       const r = orig.dispatch(type, payload, Object.assign({ by: seat }, meta || {})); if (r.ok) send({ t: "ev", ev: r.event }); return r;
     };
     s.undo = () => { const r = orig.undo(); if (r) sendSync(); return r; };
@@ -155,6 +196,7 @@ window.SYR_NET = (function () {
       try { SYR_STATE.apply(st, ev); } catch (e) { return { ok: false, error: e.message, rule: !!e.rule }; }
       if (!live()) return { ok: false, error: "Not connected to the host" };
       send({ t: "do", type, payload: ev.payload });
+      if (isShared(st, type, ev.payload)) ctx.toast(remoteWaiting && remoteWaiting.key === sharedKey(type, ev.payload) ? "Going on" : `Waiting for ${name(other(seat))} to ${stepName(type)} too`);
       return { ok: true, pending: true };
     };
     s.undo = () => { if (!live()) return false; send({ t: "undo" }); return true; };
@@ -170,7 +212,8 @@ window.SYR_NET = (function () {
   function changed() { renderPanel(); if (ctx && ctx.render) ctx.render(); }
   function renderPanel() {
     const btn = document.querySelector("#btn-online"), el = document.querySelector("#net");
-    if (btn) btn.textContent = status === "connected" ? `Online: you are ${name(seat)}` : status === "waiting" ? `Online: code ${code}` : "Play online";
+    const w = role === "host" ? (waiting && { type: waiting.type, from: waiting.from }) : remoteWaiting;
+    if (btn) btn.textContent = status === "connected" ? (w ? (w.from === seat ? `Waiting for ${name(other(seat))}` : `${name(w.from)} is ready to ${stepName(w.type)}`) : `Online: you are ${name(seat)}`) : status === "waiting" ? `Online: code ${code}` : "Play online";
     if (!el) return;
     el.hidden = !open;
     if (!open) return;

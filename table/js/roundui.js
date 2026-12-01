@@ -34,6 +34,17 @@ window.SYR_ROUNDUI = (function () {
       body += `<div class="who respond"><b>Half Strength</b>: ${esc(hu.name)} loses ${win.ctx.n} model${win.ctx.n === 1 ? "" : "s"}. <b>${name(win.player)}</b>: the rearmost are ticked; choose which to remove.<div class="choice">${win.ctx.before.map((m, i) => m.kind === "engine" ? "" : `<label class="tick"><input type="checkbox" data-half="${i}" ${halfSel.rm.includes(i) ? "checked" : ""}> Model ${i + 1}</label>`).join("")}</div><p><button class="primary" data-ro="halfgo" ${halfSel.rm.length === win.ctx.n ? "" : "disabled"}>Remove these (${halfSel.rm.length}/${win.ctx.n})</button> <button data-ro="halfkeep">Keep the rearmost</button></p></div>` + cardsPanel(s);
       el.innerHTML = body; return true;
     }
+    if (win && (win.ctx.fallBackAsk || win.ctx.bumpAsk)) {
+      const by = s.units[win.ctx.by], who = name(win.player);
+      if (win.ctx.fallBackAsk) {
+        const t = s.units[win.ctx.fallBackAsk];
+        body += `<div class="who respond"><b>${who}</b>: ${esc(by ? by.name : "An enemy")} declares a Charge on ${esc(t.name)}, which has a Skirmish Captain. Fall back before the Charge is measured (a Fear test; passing, it moves back and takes a Run token)?<p><button class="primary" data-ro="fbyes">Try to fall back</button> <button data-ro="fbno">Stand</button></p></div>`;
+      } else {
+        const b = s.units[win.ctx.bumpAsk];
+        body += `<div class="who respond"><b>${who}</b>: ${esc(by ? by.name : "An enemy")}’s Charge Bumps ${esc(b.name)} out of its way. Which way does it move? (If that way doesn’t fit, the shortest way is used.)<p><button class="primary" data-ro="bside" data-side="">The shortest way</button> <button data-ro="bside" data-side="left">Left</button> <button data-ro="bside" data-side="right">Right</button> <button data-ro="bside" data-side="back">Back</button></p></div>`;
+      }
+      el.innerHTML = body; return true;
+    }
     if (win && win.ctx.mallet) {
       const mu = s.units[win.ctx.mallet];
       body += `<div class="who respond"><b>Mallet and Chisel</b>: ${esc(mu.name)} reached Half Strength. <b>${name(win.player)}</b>: remove the whole unit (it counts as destroyed) instead of it gaining Stampede and Suicidal?<p><button data-ro="mallet" data-v="1">Remove it</button> <button class="primary" data-ro="mallet" data-v="0">Keep it</button></p></div>` + cardsPanel(s);
@@ -181,15 +192,15 @@ window.SYR_ROUNDUI = (function () {
     if (feigns.length) h += `<div class="choice"><span>Declare as (before measuring)</span><button class="small ${!chg.feign ? "primary" : ""}" data-ro="cfeign" data-k="">Charge</button>${feigns.map(r => { const k = r === "Feign Retreat" ? "retreat" : "charge"; const neg = SYR_MOVE.negatedIn(s, u, r); return `<button class="small ${chg.feign === k ? "primary" : ""}" data-ro="cfeign" data-k="${k}" ${neg ? "disabled title=\"negated by terrain\"" : ""}>${r}</button>`; }).join("")}</div>`
       + (chg.feign ? `<p class="muted">${chg.feign === "retreat" ? "Feign Retreat" : "Feign Charge"}: allowance is its Move. On contact the enemy loses Army Morale equal to its Unit Strength and takes size and Terrify Break Tokens; then it moves away and gets a Run token${chg.feign === "retreat" ? ", and tries to goad the enemy" : ""}.</p>` : "");
     const sc = t && (t.stats.chars || []).includes("Skirmish Captain") && !SYR_CHARGE.locked(s, t);
-    if (sc) h += `<div class="choice"><span><b>${name(t.owner)}</b>: ${esc(t.name)} has a Skirmish Captain. Fall back before the charge is measured (Fear test)?</span><button class="small ${chg.fallBack === true ? "primary" : ""}" data-ro="cfall" data-v="1">Try to fall back</button><button class="small ${chg.fallBack === false ? "primary" : ""}" data-ro="cfall" data-v="0">Stand</button></div>`;
+    if (sc) h += `<p class="muted">${esc(t.name)} has a Skirmish Captain: ${name(t.owner)} will be asked whether it falls back.</p>`;
     if (u.stats.custom && u.stats.custom["Iacite Pīla"]) h += `<div class="choice"><label class="tick"><input type="checkbox" data-chg="pila" ${chg.pila ? "checked" : ""}> Iacite Pīla: throw the Pīlum at the target first (-2 Accuracy${SYR_CARDS.impetus(s, u) ? ", ignored with Impetus" : ""})</label></div>`;
     // Player choices the table used to make: the Leader and the Focus model, which way a unit in the path is Bumped.
     const mdl = (unit, ref) => unit.models.map((m, i) => ({ i, m })).filter(o => o.m.x != null).map(o => ({ i: o.i, d: ref ? Math.min(...SYR_UNITS.footprints(ref).map(p => SYR_GEOM.polyDistance(p, SYR_GEOM.rectCorners(o.m.x, o.m.y, o.m.w, o.m.d, o.m.facing)))) : 0 })).sort((a, b) => a.d - b.d);
     if (t && u.order === "open") h += `<label>Leader <select data-chg="leader"><option value="">Closest to the target</option>${mdl(u, t).map(o => `<option value="${o.i}" ${chg.leader === o.i ? "selected" : ""}>Model ${o.i + 1} (${fmt(o.d)}″ away)</option>`).join("")}</select></label>`;
     if (t && t.order === "open") h += `<label>Focus <select data-chg="focus"><option value="">Nearest model</option>${mdl(t, u).map(o => `<option value="${o.i}" ${chg.focus === o.i ? "selected" : ""}>Model ${o.i + 1} (${fmt(o.d)}″ away)</option>`).join("")}</select></label>`;
-    if (t) h += `<label>If a unit is in the way, Bump it <select data-chg="bump"><option value="">the shortest way</option>${["left", "right", "back"].map(k => `<option value="${k}" ${chg.bumpSide === k ? "selected" : ""}>${k === "back" ? "back (Closed Order)" : `to its ${k}`}</option>`).join("")}</select></label>`;
+    if (t) h += `<label>If one of your own units is in the way, Bump it <select data-chg="bump"><option value="">the shortest way</option>${["left", "right", "back"].map(k => `<option value="${k}" ${chg.bumpSide === k ? "selected" : ""}>${k === "back" ? "back (Closed Order)" : `to its ${k}`}</option>`).join("")}</select></label>`;
     if (sc) h += `<label class="tick"><input type="checkbox" data-chg="redirect" ${chg.redirect === false ? "" : "checked"}> If it falls back out of reach, charge the first enemy in the path instead</label>`;
-    const ready = t && (!sc || chg.fallBack != null);
+    const ready = !!t;   // the defender's choices are asked of the defender
     h += `<p><button class="primary" data-ro="chargego" ${ready ? "" : "disabled"}>${chg.feign === "retreat" ? "Feign Retreat!" : chg.feign ? "Feign Charge!" : "Charge!"}</button> <button data-ro="chargeback">Back</button></p>`;
     return h;
   }
@@ -417,8 +428,10 @@ window.SYR_ROUNDUI = (function () {
       case "cdeg": if (chg.align) chg.align.deg = Math.max(5, Math.min(SYR_CARDS.custom(s.units[chg.unit], "Rhombus") ? 90 : 45, chg.align.deg + +d.d)); break;
       case "carc": chg.arc = d.arc; break;
       case "cfeign": chg.feign = d.k || null; break;
-      case "cfall": chg.fallBack = d.v === "1"; break;
-      case "chargego": { const r = ctx.act("unit/charge", { unit: chg.unit, target: chg.target, align: chg.align, arc: chg.arc, feign: chg.feign || null, fallBack: chg.fallBack === true, pila: !!chg.pila, leader: chg.leader, focus: chg.focus, bumpSide: chg.bumpSide || null, redirect: chg.redirect !== false }); if (r.ok) chg = { unit: null, target: null, align: null, arc: null }; break; }
+      case "fbyes": ctx.act("unit/fallBackChoice", { player: SYR_CARDS.windowOpen(s).player, fall: true }); break;
+      case "fbno": ctx.act("unit/fallBackChoice", { player: SYR_CARDS.windowOpen(s).player, fall: false }); break;
+      case "bside": ctx.act("unit/bumpSideChoice", { player: SYR_CARDS.windowOpen(s).player, side: d.side || null }); break;
+      case "chargego": { const r = ctx.act("unit/charge", { unit: chg.unit, target: chg.target, align: chg.align, arc: chg.arc, feign: chg.feign || null, fallBack: undefined, pila: !!chg.pila, leader: chg.leader, focus: chg.focus, bumpSide: chg.bumpSide || null, redirect: chg.redirect !== false }); if (r.ok) chg = { unit: null, target: null, align: null, arc: null }; break; }
       case "goad": ctx.act("unit/goad", { unit: s.turn.goad.unit, accept: d.v === "1" }); break;
       case "guard": ctx.act("unit/guardSwap", { unit: s.turn.activating, with: d.with }); break;
       case "musician": ctx.act("musician/choose", { player: d.player, choice: d.choice }); break;

@@ -812,6 +812,13 @@ window.SYR_CHARGE = (function () {
       // Check the declaration itself before anything happens (feign rules, Reserve, Locked...).
       const pre = plan(s, p.unit, p.target, opts);
       need(!pre.refuse && (pre.ok || pre.failPose || pre.failModels || pre.failDistance != null), pre.fail || "Cannot Charge");
+      // Defender choices, asked of the defender in a response window before anything happens:
+      // a Skirmish Captain's fall back, and which way the defender's Closed Order unit is Bumped
+      // (Movement, Bump: "its controlling player chooses left or right").
+      const ask = (player, ctx2) => { s.turn.windows = s.turn.windows || []; s.turn.windows.push({ player, cards: [], ctx: Object.assign(ctx2, { resume: { kind: "charge", payload: p, fresh: true } }), round: s.round }); };
+      if (p.fallBack == null && (target.stats.chars || []).includes("Skirmish Captain") && !locked(s, target)) { ask(target.owner, { fallBackAsk: target.id, by: u.id }); return; }
+      const theirBump = (pre.bumps || []).map(b => s.units[b.unit]).find(b => b && b.order === "closed" && b.owner !== u.owner);
+      if (theirBump && !p.bumpAnswered) { ask(theirBump.owner, { bumpAsk: theirBump.id, by: u.id }); return; }
       // Trumpeting Charge: when an Elephant declares a Charge, before it moves (response window).
       if (!p.afterWindow && u.type === "Elephant" && SYR_CARDS.trigger(s, u.owner, ["trumpeting-charge"], { target: target.id, resume: { kind: "charge", payload: p } })) return;
       // Iacite Pīla: it may first make a Shooting attack against the unit it charges, at -2 Accuracy.

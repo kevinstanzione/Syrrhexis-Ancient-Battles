@@ -1842,6 +1842,33 @@
     return F;
   });
 
+  test("Defender choices are asked of the defender: Skirmish Captain fall back, Bump side", ok => {
+    // The Skirmish Captain's player is asked before the Charge is measured.
+    const F = fight(242, F => { grant(F, "p2-u4", { chars: ["Skirmish Captain"] }); poseOpen(F, "p2-u4", 24, 18, 180); pose(F, "p1-u5", 24, 30, 0); }, { p1: "p1-u5" });
+    turnOf(F, "p1");
+    F.d("unit/charge", { unit: "p1-u5", target: "p2-u4" });
+    const w = SYR_CARDS.windowOpen(F.st());
+    ok(w && w.ctx.fallBackAsk === "p2-u4" && w.player === "p2" && !(F.st().chargeLog || []).length, "Player 2 is asked whether the skirmishers fall back; nothing has happened yet");
+    F.d("unit/fallBackChoice", { player: "p2", fall: false });
+    const c = lastCharge(F);
+    ok(c && !c.fallBack && !SYR_CARDS.windowOpen(F.st()), "they stand: the Charge goes on", F.refused.join("; "));
+    // The Bumped Mešedi's player chooses which way they move.
+    const F2 = fight(243, F => {
+      pose(F, "p2-u2", 24, 14, 180);
+      pose(F, "p2-u1", 24, 14 + F.u("p2-u2").tray.d / 2 + 3 + F.u("p2-u1").tray.d / 2, 180);
+      pose(F, "p1-u3", 24, 14 + F.u("p2-u2").tray.d / 2 + 7 + F.u("p1-u3").tray.d / 2, 0);
+    }, { p1: "p1-u3" });
+    turnOf(F2, "p1");
+    const x0 = F2.u("p2-u1").x;
+    F2.d("unit/charge", { unit: "p1-u3", target: "p2-u2" });
+    const w2 = SYR_CARDS.windowOpen(F2.st());
+    ok(w2 && w2.ctx.bumpAsk === "p2-u1" && w2.player === "p2", "Player 2 is asked which way the Mešedi are Bumped", F2.refused.join("; "));
+    F2.d("unit/bumpSideChoice", { player: "p2", side: "right" });
+    const c2 = lastCharge(F2), dx = F2.u("p2-u1").x - x0, right = G.right(180);
+    ok(c2 && c2.ok && dx * right.x > 0.5, "they go to their right, as Player 2 chose", F2.refused.join("; ") || (c2 && c2.fail) || dx.toFixed(2));
+    return F2;
+  });
+
   test("Player choices: Bump side, and which models go at Half Strength", ok => {
     const F = fight(241, F => {
       pose(F, "p2-u2", 24, 14, 180);
