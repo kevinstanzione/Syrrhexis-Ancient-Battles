@@ -245,3 +245,34 @@ label.btn { cursor: pointer; }
   .mcards-print { break-before: page; border-top: 0; padding-top: 0; margin-top: 0; }
   .mcards-print h3 .label { display: none; }
 }
+
+/* Damage tracker on the printed list */
+.tracker { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; margin: 6px 0 2px; }
+.tracker b { padding-top: 7px; white-space: nowrap; }
+.tboxes { display: flex; flex-wrap: wrap; gap: 2px; padding-top: 7px; }
+.tb { position: relative; width: 15px; height: 15px; border: 1px solid var(--ink); border-radius: 2px; background: var(--panel); }
+.tb.mk { border-width: 2px; border-color: var(--bronze); }
+.tb.mk i { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 9px; line-height: 1; letter-spacing: 0; font-weight: 700; color: var(--bronze); white-space: nowrap; margin-bottom: 1px; }
+.tboxes .tb.mk + .tb { margin-left: 4px; }
+
+
+/* Printed list in the Command card palette: parchment unit panels with a bronze frame.
+   Fixed light colors on screen and on paper (also in dark mode), so what you see is what prints. */
+.sheet { --ink: #1c2320; --muted: #5d6862; --line: #d8c4a2; --bg: #f1e6d0; --panel: #fbf6ec; --bronze: #96601f;
+  background: #fff; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sheet-head { border-bottom: 0.6mm solid var(--bronze); }
+.sheet-head .game, .sheet .morale-row .k, .sheet .stat .k, .sheet table.wpn th { color: var(--bronze); }
+.sheet .label { color: var(--bronze); }
+.sheet .morale-row { background: var(--panel); border: 0.6mm solid var(--bronze); border-radius: 2.5mm; }
+.sheet .morale-row div { border-right-color: var(--line); }
+.sheet .cmdline { background: var(--panel); border: 1px solid var(--line); border-radius: 2mm; padding: 6px 10px; }
+.sheet .su { background: var(--panel); border: 0.6mm solid var(--bronze); border-radius: 2.5mm; padding: 10px 14px 12px; margin-top: 10px; }
+.sheet .su-head { border-bottom: 0.3mm solid #c9a878; padding-bottom: 4px; }
+.sheet .su-head .num { color: var(--bronze); }
+.sheet .su-sub { color: #7a5a35; margin-top: 4px; }
+.sheet .stat { background: var(--bg); }
+.sheet .appendix { border-top: 0.6mm solid var(--bronze); }
+.sheet .appendix h3, .sheet .mcards-print h3 { color: var(--ink); }
+.sheet .mcards-print { border-top-color: var(--bronze); }
+.sheet .foot { color: #a08a6a; }
+@media print { .sheet .su { margin-top: 8px; } }

@@ -6,6 +6,14 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.50.0 — 2026-12-01
+
+Printed army list cleaned up and restyled.
+
+- Same look as the Command cards: each unit is a parchment panel with a bronze frame, and the Army Morale row and Command deck line match. It looks the same on screen (even in dark mode) as on paper.
+- Damage tracker under each unit's Health breaks: one box per point of Health, tick a box per point of damage. Bold boxes marked W, H, M and X are where the unit becomes Weakened, reaches Half Strength, Mass Casualties and is Eradicated.
+- Less clutter: "Characters" and "Special rules" lines only appear when the unit has some; Army Morale shows a single number unless characters add to it; the Hold and Run/Flee armor lines are gone from the printed list because the armor table already gives them.
+
 ## 0.49.0 — 2026-12-01
 
 - Command cards now print as cut-out cards at Magic card size (63 × 88 mm), so they fit standard card sleeves (e.g. in front of a basic land). One card per copy in the deck, on their own page after the list, with dashed cut lines. Long rules text shrinks to fit the card.

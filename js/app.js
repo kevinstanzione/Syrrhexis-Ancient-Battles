@@ -438,7 +438,9 @@
   // Stat block shared by the builder cards (with option weapons shown) and the list sheet.
   function profileHtml(x, showAll) {
     const a = x.armor, h = x.health;
-    const charTxt = x.chars.length ? x.chars.map(c => c.name + (c.note ? ` (${c.note})` : "")).join(", ") : "None";
+    const charTxt = x.chars.map(c => c.name + (c.note ? ` (${c.note})` : "")).join(", ");
+    // On the printed list, the Hold and Run/Flee armor changes are left out here: the armor table already gives them.
+    const aLines = showAll ? armorLines(a) : armorLines(a, true);
     const custom = (toggles.unit || showAll) && x.u.custom ? Object.entries(x.u.custom).map(([k, v]) => `<div><b>${esc(k)}:</b> ${kw(v)}</div>`).join("") : "";
     return `<div class="statline">
           <div class="stat"><div class="k">Move</div><div class="v">${x.move}</div></div>
@@ -451,22 +453,36 @@
         ${armorTable(x)}
         <div class="health"><b>Health breaks</b>
           <span>Weakened ≤${h.weakened}</span><span>Half ≤${h.half} (remove ${h.removeAtHalf})</span><span>Mass Casualties ≤${h.mass}</span><span>Eradicated 0</span></div>
+        ${showAll ? "" : tracker(h)}
         <div class="lines">
-          ${armorLines(a).map(l => `<div><b>Armor:</b> ${esc(l)}</div>`).join("")}
-          ${showAll ? "" : `<div><b>Characters:</b> ${esc(charTxt)}</div>`}
-          <div><b>Special rules:</b> ${x.rules.length ? kw(x.rules.join(", ")) : "None"}</div>
-          <div><b>Army Morale:</b> ${x.morale.base}${x.morale.bonus ? ` + ${x.morale.bonus} characters` : ""} = ${x.morale.total}</div>
+          ${aLines.map(l => `<div><b>Armor:</b> ${esc(l)}</div>`).join("")}
+          ${!showAll && charTxt ? `<div><b>Characters:</b> ${esc(charTxt)}</div>` : ""}
+          ${x.rules.length || showAll ? `<div><b>Special rules:</b> ${x.rules.length ? kw(x.rules.join(", ")) : "None"}</div>` : ""}
+          <div><b>Army Morale:</b> ${x.morale.bonus ? `${x.morale.base} + ${x.morale.bonus} characters = ${x.morale.total}` : x.morale.total}</div>
           ${custom}
         </div>`;
   }
 
-  function armorLines(a) {
+  // Damage tracker for the printed list: one box per point of Health, ticked as the unit takes damage.
+  // A box is marked where ticking it brings the unit to a Health breakpoint (W = Weakened, H = Half, M = Mass Casualties, X = Eradicated).
+  function tracker(h) {
+    const marks = {};
+    const at = (k, m) => { if (k >= 1 && k <= h.hp) marks[k] = marks[k] ? marks[k] + "/" + m : m; };
+    at(h.hp - h.weakened, "W"); at(h.hp - h.half, "H"); at(h.hp - h.mass, "M"); at(h.hp, "X");
+    let boxes = "";
+    for (let k = 1; k <= h.hp; k++) boxes += `<span class="tb${marks[k] ? " mk" : ""}">${marks[k] ? `<i>${marks[k]}</i>` : ""}</span>`;
+    return `<div class="tracker"><b>Damage</b><span class="tboxes">${boxes}</span></div>`;
+  }
+
+  function armorLines(a, skipTokens) {
     const out = [];
     if (a.melee !== a.value) out.push(`In melee: ${a.melee} (${NHB.saveFor(a.melee)})`);
     if (a.shoot != null && a.shoot !== a.value) out.push(`Against shooting: ${a.shoot} (${NHB.saveFor(a.shoot)})`);
-    if (a.hold) out.push(`With Hold token: +${a.hold}`);
-    if (a.holdShoot) out.push(`With Hold token, against shooting: +${a.holdShoot}`);
-    if (a.runflee) out.push(`With Run/Flee token: ${a.runflee}`);
+    if (!skipTokens) {
+      if (a.hold) out.push(`With Hold token: +${a.hold}`);
+      if (a.holdShoot) out.push(`With Hold token, against shooting: +${a.holdShoot}`);
+      if (a.runflee) out.push(`With Run/Flee token: ${a.runflee}`);
+    }
     if (a.mixedNote) out.push(a.mixedNote);
     (a.notes || []).forEach(n => out.push(n));
     return out;
