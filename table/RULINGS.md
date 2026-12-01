@@ -4,7 +4,25 @@ Every rules question that came up while building the digital table (`table/`), i
 
 Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #37 from Kevin's rulebook review).
 
-**Rulings not built into the table yet** (the table is paused until the firing arcs settle): #14 free turns along the Flee route, #15 amendment (a fleeing unit may end touching a friend), #20 (no Break tests while Fleeing), #21 (the table already gives a Rally only its own modifiers), #22 (character Army Morale on any removal: the table already does this), #23 to #31.
+**For the table session: rulings decided but not built into the table yet.** Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
+
+- [ ] #14 Fleeing: free turns along the route (no Turn Template; Closed Order about the tray centre), ending facing the way it last moved.
+- [ ] #15 Fleeing: may end touching a friendly unit, never overlapping one, never within 1" of an enemy; destroyed only if there is no such place.
+- [ ] #20 A unit with a Flee token takes no Break test; Break tokens gained while fleeing count against its Rally.
+- [ ] #23 On the Move: an Open Order unit that only turns takes no penalty.
+- [ ] #24 Open Order turning may not leave a model out of Cohesion or overlapping another model.
+- [ ] #25 Terrain hazards on every forced move (Flee, Bump, Push, Withdraw, Feign Retreat, Commander and Musician moves) and on a Closed Order turn in place; Stony Plain, Marsh, Woodland and terrain following their rules.
+- [ ] #26 Open Order models may pass through models of their own unit (not end overlapping).
+- [ ] #27 The 1" from enemies is checked only where a move ends; no path through an enemy unit, including between the models of an enemy Open Order unit.
+- [ ] #28 War engine bases by class: Light 40×40, Heavy 60×60, Massive 60×80 mm; Carroballista 40×60 mm.
+- [ ] #29 An Open Order model may pass through a gap between impassable features if its base fits; a Closed Order tray may not.
+- [ ] #30 Firing arcs: Mounted Fire (Cavalry, Chariots in Closed Order shoot at anything outside the rear arc, the front arc mirrored) and Elevated Crew (Elephants ignore Firing Angle).
+- [ ] #31 Parthian Shot ignores Firing Angle; its -2 replaces On the Move.
+- [ ] #34 A goaded unit may also shoot Shooting Platform weapons at targets within half range.
+- [ ] #35 A Fleeing Chariot or Elephant that attempted a Rally (failed or not) may not shoot that activation.
+- [ ] #37 Character Army Morale for the opponent: each character counts, capped at the opponent's Starting Army Morale.
+
+Already matching the table: #21, #22, #32, #33, #36.
 
 ## 1. Decided
 
