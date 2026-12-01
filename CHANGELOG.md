@@ -12,6 +12,7 @@ Printed army list cleaned up and restyled.
 
 - Same look as the Command cards: each unit is a parchment panel with a bronze frame, and the Army Morale row and Command deck line match. It looks the same on screen (even in dark mode) as on paper.
 - Damage tracker under each unit's Health breaks: one box per point of Health, tick a box per point of damage. Bold boxes marked W, H, M and X are where the unit becomes Weakened, reaches Half Strength, Mass Casualties and is Eradicated.
+- The optional rules sections (Special Rules, Weapon Rules, Character Abilities, Unit Type Rules) use the same framed panels, in two columns, starting on a fresh page after the units.
 - Less clutter: "Characters" and "Special rules" lines only appear when the unit has some; Army Morale shows a single number unless characters add to it; the Hold and Run/Flee armor lines are gone from the printed list because the armor table already gives them.
 
 ## 0.49.0 — 2026-12-01

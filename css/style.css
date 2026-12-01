@@ -276,3 +276,14 @@ label.btn { cursor: pointer; }
 .sheet .mcards-print { border-top-color: var(--bronze); }
 .sheet .foot { color: #a08a6a; }
 @media print { .sheet .su { margin-top: 8px; } }
+
+/* Rules reference sections (Special Rules, Character Abilities, Unit Type Rules) in the same parchment panels, two columns */
+.sheet .appendix { background: var(--panel); border: 0.6mm solid var(--bronze); border-radius: 2.5mm; padding: 10px 14px 12px; margin-top: 10px; }
+.sheet .appendix h3 { border-bottom: 0.3mm solid #c9a878; padding-bottom: 4px; margin-bottom: 8px; }
+.sheet .appendix dl { display: block; columns: 2; column-gap: 22px; font-size: 12.5px; }
+.sheet .appendix dl > div { break-inside: avoid; margin-bottom: 7px; }
+.sheet .appendix dt { color: var(--bronze); }
+.sheet .appendix dd { max-width: none; line-height: 1.38; }
+@media (max-width: 620px) { .sheet .appendix dl { columns: 1; } }
+@media print { .sheet .su + .appendix { break-before: page; margin-top: 0; } }
+.sheet .appendix { break-inside: avoid; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
