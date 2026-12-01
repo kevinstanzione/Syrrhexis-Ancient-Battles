@@ -394,5 +394,39 @@ window.SYR_SPECIAL = (function () {
     const foe = u.owner === "p1" ? "p2" : "p1", y = s.players[foe].edge === "bottom" ? s.board.h : 0;
     if (U.footprints(u).some(p => p.some(q => Math.abs(q.y - y) <= 0.02))) SYR_CARDS.trigger(s, u.owner, ["raid-the-baggage"], { unit: u.id });
   }
-  return { raidCheck, rtd, markRunThemDown, splitRunThemDown, rtdTarget, rtdActivate, handlers, feignAway, goad, goadMove, fallBack, firstInPath, characterLoss, suicidal, removeDoomed, guardTargets, musicianQueue, furthest, GIVES_MORALE };
+  // ---------- Abandoned war engines (Unit Types: Warmachines) ----------
+  // When all of a war engine's Engineers are destroyed or have a Flee token, the engine stays where
+  // it is as a battlefield object: it blocks movement, gives Light Cover, and is a Flammable
+  // Obstacle that only fire destroys. At least 2 Engineers of a unit without an engine of its own
+  // that end their movement in base contact with it recover it (it joins their unit).
+  // Run after every event; recovery only after a unit's activation (the end of its movement).
+  function abandonCheck(s, evType) {
+    const feats = s.terrain && s.terrain.features;
+    if (!feats) return;
+    s.unitOrder.map(id => s.units[id]).forEach(u => {
+      if (!u.isWarmachine) return;
+      const eng = (u.models || []).find(m => m.kind === "engine" && m.x != null);
+      if (!eng) return;
+      const engineers = u.models.filter(m => m.kind !== "engine" && m.x != null);
+      if (!(u.status !== "table" || !engineers.length || u.tokens.action === "flee")) return;
+      s.terrain.seq = (s.terrain.seq || 0) + 1;
+      feats.push({ id: `engine-${s.terrain.seq}`, cardId: "abandoned-engine", name: `Abandoned war engine (${u.name})`, kind: "impass", owner: u.owner, fromUnit: u.id,
+        x: eng.x, y: eng.y, facing: eng.facing || 0, w: eng.w, d: eng.d, obstacle: true, flammable: true, los: "light", cover: "light", abandoned: true });
+      eng.x = null; eng.y = null; u.engineAbandoned = true;
+    });
+    if (evType !== "unit/activate") return;
+    feats.filter(f => f.abandoned).forEach(f => {
+      const poly = T.corners(f);
+      const taker = onTable(s).find(u => u.isWarmachine && u.tokens.action !== "flee" && !(u.models || []).some(m => m.kind === "engine" && m.x != null)
+        && u.models.filter(m => m.kind !== "engine" && m.x != null && G.polyDistance(G.rectCorners(m.x, m.y, m.w, m.d, m.facing), poly) <= TOUCH).length >= 2);
+      if (!taker) return;
+      let eng = taker.models.find(m => m.kind === "engine");
+      if (!eng) { eng = { i: -1, kind: "engine" }; taker.models.unshift(eng); }
+      Object.assign(eng, { x: f.x, y: f.y, facing: f.facing, w: f.w, d: f.d });
+      taker.engineAbandoned = false; taker.recovered = { round: s.round, from: f.fromUnit };
+      s.terrain.features = s.terrain.features.filter(x => x !== f);
+    });
+  }
+
+  return { abandonCheck, raidCheck, rtd, markRunThemDown, splitRunThemDown, rtdTarget, rtdActivate, handlers, feignAway, goad, goadMove, fallBack, firstInPath, characterLoss, suicidal, removeDoomed, guardTargets, musicianQueue, furthest, GIVES_MORALE };
 })();

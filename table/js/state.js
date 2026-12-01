@@ -180,6 +180,7 @@ window.SYR_STATE = (function () {
     if (w && !["cards/battle", "window/pass", "cards/challenge", "unit/mallet", "unit/halfModels", "unit/bumpPlace", "game/note"].includes(ev.type) && !(ev.payload && ev.payload.manual)) need(false, `Waiting for ${state.players[w.player].name || w.player} to respond to a card window`);
     const next = clone(state);
     h(next, ev.payload || {});
+    if (window.SYR_SPECIAL && SYR_SPECIAL.abandonCheck && next.unitOrder) SYR_SPECIAL.abandonCheck(next, ev.type);   // abandoned war engines
     return next;
   }
 

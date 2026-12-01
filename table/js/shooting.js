@@ -57,6 +57,7 @@ window.SYR_SHOOT = (function () {
     const big = ["Chariot", "Elephant"].includes(family(u.type));
     const throwing = /Throwing Weapon/.test(w.ability || "");
     const platformUnit = !!(u.stats.custom && u.stats.custom["Shooting Platform"]);
+    if (u.isWarmachine && !(u.models || []).some(m => m.kind === "engine" && m.x != null)) return "its war engine was abandoned (recover one with 2 Engineers in base contact)";
     if (md && md.kind === "locked" && !throwing) return "only Throwing Weapons while Locked in Combat";
     if (md && md.kind === "goaded" && !throwing && !platformUnit) return "goaded: only weapons with no penalty for moving (Throwing Weapons)";
     if (SYR_CARDS.bribed(s, u)) return "Bribed Mercenaries: cannot shoot this round";

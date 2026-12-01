@@ -1627,6 +1627,28 @@
     return F2;
   });
 
+  test("Abandoned war engines: left behind when the Engineers flee, recovered by 2 Engineers", ok => {
+    const F = fight(235, F => {});
+    const st = F.st(), b = SYR_UNITS.buildArmy({ armyId: "rome", units: [{ unitId: "scorpio" }, { unitId: "scorpio" }], size: 2000 }, "p1");
+    const put = (u, id, x, y, withEngine) => {
+      u.id = id; u.status = "table";
+      u.models.forEach((m, k) => { if (m.kind === "engine") { if (withEngine) Object.assign(m, { x, y, facing: 0 }); } else Object.assign(m, { x: x - 0.8 + (k - 1) * 0.8, y: y + 1.6, facing: 0 }); });
+      const c = SYR_UNITS.centre(u); u.x = c.x; u.y = c.y; st.units[id] = u; st.unitOrder.push(id);
+    };
+    put(b.units[0], "p1-w1", 10, 40, true); put(b.units[1], "p1-w2", 16, 40, false);
+    F.d("unit/setTokens", { unit: "p1-w1", manual: true, action: "flee" });
+    const f = F.st().terrain.features.find(x => x.abandoned);
+    ok(f && f.flammable && f.obstacle && f.kind === "impass" && !F.u("p1-w1").models.some(m => m.kind === "engine" && m.x != null), "the engine stays behind as a Flammable Obstacle", F.refused.join("; "));
+    const w = SYR_SHOOT.rangedWeapons(F.u("p1-w1"))[0];
+    ok(w && SYR_SHOOT.usableWeapons(F.st(), F.u("p1-w1")).every(x => x.problem), "the Engineers can't shoot without it");
+    // Two Engineers of the engine-less unit end in base contact with it.
+    const w2 = F.u("p1-w2"), es = w2.models.filter(m => m.kind !== "engine");
+    es[0].x = 9.6; es[0].y = 40 + f.d / 2 + es[0].d / 2 + 0.005; es[1].x = 10.4; es[1].y = es[0].y; es[2].x = 10; es[2].y = es[0].y + 0.9;
+    SYR_SPECIAL.abandonCheck(F.st(), "unit/activate");
+    ok(!F.st().terrain.features.some(x => x.abandoned) && F.u("p1-w2").models.some(m => m.kind === "engine" && Math.abs(m.x - 10) < 1e-6), "recovered: it joins their unit");
+    return null;
+  });
+
   test("Caltrops and Sound the Recall", ok => {
     const F = atRoundStart(230, F => { deal(F, "p1", ["caltrops"]); tok(F, "p1-u1", { action: "hold" }); pose(F, "p1-u1", 24, 30, 0); });
     F.d("cards/battle", { player: "p1", slot: 0, targets: ["p1-u1"] });

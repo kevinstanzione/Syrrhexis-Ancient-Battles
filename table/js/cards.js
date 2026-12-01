@@ -239,7 +239,7 @@ window.SYR_CARDS = (function () {
   // Wagons (the table never releases them) is simply removed.
   const burnable = f => !!(f.flammable && (f.obstacle || f.impassable) && !f.burning);
   function burn(s, f) {
-    if (f.cardId === "rolling-wagons") { s.terrain.features = s.terrain.features.filter(x => x !== f); return `${f.name} is removed (burnt)`; }
+    if (f.cardId === "rolling-wagons" || f.abandoned) { s.terrain.features = s.terrain.features.filter(x => x !== f); return `${f.name} is removed (burnt)`; }   // an unreleased wagon or abandoned war engine
     f.burning = { round: s.round, los: f.los }; f.los = "blocks";
     return `${f.name} burns: impassable and blocking all lines of fire until the end of the next round, then removed`;
   }
