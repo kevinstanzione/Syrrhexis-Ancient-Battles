@@ -2,7 +2,7 @@
 
 Every rules question that came up while building the digital table (`table/`), in one place for review. Each entry says what the rule question was, what was decided, and what the table does. Section 1 is decided by Kevin. Kevin is collecting rulings here and the rulebook is not edited until he says so; section 2 lists choices the table made where the rulebook is silent, which still need a yes or a change; section 3 is still open; section 4 lists the rulebook text that should change as a result.
 
-Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #41 from Kevin's rulebook review).
+Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #44 from Kevin's rulebook review).
 
 **For the table session: rulings decided but not built into the table yet.** All built 2026-11-30 (58 scenarios pass); see the notes on each. Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
@@ -72,6 +72,9 @@ Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out th
 | 39 | A Closed Order unit near a board edge turns with the Turn Template, and part of the tray would swing past the edge during the turn. | Allowed, as long as the unit ends the turn wholly on the board. Swinging past the edge mid-turn isn't moving off the board (Movement, rule 3: no unit may willingly move off the board). Only the board edge gets this leeway: a turn still may not swing through another unit or impassable terrain. The same goes for an Open Order model turning in place: a corner may poke past the edge only if the model then moves back wholly onto the board in the same move. No model or unit may end a turn or a move partly off the board, so a model that turns without moving (during a Hold, for example) may turn only as far as keeps it wholly on the board. | 2026-11-30 |
 | 40 | Rename Run Them Down: it is only used by scythed chariots (Raθā-Dāça) and by Elephants through Furious at Half Strength. | Renamed **Stampede**: after its first charge each model becomes its own unit and must charge the closest enemy every activation or Run toward it. Furious reads "gains Stampede and Suicidal". Update the rulebook (Special Rules, Action Tokens' Locked in Combat note, Elephants: Furious), js/rules.js, the Raθā-Dāça's rules in data/armies.js, and the table. | 2026-11-30 |
 | 41 | Stampede (was N): does a Feign Charge or Feign Retreat count as "charges or is charged"? How does an Elephant's charge into a friendly unit ("friend or foe") resolve? | Feign moves don't count. A Stampeding Elephant that charges a friendly unit tramples it, one-sided, with no Melee: the Elephant makes its attacks and Collision Hits, the friendly unit gains Break tokens as for any charge and does not strike back, its controller loses Army Morale for the Damage as normal, and the Elephant is then placed 1" away. No winner or Combat Move. Historically troops scattered or opened lanes rather than fight their own elephants; the counter was the mahout's chisel (Mallet and Chisel). | 2026-11-30 |
+| 42 | Dividing attacks between enemies in base contact (was L). | Freely, by number of attacks, among all the enemies the unit touches, not model by model; an Open Order model may attack any enemy its unit touches. Weapons used in conjunction follow the split in proportion; character bonus attacks count with the main weapon. | 2026-11-30 |
+| 43 | Defending a Wall (was M): Collision across the wall, and an Open Order defender whose models can't all reach it. | Neither unit gets Collision across a wall. Open Order models that can't reach the wall still move their full Move toward it; the Charge fails only if no model reaches it. | 2026-11-30 |
+| 44 | Mallet and Chisel (was O) says "would gain Run Them Down and Suicidal". | Reword it to Stampede with #40. The table will offer the choice when the card is built. | 2026-11-30 |
 
 ## 2. Choices the table makes: to confirm or change
 
@@ -118,11 +121,7 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 
 (D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37.)
 
-| # | Question | Options | Recommendation |
-|---|---|---|---|
-| L | Dividing attacks between enemies in base contact: per model, or freely? Can an Open Order model attack an enemy it doesn't touch, if its unit does? | (a) Freely, by number of attacks, among the enemies the unit touches. (b) Each model's attacks only at enemies that model (or its rank, for Closed Order) touches. | (a), which the table does: simple at the table, and Closed Order ranks don't touch anything anyway. |
-| M | Defending a Wall: does the defender (or the charger) get Collision across the wall? And an Open Order defender whose models can't all reach the wall? | Collision: (a) neither, (b) the defender only. Models: (a) those that can't reach move their full Move toward it, the Charge fails only if none reach; (b) the Charge fails unless all reach. | Collision (a), models (a), which the table does. |
-| O | Mallet and Chisel ("When this unit reaches Half Strength and would gain Run Them Down and Suicidal, you may instead remove the whole unit"): should it now say Stampede? The table doesn't offer the choice yet. | | Rename it with #40; the table will offer the choice when it is built. |
+None right now. Add new ones as a table: | # | Question | Options | Recommendation |
 
 ## 4. Rulebook text that should change
 
@@ -141,6 +140,7 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 - Movement, rule 3, and both Turning sections: a turn may swing part of a tray or model past the board edge if it ends the move wholly on the board; nothing may end partly off the board, so a turn without a move must stay on it (#39).
 - Rename Run Them Down to Stampede everywhere, including Elephants: Furious (#40).
 - Stampede: Feign moves don't trigger it; a friendly unit charged by a Stampeding Elephant is trampled one-sided (#41).
+- Melee: dividing attacks freely among the enemies the unit touches (#42). Walls: no Collision across a wall; Open Order defenders (#43). Mallet and Chisel card: say Stampede (#44).
 - Model Characteristics: war engine base sizes by class, with the Carroballista override shown on its profile (#28).
 - Unit Types and Shooting (Firing Angle): new Mounted Fire (Cavalry, Chariots) and Elevated Crew (Elephants) rules (#30), also in the builder's rule glossary (js/rules.js) and the Army Book Quick Reference; Parthian Shot ignores Firing Angle and its -2 replaces On the Move (#31). Maybe a Firing Angle diagram showing the three arcs.
 - Reserves: where an arriving unit is placed (#17); Initiative bonuses only count on the battlefield (#16).
