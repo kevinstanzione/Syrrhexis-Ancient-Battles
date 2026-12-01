@@ -6,7 +6,7 @@ Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, 
 
 **For the table session: rulings decided but not built into the table yet.** All built 2026-11-30 (58 scenarios pass); see the notes on each. Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
-- [ ] #40 Rename Run Them Down to Stampede in the table (rule name and messages).
+- [x] #40 Rename Run Them Down to Stampede in the table (rule name and messages). Built with Milestone 8, which also automates Stampede and Furious. The army data (data/armies.js) and js/rules.js still say Run Them Down, so the table reads either name and always shows Stampede.
 - [x] #14 Fleeing: keep the table's free About Face at the start (when it turns the unit toward its edge). Any other turn costs Move as normal (Turn Template, 1" each) out of the flee distance; check that the route never slides a Closed Order tray sideways or turns it for free. Built: a Closed Order flee route is now made only of straight-forward legs and Turn Template turns (45° at most, 1" + Unwieldy each, the normal turning rules incl. Wheeled Vehicle), paid out of the flee distance, with the divided-move rounding (#5). The free About Face happens only if it turns the unit toward its edge. (The Milestone 6 route used to slide trays diagonally; that is gone.)
 - [x] #15 Fleeing: may end touching a friendly unit, never overlapping one, never within 1" of an enemy; destroyed only if there is no such place. Built.
 - [x] #20 A unit with a Flee token takes no Break test; Break tokens gained while fleeing count against its Rally. Built.
@@ -101,13 +101,27 @@ The rulebook doesn't say, so the table picked the reading below. Each one is eas
 - Army Musician: offered at the start of the Combat Phase even when there are no Melees (it still changes Hold tokens for the next round).
 - A unit Locked in Combat can't Rally another unit (it "takes no action").
 
+**Split attacks, walls, Stampede (Milestone 8)**
+- Dividing attacks: the player gives how many of the main weapon's attacks go to each enemy in base contact; weapons used in conjunction (Horses) follow the same split in proportion; character bonus attacks are part of the main weapon's count. An Open Order unit's attacks may go to any enemy the unit touches, not only the one each model touches. See question L.
+- Defending a Wall, Open Order defender: each model moves straight toward the nearest point of the wall, up to its Move; models that can't reach it still move their full Move toward it (possibly out of Cohesion), and the Charge fails only if no model reaches the wall. See question M.
+- Across a wall neither unit gets Collision (no side of either unit touches the other). See question M.
+- Stampede: the unit splits at the end of the Combat Phase in which it first charged or was charged (a Feign Charge or Feign Retreat doesn't count). Any Health remainder goes to the first new units (the rules let the player assign it); Special Characters stay with the first new unit. A new unit with no enemy in sight activates as normal but can't Hold. A new unit that is Locked in Combat takes no forced action (as Action Tokens says). See question N.
+- Furious: an Elephant unit gains Stampede and Suicidal the moment it reaches Half Strength, so Suicidal already applies to the Damage that took it there or beyond.
+
 **Shooting (Milestone 4)**
 - The table removes the rearmost Open Order models at Half Strength (the rules let the player choose).
 - Line of fire runs from the tray centre (or the best Leader model of an Open Order unit) to the target's tray centre (or its closest reachable model).
 
 ## 3. Open questions
 
-None right now. (D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37.) Add new ones as a table: | # | Question | Options | Recommendation |
+(D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37.)
+
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| L | Dividing attacks between enemies in base contact: per model, or freely? Can an Open Order model attack an enemy it doesn't touch, if its unit does? | (a) Freely, by number of attacks, among the enemies the unit touches. (b) Each model's attacks only at enemies that model (or its rank, for Closed Order) touches. | (a), which the table does: simple at the table, and Closed Order ranks don't touch anything anyway. |
+| M | Defending a Wall: does the defender (or the charger) get Collision across the wall? And an Open Order defender whose models can't all reach the wall? | Collision: (a) neither, (b) the defender only. Models: (a) those that can't reach move their full Move toward it, the Charge fails only if none reach; (b) the Charge fails unless all reach. | Collision (a), models (a), which the table does. |
+| N | Stampede: does a Feign Charge or Feign Retreat count as "charges or is charged"? And an Elephant's target "friend or foe": how does a Melee between units of the same army resolve (who wins, Combat Move, Army Morale)? | Feign: (a) no, (b) yes. Friend: needs a rule for the winner (for example the Elephant alone is one side) or drop "friend or foe". | Feign (a). For friends, the table targets the closest enemy for now; a ruling is needed before it can do more. |
+| O | Mallet and Chisel ("When this unit reaches Half Strength and would gain Run Them Down and Suicidal, you may instead remove the whole unit"): should it now say Stampede? The table doesn't offer the choice yet. | | Rename it with #40; the table will offer the choice when it is built. |le: | # | Question | Options | Recommendation |
 
 ## 4. Rulebook text that should change
 
