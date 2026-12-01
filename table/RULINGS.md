@@ -2,7 +2,7 @@
 
 Every rules question that came up while building the digital table (`table/`), in one place for review. Each entry says what the rule question was, what was decided, and what the table does. Section 1 is decided by Kevin. Kevin is collecting rulings here and the rulebook is not edited until he says so; section 2 lists choices the table made where the rulebook is silent, which still need a yes or a change; section 3 is still open; section 4 lists the rulebook text that should change as a result.
 
-Last updated 2026-12-01 (rulings #6, #14, #15, #19 to #78 from Kevin's rulebook review; #39 and #57 amended).
+Last updated 2026-12-01 (rulings #6, #14, #15, #19 to #79 from Kevin's rulebook review; #39 and #57 amended).
 
 **For the table session: rulings decided but not built into the table yet.** Items ticked below were built 2026-11-30 and 2026-12-01; the unticked ones at the top were decided 2026-12-01 and still need building or checking. Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
@@ -136,10 +136,11 @@ Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out th
 | 76 | Inspiring: how long does the +1 Accuracy last? | For melee attacks in that Combat Phase. | 2026-12-01 |
 | 77 | Command card timing in general. | One rules box in the Command Cards chapter: (1) a card that names no timing is played between two unit activations, or at the start or end of any Phase except the End of the Round; (2) "at the start of a round" means before the first Phase does anything; (3) a rule granted "until the end of the round" ends in the End of the Round Phase (a unit that has the rule of its own keeps it); (4) which units qualify for a card is fixed when it is played (Hold the Line, Wall of Shields, The Thousand Gods of Hatti, the paired weapon cards); (5) Damage from a card goes through the Health table as normal (The Colors Must Not Fall). | 2026-12-01 |
 | 78 | The table's readings of individual Command cards (section 2, Card readings). | All accepted as written (Kevin trusts them); fix each card's wording in the builder data and Army Book to match. | 2026-12-01 |
+| 79 | Furious: if one blow takes an Elephant unit from above Half Strength straight to Eradicated, is it already Suicidal for that Damage? (was Z) | Yes: it gains Suicidal the moment it reaches Half Strength, so it stays until the end of the Combat Phase and still strikes if it hasn't yet. (Already what the table does.) | 2026-12-01 |
 
 ## 2. Choices the table makes: to confirm or change
 
-Reviewed with Kevin 2026-12-01. Core-rule choices became #68 to #77. The rest were already settled by a ruling (#14, #32 to #38, #41 to #43, #48, #50, #55, #56, #63, #64), already in the rulebook (Line of Fire, Hold tokens at activation, Mass Panic, the player removing Half Strength models), or table mechanics only (response windows, on-screen choices). Still open: Furious timing (see section 3).
+Reviewed with Kevin 2026-12-01. Core-rule choices became #68 to #77. The rest were already settled by a ruling (#14, #32 to #38, #41 to #43, #48, #50, #55, #56, #63, #64), already in the rulebook (Line of Fire, Hold tokens at activation, Mass Panic, the player removing Half Strength models), or table mechanics only (response windows, on-screen choices). Furious timing became #79.
 
 **Card readings (accepted, #78)**
 - Single Combat: the challenged player answers on the shared screen (accepting or refusing is not secret). The +1 Accuracy applies to the winner's melee attacks for the rest of the round.
@@ -172,11 +173,9 @@ Add new table choices here as they come up.
 
 ## 3. Open questions
 
-(D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37, P by #46, Q to T by #47 to #50, U and V by #51 and #52, W by #57, X by #59 and #61, Y by #60.)
+(D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37, P by #46, Q to T by #47 to #50, U and V by #51 and #52, W by #57, X by #59 and #61, Y by #60, Z by #79.)
 
-| # | Question | Options | Recommendation |
-|---|---|---|---|
-| Z | Furious: an Elephant unit gains Suicidal on reaching Half Strength. If one big blow takes it from above Half Strength straight to Eradicated, is it already Suicidal for that Damage? | (a) Yes: it stays until the end of the Combat Phase (and still strikes if it hasn't yet). (b) No: it didn't have Suicidal when the Damage landed, so it is removed at once. | The table does (a). |
+None right now. Add new ones as a table: | # | Question | Options | Recommendation |
 
 
 ## 4. Rulebook text that should change
@@ -194,7 +193,7 @@ Add new table choices here as they come up.
 - Terrain: hazards apply on forced moves and Closed Order turns, listed (#25); Placing Terrain says the 1" gap is meant for Open Order models (#29).
 - Movement: Open Order models may pass through their own unit (#26); the 1" from enemies is checked only at the end of a move, and a move may not slip between an enemy Open Order unit's models (#27).
 - Movement, rule 3: replace "if they are forced to they are removed from play" with #58's rule (forced moves stop at the edge; only Fleeing units leave the board). Bump, Pile In (Closed Order Versus Closed Order) and Goading: the board edge (#58). A failed Closed Order move is undone and ends the Movement Step, with the Corner Marker marking the start (#59). Open Order movement, model by model, and the Cohesion fallback (#60). Closed Order commitment: measuring a step starts it, what locks when, what stays editable, and the 0.5" minimum for a measured forward move (#61). Supplies: maybe a second Corner Marker per player, for a move that needs both the start mark and an About Face (#59).
-- Psychology, Fleeing: Difficult Terrain limits a Flee to Move (#68); the player with Initiative flees first (#69); the opponent places stray Open Order models back into Cohesion (#70). Skirmish Captain fall back (#71). Suicidal outside the Combat Phase (#72). Army Musician with no Melees (#73). Locked units can't Rally others (#74). Stampede split (#75). Inspiring lasts the Combat Phase (#76). Command Cards chapter: a timing rules box (#77). Card wording from #78 in the builder data and Army Book.
+- Psychology, Fleeing: Difficult Terrain limits a Flee to Move (#68); the player with Initiative flees first (#69); the opponent places stray Open Order models back into Cohesion (#70). Skirmish Captain fall back (#71). Suicidal outside the Combat Phase (#72). Army Musician with no Melees (#73). Locked units can't Rally others (#74). Stampede split (#75). Elephants: Furious, Suicidal applies to the Damage that reaches Half Strength (#79). Inspiring lasts the Combat Phase (#76). Command Cards chapter: a timing rules box (#77). Card wording from #78 in the builder data and Army Book.
 - Not yet listed above, add in the v1.1 pass: Pull follow-up is a real Charge with no Bump (#62, #65); Flaming Ammunition line of fire (#63) and Fire Brands burns one Obstacle (#64); abandoned engines cost what's left of their Contribution at game end (#66); released Rolling Wagons stop where a Chariot couldn't go (#67); Bribed Mercenaries and Rally to the Standard (#49); Open Order Pile In and failed Open Order Charges (#9, #10); Fossa and wagon spacing (#4, #6, #29).
 - Movement, rule 3, and both Turning sections: a turn may swing part of a tray or model past the board edge if it ends the move wholly on the board; nothing may end partly off the board, so a turn without a move must stay on it (#39). Charge Fails: a Charge whose Alignment turn went past the edge keeps the turn only if its move ends wholly back on the board; otherwise the turn is undone and the Charge fails from the original facing (#57).
 - Rename Run Them Down to Stampede everywhere, including Elephants: Furious (#40).
