@@ -2,7 +2,7 @@
 
 Every rules question that came up while building the digital table (`table/`), in one place for review. Each entry says what the rule question was, what was decided, and what the table does. Section 1 is decided by Kevin. Kevin is collecting rulings here and the rulebook is not edited until he says so; section 2 lists choices the table made where the rulebook is silent, which still need a yes or a change; section 3 is still open; section 4 lists the rulebook text that should change as a result.
 
-Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #44 from Kevin's rulebook review).
+Last updated 2026-11-30 (Milestone 7, unit special rules; rulings #6, #14, #15, #19 to #45 from Kevin's rulebook review).
 
 **For the table session: rulings decided but not built into the table yet.** All built 2026-11-30 (58 scenarios pass); see the notes on each. Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
@@ -75,6 +75,7 @@ Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out th
 | 42 | Dividing attacks between enemies in base contact (was L). | Freely, by number of attacks, among all the enemies the unit touches, not model by model; an Open Order model may attack any enemy its unit touches. Weapons used in conjunction follow the split in proportion; character bonus attacks count with the main weapon. | 2026-11-30 |
 | 43 | Defending a Wall (was M): Collision across the wall, and an Open Order defender whose models can't all reach it. | Neither unit gets Collision across a wall. Open Order models that can't reach the wall still move their full Move toward it; the Charge fails only if no model reaches it. | 2026-11-30 |
 | 44 | Mallet and Chisel (was O) says "would gain Run Them Down and Suicidal". | Reword it to Stampede with #40. The table will offer the choice when the card is built. | 2026-11-30 |
+| 45 | The Straight Road (Qin): does it have to stay in your deployment zone? | No, like the Fossa (#4): it is anchored at your board edge and runs 24" toward the opposite edge, so its far 12" lies outside your 12" zone, as its card already says. The pattern: features a card anchors in your zone (Fossa, Straight Road) may run out of it; area markers placed "within X" (Līlia, Muriq-Tidnim) must be wholly within (#3). | 2026-11-30 |
 
 ## 2. Choices the table makes: to confirm or change
 
