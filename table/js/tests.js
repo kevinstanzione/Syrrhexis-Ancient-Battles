@@ -2150,6 +2150,21 @@
     return F;
   });
 
+  test("No Aim in a round the unit already used Volley (and the reverse)", ok => {
+    const F = fight(95, F => { pose(F, "p1-u3", 40, 30, 0); pose(F, "p2-u2", 40, 14, 180); }, { p1: "p1-u3" });
+    turnOf(F, "p1");
+    F.d("unit/activate", { unit: "p1-u3", plan: { action: "hold", steps: [] } });
+    const s = F.st(), u = F.u("p1-u3");
+    u.stats.rules.push("Aim", "Volley");
+    u.volleyRound = s.round;
+    const pa = SYR_SHOOT.plan(s, u, F.u("p2-u2"), "Tóxon", { aim: true });
+    ok(!pa.ok && /Volley this round/.test(pa.fail || ""), "Aim is refused after a Volley this round", pa.fail);
+    u.volleyRound = null; u.aimRound = s.round;
+    const pv = SYR_SHOOT.plan(s, u, F.u("p2-u2"), "Tóxon", { volley: true });
+    ok(!pv.ok && /Aim this round/.test(pv.fail || ""), "Volley is refused after Aim this round", pv.fail);
+    return F;
+  });
+
   test("#80: Complete Rout is checked again at the end of round 6", ok => {
     const F = fight(80, () => {});
     holdRest(F);

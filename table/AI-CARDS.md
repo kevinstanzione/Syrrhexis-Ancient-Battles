@@ -72,7 +72,7 @@ Each needs a judgment call or planning the AI doesn't make yet.
 - Sappers: the AI lets enemy Obstacles stand.
 
 
-Known gap: a Rolling Wagon placed in the Major Terrain (Marsh, Woodland or Stony Plain) stops at once when released.
+Rolling Wagons are placed with their first few inches clear of Marsh, Stony Plain and Woodland, where they would stop at once.
 
 ## Army list only (6)
 

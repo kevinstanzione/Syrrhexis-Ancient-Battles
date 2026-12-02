@@ -219,6 +219,9 @@ window.SYR_SHOOT = (function () {
     if (volley && !((M.hasRule(u, "Volley") || (SYR_CARDS.volleyThrow(s, u) && /Throwing Weapon/.test(w.ability))) && tookHold)) { r.fail = "Volley needs the Volley rule and the Hold action this activation"; return r; }
     if (aim && !(M.hasRule(u, "Aim") && tookHold)) { r.fail = "Aim needs the Aim rule and the Hold action this activation"; return r; }
     if (aim && volley) { r.fail = "Aim and Volley can't be used in the same round"; return r; }
+    // ...nor one now and the other earlier this round (a unit may shoot more than once: a locked throw, Bow of the Kushite King).
+    if (aim && u.volleyRound === s.round) { r.fail = "It used Volley this round: no Aim"; return r; }
+    if (volley && u.aimRound === s.round) { r.fail = "It used Aim this round: no Volley"; return r; }
     const throwing = /Throwing Weapon/.test(w.ability);
     const md = shotMode(s, u);
     if (md && md.kind === "parthian" && target.id !== md.target) { r.fail = `Parthian Shot: only at ${s.units[md.target].name}, the unit it Feigned a Retreat from`; return r; }
@@ -387,6 +390,8 @@ window.SYR_SHOOT = (function () {
       const pl = plan(s, u, target, p.weapon, { aim: p.aim, volley: p.volley, leader: p.leader });
       if (into) pl.notes = [`Shot into a Melee: ${target.name} was picked at random (of ${into.units.map(id => s.units[id].name).join(", ")})`].concat(pl.notes || []);
       const rec = { round: s.round, shooter: u.id, target: target.id, weapon: w.name, aim: !!p.aim, volley: !!p.volley, plan: strip(pl), intoMelee: into || undefined };
+      if (pl.ok && p.aim) u.aimRound = s.round;
+      if (pl.ok && p.volley) u.volleyRound = s.round;
       s.combatLog = s.combatLog || [];
       if (!pl.ok) { rec.failed = pl.fail; s.combatLog.push(rec); finishShooting(s, u); return; }
       const res = C.attack(s, { kind: "shoot", from: U.centre(u), armorBonus: SYR_CARDS.armorBonus(s, target), armorBonusWhy: "Synaspismos", attacks: pl.attacks, accuracy: pl.accuracy, strength: pl.strength, profileStrength: +w.strength,

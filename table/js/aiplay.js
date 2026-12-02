@@ -210,7 +210,18 @@ window.SYR_AIPLAY = (function () {
   function scoreMove(s, u, pf, cand) {
     const v = cand.v, token = cand.action;
     const bog = (u.order === "closed" || role(u) === "mounted") && M.inDifficult(s, v) ? 0.6 : 0;   // slow, no Charge bonus, no Hold Accuracy
-    return prospects(s, u, v, pf) + 1.2 * pf.aggr * progress(s, u, v) + shotValue(s, u, v, token) - pf.caution * danger(s, u, v, token) - bog;
+    // Defending a wall: touching a wall that stands between it and the nearest enemy (its Charges
+    // stop at the wall and are broken). Worth most to line units and shooters, more when Holding.
+    let wallSc = 0;
+    if (["line", "shooter", "retinue"].includes(role(u)) || u.order === "closed") {
+      const fp = U.footprints(v), en = foes(s, u.owner).map(o => ({ o, d: gap(v, o) })).sort((a, b) => a.d - b.d)[0];
+      if (en) {
+        const vc = U.centre(v), ec = U.centre(en.o);
+        const w = s.terrain.features.find(f => f.kind === "wall" && fp.some(q => G.polyDistance(q, SYR_TERRAIN.corners(f)) <= 0.1) && ((f.x - vc.x) * (ec.x - vc.x) + (f.y - vc.y) * (ec.y - vc.y)) > 0);
+        if (w) wallSc = token === "hold" ? 0.5 : 0.3;
+      }
+    }
+    return prospects(s, u, v, pf) + 1.2 * pf.aggr * progress(s, u, v) + shotValue(s, u, v, token) - pf.caution * danger(s, u, v, token) - bog + wallSc;
   }
 
   // One unit's activation. Returns a list of choices, best first: the caller tries them in order
@@ -420,8 +431,12 @@ window.SYR_AIPLAY = (function () {
     const cands = [];
     for (let dx = -14; dx <= 14; dx += 0.5) for (let dyy = -14; dyy <= 14; dyy += 0.5) facings.forEach(fc => cands.push({ x: want.x + dx, y: want.y + dyy, facing: fc, d: Math.hypot(dx, dyy) + (fc ? 0.3 : 0) }));
     cands.sort((a, b) => a.d - b.d);
-    for (const c of cands) {
+    // A Rolling Wagon stops at once in a Marsh, Stony Plain or Woodland: keep its first few inches clear.
+    const asChariot = { type: "Chariot", owner: p, stats: { rules: [], custom: {} } };
+    const laneBad = f => { if (cid !== "rolling-wagons") return false; const fw = G.forward(f.facing), lane = G.rectCorners(f.x + fw.x * (f.d / 2 + 2), f.y + fw.y * (f.d / 2 + 2), f.w, 4 + f.d, f.facing); return [...M.terrainTouched(s, [lane], asChariot)].some(g => ["Marsh", "Stony Plain", "Woodland"].includes(g)); };
+    for (const pass of [true, false]) for (const c of cands) {
       const f = SYR_SETUP.makeFeature(s, p, cid, c, 9999);
+      if (pass && laneBad(f)) continue;
       if (!SYR_SETUP.checkFeature(s, f).length) return { x: c.x, y: c.y, facing: c.facing };
     }
     return null;
