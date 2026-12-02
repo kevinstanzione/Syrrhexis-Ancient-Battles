@@ -171,12 +171,115 @@ window.SYR_AIPLAY = (function () {
     return out;
   }
 
+  // ---------- Setup and deployment ----------
+  // Rules of thumb (AI-MODE.md, Deployment): the battle line in the center, Cavalry, Chariots and
+  // Elephants on the wings, skirmishers in front, shooters just behind the line.
+  function role(u) {
+    const fam = M.family(u.type);
+    if (["Cavalry", "Chariot", "Elephant"].includes(fam) && !/Skirmishing/.test(u.type)) return "mounted";
+    if (/Skirmishing/.test(u.type)) return "screen";
+    if (u.isWarmachine || (isRanged(u) && u.order === "closed")) return "shooter";
+    return "line";
+  }
+  // A legal deployment pose for `u`, searched from the spot its role wants, or null.
+  function deployPose(s, u) {
+    const p = u.owner, z = SYR_SETUP.zone(s, p), bottom = s.players[p].edge === "bottom", f = bottom ? 0 : 180, W = s.board.w;
+    const placed = R().onTable(s, p), r = role(u);
+    const side = placed.filter(o => role(o) === "mounted").length % 2 ? 1 : -1;
+    const wantX = r === "mounted" ? W / 2 + side * W * 0.38 : W / 2 + (placed.filter(o => role(o) === r).length % 2 ? 1 : -1) * Math.min(W * 0.3, 3 * placed.filter(o => role(o) === r).length);
+    const rows = { screen: [0.4, 2, 4], line: [2.5, 4, 1, 6], mounted: [2.5, 1, 5], shooter: [7, 5, 9, 2.5] }[r];
+    const front = bottom ? z.y0 : z.y1, inward = bottom ? 1 : -1;
+    const xs = []; for (let dx = 0; dx <= W; dx += 1) { xs.push(wantX + dx); if (dx) xs.push(wantX - dx); }
+    for (const row of rows) for (const x of xs) {
+      if (x < 1 || x > W - 1) continue;
+      const v = JSON.parse(JSON.stringify(u)); v.status = "table";
+      let pose;
+      if (u.order === "closed") { const y = front + inward * (row + u.tray.d / 2); pose = { x, y, facing: f }; Object.assign(v, pose); }
+      else {
+        const lay = U.layoutOpen(u, x, 0, f), b = G.bounds(lay), h = b.y1 - b.y0 + u.base.d;
+        const y = front + inward * (row + h / 2);
+        pose = { x, y, facing: f, models: U.layoutOpen(u, x, y, f) };
+        v.models.forEach((m, i) => Object.assign(m, pose.models[i])); const c = U.centre(v); v.x = c.x; v.y = c.y; v.facing = f;
+      }
+      if (!SYR_SETUP.deployProblems(s, v, "deploy").length) return pose;
+    }
+    return null;
+  }
+  // Setup steps for `mine` players; `shared` also covers steps that are both players'.
+  function setup(s, mine, shared) {
+    const st = s.setup, step = st.step, fp = s.firstPlayer, op = other(fp || "p1");
+    if (step === "armies") return shared && s.players.p1.army && s.players.p2.army ? [{ type: "setup/begin", payload: {}, say: "begins setup" }] : null;
+    if (step === "major") {
+      const m = st.major;
+      if (!m.decider) return mine(fp) ? [{ type: "setup/major", payload: { player: fp, what: "type", value: SYR_TERRAIN.MAJOR_TYPES[Math.floor(rnd() * 4)] }, say: "chooses the Major Terrain type" }] : null;
+      return mine(other(m.decider)) ? [{ type: "setup/major", payload: { player: other(m.decider), what: "location", value: SYR_TERRAIN.MAJOR_LOCATIONS[Math.floor(rnd() * 3)] }, say: "chooses the Major Terrain location" }] : null;
+    }
+    if (step === "hands") {
+      // Command card play comes later: pick the first cards (AI-MODE.md: AI lists get AI-friendly decks).
+      for (const p of ["p1", "p2"]) if (mine(p) && !s.players[p].cards.hand) { const n = Math.min(3, s.players[p].cards.deck.length); return [{ type: "cards/pickHand", payload: { player: p, hand: Array.from({ length: n }, (_, i) => i) }, say: "picks its hand" }]; }
+      return null;
+    }
+    if (step === "terrain") return mine(st.terrainTurn) ? [{ type: "terrain/pass", payload: { player: st.terrainTurn }, say: "places no terrain" }] : null;
+    if (step === "declare" || step === "after") {
+      for (const p of ["p1", "p2"]) if (mine(p) && !st.ready[p]) return [{ type: "setup/ready", payload: { player: p }, say: step === "declare" ? "deploys every unit normally" : "is ready" }];
+      return null;
+    }
+    if (/First$/.test(step)) return mine(fp) ? [{ type: "deploy/chooseFirst", payload: { player: fp, first: op }, say: "lets the other player deploy first" }] : null;
+    if (["deploy", "scout", "ambush"].includes(step)) {
+      const p = st.turn; if (!p || !mine(p)) return null;
+      if (st.pending) return [{ type: "deploy/confirm", payload: { player: p }, say: `confirms ${s.units[st.pending].name}` }, { type: "unit/unplace", payload: { unit: st.pending }, say: "takes the unit back" }];
+      const order = { line: 0, mounted: 1, shooter: 2, screen: 3 };
+      const list = SYR_SETUP.toPlace(s, p, step).slice().sort((a, b) => order[role(a)] - order[role(b)]);
+      const out = [];
+      for (const u of list) { const pose = deployPose(s, u); if (pose) { out.push({ type: "unit/place", payload: Object.assign({ unit: u.id }, pose), say: `deploys ${u.name}` }); break; } }
+      if (step === "deploy" && st.byes[p] > 0) out.push({ type: "deploy/bye", payload: { player: p }, say: "takes a Bye" });
+      return out.length ? out : null;
+    }
+    return null;
+  }
+
+  // ---------- Army lists for AI vs AI ----------
+  // A list for `armyId` of at most `target` points, built from the army's own units with no builder
+  // warnings: a battle line first, then shooters, skirmishers and mounted units, at most two of each.
+  function armyList(armyId, target, size) {
+    const army = SYR_UNITS.armyById(armyId);
+    const shoots = u => Object.values(u.weapons || {}).some(w => SYR_SHOOT.parseLR(w.length).range >= 12);
+    const kind = u => (/Skirmishing/.test(u.type) ? "screen" : ["Cavalry", "Chariot", "Elephant"].some(k => u.type.includes(k)) ? "mounted" : /Warmachine/.test(u.type) ? "engine" : shoots(u) ? "shooter" : "line");
+    const cycle = ["line", "line", "shooter", "screen", "mounted", "line", "mounted", "shooter", "screen", "line"];
+    const list = { name: `AI: ${army.name}`, armyId, size: size || target, commands: [], units: [] };
+    const entry = u => (u.range ? { unitId: u.id, count: u.range[0], chars: {} } : { unitId: u.id, comp: 0, chars: {} });
+    const used = {};
+    const score = l => { try { const a = SYR_UNITS.buildArmy(l, "p1"); return { pts: a.points, warn: a.warnings.length }; } catch (e) { return null; } };
+    let base = score(list) || { pts: 0, warn: 0 };
+    // The core of the army first: its biggest Warrior unit that fits in about 45% of the points.
+    const core = army.units.filter(u => u.type === "Warrior" && !/Retinue/.test(u.name))
+      .map(u => { const l2 = Object.assign({}, list, { units: [entry(u)] }), sc = score(l2); return { u, sc }; })
+      .filter(x => x.sc && !x.sc.warn && x.sc.pts <= target * 0.45).sort((a, b) => b.sc.pts - a.sc.pts)[0];
+    if (core) { list.units = [entry(core.u)]; base = core.sc; used[core.u.id] = 1; }
+    for (let pass = 0; pass < 3; pass++) for (const want of cycle) {
+      const cands = army.units.filter(u => kind(u) === want && (used[u.id] || 0) < 2).sort((a, b) => (used[a.id] || 0) - (used[b.id] || 0) || (want === "line" ? (b.type === "Warrior") - (a.type === "Warrior") : 0) || a.points - b.points);
+      for (const u of cands) {
+        const l2 = Object.assign({}, list, { units: list.units.concat([entry(u)]) }), sc = score(l2);
+        if (sc && sc.pts <= target && sc.warn <= base.warn) { list.units = l2.units; base = sc; used[u.id] = (used[u.id] || 0) + 1; break; }
+      }
+    }
+    list.points = base.pts;
+    return list;
+  }
+  // Two lists as close in points as the armies allow: the bigger one is rebuilt to the smaller's total.
+  function matchup(a, b, target) {
+    let A = armyList(a, target), B = armyList(b, target);
+    for (let i = 0; i < 3 && Math.abs(A.points - B.points) > target * 0.03; i++) { if (A.points > B.points) A = armyList(a, B.points, target); else B = armyList(b, A.points, target); }
+    return [A, B];
+  }
+
   // ---------- What happens next ----------
   // Returns a list of candidate events for `who` (best first), or null. `shared`: also take the
   // steps that belong to both players (starting a round, resolving Melees, Morale steps).
   function next(s, who, shared) {
     const mine = p => who === "both" || who === p;
     if (!s || s.phase === "over") return null;
+    if (s.phase === "setup") return setup(s, mine, shared);
     // Choices the table asks of a player (windows, goading, Runners...): see SYR_AI.decide.
     for (const p of ["p1", "p2"]) if (mine(p)) { const d = SYR_AI.decide(s, p); if (d) return [d]; }
     if (SYR_CARDS.windowOpen(s)) return null;
@@ -225,7 +328,8 @@ window.SYR_AIPLAY = (function () {
     opts = opts || {};
     seed(gameSeed * 7919 + 13);
     const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: gameSeed });
-    (opts.setup || SYR_SAMPLES.quickBattle)(S);
+    if (opts.lists) opts.lists.forEach((l, i) => { const p = i ? "p2" : "p1"; S.dispatch("player/setArmy", { player: p, list: l, army: SYR_UNITS.buildArmy(l, p) }); });
+    else (opts.setup || SYR_SAMPLES.quickBattle)(S);
     const refused = [], counts = {};
     let stuck = null;
     for (let i = 0; i < (opts.maxEvents || 4000); i++) {
@@ -245,5 +349,5 @@ window.SYR_AIPLAY = (function () {
     return { seed: gameSeed, over: s.phase === "over", result: s.result || null, round: s.round, events: S.events.length, p1: pl("p1"), p2: pl("p2"), stuck, refused, counts, errors: S.errors.slice(), store: S };
   }
 
-  return { next, playGame, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
+  return { next, playGame, armyList, matchup, deployPose, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
 })();

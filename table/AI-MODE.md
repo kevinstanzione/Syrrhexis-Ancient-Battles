@@ -1,6 +1,6 @@
 # AI mode
 
-Status: planned 2026-12-01; Rulebook 1.1 is out, and a first, simple AI plays whole games (2026-12-02): `js/ai.js` (choices) and `js/aiplay.js` (turns). It doesn't yet use the unit-type profiles, deployment planner or Command cards below.
+Status: planned 2026-12-01; Rulebook 1.1 is out, and a first, simple AI plays whole games (2026-12-02): `js/ai.js` (choices) and `js/aiplay.js` (turns). It sets up and deploys too (simple version of the Deployment rules below). It doesn't yet use the unit-type profiles or Command cards below.
 
 ## What kind of AI
 - A scripted opponent built on rules of thumb, not an LLM. Each activation it looks at the legal actions, scores each one by its unit's behaviour profile (below), and picks the best, with a little randomness so it isn't fully predictable.
@@ -93,7 +93,7 @@ Rules of thumb in order, each placement made with guessed distances like everyth
 2. **Defender choices.** AI defaults for every choice the defender makes. Small, and it lets you play against a half-AI right away. **Built 2026-12-01** (`js/ai.js`, the "Play vs AI" button): the AI answers the Skirmish Captain fall back (tries to fall back), the Bump side (away from enemies within 24"), Bumped model placement and Half Strength models (the table's default), Mallet and Chisel (keep), Single Combat (accept unless 2+ Training lower), goading (stay), Concursatio (2" away), Runners (the enemy with most Break Tokens), Army Musician (no change), Sound the Recall (Withdraw) and reactive card windows (pass). Still by hand: Order Tokens, activations, Melee weapons and Combat Moves.
 3. **Movement and shooting.** Candidate positions, guessed ranges, the scorer and Hold vs move-and-shoot. Melee units just walk forward and charge. **First version built 2026-12-02** (`js/aiplay.js`): Order Tokens (units that can Charge or shoot first); Charges by guessed distance (±15%), checking the path and Alignment turn as a player can see them; melee units advance to Charge, holding back from a faster enemy rather than Running into its reach; ranged units Hold and shoot in range (Aim, or Volley beyond normal range); the winner of a Melee Pushes. No scorer yet: fixed rules of thumb.
 4. **Profiles.** Unit-type profiles, Feign Retreat, charge scoring and the Run token look-ahead.
-5. **Deployment planner.**
+5. **Deployment planner.** **First version built 2026-12-02:** the AI takes every setup step (Major Terrain, hand, terrain passes, declarations, who deploys first: the other player) and deploys battle line in the center, Cavalry, Chariots and Elephants on the wings, skirmishers in front and shooters behind, searching outward from those spots for a legal place. No terrain cards, Reserves, Scouts or Ambush yet.
 6. **Command cards** from the AI-friendly list.
 7. **AI vs AI** to tune the weights, then a first playtest against Kevin. **Runner built 2026-12-02:** `SYR_AIPLAY.playGame(seed)` plays a whole Quick battle with no screen (about 0.6 s), and the button's "AI vs AI" setting plays one on the table to watch.
 
@@ -103,6 +103,24 @@ Rules of thumb in order, each placement made with guessed distances like everyth
 - **Charges:** 20% fail, all from misjudged distance (by design). Before the AI checked the Charge's path and Alignment turn, 53% failed, mostly blocked paths (units that can't be Bumped) and targets not straight ahead.
 - **Results:** Classical Greece (Player 1) won 35 of 40, ending with 80% of its Army Morale on average against 44%. The Quick battle armies aren't matched (896 vs 640 points), so this says nothing about army balance yet. Matched lists are needed before AI vs AI results mean anything.
 - About 6 Melees and 5 shooting attacks per game.
+
+### Second AI vs AI playtest (2026-12-02, equal points)
+`SYR_AIPLAY.matchup(a, b, 1000)` builds two legal lists (no builder warnings) within 3% of each other: the army's biggest Warrior unit that fits in 45% of the points, then line, shooters, skirmishers and mounted units, at most two of each. Seven pairings covering all 14 armies, each played on 2 seeds from both sides (28 games):
+
+| Pairing (points) | Wins |
+|---|---|
+| Classical Greece 968 v Hittite Empire 964 | Hittite 4-0 |
+| Imperial Rome 906 v Hannibal's Forces 920 | 2-2 |
+| Dynastic Egypt 944 v Neo-Assyrian Empire 956 | Egypt 3-1 |
+| Achaemenid Persia 964 v Armies of Alexander 984 | Persia 3-1 |
+| Qin China 935 v Mauryan Empire 924 | Qin 4-0 |
+| European Barbarians 998 v Aztec Empire 989 | Barbarians 3-1 |
+| Sumerian City-States 984 v Kingdom of Kush 982 | Kush 3-1 |
+
+- All 28 games finished; no errors, stuck games, refused moves or overlapping units.
+- **Too few games, and too simple an AI, to say anything about army balance yet.** The lists are also lopsided by construction (the Greek list is 4 big Warrior units, the Hittite one 8 units). Worth watching: Hittite over Greece and Qin over the Mauryans, 4-0 each.
+- **The AI is passive:** many games end with both armies above 85% Army Morale, so they barely fought. Unit-type profiles and a scorer should fix that before results mean much.
+- **Rules gap found (for Kevin):** Complete Rout is only checked in the Update step at the start of the Morale Phase. Army Morale lost later in that phase (Break tests, Flee moves) counts at the next round's Update, but in round 6 there is none, so an army can end at 0% or less and the game is still decided on Morale % (Aztec v Barbarians, seed 1: the Barbarians ended at -8%). Should the end of round 6 also check for Complete Rout?
 
 Each step leaves the game playable, so work can stop after any of them.
 

@@ -1907,6 +1907,17 @@
     return { st: () => s };
   });
 
+  test("AI vs AI: equal-points lists, set up and deployed by the AI, played to the end", ok => {
+    const lists = SYR_AIPLAY.matchup("greek", "hittite", 1000);
+    const a = lists.map(l => SYR_UNITS.buildArmy(l, "p1"));
+    ok(a.every(x => !x.warnings.length && x.points <= 1000 && x.units.length >= 3), "two legal lists of at most 1000 points", a.map(x => `${x.points} pts, ${x.units.length} units, ${x.warnings.join("; ")}`).join(" / "));
+    ok(Math.abs(a[0].points - a[1].points) <= 30, "within 3% of each other", `${a[0].points} vs ${a[1].points}`);
+    const g = SYR_AIPLAY.playGame(1, { lists });
+    ok((g.counts["unit/place"] || 0) === a[0].units.length + a[1].units.length && !g.refused.length, "the AI deploys every unit, each placement legal", JSON.stringify(g.counts) + " " + g.refused.map(r => r.error).join("; ").slice(0, 200));
+    ok(g.over && g.result && !g.errors.length, "the game ends with a result and no reducer errors", g.stuck ? JSON.stringify(g.stuck).slice(0, 200) : g.errors.map(e => e.message).join("; "));
+    return { st: () => g.store.state };
+  });
+
   test("Pile In: a defender that turns flush closes in toward the charger, not away (found by AI vs AI)", ok => {
     // From AI vs AI game 27: the Mešedi Retinue charges the Hoplîtai Retinue at an angle, beside
     // the Hoplîtai. The defender turned flush, then slid 2" the wrong way, onto the Hoplîtai.
