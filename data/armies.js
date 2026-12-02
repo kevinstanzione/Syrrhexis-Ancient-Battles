@@ -84,7 +84,7 @@ window.NHB_DATA = {
             "Shieldwall"
           ],
           "custom": {
-            "Guru": "Attacks against this unit from its front arc use the 1st Rank's Armor; attacks from its flanks or rear use the Armor of the other ranks. When this unit enters Half Strength, it removes models from its front rank first, working backward, instead of from its rear rank. A unit loses Shieldwall while none of its models carry a Shield or Heavy Shield. The front rank makes no Melee attacks, so it counts as a rank not contributing attacks for Collision."
+            "Guru": "Attacks against this unit from its front arc use the 1st Rank's Armor; attacks from its flanks or rear use the Armor of the other ranks. When this unit enters Half Strength, it removes models from its front rank first, working backward, instead of from its rear rank. A unit loses Shieldwall while none of its models carry a Shield or Heavy Shield. The front rank makes no Melee attacks, so it counts as a rank not contributing attacks for Collision. After Half Strength removes the front rank, the next rank still does not count as a front rank for attacks."
           },
           "weapons": {
             "Šukur": [
@@ -1015,7 +1015,7 @@ window.NHB_DATA = {
           ],
           "rules": [],
           "custom": {
-            "Inspiring": "During the Combat Phase, this unit may remove its Hold Action Token to give one friendly unit within 12” +1 Accuracy until the end of the phase."
+            "Inspiring": "During the Combat Phase, this unit may remove its Hold Action Token to give one friendly unit within 12” +1 Accuracy with melee attacks until the end of the phase."
           },
           "weapons": {
             "Ḫpš": [
@@ -1561,7 +1561,7 @@ window.NHB_DATA = {
           "rules": [],
           "custom": {
             "Shooting Platform": "Shooting attacks against targets within half of the weapon's printed range ignore the On the Move penalty.",
-            "Inspiring": "During the Combat Phase, this unit may remove its Hold Action Token to give one friendly unit within 12” +1 Accuracy until the end of the phase."
+            "Inspiring": "During the Combat Phase, this unit may remove its Hold Action Token to give one friendly unit within 12” +1 Accuracy with melee attacks until the end of the phase."
           },
           "weapons": {
             "ꜥb": [
@@ -2449,7 +2449,7 @@ window.NHB_DATA = {
             "Shield Bearer"
           ],
           "custom": {
-            "Runners": "At the end of the Activation Phase, before Combat, if this unit does not have a Run, Charge, or Flee token and is not locked in combat, it gets bonus attacks. Select an enemy unit within 6” to target with bonus attacks equal to the number of Chariot models in this unit, at Accuracy 5 and Strength 5. These attacks cannot be modified."
+            "Runners": "At the end of the Activation Phase, before Combat, if this unit does not have a Run, Charge, or Flee token and is not locked in combat, it gets bonus attacks. Before the Army Musician’s choice, you may select an enemy unit within 6” to target with bonus attacks equal to the number of Chariot models in this unit, at Accuracy 5 and Strength 5. These attacks cannot be modified."
           },
           "armors": {
             "Túg.ŠirʾAm": {
@@ -5079,7 +5079,7 @@ window.NHB_DATA = {
               "5”",
               "6",
               "-",
-              "Throwing Weapon. On hit, increase the amount of Morale lost to Suppression from 1 to the enemy’s Training value. No Wound roll: instead, for each hit the unit makes 1 bonus Melee attack against that target with its Akīnakah Kamna, at -1 Accuracy, even if not in base contact. Ignores Evasion."
+              "Throwing Weapon. On hit, increase the amount of Morale lost to Suppression from 1 to the enemy’s Training value. No Wound roll: instead, for each hit the unit makes 1 bonus Melee attack against that target with its Akīnakah Kamna, at -1 Accuracy, even if not in base contact. These are normal Melee attacks: the attacker’s usual Melee modifiers and Gain/Lose apply (not First Blood), and the target saves as against any Melee attack. Their Damage counts as Shooting Damage. A unit Locked in Combat may throw it only at a unit it is Locked with. Ignores Evasion."
             ],
             "Akīnakah Kamna": [
               "1",
@@ -5446,7 +5446,7 @@ window.NHB_DATA = {
           ],
           "chars": [],
           "rules": [
-            "Run Them Down",
+            "Stampede",
             "Suicidal",
             "Terrify All"
           ],
@@ -5455,7 +5455,7 @@ window.NHB_DATA = {
               "12",
               "9",
               "6",
-              "2 Attacks, can only be used on Charge. Sunder (2). Before rolling to hit, each enemy unit in the Melee takes a Fear Test; against units that pass, this weapon has Accuracy 5. Destroy model after resolving Wounds."
+              "2 Attacks, can only be used on Charge. Sunder (2). Before rolling to hit, each enemy unit in the Melee takes a Fear Test for each Raθā-Dāça unit using the Dāça against it. Failing has no other effect; against units that pass, this weapon has Accuracy 5. The models that attacked with it are destroyed after the Melee’s Damage is worked out: this costs Army Morale through the Health table as normal, but causes no Break Test and does not count as Damage when deciding who won the Melee."
             ],
             "Horses": [
               "3",
@@ -5780,7 +5780,7 @@ window.NHB_DATA = {
             "Disciplined"
           ],
           "custom": {
-            "Sacred Band": "While this unit is at Half Strength or Mass Casualties, it gains Frenzy and Suicidal."
+            "Sacred Band": "When this unit reaches Half Strength, it gains Frenzy and Suicidal for the rest of the battle."
           },
           "weapons": {
             "Dóry": [
@@ -9616,7 +9616,7 @@ window.NHB_DATA = {
           ],
           "custom": {
             "Smaller Breed": "Each Elephant counts as 9 Unit Strength instead of 12.",
-            "Mallet and Chisel": "When this unit reaches Half Strength and would gain Run Them Down and Suicidal, you may instead remove the whole unit. It counts as destroyed."
+            "Mallet and Chisel": "When this unit reaches Half Strength and would gain Stampede and Suicidal, you may instead remove the whole unit. It counts as destroyed."
           },
           "weapons": {
             "Elephant": [
@@ -9724,7 +9724,7 @@ window.NHB_DATA = {
           ],
           "custom": {
             "Tribe": "Celtic.",
-            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges, it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it."
+            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges (a failed Charge still counts), it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it."
           },
           "weapons": {
             "Gaison": [
@@ -9823,7 +9823,7 @@ window.NHB_DATA = {
           "rules": [],
           "custom": {
             "Tribe": "Celtic.",
-            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges, it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it."
+            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges (a failed Charge still counts), it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it."
           },
           "weapons": {
             "Kladios": [
@@ -9907,7 +9907,7 @@ window.NHB_DATA = {
           "rules": [],
           "custom": {
             "Tribe": "Germanic.",
-            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges, it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it.",
+            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges (a failed Charge still counts), it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it.",
             "Cuneus": "When this unit Charges while its Furor token is face-up, its Collision Hits are resolved at +1 Strength."
           },
           "weapons": {
@@ -9978,7 +9978,7 @@ window.NHB_DATA = {
           ],
           "custom": {
             "Tribe": "Germanic.",
-            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges, it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it.",
+            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges (a failed Charge still counts), it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it.",
             "Sworn Companions": "If this unit is destroyed or leaves the battlefield while it has a Flee token, you lose additional Army Morale equal to its full Contribution."
           },
           "weapons": {
@@ -10145,7 +10145,7 @@ window.NHB_DATA = {
           ],
           "custom": {
             "Tribe": "Germanic.",
-            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges, it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it.",
+            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges (a failed Charge still counts), it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it.",
             "Horse Runners": "If this unit starts its activation within 2” of a friendly Germanic Cavalry, Light Cavalry or Skirmishing Cavalry unit, it gains +2 Move. It gains +1 Accuracy in Melee against enemy units that are also Locked in Combat with a friendly Germanic Cavalry, Light Cavalry or Skirmishing Cavalry unit."
           },
           "weapons": {
@@ -10207,7 +10207,7 @@ window.NHB_DATA = {
           ],
           "custom": {
             "Tribe": "Celtic.",
-            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges, it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it.",
+            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges (a failed Charge still counts), it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it.",
             "Naked Fury": "This unit cannot take the Hold action."
           },
           "weapons": {
@@ -10284,7 +10284,7 @@ window.NHB_DATA = {
           "rules": [],
           "custom": {
             "Tribe": "Celtic.",
-            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges, it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it."
+            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges (a failed Charge still counts), it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it."
           },
           "weapons": {
             "Matara": [
@@ -10352,7 +10352,7 @@ window.NHB_DATA = {
           "rules": [],
           "custom": {
             "Tribe": "Celtic.",
-            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges, it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it."
+            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges (a failed Charge still counts), it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it."
           },
           "weapons": {
             "Kladios": [
@@ -10425,7 +10425,7 @@ window.NHB_DATA = {
           ],
           "custom": {
             "Tribe": "Germanic.",
-            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges, it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it."
+            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges (a failed Charge still counts), it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it."
           },
           "weapons": {
             "Framea": [
@@ -10509,7 +10509,7 @@ window.NHB_DATA = {
           "rules": [],
           "custom": {
             "Tribe": "Celtic.",
-            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges, it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it."
+            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges (a failed Charge still counts), it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it."
           },
           "weapons": {
             "Gaison": [
@@ -10582,7 +10582,7 @@ window.NHB_DATA = {
           "rules": [],
           "custom": {
             "Tribe": "Germanic.",
-            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges, it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it.",
+            "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges (a failed Charge still counts), it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it.",
             "Right Wheel": "The first turn this unit makes in each move costs no Move Allowance, as long as it turns to the right."
           },
           "weapons": {
@@ -10912,7 +10912,7 @@ window.NHB_DATA = {
           "custom": {
             "Testūdō": "When this unit takes the Hold action, it may move half its move and keeps its Hold Action Token. If it does, Shooting attacks against it suffer -2 Accuracy until its next activation. On Hold it may also use its Pīlum in Melee: Length 6, -1 Strength, and loses Sunder (2). Testūdō cannot be used while the unit is within a Marsh.",
             "Iacite Pīla": "When this unit takes the Charge action, it may first make a Shooting attack against the unit it intends to charge at -2 Accuracy.",
-            "Fidēlitās": "While this unit has its Commander, it gains Disciplined. Once per game, its controlling player may have the unit suffer 1 Damage with no save and remove the Commander to recover 1 used Command Card. They also lose the Army Morale the Commander added, as if it had been eliminated."
+            "Fidēlitās": "While this unit has its Commander, it gains Disciplined. Once per game, its controlling player may have the unit suffer 1 Damage with no save and remove the Commander to recover 1 used Command Card. They also lose the Army Morale the Commander added (three times the unit’s Training); the opponent gains nothing. This may be done whenever a Command card could be played."
           },
           "weapons": {
             "Pīlum": [
@@ -11528,7 +11528,7 @@ window.NHB_DATA = {
           ],
           "rules": [],
           "custom": {
-            "Mule Cart": "This unit may take the Run action, but cannot Shoot in a round it Runs. It turns as a Chariot (see Wheeled Vehicle)."
+            "Mule Cart": "The war engine uses a 40mm x 60mm base. This unit may take the Run action, but cannot Shoot in a round it Runs. It turns as a Chariot (see Wheeled Vehicle)."
           },
           "weapons": {
             "Carroballista Bolt": [
@@ -12996,7 +12996,7 @@ window.NHB_DATA = {
           "Disciplined"
         ],
         "custom": {
-          "Dogs of War": "While this unit has a Hold action token, enemy units locked in combat with it suffer a -1 Accuracy penalty for Melee attacks. Additionally, the enemy morale lost due to Houndmaster is now doubled when charging."
+          "Dogs of War": "While this unit has a Hold action token, enemy units locked in combat with it suffer a -1 Accuracy penalty for Melee attacks, against any target. Additionally, the enemy morale lost due to Houndmaster is now doubled when charging."
         },
         "weapons": {
           "Dóry": [
@@ -14195,7 +14195,7 @@ window.NHB_DATA = {
         "sumer"
       ],
       "limit": 1,
-      "text": "Obstacle, Wall. Before deployment, place a wall up to 8” long and ½” wide anywhere within 6” of your deployment zone. It does not block lines of fire. Shooting attacks that pass over it treat the target as in at least Light Cover. Enemy units with Scout or Ambush cannot be deployed within 12” of it.",
+      "text": "Obstacle, Wall. Before deployment, place a wall up to 8” long and ½” wide anywhere wholly within 6” of your deployment zone. It does not block lines of fire. Shooting attacks that pass over it treat the target as in at least Light Cover. Enemy units with Scout or Ambush cannot be deployed within 12” of it.",
       "flavor": "Shu-Sin raises the wall that keeps the Amorites away."
     },
     {
@@ -14253,7 +14253,7 @@ window.NHB_DATA = {
       "name": "Rolling Wagons",
       "short": "Obstacle: wagons crash into the enemy line",
       "limit": 1,
-      "text": "Obstacle, Flammable. Before deployment, place 3 wagon markers (40 × 60mm) in your deployment zone, facing the enemy board edge. Until released, the wagons are impassable, do not block lines of fire, and shooting attacks that pass over them treat the target as in at least Light Cover. Once per game, at the start of any Activation Phase, release them: each wagon moves directly forward up to 18” until it touches a unit or impassable terrain. If it touches an enemy unit, that unit takes a Fear Test and gains a Break Token, then the wagon makes 2 attacks at Accuracy 9, Strength 7 against it (Accuracy 5 if the unit passed the test). The wagon is then removed. A wagon that touches a friendly unit or impassable terrain, or travels 18”, is removed without effect. Wagons are not units: they cannot be targeted or charged, do not generate or lose Army Morale, and take no Order Tokens.",
+      "text": "Obstacle, Flammable. Before deployment, place 3 wagon markers (40 × 60mm) in your deployment zone, facing the enemy board edge, at least 1” apart from each other and from other impassable features. Until released, the wagons are impassable, do not block lines of fire, and shooting attacks that pass over them treat the target as in at least Light Cover. Once per game, at the start of any Activation Phase, release them: each wagon moves directly forward up to 18” until it touches a unit, or reaches anything that would stop or harm a moving Chariot (a wall, impassable terrain, the board edge, a Marsh, Stony Plain or Woodland, the Fossa, Līlia or Caltrops). Sand does not stop it. If it touches an enemy unit, that unit takes a Fear Test and gains a Break Token, then the wagon makes 2 attacks at Accuracy 9, Strength 7 against it (Accuracy 5 if the unit passed the test). The wagon is then removed. A wagon that touches a friendly unit, is stopped as above, or travels 18”, is removed without effect. Wagons are not units: they cannot be targeted or charged, do not generate or lose Army Morale, and take no Order Tokens.",
       "flavor": "The tribesmen massed their carts at the head of the pass, ready to send them crashing into the climbing phalanx."
     },
     {
@@ -14269,7 +14269,7 @@ window.NHB_DATA = {
       "name": "Fire Brands",
       "short": "Set fire to chariots, war engines or Flammable Obstacles",
       "limit": 1,
-      "text": "Play during the Combat Phase, before any Melee is resolved. Choose one friendly unit. If it is in base contact with an enemy Chariot or Warmachine unit, that unit suffers 1 Hit at Strength 6 per model of the friendly unit in base contact with it, ignoring Armor from Shields, and gains 2 Break Tokens. These Hits replace the friendly unit’s melee attacks for this Combat Phase. If it is in base contact with a Flammable Obstacle, the Obstacle burns: it is impassable and blocks all lines of fire until the end of the next round, then is removed. A wagon from Rolling Wagons that has not been released, or an abandoned war engine, is simply removed.",
+      "text": "Play during the Combat Phase, before any Melee is resolved. Choose one friendly unit. If it is in base contact with an enemy Chariot or Warmachine unit, that unit suffers 1 Hit at Strength 6 per model of the friendly unit in base contact with it (an Open Order unit’s touching models, or a Closed Order unit’s front rank), ignoring Armor from Shields, and gains 2 Break Tokens. These Hits replace the friendly unit’s melee attacks for this Combat Phase. If it is in base contact with a Flammable Obstacle (if more than one, you pick one), that Obstacle burns: it is impassable and blocks all lines of fire until the end of the next round, then is removed. A wagon from Rolling Wagons that has not been released, or an abandoned war engine, is simply removed.",
       "flavor": "Pitch, tow and torches, and a stout arm to throw them."
     },
     {
@@ -14277,7 +14277,7 @@ window.NHB_DATA = {
       "name": "Caltrops",
       "short": "Scatter iron spikes in front of a holding unit",
       "limit": 1,
-      "text": "Play at the start of the Orders Phase, before any Order Tokens are placed. Choose a friendly Closed Order unit that still has its Hold Action Token from the previous round and is not Locked in Combat. Place a strip of caltrops 1” deep along that unit’s front edge, as wide as its tray. A Cavalry, Chariot or Elephant unit that moves into the strip, including during a Charge, loses the +1 Strength from its Charge Action Token that round, and each of its models in contact with the strip suffers 1 Hit at Strength 4. Other units treat the strip as Difficult Terrain. The caltrops stay for the rest of the game.",
+      "text": "Play at the start of the Orders Phase, before any Order Tokens are placed. Choose a friendly Closed Order unit that still has its Hold Action Token from the previous round and is not Locked in Combat. Place a strip of caltrops 1” deep along that unit’s front edge, as wide as its tray. A Cavalry, Chariot or Elephant unit that moves into the strip, including during a Charge, loses the +1 Strength from its Charge Action Token that round, and each of its models in contact with the strip (a Closed Order unit’s front rank, or every model of an Open Order unit) suffers 1 Hit at Strength 4. Other units treat the strip as Difficult Terrain. The caltrops stay for the rest of the game.",
       "flavor": "Four iron points, and however it falls, one stands upright."
     },
     {
@@ -14285,7 +14285,7 @@ window.NHB_DATA = {
       "name": "Bribed Mercenaries",
       "short": "An enemy Mercenary unit sits out the round",
       "limit": 1,
-      "text": "Play at the start of the Activation Phase. Choose an enemy unit with the Mercenary special rule. Until the end of the round, it cannot move, shoot, or Rally, and it makes no melee attacks. You lose Army Morale equal to 10% of your Starting Army Morale, rounded up.",
+      "text": "Play at the start of the Activation Phase. Choose an enemy unit with the Mercenary special rule. Until the end of the round, it cannot move, shoot, or Rally, and it makes no melee attacks (and so causes no Collision Hits). You lose Army Morale equal to 10% of your Starting Army Morale, rounded up.",
       "flavor": "They were paid to fight. Now they are paid to watch."
     },
     {
@@ -14293,7 +14293,7 @@ window.NHB_DATA = {
       "name": "Disengage",
       "short": "A unit in combat pulls back and fights on elsewhere",
       "limit": 1,
-      "text": "Play at the start of the activation of a friendly unit that is Locked in Combat. It moves directly backwards up to 2” (Open Order: each model moves up to 2” away), without moving into base contact with any enemy unit, and is no longer Locked in Combat. It then continues its activation as normal, but may not Charge this round.",
+      "text": "Play at the start of the activation of a friendly unit that is Locked in Combat. It moves directly backwards up to 2” (Open Order: each model moves up to 2” directly away from the closest enemy model it touches), as far as it can end clear of every unit, without moving into base contact with any enemy unit, and is no longer Locked in Combat. It then continues its activation as normal, but may not Charge this round.",
       "flavor": "Step back together. Shields up. Not one man turns his back."
     },
     {
@@ -14301,7 +14301,7 @@ window.NHB_DATA = {
       "name": "Single Combat",
       "short": "A champion's challenge: accept the duel or lose Army Morale",
       "limit": 2,
-      "text": "Play at the start of the Combat Phase. Choose a friendly unit that is Locked in Combat and includes a Special Character, and an enemy unit with a Special Character that it is Locked in Combat with. The opponent may accept or refuse the challenge. If accepted, each player rolls 1d6 and adds their chosen unit's Training: the winner's unit gains +1 Accuracy in this Combat and the loser's unit gains a Break Token. On a tie, nothing happens. If refused, the opponent loses Army Morale equal to twice their unit's Training.",
+      "text": "Play at the start of the Combat Phase. Choose a friendly unit that is Locked in Combat and includes a Special Character, and an enemy unit with a Special Character that it is Locked in Combat with. The opponent may accept or refuse the challenge. If accepted, each player rolls 1d6 and adds their chosen unit's Training: the winner's unit gains +1 Accuracy with melee attacks until the end of the round and the loser's unit gains a Break Token. On a tie, nothing happens. If refused, the opponent loses Army Morale equal to twice their unit's Training.",
       "flavor": "A champion steps out of the line and calls for the best of the enemy."
     },
     {
@@ -14357,7 +14357,7 @@ window.NHB_DATA = {
       "name": "Scorching Heat",
       "short": "Weather: armored units that exert themselves lose heart",
       "limit": 1,
-      "text": "Weather. Play during the End of the Round Phase of a round in which you had the Initiative. During the next round, each time a unit Runs, Flees, or Charges, its controlling player loses Army Morale equal to the unit’s Armor Value, not counting bonuses from its unit type (such as the Toughness of Cavalry). Elephants count their crew’s armor instead.",
+      "text": "Weather. Play during the End of the Round Phase of a round in which you had the Initiative. During the next round, each time a unit Runs, Flees, or Charges, its controlling player loses Army Morale equal to the unit’s Armor Value, not counting bonuses from its unit type (such as the Toughness of Cavalry). Elephants count as Armor Value 1.",
       "flavor": "By noon the bronze was too hot to touch, and men fell in the ranks without a wound."
     },
     {
@@ -14405,7 +14405,7 @@ window.NHB_DATA = {
       "name": "Flaming Ammunition",
       "short": "Fire arrows and bolts that panic animals and burn obstacles",
       "limit": 1,
-      "text": "Cannot be played during Downpour. Play when a friendly unit with a Direct Fire or Piercing Shot weapon activates. Until the end of the round, that weapon loses Direct Fire and Piercing Shot, but each Hit that causes damage gives the target 1 extra Break Token, and a Cavalry, Chariot or Elephant unit that takes a Hit from it must take a Fear Test, gaining another Break Token if it fails. The unit may also target a Flammable Obstacle or an abandoned enemy war engine within range and line of fire: the Obstacle burns as with Fire Brands, and the war engine is removed.",
+      "text": "Cannot be played during Downpour. Play when a friendly unit with a Direct Fire or Piercing Shot weapon activates. Until the end of the round, that weapon loses Direct Fire and Piercing Shot, but each Hit that causes damage gives the target 1 extra Break Token, and a Cavalry, Chariot or Elephant unit that takes a Hit from it must take a Fear Test, gaining another Break Token if it fails. The unit may instead target a Flammable Obstacle or an abandoned enemy war engine within range, line of fire and Firing Angle (blocked as for any shot, by terrain that blocks lines of fire, any Closed Order unit, and friendly units unless it uses Volley): roll no dice and ignore Cover; the Obstacle burns as with Fire Brands, and the war engine is removed. This is the unit’s shot for the round.",
       "flavor": "Pitch-soaked bolts arced over the walls like falling stars."
     },
     {
@@ -14477,7 +14477,7 @@ window.NHB_DATA = {
       "name": "The Eclipse",
       "short": "Weather: Initiative bonuses become penalties, Retinues may falter",
       "limit": 1,
-      "text": "Weather. Play during the End of the Round Phase of a round in which you had the Initiative. During the next round, every bonus to Initiative, including bonuses from cards played later, becomes a penalty of the same size; penalties are unaffected. Any Favorable Omens card in play ends. At the start of the next round, before Initiative is rolled, every Retinue unit on the battlefield, friendly and enemy, takes a Fear Test. A unit that fails cannot use the abilities of its Retinue Special Characters until the end of the round (their Initiative penalty still applies).",
+      "text": "Weather. Play during the End of the Round Phase of a round in which you had the Initiative. During the next round, every bonus to Initiative, including bonuses from cards played later, becomes a penalty of the same size; penalties are unaffected. Any Favorable Omens card in play ends. At the start of the next round, before Initiative is rolled, every Retinue unit on the battlefield, friendly and enemy, takes a Fear Test. A unit that fails cannot use the abilities of its Retinue Special Characters until the end of the round (no Commander orders or Army Musician choice, and it does not count for cards that require that Special Character), though their Initiative penalty still applies.",
       "flavor": "The sun went dark at midday, and both armies lowered their weapons in fear."
     },
     {
@@ -14485,7 +14485,7 @@ window.NHB_DATA = {
       "name": "Rally to the Standard",
       "short": "Army Standard Bearer: easier Rallying nearby",
       "limit": 1,
-      "text": "Requires your Army Standard Bearer's unit to be on the battlefield and not Fleeing. This round, your units within 12” of it gain +2 to Rally tests, and Mercenary and Levy units within 12” of it may be Rallied by any of your units. Elephant units are not affected.",
+      "text": "Requires your Army Standard Bearer's unit to be on the battlefield and not Fleeing. This round, your units within 12” of it gain +2 to Rally tests, and Mercenary and Levy units within 12” of it may be Rallied by any of your units (except during Mass Panic, which only a Noble can lift). Elephant units are not affected.",
       "flavor": "Where the banner stands, the army stands."
     },
     {
@@ -14509,7 +14509,7 @@ window.NHB_DATA = {
       "name": "Sound the Recall",
       "short": "Army Musician: Withdraw from lost Melees",
       "limit": 1,
-      "text": "Requires your Army Musician's unit to be on the battlefield and not Fleeing. During this round's Resolution Step, your units within 30” of it may Withdraw from combat even if they lost the Melee.",
+      "text": "Requires your Army Musician's unit to be on the battlefield and not Fleeing. During this round's Resolution Step, your units within 30” of it may Withdraw from combat even if they lost the Melee: after the winner’s Combat Move, each moves up to 2” (straight back, or directly away from the enemy for Open Order).",
       "flavor": "At the signal, the line steps back as one, and the enemy is left holding empty ground."
     },
     {
@@ -14533,7 +14533,7 @@ window.NHB_DATA = {
       "name": "Riposte",
       "short": "2 Parrying Blade units strike back for each save on Hold",
       "limit": 2,
-      "text": "Play at the start of the Combat Phase. Choose 2 friendly units within 3” of each other that use a Parrying Blade weapon. Until the end of the round, while a chosen unit has a Hold Action Token, place a die on this card for each successful Armor Save it makes in Melee, up to 1 per model in its front rank (track each unit separately). Saves made before the unit strikes add that many attacks to its Parrying Blade strike, at its own Length. Saves made after it strike once more at the end of the Melee, alongside Collision Hits. These attacks use the Parrying Blade's profile.",
+      "text": "Play at the start of the Combat Phase. Choose 2 friendly units within 3” of each other that use a Parrying Blade weapon. Until the end of the round, while a chosen unit has a Hold Action Token, place a die on this card for each successful Armor Save it makes in Melee, up to 1 per model in its front rank (track each unit separately). Saves made before the unit strikes add that many attacks to its Parrying Blade strike, at its own Length. Saves made after it strike once more at the end of the Melee, alongside Collision Hits. These attacks use the Parrying Blade's profile and go to the unit's chosen target (or the first enemy it touches); a unit that never struck with its Parrying Blade makes all of them at the end of the Melee.",
       "flavor": "Turn the blow, then answer it."
     },
     {
@@ -14716,7 +14716,7 @@ window.NHB_DATA = {
         "hittite"
       ],
       "limit": 1,
-      "text": "Until the end of the round, units within 18” of a Mešedi Retinue gain the following. Giš.Ban Arzawa, Šukur.Tur Kaška and Anše.Kur.Ra Mittanni: +1 Move and Aim. Levy units: automatically pass their next Break test. Karaš Ḫatti, Giš.Ban Ḫatti, Šukur.Tur Ḫatti, Anše.Kur.Ra Ḫatti and Mešedi: +1 Strength with melee weapons, and Frenzy. The Mešedi Retinue does not gain these bonuses itself.",
+      "text": "Until the end of the round, units within 18” of a Mešedi Retinue when this card is played gain the following. Giš.Ban Arzawa, Šukur.Tur Kaška and Anše.Kur.Ra Mittanni: +1 Move and Aim. Levy units: automatically pass their next Break test this round. Karaš Ḫatti, Giš.Ban Ḫatti, Šukur.Tur Ḫatti, Anše.Kur.Ra Ḫatti and Mešedi: +1 Strength with melee weapons, and Frenzy. The Mešedi Retinue does not gain these bonuses itself.",
       "flavor": "Sworn before the gods of Hatti, vassal and native fight as one."
     },
     {
@@ -14771,7 +14771,7 @@ window.NHB_DATA = {
         "rome"
       ],
       "limit": 1,
-      "text": "Obstacle. Before deployment, place a trench up to 12” long and 1” wide that starts in your deployment zone. It is not a Wall. Cavalry, Chariots, Elephants and Warmachines cannot cross it. Other units cross it at half their Move Allowance. A Charge that crosses it is broken: the charging unit gains no +1 Strength from its Charge Action Token, causes no Collision, and cannot use weapons that may only be used on the Charge.",
+      "text": "Obstacle. Before deployment, place a trench up to 12” long and 1” wide that starts in your deployment zone (only one end needs to be in it; the rest may run out of it). It is not a Wall. Cavalry, Chariots, Elephants and Warmachines cannot cross it. Other units cross it at half their Move Allowance. A Charge that crosses it is broken: the charging unit gains no +1 Strength from its Charge Action Token, causes no Collision, and cannot use weapons that may only be used on the Charge.",
       "flavor": "Caesar's spades guard the flanks better than any cohort."
     },
     {
@@ -14782,7 +14782,7 @@ window.NHB_DATA = {
         "rome"
       ],
       "limit": 1,
-      "text": "Obstacle. Before deployment, place two 3” × 3” Līlia markers anywhere within 6” of your deployment zone. A Cavalry, Chariot or Elephant unit that moves into one suffers 1 hit at Strength 5 per model and gains a Break Token. Warrior units treat it as Difficult Terrain.",
+      "text": "Obstacle. Before deployment, place two 3” × 3” Līlia markers anywhere wholly within 6” of your deployment zone. A Cavalry, Chariot or Elephant unit that moves into one suffers 1 hit at Strength 5 per model and gains a Break Token. Warrior units treat it as Difficult Terrain.",
       "flavor": "The 'lilies' bloom with sharpened stakes."
     },
     {
@@ -15007,7 +15007,7 @@ window.NHB_DATA = {
         "qin"
       ],
       "limit": 1,
-      "text": "Play at the start of the Combat Phase. Until the end of the phase, enemy units in base contact with 2 or more friendly units take Break Tests at -1 and cannot be Rallied.",
+      "text": "Play at the start of the Combat Phase. Until the end of the Morale Phase, enemy units in base contact with 2 or more friendly units take Break Tests at -1 and cannot be Rallied. Contact is checked at each Break Test or Rally.",
       "flavor": "Bai Qi let the army of Zhao advance, then closed the road behind it. It starved for forty-six days before it surrendered."
     },
     {
@@ -15040,7 +15040,7 @@ window.NHB_DATA = {
         "kush"
       ],
       "limit": 1,
-      "text": "Play at the start of a round. Until the end of the round, friendly Warrior and Light Warrior units gain +1 Move, or +2 Move while they have a Run Action Token.",
+      "text": "Play at the start of a round. Until the end of the round, friendly Warrior, Light Warrior and Skirmishing Warrior units gain +1 Move.",
       "flavor": "The king's soldiers ran by night across the desert, from Memphis to the Faiyum and back again before the dawn."
     },
     {
@@ -15073,7 +15073,7 @@ window.NHB_DATA = {
         "kush"
       ],
       "limit": 1,
-      "text": "Play after an enemy unit resolves a Shooting attack against a friendly unit. Up to 2 friendly Pḏtyw units within 12” of that friendly unit that are not Locked in Combat and have a line of fire to the attacker may each immediately make a Shooting attack against it at -2 Accuracy. This does not change their Action Tokens.",
+      "text": "Play after an enemy unit resolves a Shooting attack against a friendly unit. Up to 2 friendly Pḏtyw units of your choice within 12” of that friendly unit that are not Locked in Combat and have a line of fire to the attacker may each immediately make a Shooting attack against it with its first ranged weapon at -2 Accuracy, ignoring its own Action Token. This does not change their Action Tokens.",
       "flavor": "Tell your king: when his men draw a bow like this one as easily as I do, then let him march on Kush."
     },
     {
@@ -15139,7 +15139,7 @@ window.NHB_DATA = {
         "egypt"
       ],
       "limit": 1,
-      "text": "Until the end of the round, friendly units with a Musician may make their Special Move even while they have a Hold Action Token, and may move up to 2” instead of 1”. Chariots and Elephants still only move directly forward or backwards.",
+      "text": "Until the end of the round, friendly units with a Musician may make their Special Move even while they have a Hold Action Token, and may move up to 2” instead of up to 1”. A unit that does so while Holding keeps its Hold Action Token. Chariots and Elephants still only move directly forward or backwards.",
       "flavor": "The trumpets of the divisions of Amun, Ra and Ptah sound across the field."
     },
     {
@@ -15212,7 +15212,7 @@ window.NHB_DATA = {
         "mauryan"
       ],
       "limit": 1,
-      "text": "Choose up to 2 friendly Āṭavika units. Until the end of the round, they attack at -1 Strength, and each Hit that causes damage gives the target 1 Break Token.",
+      "text": "Choose up to 2 friendly Āṭavika units. Until the end of the round, they attack at -1 Strength, and each point of Damage they cause (each unsaved wound) gives the target 1 Break Token.",
       "flavor": "At Harmatelia even a scratch from an Indian blade killed, and the wounded died in agony."
     },
     {
@@ -15287,7 +15287,7 @@ window.NHB_DATA = {
       "id": "brq",
       "name": "Barcid Lightning",
       "short": "+1 Initiative per friendly unit with a Hold token",
-      "text": "Play before the Initiative roll. This round, add +1 to your Initiative roll for each friendly unit with a Hold Action Token, up to +3.",
+      "text": "Play at the end of the Orders Phase, before the Initiative roll. This round, add +1 to your Initiative roll for each friendly unit with a Hold Action Token, up to +3.",
       "flavor": "Lightning, the Barcids called themselves, and Hannibal struck before his enemies knew the storm had come."
     },
     {
@@ -15386,7 +15386,7 @@ window.NHB_DATA = {
         "barbarians"
       ],
       "limit": 1,
-      "text": "Play at the start of the Activation Phase. Pick a friendly Celtic unit. One at a time, pick an enemy unit within 12” of it that has not yet been picked; it takes a Fear Test at -2. The first unit to fail cannot Charge this round, and the card ends. If every unit passes, the card has no effect.",
+      "text": "Play at the start of the Activation Phase. Pick a friendly Celtic unit. One at a time, in the order you choose, pick an enemy unit within 12” of it that has not yet been picked; it takes a Fear Test at -2. The first unit to fail cannot Charge this round, and the card ends. If every unit passes, the card has no effect.",
       "flavor": "On the shore of Mona the druids raised their hands to heaven, and the legions stood frozen."
     },
     {

@@ -4,9 +4,9 @@ k = 0.3
 W, H = 330, 225
 s = SVG(W, H, 'Fleeing and Rallying', [
     'In the Morale Phase, a unit with a Flee Token moves up to twice its Move toward its Friendly board edge, as far as it can, and its',
-    'player loses Army Morale equal to its Unit Strength. A fleeing unit that touches its Friendly edge is removed, losing Army Morale',
-    'equal to the base Training of its remaining models. During its activation, a unit with a Hold Token may try to Rally a fleeing',
-    'friendly unit within 12”; a fleeing unit may also try to Rally itself.'])
+    'player loses 25% of its Contribution. A fleeing unit that touches its Friendly edge is destroyed, and its player loses whatever',
+    'is left of its Contribution. During its activation, a unit with a Hold Token may try to Rally a fleeing friendly unit within 12”;',
+    'a fleeing unit may also try to Rally itself.'])
 s.panel(0, 0, W, H)
 edge = H - 32
 s.add(f'<line x1="8" y1="{edge}" x2="{W-8}" y2="{edge}" stroke="{C["red"]}" stroke-width="2.2"/>')

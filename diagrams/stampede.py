@@ -1,8 +1,8 @@
 from board import *
 k = 0.36
 PW, PH, G = 160, 190, 6
-s = SVG(3 * PW + 2 * G, PH, 'Run Them Down', [
-    'The first time a unit with Run Them Down charges or is charged, at the end of that Combat Phase it splits up: every model becomes its',
+s = SVG(3 * PW + 2 * G, PH, 'Stampede', [
+    'The first time a unit with Stampede charges or is charged, at the end of that Combat Phase it splits up: every model becomes its',
     'own Open Order unit. From then on, each one must declare a Charge against the closest enemy unit it can see at the start of its',
     'activation, or Run toward it if it cannot reach. They cannot Hold, Flee or Rally. Elephants target the closest unit, friend or foe.'])
 def mm(v): return v * k
@@ -32,4 +32,4 @@ for p, t in enumerate(titles):
         s.arrow(cx - mm(58) - 4, 118, ox + 26 + mm(23) + 14, 150, C['red'], w=0.9)
         s.arrow(cx + mm(58) + 4, 118, ox + PW - 26 - mm(23) - 14, 140, C['red'], w=0.9)
         s.text(cx, 180, 'each picks the closest enemy it can see', 5.2, C['red'], italic=True)
-print(s.save('run_them_down.svg'))
+print(s.save('stampede.svg'))
