@@ -62,7 +62,8 @@ window.SYR_AI = (function () {
         const side = bumpSide(s, s.units[x.bumpAsk]);
         return { type: "unit/bumpSideChoice", payload: { player: seat, side }, say: `${unitName(s, x.bumpAsk)} is Bumped ${side ? `to its ${side}` : "the shortest way"}` };
       }
-      if (x.bumpPlace) return { type: "window/pass", payload: { player: seat }, say: "keeps the table's placement of the Bumped models" };
+      if (x.bumpPlace) return { type: "window/pass", payload: { player: seat }, say: x.stray ? "keeps the table's placement of the stray models" : "keeps the table's placement of the Bumped models" };
+      if (x.rtdAssign) return { type: "unit/stampedeAssign", payload: { player: seat, extra: x.kids.slice(0, x.remainder), chars: Object.fromEntries(x.chars.map(c => [c, x.kids[0]])) }, say: "keeps the leftover Health and Special Characters with the first new units" };
       if (x.halfPick) return { type: "window/pass", payload: { player: seat }, say: "removes the rearmost models" };
       if (x.mallet) return { type: "unit/mallet", payload: { player: seat, remove: false }, say: `keeps ${unitName(s, x.mallet)}` };
       if (x.challenge) {

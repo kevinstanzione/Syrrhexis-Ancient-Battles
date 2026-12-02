@@ -614,7 +614,8 @@ window.SYR_CARDS = (function () {
     // Defender choices during a Charge (see unit/charge): answered by the defender.
     "unit/fallBackChoice"(s, p) {
       const w = windowOpen(s); need(w && w.ctx.fallBackAsk && w.player === p.player, "No fall back to decide");
-      w.ctx.resume.payload = Object.assign({}, w.ctx.resume.payload, { fallBack: !!p.fall });
+      need(p.dist == null || (isFinite(+p.dist) && +p.dist > 0), "Choose how far it falls back");
+      w.ctx.resume.payload = Object.assign({}, w.ctx.resume.payload, { fallBack: !!p.fall, fallDist: p.fall && p.dist != null ? +p.dist : null });
       closeWindow(s);
     },
     "unit/bumpSideChoice"(s, p) {

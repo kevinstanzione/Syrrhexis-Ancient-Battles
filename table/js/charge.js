@@ -784,11 +784,14 @@ window.SYR_CHARGE = (function () {
     const u = s.units[unitId], mv = M.moveValue(u);
     if (!Array.isArray(models) || models.length !== u.models.length) return "Give a spot for every model";
     const nv = clone(u);
+    // #70: after a Flee, only the stray models are placed (anywhere back in Cohesion).
+    const stray = ctx.stray || null;
     for (let i = 0; i < models.length; i++) {
-      const f = ctx.from[i], m = models[i];
+      const f = stray ? u.models[i] : ctx.from[i], m = models[i];
       if (f.x == null) continue;
       if (!m || !isFinite(m.x) || !isFinite(m.y)) return `Model ${i + 1} has no spot`;
-      if (Math.hypot(m.x - f.x, m.y - f.y) > mv + EPS) return `Model ${i + 1} would move more than its Move (${mv}″)`;
+      if (stray && !stray.includes(i) && (Math.abs(m.x - f.x) > EPS || Math.abs(m.y - f.y) > EPS)) return `Only the stray models are placed; model ${i + 1} stays where it fled to`;
+      if (!stray && Math.hypot(m.x - f.x, m.y - f.y) > mv + EPS) return `Model ${i + 1} would move more than its Move (${mv}″)`;
       Object.assign(nv.models[i], { x: m.x, y: m.y, facing: m.facing != null ? m.facing : f.facing });
     }
     const ps = nv.models.filter(m => m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing));
@@ -846,7 +849,7 @@ window.SYR_CHARGE = (function () {
       if (u.tokens.action === "hold") u.tokens.action = null;
       // Skirmish Captain: before measuring, the defender may take a Fear test and fall back.
       let fb = null;
-      if (p.fallBack && (target.stats.chars || []).includes("Skirmish Captain") && !locked(s, target)) fb = SYR_SPECIAL.fallBack(s, target, u);
+      if (p.fallBack && (target.stats.chars || []).includes("Skirmish Captain") && !locked(s, target)) fb = SYR_SPECIAL.fallBack(s, target, u, p.fallDist);
       let pl = fb && fb.moved != null ? plan(s, p.unit, p.target, opts) : pre;
       if (fb && fb.moved != null && !pl.ok) {
         // It can no longer reach: it may charge the first enemy unit in its straight path instead
@@ -922,6 +925,6 @@ window.SYR_CHARGE = (function () {
     }
     return null;
   }
-  return { plan, apply, handlers, bumpPlaceProblem, pullFollow, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
+  return { plan, apply, handlers, bumpPlaceProblem, spotOk, pullFollow, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
     _test: { pileOpenOpen, trail, pileClosedClosed, bumpClosed, spotOk } };   // internals, for tests.html
 })();

@@ -349,23 +349,12 @@ window.SYR_PSYCH = (function () {
     const before = U.footprints(u).map(p => p.slice());
     const plan = Dlim => {
       if (u.order === "closed") return { closed: true, route: closedRoute(s, u, Dlim) };
-      const groups = cohesionGroups(u), body = groups[0];
+      // #70: the unit flees as one body, every model moving the same way; stray models are put
+      // back into Cohesion afterwards (by the opponent, see placeStrays).
+      const body = u.models.map((m, i) => i).filter(i => u.models[i].x != null);
       const polys = body.map(i => { const m = u.models[i]; return G.rectCorners(m.x, m.y, m.w, m.d, m.facing); });
       const route = bestRoute(s, u, polys, Dlim);
-      const strays = [];
-      if (route && groups.length > 1) {
-        const bodyEnd = polys.map(p => movePoly(p, route.off));
-        // Each stray model flees too, and must end within 1" of the body (or of a stray that already rejoined).
-        const placed = bodyEnd.slice();
-        groups.slice(1).flat().forEach(i => {
-          const m = u.models[i], p0 = [G.rectCorners(m.x, m.y, m.w, m.d, m.facing)];
-          const ok = end => placed.some(q => G.polyDistance(end[0], q) <= 1 + EPS) && !placed.some(q => G.polysOverlap(end[0], q));
-          const r = bestRoute(s, u, p0, Dlim, ok);
-          strays.push({ i, route: r });
-          if (r) placed.push(movePoly(p0[0], r.off));
-        });
-      }
-      return { polys, body, strays, route };
+      return { polys, body, strays: [], route };
     };
     let pl = plan(D);
     // Difficult ground on the way limits the whole move to the Move value, as for a Run.
@@ -382,10 +371,6 @@ window.SYR_PSYCH = (function () {
       R().loseRestOfContribution(s, u, "destroyed while Fleeing");
     };
     if (!r || ((r.moved != null ? r.moved : r.travelled) < 1 - EPS && !r.edge)) { destroy(!r ? "no clear place to stop" : "could not move 1″"); return rec; }
-    if (u.order === "open" && pl.strays.some(x => !x.route)) {
-      rec.ranOff = "could not regain Cohesion"; u.status = "removed"; u.removedWhy = "Ran off the board (could not regain Cohesion while Fleeing)";
-      R().loseRestOfContribution(s, u, "ran off the board"); return rec;
-    }
     // Friendly units it ran through gain a Break Token each.
     const through = pl.closed ? (() => { const sw = traySweeps(u, r.path).map(shrink); return onTable(s, u.owner).filter(o => o.id !== u.id && U.footprints(o).some(z => sw.some(p => G.polysOverlap(p, z)))).map(o => o.id); })() : movedThrough(s, u, pl.polys, r.path);
     (pl.strays || []).forEach(x => movedThrough(s, u, [G.rectCorners(u.models[x.i].x, u.models[x.i].y, u.models[x.i].w, u.models[x.i].d, u.models[x.i].facing)], x.route.path).forEach(id => { if (!through.includes(id)) through.push(id); }));
@@ -411,7 +396,50 @@ window.SYR_PSYCH = (function () {
       rec.ranOff = "reached its board edge"; u.status = "removed"; u.removedWhy = "Fled off the board";
       R().loseRestOfContribution(s, u, "fled off the board");
     }
+    // #70: stray Open Order models go back into Cohesion. The table finds a spot for each; the
+    // opponent may then move them (a placement window, as for Bumped models).
+    if (u.status === "table" && u.order === "open" && cohesionGroups(u).length > 1) {
+      const from = u.models.map(m => ({ x: m.x, y: m.y, facing: m.facing }));
+      const strays = placeStrays(s, u);
+      if (!strays) {
+        rec.ranOff = "no room to put its stray models back into Cohesion"; u.status = "removed"; u.removedWhy = "Ran off the board (no room to regain Cohesion while Fleeing)";
+        R().loseRestOfContribution(s, u, "ran off the board");
+      } else {
+        rec.strays = strays;
+        s.turn.windows = s.turn.windows || [];
+        s.turn.windows.push({ player: R().other(u.owner), cards: [], ctx: { bumpPlace: u.id, stray: strays, from }, round: s.round });
+      }
+    }
     return rec;
+  }
+
+  // Put each stray model (outside the largest Cohesion group) on the nearest free spot within 1"
+  // of the group: on the board, touching nothing, not within 1" of an enemy, off impassable terrain.
+  // Returns the stray model indices, or null if one has nowhere to go.
+  function placeStrays(s, u) {
+    const groups = cohesionGroups(u), placed = groups[0].slice(), strays = groups.slice(1).flat();
+    const poly = (m, x, y) => G.rectCorners(x, y, m.w, m.d, m.facing);
+    for (const i of strays) {
+      const m = u.models[i], start = { x: m.x, y: m.y };
+      let best = null, bd = Infinity;
+      placed.forEach(j => {
+        const b = u.models[j], r = (Math.hypot(m.w, m.d) + Math.hypot(b.w, b.d)) / 2;
+        for (const gap of [0.1, 0.5, 0.9]) for (let a = 0; a < 360; a += 15) {
+          const x = b.x + Math.sin(a * Math.PI / 180) * (r / 1.42 + gap), y = b.y - Math.cos(a * Math.PI / 180) * (r / 1.42 + gap);
+          const d = Math.hypot(x - start.x, y - start.y); if (d >= bd) continue;
+          const p = poly(m, x, y);
+          if (G.polyDistance(p, poly(b, b.x, b.y)) > 1 + EPS) continue;
+          if (u.models.some((o, k) => k !== i && o.x != null && G.polysOverlap(p, poly(o, o.x, o.y)))) continue;
+          const v = JSON.parse(JSON.stringify(u)); v.models = [Object.assign({}, m, { x, y })];
+          if (!SYR_CHARGE.spotOk(s, v, [], null)) continue;
+          best = { x, y }; bd = d;
+        }
+      });
+      if (!best) return null;
+      m.x = best.x; m.y = best.y; placed.push(i);
+    }
+    const c = U.centre(u); u.x = c.x; u.y = c.y;
+    return strays;
   }
 
   // ---------- Morale Phase steps ----------
@@ -424,6 +452,9 @@ window.SYR_PSYCH = (function () {
   // Players go in Initiative order; within a player, units in roster order.
   const byInitiative = s => { const ord = R().priorOrder(s); return ord.flatMap(p => onTable(s, p)); };
 
+  // Units still waiting to make their Flee move this Fleeing step.
+  const fleeingLeft = (s, p) => onTable(s, p).filter(u => u.tokens.action === "flee" && !((s.turn.morale && s.turn.morale.fled) || []).includes(u.id));
+
   const handlers = {
     "morale/break"(s) {
       need(s.phase === "morale" && s.turn.morale && s.turn.morale.step === "breaking", "Not the Breaking step");
@@ -432,11 +463,24 @@ window.SYR_PSYCH = (function () {
       s.turn.morale.tests = list.map(u => (u.status === "table" ? breakTest(s, u) : null)).filter(Boolean);
       s.turn.morale.step = "fleeing";
     },
-    "morale/flee"(s) {
-      need(s.phase === "morale" && s.turn.morale && s.turn.morale.step === "fleeing", "Not the Fleeing step");
-      const list = byInitiative(s).filter(u => u.tokens.action === "flee");
-      s.turn.morale.flees = list.map(u => (u.status === "table" ? flee(s, u) : null)).filter(Boolean);
-      s.turn.morale.step = "done";
+    // #69: the player with Initiative flees all their units first, in the order they choose, then
+    // the other player. With `unit`: that unit flees now. Without: everyone left flees, Initiative
+    // player first, each in roster order.
+    "morale/flee"(s, p) {
+      p = p || {};
+      const m = s.turn.morale;
+      need(s.phase === "morale" && m && m.step === "fleeing", "Not the Fleeing step");
+      m.flees = m.flees || []; m.fled = m.fled || [];
+      const ord = R().priorOrder(s), left = q => fleeingLeft(s, q);
+      const go = u => { m.fled.push(u.id); const r = flee(s, u); if (r) m.flees.push(r); };
+      if (p.unit) {
+        const u = s.units[p.unit];
+        need(u && u.status === "table" && u.tokens.action === "flee" && !m.fled.includes(u.id), "That unit isn't waiting to flee");
+        const cur = ord.find(q => left(q).length);
+        need(u.owner === cur, `${s.players[cur].name || cur} has the Initiative and flees all their units first`);
+        go(u);
+      } else ord.forEach(q => left(q).forEach(go));
+      if (!ord.some(q => left(q).length)) m.step = "done";
     },
     // Instead of shooting, a unit that Held may try to Rally a Fleeing friendly unit within 12".
     "unit/rally"(s, p) {
@@ -451,5 +495,5 @@ window.SYR_PSYCH = (function () {
     }
   };
 
-  return { handlers, breakTest, breakMods, fearTest, rallyBlock, rallyTargets, rallyTest, flee, cohesionCheck, cohesionGroups, trainingNow, FLEE_KEEP_1IN, _test: { bestRoute, endClear } };
+  return { handlers, fleeingLeft, placeStrays, breakTest, breakMods, fearTest, rallyBlock, rallyTargets, rallyTest, flee, cohesionCheck, cohesionGroups, trainingNow, FLEE_KEEP_1IN, _test: { bestRoute, endClear } };
 })();

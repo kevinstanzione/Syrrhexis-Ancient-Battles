@@ -151,12 +151,14 @@ window.SYR_SPECIAL = (function () {
   // Before the charger measures, the defender may take a Fear test. On a pass it moves directly
   // away from the charging unit up to its Move (through friendly units, not ending on or touching
   // them, nor within 1" of an enemy), then gains a Run token.
-  function fallBack(s, u, att) {
+  // #71: directly away from the charger's centre, as far as the defender chooses, up to its Move.
+  function fallBack(s, u, att, dist) {
     const rec = { unit: u.id, by: att.id };
     rec.test = SYR_PSYCH.fearTest(s, u);
     if (!rec.test.pass) return rec;
     const before = U.footprints(u), v = unitVec(U.centre(att), U.centre(u));
-    const t = furthest(s, u, v, M.moveValue(u), { throughFriends: true, action: "run" });
+    const want = dist == null ? M.moveValue(u) : Math.max(0, Math.min(M.moveValue(u), +dist));
+    const t = furthest(s, u, v, want, { throughFriends: true, action: "run" });
     moveUnit(u, v, t);
     u.tokens.action = "run";
     rec.moved = t;
@@ -246,6 +248,13 @@ window.SYR_SPECIAL = (function () {
         kids.push(c.id);
       }
       u.status = "removed"; u.removedWhy = "Split apart (Stampede)"; u.splitInto = kids;
+      // #75: the owner assigns the Health remainder and chooses which new unit each Special
+      // Character goes with (the table's default: both go to the first ones).
+      const chars = (u.stats.chars || []).slice(), rem = left % n;
+      if (s.turn && (rem || chars.length)) {
+        s.turn.windows = s.turn.windows || [];
+        s.turn.windows.push({ player: u.owner, cards: [], ctx: { rtdAssign: u.id, kids, remainder: rem, base: Math.floor(left / n), chars }, round: s.round });
+      }
       // Any wall link the parent had passes to nothing: the new units fight on by base contact.
       out.push({ parent: u.id, children: kids });
     });
@@ -362,6 +371,19 @@ window.SYR_SPECIAL = (function () {
       R().beginActivation(s, u.owner, o, a);
     },
     // Runners: bonus attacks (one per Chariot model) at Accuracy 5, Strength 5, unmodified.
+    // #75: the owner's choice after a Stampede split (see splitRunThemDown).
+    "unit/stampedeAssign"(s, p) {
+      const w = SYR_CARDS.windowOpen(s); need(w && w.ctx.rtdAssign && w.player === p.player, "No Stampede split to decide");
+      const x = w.ctx, extra = p.extra || [], ch = p.chars || {};
+      need(extra.length === x.remainder && new Set(extra).size === extra.length && extra.every(id => x.kids.includes(id)), `Give the ${x.remainder} leftover Health to ${x.remainder} different new units`);
+      need(x.chars.every(c => x.kids.includes(ch[c])), "Choose a new unit for each Special Character");
+      x.kids.forEach(id => {
+        const k = s.units[id]; if (!k) return;
+        k.damage = k.stats.health.hp - (x.base + (extra.includes(id) ? 1 : 0));
+        k.stats.chars = x.chars.filter(c => ch[c] === id);
+      });
+      s.turn.windows.shift();
+    },
     "unit/runners"(s, p) {
       const cb = s.phase === "combat" && s.turn.combat; need(cb && (cb.runners || []).includes(p.unit), "No Runners attacks to make");
       const u = s.units[p.unit];

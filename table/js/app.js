@@ -307,6 +307,7 @@
       case "unit/place": return `Placed ${n}${m}`;
       case "unit/setPose": return `Moved ${n}${m}`;
       case "unit/bumpPlace": return `${pn(p.player)} placed the Bumped models of ${n}`;
+      case "unit/stampedeAssign": return `${pn(p.player)} assigned the leftover Health and Special Characters after the Stampede split`;
       case "unit/halfModels": return `${pn(p.player)} chose which models of ${n} are removed`;
       case "model/setPose": return `Moved a model of ${n}${m}`;
       case "unit/unplace": return `Took back ${n}${m}`;
@@ -339,7 +340,7 @@
       case "unit/goad": return `${n}: ${p.accept ? "chases (goaded)" : "is not goaded"}`;
       case "unit/guardSwap": return `${n} (Guard) swaps Order Tokens with ${unitById(p.with) ? unitById(p.with).name : p.with}`;
       case "musician/choose": return `${pn(p.player)}’s Army Musician: ${p.choice === "none" ? "no change" : p.choice === "charge" ? "Hold → Charge" : "Charge → Hold"}`;
-      case "morale/flee": return "Flee moves";
+      case "morale/flee": return p.unit ? `${n} flees` : "Flee moves";
       case "unit/rally": return `${n} tries to Rally ${unitById(p.target) ? unitById(p.target).name : p.target}`;
       case "unit/setTokens": return `${n}: tokens set${"action" in p ? ` (Action ${p.action || "none"})` : ""}${"break" in p ? ` (${p.break} Break)` : ""}${m}`;
       case "melee/move": return p.kind === "none" ? "No Combat Move" : `Combat Move: ${n} ${p.kind}${p.target && unitById(p.target) ? ` ${unitById(p.target).name}` : ""}`;

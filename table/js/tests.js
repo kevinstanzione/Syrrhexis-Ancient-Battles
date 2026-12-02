@@ -1185,7 +1185,7 @@
     ["p1", "p2"].forEach(p => { const ids = SYR_ROUNDS.onTable(F.st(), p).map(x => x.id), a = {}; ids.forEach((id, i) => { a[id] = i + 1; }); F.d("orders/assign", { player: p, assign: a }); });
   }
   test("Stampede: after its first charge the unit splits, then each model must charge", ok => {
-    const F = fight(193, F => { grant(F, "p2-u3", { rules: ["Run Them Down"] });   /* the army data's old name for Stampede */ pose(F, "p1-u1", 24, 30, 0); pose(F, "p2-u3", 24, 22, 180); }, { p2: "p2-u3" });
+    const F = fight(193, F => { grant(F, "p2-u3", { rules: ["Run Them Down"], chars: ["Lord"] });   /* the army data's old name for Stampede */ pose(F, "p1-u1", 24, 30, 0); pose(F, "p2-u3", 24, 22, 180); }, { p2: "p2-u3" });
     const u0 = JSON.parse(JSON.stringify(F.u("p2-u3")));
     turnOf(F, "p2");
     F.d("unit/charge", { unit: "p2-u3", target: "p1-u1" });
@@ -1200,6 +1200,14 @@
     ok(kids.reduce((a, k) => a + k.stats.contribution, 0) === contribLeft, "they share the remaining Contribution", `${kids.reduce((a, k) => a + k.stats.contribution, 0)} vs ${contribLeft}`);
     ok(Math.abs(kids.reduce((a, k) => a + (k.stats.health.hp - k.damage), 0) - Math.max(0, u0.stats.health.hp - F.u("p2-u3").damage)) < 1e-6, "and its remaining Health");
     ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    // #75: the owner assigns the Health remainder and the Special Characters (here: all to the last ones).
+    const w = SYR_CARDS.windowOpen(F.st());
+    if (ok(w && w.ctx.rtdAssign && w.player === "p2", "#75: its player is asked where the leftover Health and the Lord go")) {
+      const x = w.ctx, extra = x.kids.slice(x.kids.length - x.remainder), last = x.kids[x.kids.length - 1];
+      F.d("unit/stampedeAssign", { player: "p2", extra, chars: Object.fromEntries(x.chars.map(c => [c, last])) });
+      const hpOf = id => F.u(id).stats.health.hp - F.u(id).damage;
+      ok(!SYR_CARDS.windowOpen(F.st()) && x.kids.every(id => Math.abs(hpOf(id) - (x.base + (extra.includes(id) ? 1 : 0))) < 1e-6) && x.chars.every(c => F.u(last).stats.chars.includes(c) && x.kids.every(id => id === last || !F.u(id).stats.chars.includes(c))), "#75: the player's choice of who gets the leftover Health and the Special Characters", F.refused.join("; "));
+    }
     // Out of the Melee (a Locked unit takes no forced action), then the next round.
     pose(F, "p1-u1", 24, 40, 0);
     ok(kids.every(k => !SYR_CHARGE.locked(F.st(), k)), "(the hoplites are moved away so nothing is Locked)");
@@ -1905,6 +1913,72 @@
     for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) if (U.footprints(us[i]).some(a => U.footprints(us[j]).some(b => G.polysOverlap(a, b)))) ov.push(`${us[i].name}/${us[j].name}`);
     ok(!ov.length, "no units end on top of each other", ov.join(", "));
     return { st: () => s };
+  });
+
+  test("#71: the defender chooses how far a Skirmish Captain's unit falls back", ok => {
+    let done = null;
+    for (let seed = 242; seed < 262 && !done; seed++) {
+      const F = fight(seed, F => { grant(F, "p2-u4", { chars: ["Skirmish Captain"] }); poseOpen(F, "p2-u4", 24, 18, 180); pose(F, "p1-u5", 24, 30, 0); }, { p1: "p1-u5" });
+      turnOf(F, "p1");
+      const c0 = U.centre(F.u("p2-u4"));
+      F.d("unit/charge", { unit: "p1-u5", target: "p2-u4" });
+      F.d("unit/fallBackChoice", { player: "p2", fall: true, dist: 1.5 });
+      const c = lastCharge(F), fb = c && c.fallBack;
+      if (fb && fb.test.pass) done = { F, fb, c0 };
+    }
+    if (!ok(done, "a passed Fear test in one of 20 tries")) return null;
+    ok(Math.abs(done.fb.moved - 1.5) < 0.05, "it falls back 1.5″, as chosen (not its full Move)", String(done.fb.moved));
+    return done.F;
+  });
+
+  test("#69: the player with Initiative flees all their units first, in the order they choose", ok => {
+    const F = fight(69, () => {});
+    holdRest(F);
+    F.d("round/advance", {});                              // Combat -> Morale
+    const ord = SYR_ROUNDS.priorOrder(F.st()), a = ord[0], b = ord[1];
+    const mine = SYR_ROUNDS.onTable(F.st(), a).slice(0, 2), theirs = SYR_ROUNDS.onTable(F.st(), b)[0];
+    mine.concat([theirs]).forEach(u => { F.u(u.id).tokens.action = "flee"; });
+    F.d("morale/break", {});
+    const r1 = F.S.dispatch("morale/flee", { unit: theirs.id });
+    ok(!r1.ok, "the other player's unit may not flee first", r1.error);
+    F.d("morale/flee", { unit: mine[1].id });              // the Initiative player picks their second unit first
+    F.d("morale/flee", { unit: mine[0].id });
+    const m = F.st().turn.morale;
+    ok(m.step === "fleeing" && m.flees.map(r => r.unit).join() === [mine[1].id, mine[0].id].join(), "their units flee in the order chosen; the step waits for the other player", F.refused.join("; "));
+    F.d("morale/flee", { unit: theirs.id });
+    ok(F.st().turn.morale.step === "done" && F.st().turn.morale.flees.length === 3, "then the other player's unit, and the step is done", F.refused.join("; "));
+    return F;
+  });
+
+  test("#70: a fleeing Open Order unit flees as one body; the opponent places its strays back into Cohesion", ok => {
+    const F = fight(70, F => { poseOpen(F, "p1-u4", 24, 22, 0); });
+    holdRest(F);
+    F.d("round/advance", {});
+    const u = F.u("p1-u4");
+    if (!ok(u && u.order === "open", "Player 1's Psiloí are an Open Order unit")) return F;
+    // The rightmost model strays 4″ further right (out of Cohesion); call it model 0 for the checks below.
+    const ri = u.models.reduce((b, m, i) => (m.x > u.models[b].x ? i : b), 0);
+    [u.models[0], u.models[ri]] = [u.models[ri], u.models[0]];
+    const m0 = u.models[0]; m0.x += 4;
+    const before = F.u(u.id).models.map(m => ({ x: m.x, y: m.y }));
+    ok(SYR_PSYCH.cohesionGroups(F.u(u.id)).length > 1, "(one model is out of Cohesion)");
+    F.u(u.id).tokens.action = "flee";
+    F.d("morale/break", {});
+    F.d("morale/flee", { unit: u.id });
+    const v = F.u(u.id), rec = F.st().turn.morale.flees.slice(-1)[0], w = SYR_CARDS.windowOpen(F.st());
+    if (!ok(v.status === "table" && rec && rec.strays && rec.strays.length === 1, "it flees and stays on the table, with one stray model", JSON.stringify(rec).slice(0, 200))) return F;
+    const off = { x: v.models[1].x - before[1].x, y: v.models[1].y - before[1].y };
+    ok(v.models.every((m, i) => i === 0 || (Math.abs(m.x - before[i].x - off.x) < 1e-6 && Math.abs(m.y - before[i].y - off.y) < 1e-6)), "every other model moved the same way (one body)");
+    ok(SYR_SETUP.cohesion(v), "the table put the stray back into Cohesion");
+    ok(w && w.ctx.bumpPlace === u.id && w.ctx.stray && w.player === "p2", "Player 2 (the opponent) may move the stray", w && JSON.stringify(w.ctx).slice(0, 120));
+    // The opponent drags the stray to another spot in Cohesion: legal; moving a non-stray model is not.
+    const ms = v.models.map(m => ({ x: m.x, y: m.y, facing: m.facing }));
+    const bad = ms.map(m => Object.assign({}, m)); bad[1].x += 0.5;
+    ok(!F.S.dispatch("unit/bumpPlace", { unit: u.id, player: "p2", models: bad }).ok, "only the stray may be placed");
+    F.d("window/pass", { player: "p2" });
+    F.d("morale/flee", {});
+    ok(!SYR_CARDS.windowOpen(F.st()) && F.st().turn.morale.step === "done", "keeping the table's placement ends the step", F.refused.join("; "));
+    return F;
   });
 
   test("#80: Complete Rout is checked again at the end of round 6", ok => {

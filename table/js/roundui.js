@@ -24,7 +24,9 @@ window.SYR_ROUNDUI = (function () {
     if (win && win.ctx.bumpPlace) {
       const bu = s.units[win.ctx.bumpPlace];
       const dr = bumpDraft(s), why = SYR_CHARGE.bumpPlaceProblem(s, bu.id, dr.models), changed = dr.models.some((m, i) => m.x !== bu.models[i].x || m.y !== bu.models[i].y);
-      body += `<div class="who respond"><b>Bumped</b>: ${esc(bu.name)} was pushed aside by ${esc(s.units[win.ctx.charger] ? s.units[win.ctx.charger].name : "the Charge")}. <b>${name(win.player)}</b>: drag its models where you want them (each within its Move, ${SYR_MOVE.moveValue(bu)}″, of where it stood; in Cohesion; not touching the charger), or keep the table's placement.`
+      body += (win.ctx.stray
+        ? `<div class="who respond"><b>Stray models</b>: ${esc(bu.name)} fled as one body and ${win.ctx.stray.length} of its models ended out of Cohesion. The table put ${win.ctx.stray.length === 1 ? "it" : "them"} back in. <b>${name(win.player)}</b> (the opponent): drag ${win.ctx.stray.length === 1 ? "it" : "them"} anywhere back in Cohesion (not within 1″ of an enemy), or keep the table's placement.`
+        : `<div class="who respond"><b>Bumped</b>: ${esc(bu.name)} was pushed aside by ${esc(s.units[win.ctx.charger] ? s.units[win.ctx.charger].name : "the Charge")}. <b>${name(win.player)}</b>: drag its models where you want them (each within its Move, ${SYR_MOVE.moveValue(bu)}″, of where it stood; in Cohesion; not touching the charger), or keep the table's placement.`)
         + (changed && why ? `<p class="bad">${esc(why)}</p>` : "")
         + `<p><button class="primary" data-ro="bumpgo" ${changed && !why ? "" : "disabled"}>Place them here</button> <button data-ro="bumpreset" ${changed ? "" : "disabled"}>Reset</button> <button data-ro="bumpkeep">Keep the table's placement</button></p></div>` + cardsPanel(s);
       el.innerHTML = body; return true;
@@ -39,11 +41,21 @@ window.SYR_ROUNDUI = (function () {
       const by = s.units[win.ctx.by], who = name(win.player);
       if (win.ctx.fallBackAsk) {
         const t = s.units[win.ctx.fallBackAsk];
-        body += `<div class="who respond"><b>${who}</b>: ${esc(by ? by.name : "An enemy")} declares a Charge on ${esc(t.name)}, which has a Skirmish Captain. Fall back before the Charge is measured (a Fear test; passing, it moves back and takes a Run token)?<p><button class="primary" data-ro="fbyes">Try to fall back</button> <button data-ro="fbno">Stand</button></p></div>`;
+        body += `<div class="who respond"><b>${who}</b>: ${esc(by ? by.name : "An enemy")} declares a Charge on ${esc(t.name)}, which has a Skirmish Captain. Fall back before the Charge is measured (a Fear test; passing, it moves directly away from the charger, as far as you choose up to its Move, and takes a Run token)?<p><button class="primary" data-ro="fbyes">Fall back its full Move (${SYR_MOVE.moveValue(t)}″)</button> ${Array.from({ length: Math.max(0, Math.ceil(SYR_MOVE.moveValue(t)) - 1) }, (_, i) => i + 1).map(n => `<button class="small" data-ro="fbyes" data-dist="${n}">${n}″</button>`).join(" ")} <button data-ro="fbno">Stand</button></p></div>`;
       } else {
         const b = s.units[win.ctx.bumpAsk];
         body += `<div class="who respond"><b>${who}</b>: ${esc(by ? by.name : "An enemy")}’s Charge Bumps ${esc(b.name)} out of its way. Which way does it move? (If that way doesn’t fit, the shortest way is used.)<p><button class="primary" data-ro="bside" data-side="">The shortest way</button> <button data-ro="bside" data-side="left">Left</button> <button data-ro="bside" data-side="right">Right</button> <button data-ro="bside" data-side="back">Back</button></p></div>`;
       }
+      el.innerHTML = body; return true;
+    }
+    if (win && win.ctx.rtdAssign) {
+      // #75: after a Stampede split, the owner assigns the Health remainder and the Special Characters.
+      const x = win.ctx, par = s.units[x.rtdAssign], kn = id => esc(s.units[id] ? s.units[id].name : id);
+      if (!rtdSel || rtdSel.parent !== x.rtdAssign) rtdSel = { parent: x.rtdAssign, extra: x.kids.slice(0, x.remainder), chars: Object.fromEntries(x.chars.map(c => [c, x.kids[0]])) };
+      body += `<div class="who respond"><b>Stampede</b>: ${esc(par.name)} splits into ${x.kids.length} units with ${x.base} Health left each. <b>${name(win.player)}</b>:`
+        + (x.remainder ? `<div class="kv">Give the ${x.remainder} leftover Health (+1 each) to ${x.remainder === 1 ? "one unit" : `${x.remainder} units`}:</div><div class="choice">${x.kids.map(id => `<label class="tick"><input type="checkbox" data-rtdx="${id}" ${rtdSel.extra.includes(id) ? "checked" : ""}> ${kn(id)}</label>`).join("")}</div>` : "")
+        + x.chars.map(c => `<div class="kv">${esc(c)} goes with <select data-rtdc="${esc(c)}">${x.kids.map(id => `<option value="${id}" ${rtdSel.chars[c] === id ? "selected" : ""}>${kn(id)}</option>`).join("")}</select></div>`).join("")
+        + `<p><button class="primary" data-ro="rtdgo" ${rtdSel.extra.length === x.remainder ? "" : "disabled"}>Confirm</button></p></div>`;
       el.innerHTML = body; return true;
     }
     if (win && win.ctx.mallet) {
@@ -139,6 +151,7 @@ window.SYR_ROUNDUI = (function () {
   }
   function moveBumpModel(s, i, x, y) { const d = bumpDraft(s); if (d && d.models[i] && d.models[i].x != null) { d.models[i].x = x; d.models[i].y = y; } }
   let halfSel = null;   // Half Strength: the models the player has ticked
+  let rtdSel = null;    // Stampede split: { parent, extra: [unit ids], chars: { name: unit id } }
   // ---------- Command cards ----------
   function cardsPanel(s) {
     const cn = id => esc((SYR_SETUP.card(id) || { name: id }).name);
@@ -375,9 +388,13 @@ window.SYR_ROUNDUI = (function () {
     } else {
       if (m.tests && m.tests.length) h += `<div class="who"><b>Break tests</b>${m.tests.map(r => testHtml(s, r)).join("")}</div>`;
       if (m.step === "fleeing") {
-        const list = Object.values(s.units).filter(u => u.status === "table" && u.tokens.action === "flee");
-        h += `<div class="who"><b>Fleeing step</b>${list.length ? `<div class="kv">${list.map(u => esc(u.name)).join(", ")} flee${list.length === 1 ? "s" : ""} up to twice ${list.length === 1 ? "its" : "their"} Move toward ${list.length === 1 ? "its" : "their"} board edge.</div>` : `<div class="kv muted">No unit is Fleeing.</div>`}</div>`;
-        h += `<p>${btn(list.length ? "Make the Flee moves" : "Continue", "mflee", {}, "primary")}</p>`;
+        // #69: the player with Initiative flees all their units first, in the order they choose.
+        const ord = R.priorOrder(s), cur = ord.find(p => SYR_PSYCH.fleeingLeft(s, p).length), left = cur ? SYR_PSYCH.fleeingLeft(s, cur) : [];
+        const online = !!(window.SYR_NET && SYR_NET.online()), mine = !online || SYR_NET.seat() === cur;
+        if (m.flees && m.flees.length) h += `<div class="who"><b>Flee moves</b>${m.flees.map(r => fleeHtml(s, r)).join("")}</div>`;
+        h += `<div class="who"><b>Fleeing step</b>${cur ? `<div class="kv"><b>${name(cur)}</b>${cur === ord[0] ? " has the Initiative and" : ""} flees ${left.length === 1 ? "this unit" : "these units, in the order you choose"} (up to twice the Move, toward the board edge):</div>`
+          + (mine ? `<div class="choice">${left.map(u => btn(`Flee ${esc(u.name)}`, "mflee", { unit: u.id }, "small")).join("")}</div>` : `<div class="kv muted">Waiting for ${name(cur)}.</div>`) : `<div class="kv muted">No unit is Fleeing.</div>`}</div>`;
+        h += `<p>${btn(cur ? "Flee them all in roster order" : "Continue", "mflee", {}, cur ? "" : "primary")}</p>`;
       } else {
         if (m.flees && m.flees.length) h += `<div class="who"><b>Flee moves</b>${m.flees.map(r => fleeHtml(s, r)).join("")}</div>`;
         h += `<p>${btn("End the round", "advance", {}, "primary")}</p>`;
@@ -430,7 +447,7 @@ window.SYR_ROUNDUI = (function () {
       case "cdeg": if (chg.align) chg.align.deg = Math.max(5, Math.min(SYR_CARDS.custom(s.units[chg.unit], "Rhombus") ? 90 : 45, chg.align.deg + +d.d)); break;
       case "carc": chg.arc = d.arc; break;
       case "cfeign": chg.feign = d.k || null; break;
-      case "fbyes": ctx.act("unit/fallBackChoice", { player: SYR_CARDS.windowOpen(s).player, fall: true }); break;
+      case "fbyes": ctx.act("unit/fallBackChoice", { player: SYR_CARDS.windowOpen(s).player, fall: true, dist: d.dist ? +d.dist : null }); break;
       case "fbno": ctx.act("unit/fallBackChoice", { player: SYR_CARDS.windowOpen(s).player, fall: false }); break;
       case "bside": ctx.act("unit/bumpSideChoice", { player: SYR_CARDS.windowOpen(s).player, side: d.side || null }); break;
       case "chargego": { const r = ctx.act("unit/charge", { unit: chg.unit, target: chg.target, align: chg.align, arc: chg.arc, feign: chg.feign || null, fallBack: undefined, pila: !!chg.pila, leader: chg.leader, focus: chg.focus, bumpSide: chg.bumpSide || null, redirect: chg.redirect !== false }); if (r.ok) chg = { unit: null, target: null, align: null, arc: null }; break; }
@@ -449,6 +466,7 @@ window.SYR_ROUNDUI = (function () {
       case "bumpgo": { const w = SYR_CARDS.windowOpen(s); const r = ctx.act("unit/bumpPlace", { unit: w.ctx.bumpPlace, player: w.player, models: bumpDraft(s).models }); if (r.ok) bumpSel = null; break; }
       case "bumpreset": bumpSel = null; break;
       case "bumpkeep": ctx.act("window/pass", { player: SYR_CARDS.windowOpen(s).player }); bumpSel = null; break;
+      case "rtdgo": { const w = SYR_CARDS.windowOpen(s); const r = ctx.act("unit/stampedeAssign", { player: w.player, extra: rtdSel.extra, chars: rtdSel.chars }); if (r.ok) rtdSel = null; break; }
       case "halfkeep": ctx.act("window/pass", { player: SYR_CARDS.windowOpen(s).player }); halfSel = null; break;
       case "discard": ctx.act("cards/discard", { player: d.player, cardId: d.card }); break;
       case "resolve": ctx.act("melee/resolve", { melee: d.melee, choices: mchoice[d.melee] || {} }); break;
@@ -459,7 +477,7 @@ window.SYR_ROUNDUI = (function () {
       case "holdfire": ctx.act("unit/holdFire", { unit: s.turn.shooting }); break;
       case "rally": ctx.act("unit/rally", { unit: s.turn.shooting, target: d.target }); break;
       case "mbreak": ctx.act("morale/break", {}); break;
-      case "mflee": ctx.act("morale/flee", {}); break;
+      case "mflee": ctx.act("morale/flee", d.unit ? { unit: d.unit } : {}); break;
       default: break;
     }
     // Some choices only change this panel (Charge target, Alignment turn, side), so redraw.
@@ -518,6 +536,8 @@ window.SYR_ROUNDUI = (function () {
     $("#setup").addEventListener("change", e => {
       const dd = e.target.dataset || {};
       if (dd.cmv === "follow") { cmv.follow = e.target.checked; return; }
+      if (dd.rtdx != null && rtdSel) { rtdSel.extra = e.target.checked ? rtdSel.extra.concat(dd.rtdx) : rtdSel.extra.filter(x => x !== dd.rtdx); ctx.render(); return; }
+      if (dd.rtdc != null && rtdSel) { rtdSel.chars[dd.rtdc] = e.target.value; ctx.render(); return; }
       if (dd.half != null && halfSel) { const i = +dd.half; halfSel.rm = e.target.checked ? halfSel.rm.concat(i) : halfSel.rm.filter(x => x !== i); ctx.render(); return; }
       if (dd.chg === "pila") { chg.pila = e.target.checked; return; }
       if (dd.chg === "leader" || dd.chg === "focus") { chg[dd.chg] = e.target.value === "" ? null : +e.target.value; return; }

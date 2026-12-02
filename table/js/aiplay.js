@@ -312,10 +312,15 @@ window.SYR_AIPLAY = (function () {
       return [{ type: "round/advance", payload: {}, say: "goes on to the Morale Phase" }];
     }
     if (s.phase === "morale") {
-      if (!shared) return null;
       const st = t.morale && t.morale.step;
+      if (!shared && st !== "fleeing") return null;
       if (st === "breaking") return [{ type: "morale/break", payload: {}, say: "takes the Break tests" }];
-      if (st === "fleeing") return [{ type: "morale/flee", payload: {}, say: "makes the Flee moves" }];
+      if (st === "fleeing") {
+        // #69: the Initiative player's fleeing units first, then the other player's, one at a time.
+        const cur = R().priorOrder(s).find(q => SYR_PSYCH.fleeingLeft(s, q).length);
+        if (cur) { const u = SYR_PSYCH.fleeingLeft(s, cur)[0]; return mine(cur) ? [{ type: "morale/flee", payload: { unit: u.id }, say: `${u.name} flees` }] : null; }
+        return shared ? [{ type: "morale/flee", payload: {}, say: "ends the Fleeing step" }] : null;
+      }
       return [{ type: "round/advance", payload: {}, say: "ends the round" }];
     }
     return null;
