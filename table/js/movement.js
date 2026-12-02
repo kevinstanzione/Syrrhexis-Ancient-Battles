@@ -402,14 +402,16 @@ window.SYR_MOVE = (function () {
   // Rules about where the move ENDS (Cohesion, 1" from enemies, clear of walls). These only
   // matter once the player finishes, so they are kept apart from problems along the path:
   // while a move is being planned, models can be out of Cohesion part-way through.
-  function endChecks(state, u, r, action) {
+  function endChecks(state, u, r, action, plan) {
+    // #84: a unit on the Fossa may Hold there or turn in place; only a move that goes somewhere must end off it.
+    const inPlace = action === "hold" || !((plan && plan.steps) || []).some(x => ["fwd", "model", "group", "open"].includes(x.t) || (x.t === "special" && !/^turn/.test(x.move)));
     const fp = U.footprints(u), end = r.end;
     if (!fp.every(p => onBoard(state, p))) end.add("would end off the board");
     const hit = others(state, u).find(o => U.footprints(o).some(z => fp.some(a => G.polysOverlap(a, z))));
     if (hit) end.add(`would end on top of ${hit.name}`);
     state.terrain.features.forEach(f => {
       if (T.isGround(f) || f.cardId === "lilia") return;
-      if (f.kind === "trench" && action === "hold") return;   // #84: a unit left on the Fossa may stay there (Holding isn't a move)
+      if (f.kind === "trench" && inPlace) return;   // #84: staying, or turning in place, on the Fossa is allowed
       if (fp.some(a => G.polysOverlap(a, T.corners(f)))) end.add(f.kind === "wall" || f.kind === "trench" ? `must end clear of ${f.name}` : `would end on ${f.name}`);
     });
     if (action !== "hold") {
