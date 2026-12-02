@@ -198,20 +198,30 @@ window.SYR_AIPLAY = (function () {
         if (n.g > allow - (c.align ? 1 + M.unwieldy(u) : 0) - 0.25) return;
         const flank = c.side && c.side !== "front", fleeing = n.o.tokens.action === "flee";
         const odds = power(u) * 1.15 / power(n.o) * (n.o.tokens.action === "hold" ? 0.85 : 1);
-        if (!fleeing && !flank && odds < pf.minOdds) return;
-        const sc = 1.2 * pf.aggr * Math.min(2.5, odds) + (flank ? pf.flank : 0) + 0.2 * (n.o.tokens.break || 0) + (fleeing ? 1 : 0) - 0.3 * Math.max(0, n.g - (reach - 2));
+        const theyCan = 2 * mv(n.o) >= n.d && !n.o.isWarmachine;   // it could Charge us next turn anyway
+        if (!fleeing && !flank && odds < (theyCan ? Math.min(pf.minOdds, 0.85) : pf.minOdds)) return;
+        const sc = 1.2 * pf.aggr * Math.min(2.5, odds) + (flank ? pf.flank : 0) + (theyCan ? 0.3 : 0) + 0.2 * (n.o.tokens.break || 0) + (fleeing ? 1 : 0) - 0.3 * Math.max(0, n.g - (reach - 2));
         scored.push({ sc, ev: { type: "unit/charge", payload: { unit: u.id, target: n.o.id, align: c.align }, say: `${u.name} Charges ${n.o.name}${flank ? ` in the ${c.side}` : ""}${c.align ? ` (Alignment turn ${c.align.dir === "L" ? "left" : "right"} ${c.align.deg}°)` : ""}` } });
       });
-      // Feign Retreat as bait (AI-MODE.md): only against an enemy clearly slower than it, so the
-      // enemy can't catch it afterwards; it costs the enemy Army Morale and may goad it out of line.
-      if (M.hasRule(u, "Feign Retreat") && !M.negatedIn(s, u, "Feign Retreat")) {
-        near.map(n => Object.assign({ g: guess(n.d) }, n)).filter(n => n.g <= mv(u) - 0.25 && mv(n.o) + 2 <= mv(u) && n.o.tokens.action !== "flee").forEach(n => {
-          const p = SYR_CHARGE.plan(s, u.id, n.o.id, { feign: "retreat" });
+      // Feign Charge and Feign Retreat (AI-MODE.md): on contact the enemy loses Army Morale equal to
+      // this unit's Unit Strength and may take Break Tokens; then it pulls back up to its Move with a
+      // Run token. Worth it when that Army Morale matters and nothing fast and strong can catch it
+      // afterwards. A Feign Retreat may also goad the target out of line.
+      [["Feign Retreat", "retreat"], ["Feign Charge", "charge"]].forEach(([rule, kind]) => {
+        if (!M.hasRule(u, rule) || M.negatedIn(s, u, rule)) return;
+        near.map(n => Object.assign({ g: guess(n.d) }, n)).filter(n => n.g <= mv(u) - 0.25 && n.o.tokens.action !== "flee" && !SYR_CHARGE.locked(s, n.o)).forEach(n => {
+          const p = SYR_CHARGE.plan(s, u.id, n.o.id, { feign: kind });
           if (!p.ok && !/too far/.test(p.fail || "")) return;
-          const sc = 1.0 + 0.25 * (mv(u) - mv(n.o)) + (n.o.order === "closed" ? 0.4 : 0);
-          scored.push({ sc, ev: { type: "unit/charge", payload: { unit: u.id, target: n.o.id, feign: "retreat" }, say: `${u.name} makes a Feign Retreat on ${n.o.name}` } });
+          const us = (u.order === "open" && u.stats.unitStrengthOpen != null ? u.stats.unitStrengthOpen : u.stats.unitStrength) || 0;
+          const frac = us / Math.max(1, s.players[n.o.owner].army.startMorale || 1);
+          // Caught afterwards: enemies that could reach it where it ends (about its Move back from here).
+          const safe = mv(u) + Math.max(0, n.d);
+          let risk = 0;
+          foes(s, u.owner).forEach(o => { if (o.isWarmachine || o.tokens.action === "flee") return; if (2 * mv(o) >= safe + gap(u, o) - n.d) risk += Math.max(0, power(o) / (power(u) * 0.8) - 0.7); });
+          const sc = 1.0 + 12 * frac + (kind === "retreat" && n.o.order === "closed" ? 0.3 : 0) - pf.caution * Math.min(2, risk);
+          scored.push({ sc, ev: { type: "unit/charge", payload: { unit: u.id, target: n.o.id, feign: kind }, say: `${u.name} makes a ${rule} on ${n.o.name}` } });
         });
-      }
+      });
     }
     // Moves: toward the nearest enemy (Standard, Run, or half a Standard Move), or toward the best
     // charge target for mounted units; and Hold. Each is scored where it would end.
@@ -221,13 +231,25 @@ window.SYR_AIPLAY = (function () {
     const tries = [["standard", want], ["standard", Math.min(want, mv(u) / 2)]];
     if (hasRun) tries.push(["run", want]);
     // Aim at the target, or 30° either side of it (round a friend in the way, or onto a flank).
-    const c0 = U.centre(u), aims = [0, -30, 30].map(a => { const r = a * Math.PI / 180, dx = tc.x - c0.x, dy = tc.y - c0.y; return { x: c0.x + dx * Math.cos(r) - dy * Math.sin(r), y: c0.y + dx * Math.sin(r) + dy * Math.cos(r) }; });
+    const c0 = U.centre(u), aims0 = [0, -30, 30].map(a => { const r = a * Math.PI / 180, dx = tc.x - c0.x, dy = tc.y - c0.y; return { x: c0.x + dx * Math.cos(r) - dy * Math.sin(r), y: c0.y + dx * Math.sin(r) + dy * Math.cos(r) }; });
+    // Also: round to either flank of the target (mounted and light units), and straight back.
+    const flankPts = (role(u) === "mounted" || isLight(u)) && t.order === "closed" ? [1, -1].map(sd => { const r = G.right(t.facing), half = t.tray.w / 2 + 4; return { x: tc.x + r.x * half * sd, y: tc.y + r.y * half * sd }; }) : [];
+    const aims = aims0.concat(flankPts);
+    const labels = ["", ", bearing left", ", bearing right", ", round its right flank", ", round its left flank"];
     const seen = new Set();
+    // Back off from the nearest enemy (the threat), not from the target it was heading for.
+    const thc = U.centre(near[0].o), awayPt = { x: 2 * c0.x - thc.x, y: 2 * c0.y - thc.y };
+    // (Backing off only when it's in danger where it stands.)
+    if (danger(s, u, u, u.tokens.action) > 0.2) ["standard"].concat(hasRun ? ["run"] : []).forEach(action => {
+      const pl = moveToward(s, u, action, awayPt, action === "run" ? 2 * mv(u) : mv(u)); if (!pl) return;
+      const r = M.simulate(s, u.id, { action: pl.action, steps: pl.steps }); if (!r.ok) return;
+      scored.push({ sc: scoreMove(s, u, pf, { v: r.unit, action }), ev: go(u, pl, `back, away from ${near[0].o.name}`) });
+    });
     tries.forEach(([action, w]) => aims.forEach((pt, k) => {
       const pl = moveToward(s, u, action, pt, w); if (!pl) return;
       const key = JSON.stringify(pl.steps).slice(0, 200); if (seen.has(key)) return; seen.add(key);
       const r = M.simulate(s, u.id, { action: pl.action, steps: pl.steps }); if (!r.ok) return;
-      scored.push({ sc: scoreMove(s, u, pf, { v: r.unit, action }), ev: go(u, pl, k ? `toward ${t.name}, bearing ${k === 1 ? "left" : "right"}` : `toward ${t.name}`) });
+      scored.push({ sc: scoreMove(s, u, pf, { v: r.unit, action }), ev: go(u, pl, `toward ${t.name}${labels[k] || ""}`) });
     }));
     if (canHold(s, u)) scored.push({ sc: scoreMove(s, u, pf, { v: u, action: "hold" }), ev: hold(s, u) });
     scored.sort((a, b) => b.sc - a.sc);
@@ -255,7 +277,7 @@ window.SYR_AIPLAY = (function () {
       const held = u.tokens.action === "hold";
       // Parthian Shot and Locked-in-Combat throws may only target one enemy, or those it touches.
       const only = md && md.kind === "parthian" ? [md.target] : md && md.kind === "locked" ? SYR_CHARGE.enemiesInContact(s, u).map(o => o.id) : null;
-      const targets = foes(s, u.owner).filter(o => !only || only.includes(o.id)).map(o => ({ o, g: guess(gap(u, o)) })).sort((a, b) => (b.o.tokens.break >= 3) - (a.o.tokens.break >= 3) || a.g - b.g);
+      const targets = foes(s, u.owner).filter(o => (!only || only.includes(o.id)) && (only || !SYR_SHOOT.meleeShotProblem(s, u, o))).map(o => ({ o, g: guess(gap(u, o)) })).sort((a, b) => (b.o.tokens.break >= 3) - (a.o.tokens.break >= 3) || a.g - b.g);
       for (const tg of targets) {
         for (const w of ws) {
           const volley = held && M.hasRule(u, "Volley") && tg.g > w.range && tg.g <= w.range * 1.5;
@@ -275,7 +297,7 @@ window.SYR_AIPLAY = (function () {
   function combatMove(s, p) {
     const cb = s.turn.combat, m = cb.melees.find(x => x.id === cb.pending.melee), out = [];
     m.units.map(id => s.units[id]).filter(u => u && u.status === "table" && u.owner === p && u.order === "closed").forEach(u => {
-      const f = SYR_CHARGE.enemiesInContact(s, u)[0];
+      const f = SYR_CHARGE.enemiesInContact(s, u).find(o => !SYR_CHARGE.disciplined(o));   // Disciplined units can't be Pushed
       if (f) out.push({ type: "melee/move", payload: { melee: m.id, kind: "push", unit: u.id, target: f.id, dist: 2, followUp: true }, say: `${u.name} Pushes ${f.name}` });
     });
     out.push({ type: "melee/move", payload: { melee: m.id, kind: "none" }, say: "makes no Combat Move" });
@@ -485,6 +507,9 @@ window.SYR_AIPLAY = (function () {
       const order = { line: 0, mounted: 1, shooter: 2, screen: 3 };
       const list = SYR_SETUP.toPlace(s, p, step).slice().sort((a, b) => order[role(a)] - order[role(b)]);
       const out = [];
+      // Light Warriors with a Skirmish Captain deploy in Open Order: switch first.
+      const toOpen = list.find(u => u.order === "closed" && u.type === "Light Warrior" && u.canChooseOrder && (u.stats.chars || []).includes("Skirmish Captain"));
+      if (toOpen) return [{ type: "unit/setOrder", payload: { unit: toOpen.id, order: "open" }, say: `${toOpen.name} takes Open Order (Skirmish Captain)` }];
       for (const u of list) { const pose = deployPose(s, u, step); if (pose) { out.push({ type: "unit/place", payload: Object.assign({ unit: u.id }, pose), say: `deploys ${u.name}` }); break; } }
       if (step === "deploy" && st.byes[p] > 0) out.push({ type: "deploy/bye", payload: { player: p }, say: "takes a Bye" });
       return out.length ? out : null;

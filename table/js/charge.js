@@ -30,6 +30,14 @@ window.SYR_CHARGE = (function () {
     return U.trayModelPoses(u).slice(0, alive).map(p => G.rectCorners(p.x, p.y, u.base.w, u.base.d, u.facing));
   }
   // Tray sides: front, right, rear, left (each a segment).
+  // Disciplined: can't be Bumped or Pushed, and passes the Fear Test against goading. An Open Order
+  // unit only has it while every model is within 1" Cohesion of at least 3 other models of its unit.
+  function disciplined(u) {
+    if (!u.stats.rules.includes("Disciplined")) return false;
+    if (u.order !== "open") return true;
+    const ps = u.models.filter(m => m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing));
+    return ps.length >= 4 && ps.every((p, i) => ps.filter((q, j) => j !== i && G.polyDistance(p, q) <= 1 + EPS).length >= 3);
+  }
   function sides(u) {
     const c = G.rectCorners(u.x, u.y, u.tray.w, u.tray.d, u.facing);
     return { front: [c[0], c[1]], right: [c[1], c[2]], rear: [c[2], c[3]], left: [c[3], c[0]] };
@@ -272,6 +280,8 @@ window.SYR_CHARGE = (function () {
     // Step 4: the path.
     const pathErr = pathCheck(s, u, target, sweep, endTray, r, f);
     if (pathErr) { r.fail = pathErr; return failClosed(s, u, target, r, pose, spent, allowance, mv, sweeps); }
+    // #84: crossing the Fossa (ending on it counts) halves the Move Allowance, as for any move.
+    if (r.broken === "Fossa") { allowance /= 2; r.allowance = allowance; if (r.spent > allowance + EPS) { r.fail = `too far: crossing the Fossa halves the Move Allowance (${fmt(r.spent)}″ needed, ${fmt(allowance)}″)`; return failClosed(s, u, target, r, pose, spent, allowance, mv, sweeps); } }
     // Step 5: move.
     r.ok = true; r.pose = endPose; r.sweeps = sweeps;
     return r;
@@ -309,6 +319,7 @@ window.SYR_CHARGE = (function () {
     if (r.spent > allowance + EPS) { r.fail = `too far: ${fmt(tHit)}″ away, ${fmt(allowance)}″ to Charge`; return failOpen(s, u, target, r, allowance, mv); }
     const pathErr = pathCheck(s, u, target, sweep, base(tHit), r, v);
     if (pathErr) { r.fail = pathErr; return failOpen(s, u, target, r, allowance, mv); }
+    if (r.broken === "Fossa") { allowance /= 2; r.allowance = allowance; if (r.spent > allowance + EPS) { r.fail = `too far: crossing the Fossa halves the Move Allowance (${fmt(r.spent)}″ needed, ${fmt(allowance)}″)`; return failOpen(s, u, target, r, allowance, mv); } }   // #84
     r.ok = true;
     r.leaderPose = { i: pick.i, x: L.x + v.x * tHit, y: L.y + v.y * tHit, facing: face };
     r.sweeps = [sweep];
@@ -330,7 +341,7 @@ window.SYR_CHARGE = (function () {
     if (!inPath.length) return null;
     if (inPath.length > 1) return `more than one unit in the way (${inPath.map(o => o.name).join(", ")})`;
     const b = inPath[0], friendly = b.owner === u.owner;
-    if (b.stats.rules.includes("Disciplined")) return `${b.name} is Disciplined and cannot be Bumped`;
+    if (disciplined(b)) return `${b.name} is Disciplined and cannot be Bumped`;
     if (locked(s, b)) return `${b.name} is Locked in Combat and cannot be Bumped`;
     let can;
     const usU = US(u) * SYR_CARDS.usMult(s, u);   // Embolon: double for Bumping
@@ -553,6 +564,9 @@ window.SYR_CHARGE = (function () {
     const order = nv.models.map((m, i) => ({ m, i })).filter(o => o.m.x != null).sort((a, b) => G.segPointDist(a.m, seg[0], seg[1]) - G.segPointDist(b.m, seg[0], seg[1]));
     // Every other unit, the one being piled onto included: models touch it but never overlap it.
     const others = onTable(s).filter(o => o.id !== mover.id);
+    // The unit whose side this is (the one being piled onto): models may touch it, but no other enemy
+    // unit ("Models may never move into contact with any other enemy unit").
+    const segOwner = others.filter(o => o.owner !== mover.owner).sort((a, b) => minDist(U.footprints(a), [[mid, mid]]) - minDist(U.footprints(b), [[mid, mid]]))[0];
     // Where every model of the unit stands now (moved ones at their new spot): a model may not end
     // on any of them, including those still waiting to move (found by AI vs AI, 2026-12-02).
     const cur = nv.models.map(m => (m.x != null ? G.rectCorners(m.x, m.y, m.w, m.d, m.facing) : null));
@@ -561,6 +575,7 @@ window.SYR_CHARGE = (function () {
       const poly = G.rectCorners(x, y, m.w, m.d, m.facing === undefined ? face : (m.facing === null ? face : m.facing));
       if (cur.some((p, k) => k !== moving && p && G.polysOverlap(p, poly))) return false;
       if (others.some(o => U.footprints(o).some(z => G.polysOverlap(z, poly)))) return false;
+      if (others.some(o => o.owner !== mover.owner && o !== segOwner && U.footprints(o).some(z => G.polyDistance(z, poly) <= TOUCH))) return false;
       return true;
     };
     const done = [];
@@ -592,12 +607,12 @@ window.SYR_CHARGE = (function () {
     const foePolys = foeBases.map(f => G.rectCorners(f.x, f.y, f.w, f.d, f.facing));
     // A spot is usable if it overlaps nothing and keeps the model within 1" of another model of
     // its unit, so piling in doesn't scatter the unit out of Cohesion.
-    const clear = (idx, poly) => !placed.some((p, k) => k !== idx && p && G.polysOverlap(p, poly)) && !foePolys.some(f => G.polysOverlap(f, poly)) && !others.some(o => U.footprints(o).some(z => G.polysOverlap(z, poly)))
+    const clear = (idx, poly) => !placed.some((p, k) => k !== idx && p && G.polysOverlap(p, poly)) && !foePolys.some(f => G.polysOverlap(f, poly)) && !others.some(o => U.footprints(o).some(z => G.polysOverlap(z, poly) || (o.owner !== mover.owner && G.polyDistance(z, poly) <= TOUCH)))
       && (placed.filter(Boolean).length <= 1 || placed.some((p, k) => k !== idx && p && G.polyDistance(p, poly) <= 1 - 0.01));
     // Closest models first, so the front of the unit fills the contact spots.
     const order = nv.models.map((m, idx) => ({ m, idx, d: m.x == null ? Infinity : Math.min(...foeBases.map(f => Math.hypot(f.x - m.x, f.y - m.y))) })).filter(o => o.m.x != null).sort((a, b) => a.d - b.d);
     const done = [];
-    const isFree = idx => (x, y, f) => { const poly = G.rectCorners(x, y, nv.models[idx].w, nv.models[idx].d, f); return !placed.some((p, k) => k !== idx && p && G.polysOverlap(p, poly)) && !foePolys.some(q => G.polysOverlap(q, poly)) && !others.some(o => U.footprints(o).some(z => G.polysOverlap(z, poly))); };
+    const isFree = idx => (x, y, f) => { const poly = G.rectCorners(x, y, nv.models[idx].w, nv.models[idx].d, f); return !placed.some((p, k) => k !== idx && p && G.polysOverlap(p, poly)) && !foePolys.some(q => G.polysOverlap(q, poly)) && !others.some(o => U.footprints(o).some(z => G.polysOverlap(z, poly) || (o.owner !== mover.owner && G.polyDistance(z, poly) <= TOUCH))); };
     order.forEach(({ m, idx }) => {
       const myPoly = placed[idx], from = { x: m.x, y: m.y, facing: m.facing }, origin = (origins && origins[idx]) || from;
       const record = () => done.push({ from: origin, to: { x: m.x, y: m.y }, poly: placed[idx], w: m.w, d: m.d });
@@ -955,6 +970,6 @@ window.SYR_CHARGE = (function () {
     }
     return null;
   }
-  return { plan, apply, handlers, bumpPlaceProblem, spotOk, pullFollow, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
+  return { plan, apply, handlers, bumpPlaceProblem, spotOk, disciplined, pullFollow, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
     _test: { pileOpenOpen, trail, pileClosedClosed, bumpClosed, spotOk } };   // internals, for tests.html
 })();

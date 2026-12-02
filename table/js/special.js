@@ -130,7 +130,7 @@ window.SYR_SPECIAL = (function () {
     const rec = { unit: target.id, by: by.id, round: s.round };
     if (target.status !== "table") return null;
     if (CH().locked(s, target)) { rec.immune = "Locked in Combat"; res.notes.push(`${target.name} is Locked in Combat and can't be goaded`); return rec; }
-    if (target.stats.rules.includes("Disciplined")) { rec.auto = "Disciplined: passes automatically"; rec.pass = true; }
+    if (CH().disciplined(target)) { rec.auto = "Disciplined: passes automatically"; rec.pass = true; }
     else { rec.test = SYR_PSYCH.fearTest(s, target); rec.pass = rec.test.pass; }
     if (!rec.pass) { goadMove(s, target, by, rec); res.notes.push(`${target.name} failed its Fear test and is goaded`); }
     else { rec.pending = true; res.notes.push(`${target.name} passed its Fear test: its player may choose to be goaded anyway`); }

@@ -195,6 +195,18 @@ window.SYR_SHOOT = (function () {
 
   // ---------- Working out a shot ----------
   // Everything about the shot before dice are rolled: problems, attacks, Accuracy, Strength and why.
+  // Shooting into a Melee (Shooting rules): the units Locked together with `t`, itself included.
+  function meleeGroup(s, t) {
+    const seen = new Set([t.id]), stack = [t];
+    while (stack.length) { const x = stack.pop(); SYR_CHARGE.enemiesInContact(s, x).forEach(o => { if (!seen.has(o.id)) { seen.add(o.id); stack.push(o); } }); }
+    return [...seen].map(id => s.units[id]).filter(Boolean);
+  }
+  // A unit may not target an enemy Locked in Combat with friendly units.
+  function meleeShotProblem(s, u, t) {
+    if (!t || !SYR_CHARGE.locked(s, t)) return null;
+    const f = meleeGroup(s, t).find(o => o.owner === u.owner && o.id !== u.id);
+    return f ? `${t.name} is Locked in Combat with ${f.name}: no shooting into a Melee with friendly units` : null;
+  }
   function plan(s, u, target, wname, opts) {
     opts = opts || {};
     const w = rangedWeapons(u).find(x => x.name === wname);
@@ -213,6 +225,7 @@ window.SYR_SHOOT = (function () {
     const lockedThrow = md && md.kind === "locked";
     if (lockedThrow && !SYR_CHARGE.enemiesInContact(s, u).some(e => e.id === target.id)) { r.fail = "Locked in Combat: only at an enemy unit it is Locked with"; return r; }
     if (lockedThrow && (aim || volley)) { r.fail = "No Aim or Volley while throwing in Melee"; return r; }
+    if (!lockedThrow) { const mp = meleeShotProblem(s, u, target); if (mp) { r.fail = mp; return r; } }
 
     // Range: any model to any model, ignoring trays. Volley adds half the printed range.
     const reach = volley ? w.range * 1.5 : w.range;
@@ -352,7 +365,7 @@ window.SYR_SHOOT = (function () {
   const handlers = {
     "unit/shoot"(s, p) {
       need(s.phase === "activation" && s.turn && s.turn.shooting === p.unit, "Only the unit in its Shooting Step can shoot");
-      const u = s.units[p.unit], target = s.units[p.target];
+      const u = s.units[p.unit]; let target = s.units[p.target];
       need(canShoot(s, u), `${u.name} cannot shoot now`);
       need(target && target.status === "table" && target.owner !== u.owner, "Choose an enemy unit on the table");
       const w = rangedWeapons(u).find(x => x.name === p.weapon); need(w, "Choose a ranged weapon");
@@ -360,8 +373,20 @@ window.SYR_SHOOT = (function () {
       const md = shotMode(s, u);
       if (md && md.kind === "parthian") need(target.id === md.target, `Parthian Shot: only at ${s.units[md.target].name}`);
       if (md && md.kind === "locked") need(SYR_CHARGE.enemiesInContact(s, u).some(e => e.id === target.id), "Locked in Combat: only at an enemy it is Locked with");
+      // Shooting into a Melee (no friendly units in it): the target is one of its units, at random.
+      let into = null;
+      if (!(md && md.kind === "locked") && SYR_CHARGE.locked(s, target)) {
+        const mp = meleeShotProblem(s, u, target); need(!mp, mp);
+        const grp = meleeGroup(s, target);
+        if (grp.length > 1) {
+          const k = Math.floor(SYR_RNG.at(s.rng.seed, s.rng.draws) * grp.length); s.rng.draws += 1;
+          into = { aimed: target.id, units: grp.map(o => o.id), hit: grp[Math.min(k, grp.length - 1)].id };
+          target = s.units[into.hit];
+        }
+      }
       const pl = plan(s, u, target, p.weapon, { aim: p.aim, volley: p.volley, leader: p.leader });
-      const rec = { round: s.round, shooter: u.id, target: target.id, weapon: w.name, aim: !!p.aim, volley: !!p.volley, plan: strip(pl) };
+      if (into) pl.notes = [`Shot into a Melee: ${target.name} was picked at random (of ${into.units.map(id => s.units[id].name).join(", ")})`].concat(pl.notes || []);
+      const rec = { round: s.round, shooter: u.id, target: target.id, weapon: w.name, aim: !!p.aim, volley: !!p.volley, plan: strip(pl), intoMelee: into || undefined };
       s.combatLog = s.combatLog || [];
       if (!pl.ok) { rec.failed = pl.fail; s.combatLog.push(rec); finishShooting(s, u); return; }
       const res = C.attack(s, { kind: "shoot", from: U.centre(u), armorBonus: SYR_CARDS.armorBonus(s, target), armorBonusWhy: "Synaspismos", attacks: pl.attacks, accuracy: pl.accuracy, strength: pl.strength, profileStrength: +w.strength,
@@ -419,5 +444,5 @@ window.SYR_SHOOT = (function () {
   const strip = pl => ({ fail: pl.fail, distance: pl.distance, range: pl.range, cover: pl.cover, mods: pl.mods, strMods: pl.strMods, notes: pl.notes, accuracy: pl.accuracy, strength: pl.strength, attacks: pl.attacks, models: pl.models,
     lof: pl.lof ? { from: pl.lof.from, to: pl.lof.to, blocked: pl.lof.blocked } : null });
 
-  return { handlers, burnProblem, shotMode, arcRule, parseLR, rangedWeapons, usableWeapons, canShoot, plan, perModel, modelsWith, inFiringArc, lineOfFire, arcOf, COVER };
+  return { handlers, meleeGroup, meleeShotProblem, burnProblem, shotMode, arcRule, parseLR, rangedWeapons, usableWeapons, canShoot, plan, perModel, modelsWith, inFiringArc, lineOfFire, arcOf, COVER };
 })();

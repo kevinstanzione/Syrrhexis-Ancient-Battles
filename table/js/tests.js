@@ -2047,6 +2047,69 @@
     return F;
   });
 
+  test("#84: a Charge across (or onto) the Fossa is broken and has half its Move Allowance; Cavalry can't", ok => {
+    // Off to the side: Quick battle has a Stony Plain in the centre, which would cap the Charge first.
+    const scene = (seed, who, frontY) => fight(seed, F => {
+      const t = F.u("p2-u1"), u = F.u(who);
+      pose(F, "p2-u1", 6, 18, 180);
+      pose(F, who, 6, frontY + u.tray.d / 2, 0);
+      const s = F.S.state; s.terrain.features.push(SYR_SETUP.makeFeature(s, "p1", "fossa", { x: 6, y: 20, facing: 90 }, ++s.terrain.seq));
+    }, { p1: who });
+    const F = scene(84, "p1-u1", 21.4), mv = SYR_MOVE.moveValue(F.u("p1-u1"));
+    turnOf(F, "p1");
+    F.d("unit/charge", { unit: "p1-u1", target: "p2-u1" });
+    let c = lastCharge(F);
+    ok(c && c.ok && /Fossa/.test((c.notes || []).join(" ")), "Hoplîtai 3″ away across the Fossa: the Charge reaches, broken", (c && (c.fail || c.notes.join("; "))) + " " + F.refused.join("; "));
+    const F2 = scene(85, "p1-u1", 18.39 + mv + 0.6);
+    turnOf(F2, "p1");
+    F2.d("unit/charge", { unit: "p1-u1", target: "p2-u1" });
+    c = lastCharge(F2);
+    ok(c && !c.ok && /halves/.test(c.fail || ""), `from ${(mv + 0.6).toFixed(1)}″ (more than half its Charge reach) it fails: crossing halves the Move Allowance`, c && c.fail);
+    const F3 = scene(86, "p1-u5", 21.4);
+    turnOf(F3, "p1");
+    const p3 = SYR_CHARGE.plan(F3.st(), "p1-u5", "p2-u1", {});
+    ok(!p3.ok && /Fossa/.test(p3.fail || ""), "Hippeîs (Cavalry) can't Charge across it", p3.fail);
+    return F;
+  });
+
+  test("No shooting at an enemy Locked in Combat with friendly units", ok => {
+    // The Toxótai (archers) at range from the Mešedi Retinue, which is Locked with the Hoplîtai Retinue.
+    const F = fight(90, F => {
+      const t = F.u("p2-u1"), h = F.u("p1-u2");
+      pose(F, "p2-u1", 24, 18, 180);
+      pose(F, "p1-u2", 24, 18 + t.tray.d / 2 + h.tray.d / 2 + 0.001, 0);
+      pose(F, "p1-u3", 12, 30, 0);
+    }, { p1: "p1-u3" });
+    ok(SYR_CHARGE.locked(F.st(), F.u("p2-u1")), "(the Mešedi Retinue is Locked with the Hoplîtai Retinue)");
+    const pl = SYR_SHOOT.plan(F.st(), F.u("p1-u3"), F.u("p2-u1"), "Tóxon", {});
+    ok(!pl.ok && /Locked in Combat with/.test(pl.fail || ""), "the shot is refused: no shooting into a Melee with friendly units", pl.fail);
+    turnOf(F, "p1");
+    F.d("unit/activate", { unit: "p1-u3", plan: { action: "hold", steps: [] } });
+    const r = F.S.dispatch("unit/shoot", { unit: "p1-u3", target: "p2-u1", weapon: "Tóxon" });
+    ok(!r.ok && /Locked in Combat with/.test(r.error || ""), "and the table won't let it shoot", r.error);
+    return F;
+  });
+
+  test("Disciplined units can't be Pushed; Light Warriors with a Skirmish Captain deploy in Open Order", ok => {
+    // The Hoplîtai Retinue (Disciplined) loses a Melee to the Mešedi Retinue: no Push.
+    const F = fight(91, F => {
+      const t = F.u("p1-u2"), a = F.u("p2-u1");
+      pose(F, "p1-u2", 6, 22, 0);
+      pose(F, "p2-u1", 6, 22 - t.tray.d / 2 - a.tray.d / 2 - 0.001, 180);
+    });
+    holdRest(F);
+    const m = F.st().turn.combat.melees.find(x => x.units.includes("p1-u2"));
+    if (ok(m, "(they are in a Melee)")) {
+      F.st().turn.combat.pending = { melee: m.id, winner: "p2" };
+      const r = F.S.dispatch("melee/move", { melee: m.id, kind: "push", unit: "p2-u1", target: "p1-u2", dist: 2 });
+      ok(!r.ok && /Disciplined/.test(r.error || ""), "the Push is refused: Disciplined", r.error);
+    }
+    const s = F.st(), u = Object.assign(JSON.parse(JSON.stringify(F.u("p1-u3"))), { status: "table", x: 24, y: 44, facing: 0 });
+    u.stats.chars = u.stats.chars.concat(["Skirmish Captain"]);
+    ok(u.type === "Light Warrior" && SYR_SETUP.deployProblems(s, u, "deploy").some(e => /Skirmish Captain/.test(e)), "a Light Warrior unit with a Skirmish Captain may not deploy in Closed Order");
+    return F;
+  });
+
   test("#80: Complete Rout is checked again at the end of round 6", ok => {
     const F = fight(80, () => {});
     holdRest(F);

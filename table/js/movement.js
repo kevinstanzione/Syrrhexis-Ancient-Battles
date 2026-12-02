@@ -409,6 +409,7 @@ window.SYR_MOVE = (function () {
     if (hit) end.add(`would end on top of ${hit.name}`);
     state.terrain.features.forEach(f => {
       if (T.isGround(f) || f.cardId === "lilia") return;
+      if (f.kind === "trench" && action === "hold") return;   // #84: a unit left on the Fossa may stay there (Holding isn't a move)
       if (fp.some(a => G.polysOverlap(a, T.corners(f)))) end.add(f.kind === "wall" || f.kind === "trench" ? `must end clear of ${f.name}` : `would end on ${f.name}`);
     });
     if (action !== "hold") {

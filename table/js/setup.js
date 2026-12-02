@@ -179,6 +179,7 @@ window.SYR_SETUP = (function () {
     const own = zone(state, me);
     const straight = state.players[me].edge === "bottom" ? 0 : 180;
     if (u.order === "closed" && Math.abs(G.norm(u.facing - straight)) > EPS) out.push("Closed Order units deploy facing straight ahead");
+    if (u.order === "closed" && u.type === "Light Warrior" && (u.stats.chars || []).includes("Skirmish Captain")) out.push("Light Warriors with a Skirmish Captain deploy in Open Order");
     if (u.order === "open" && !cohesion(u)) out.push("models are out of 1″ Cohesion");
     if (u.order === "open") {
       const ms = u.models.filter(m => m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing));

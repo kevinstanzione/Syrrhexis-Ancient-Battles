@@ -155,6 +155,8 @@ window.SYR_PSYCH = (function () {
   // A legal place to stop (#15): never overlapping any unit, touching a friendly unit is fine, and
   // never within 1" of an enemy (inclusive).
   function endClear(s, u, polys, ignore) {
+    // #84: no move but a Charge may end on the Fossa.
+    if (s.terrain.features.some(f => f.kind === "trench" && polys.some(p => G.polysOverlap(p, T.corners(f))))) return false;
     for (const o of onTable(s)) {
       if (o.id === u.id || (ignore && ignore.has(o.id))) continue;
       const fo = U.footprints(o);
