@@ -14,6 +14,7 @@ import html as H
 import logging
 import os
 import re
+import subprocess
 import tempfile
 
 import sys
@@ -29,7 +30,7 @@ SRC = os.path.join(ROOT, 'rulebook', 'src')
 OUT = os.path.join(ROOT, 'rulebook', 'Syrrhexis_Rulebook.pdf')
 FONT_DIR = os.environ.get('SYRRHEXIS_FONTS', os.path.join(ROOT, 'tools', 'fonts'))
 TITLE = 'Syrrhēxis: Ancient Battles'
-COVER_VERSION = 'Core Rules · Version 0.3.18 · November 2026'
+COVER_VERSION = 'Core Rules · Version 1.1 · December 2026'
 TOC_SKIP = {'Update History'}
 
 FACES = [('Cinzel', 'Cinzel', 400, 'normal'), ('Cinzel', 'Cinzel', 600, 'normal'), ('Cinzel', 'Cinzel', 700, 'normal'),
@@ -53,7 +54,50 @@ def spot_art(name):
     return 'file://' + out
 
 
-def assemble():
+def fonts_css():
+    return '<style>' + ''.join(
+        f"@font-face{{font-family:'{fam}';src:url('file://{FONT_DIR}/{fn}-{w}.ttf');font-weight:{w};font-style:{sty}}}"
+        for fam, fn, w, sty in FACES) + '</style>'
+
+
+def quickref():
+    """The two-page Quick Reference from js/quickref.js (the list builder prints the same pages), as the last appendix.
+
+    Its CSS is copied from css/style.css (every top-level rule whose selector starts with .qr), using the rulebook's fonts."""
+    js = os.path.join(ROOT, 'js', 'quickref.js')
+    html = subprocess.run(['node', '-e', 'global.window={};require(process.argv[1]);process.stdout.write(window.NHB_QUICKREF.html)', js],
+                          capture_output=True, text=True, check=True).stdout
+    css_src = open(os.path.join(ROOT, 'css', 'style.css'), encoding='utf-8').read()
+    rules, depth, start = [], 0, 0
+    for i, ch in enumerate(css_src):
+        if ch == '{':
+            if depth == 0:
+                sel_start = start
+            depth += 1
+        elif ch == '}':
+            depth -= 1
+            if depth == 0:
+                rule = css_src[sel_start:i + 1].strip()
+                rule = re.sub(r'^/\*.*?\*/\s*', '', rule, flags=re.S)
+                if rule.startswith('.qr'):
+                    rules.append(rule)
+                start = i + 1
+    css = '\n'.join(rules).replace('var(--body)', "'Source Sans 3', sans-serif").replace('var(--display)', "'Cinzel', serif")
+    css += """
+@page { size: 8in 10in; margin: 0.05in 0.3in; }
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+.qr-page { margin: 0 auto; border: 0; border-radius: 0; break-inside: avoid; }
+.qr-page + .qr-page { break-before: page; }
+.qr-page { font-size: 6.9pt; }
+"""
+    return f'''<!doctype html><html><head><meta charset="utf-8">{fonts_css()}<style>{css}</style></head><body>{html}</body></html>'''
+
+
+QR_TITLE = 'Appendix II: Quick Reference'
+
+
+def assemble(qr_page=0):
     files = sorted(glob.glob(os.path.join(SRC, '*.html')))
     content = '\n'.join(open(f, encoding='utf-8').read() for f in files)
     content = re.sub(r'src="art:([\w-]+)"', lambda m: f'src="{spot_art(m.group(1))}"', content)
@@ -66,9 +110,8 @@ def assemble():
         print('warning: cross-references to missing ids:', broken)
     toc = [(int(l), i, t) for l, i, t in re.findall(r'<h([12]) id="([^"]+)"[^>]*>([^<]+)</h\1>', content)]
     toc_html = ''.join(f'<li class="t{l}"><a href="#{i}">{t}</a></li>' for l, i, t in toc if H.unescape(t) not in TOC_SKIP)
-    fonts = '<style>' + ''.join(
-        f"@font-face{{font-family:'{fam}';src:url('file://{FONT_DIR}/{fn}-{w}.ttf');font-weight:{w};font-style:{sty}}}"
-        for fam, fn, w, sty in FACES) + '</style>'
+    toc_html += f'<li class="t1"><a class="qrtoc">{QR_TITLE}</a></li><style>.toc li a.qrtoc::after {{ content: leader(".") "{qr_page}" }}</style>'
+    fonts = fonts_css()
     return f'''<!doctype html><html><head><meta charset="utf-8">{fonts}
 <link rel="stylesheet" href="file://{HERE}/book.css"><title>{TITLE}</title></head><body>
 <section class="cover">
@@ -144,8 +187,14 @@ def main():
                 src = trial
     miss = missing(doc, heads)
     assert not miss, ('content dropped', miss[:5])
-    doc.write_pdf(OUT)
-    print('ok', len(doc.pages), 'pages ->', OUT)
+    n = len(doc.pages)
+    src = src.replace(f'content: leader(".") "0"', f'content: leader(".") "{n + 1}"')
+    doc = render(src)
+    assert len(doc.pages) == n, ('Quick Reference TOC line changed the page count', n, len(doc.pages))
+    qr = weasyprint.HTML(string=quickref(), base_url=SRC + '/').render()
+    assert len(qr.pages) == 2, ('Quick Reference should be 2 pages', len(qr.pages))
+    doc.copy(doc.pages + qr.pages).write_pdf(OUT)
+    print('ok', n + 2, 'pages ->', OUT)
 
 
 if __name__ == '__main__':

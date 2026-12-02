@@ -553,9 +553,9 @@ def build(ids):
                      'Its units can only be added to an army through Command Cards or an army list’s own special rules.</p><h2>Unit Profiles</h2>'
                      + ''.join(art_img(MERC_ART.get(u['id']))[0] + profile(u) for u in D['mercs']['units'] if not u.get('cardOnly')) + '</section>')
     parts.append(glossary())
-    quickref = open(os.path.join(HERE, 'quickref.html')).read()
+    quickref = ''  # the Quick Reference moved to the rulebook (Appendix II) at Rulebook 1.1
     quickref += open(os.path.join(HERE, 'howto.html')).read()
-    toc = '<li><a href="#quick-reference">Quick Reference</a></li><li><a href="#reading-a-profile">How to Read a Profile</a></li>' + ''.join(f'<li><a href="#{a["id"]}">{esc(a["name"])}</a></li>' for a in armies)
+    toc = '<li><a href="#reading-a-profile">How to Read a Profile</a></li>' + ''.join(f'<li><a href="#{a["id"]}">{esc(a["name"])}</a></li>' for a in armies)
     if not ids:
         toc += '<li><a href="#generic-cards">Generic Command Cards</a></li><li><a href="#mercenaries">Supplemental Mercenaries</a></li>'
     toc += '<li><a href="#rules-reference">Rules Reference</a></li>'

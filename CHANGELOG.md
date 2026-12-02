@@ -6,6 +6,14 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.52.0 — 2026-12-01
+
+Rulebook 1.1: every ruling from the digital table (table/RULINGS.md #1 to #79) is now in the rulebook, the builder data and the Army Book.
+
+- Rulebook 1.1: Committing to a Move and Illegal Final Positions (Closed Order), Moving Open Order Units model by model, the board edge everywhere, divided moves rounding only before a turn or ability, terrain hazards on every kind of movement (not Charge alignment), Mounted Fire and Elevated Crew, fleeing (order, route, strays, Difficult Terrain), Rally and Break test fixes, Musician and Commander moves "up to 1”", Run Them Down renamed Stampede, a Command card timing box, war engine base sizes, and more. The two-page Quick Reference is now Appendix II, and Appendix I has an Open Order Turning diagram.
+- Command cards and unit rules reworded to match the rulings: Muriq-Tidnim and Līlia (wholly within), Fossa, Scorching Heat, Downpour, Changping, The Running Stele, Trumpets of the Divisions, Flaming Ammunition, Fire Brands, Rolling Wagons, Bribed Mercenaries, Rally to the Standard, Disengage, Single Combat, Thousand Gods of Hatti, Caltrops, Sound the Recall, Druidic Curse, Bow of the Kushite King, Riposte, The Eclipse, Barcid Lightning, Visa card, Dāça, Kamanda, Fidēlitās, Dogs of War, Sacred Band, Runners, Guru, Furor, Inspiring, Carroballista base.
+- Rules glossary (js/rules.js) and Quick Reference updated to match. The Army Book drops its own Quick Reference page, since the two-page one now lives in the rulebook.
+
 ## 0.51.0 — 2026-12-01
 
 Two-page Quick Reference for the table.

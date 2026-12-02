@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.51.0",
+    "version": "0.52.0",
     "synced": "2026-11-28",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -14341,7 +14341,7 @@ window.NHB_DATA = {
       "name": "Downpour",
       "short": "Weather: rain spoils shooting and mires chariots",
       "limit": 1,
-      "text": "Weather. Play during the End of the Round Phase of a round in which you had the Initiative. During the next round, all Shooting attacks suffer -1 Accuracy, Direct Fire has no effect, and Chariot units treat the whole battlefield as Difficult Terrain.",
+      "text": "Weather. Play during the End of the Round Phase of a round in which you had the Initiative. During the next round, all Shooting attacks suffer -1 Accuracy, Direct Fire has no effect, and Chariot units treat the whole battlefield as Difficult Terrain (no Hold or Charge bonuses; this does not limit their Move).",
       "flavor": "The sky opened, the bowstrings went slack, and the chariot wheels sank to the axles."
     },
     {

@@ -180,6 +180,8 @@ None right now. Add new ones as a table: | # | Question | Options | Recommendati
 
 ## 4. Rulebook text that should change
 
+**Done 2026-12-01: all of the below is written into Rulebook 1.1 (and the builder data, Army Book, rules glossary and Quick Reference). New rulings go in section 1 as usual and wait for the next rulebook update.**
+
 - **Divided moves** (#5), a rules change, not just a clarification. Movement: Standard Move, Open Order turning and the opening paragraph; Game Round: Activation. Today's text ("each part of the move is rounded up to the nearest inch", with the 0.8" example) reads as if every part, including the last, rounds up.
 - Measuring Distances: one line that "within" is inclusive and means any part (#1, #2), with the Muriq-Tidnim and Līlia exception on their cards (#3).
 - Rallying: a roll of 1 always fails (#13); a Rally uses only its own modifiers (#21). Shooting, Cannot shoot: "attempted to Rally" instead of "Rallied" (#35).

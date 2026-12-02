@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 356 302" width="854" height="725" font-family="Georgia, 'Times New Roman', serif">
+<defs></defs>
+<rect width="356" height="302" fill="#fff"/>
+<rect x="0" y="0" width="175" height="118" fill="#f6f1e6" stroke="#6b6253" stroke-width="0.8"/>
+<text x="5.0" y="10.0" font-size="7" fill="#2b2b2b" text-anchor="start" font-weight="bold">In Cohesion</text>
+<g transform="translate(60.0,35.0) rotate(0.0)"><rect x="-22.7" y="-22.7" width="45.4" height="45.4" rx="12.7" fill="#3f6fb0" fill-opacity="0.06" stroke="#3f6fb0" stroke-width="0.5" stroke-dasharray="2 2"/></g>
+<g transform="translate(96.2,71.2) rotate(0.0)"><rect x="-22.7" y="-22.7" width="45.4" height="45.4" rx="12.7" fill="#3f6fb0" fill-opacity="0.06" stroke="#3f6fb0" stroke-width="0.5" stroke-dasharray="2 2"/></g>
+<g transform="translate(60.0,35.0) rotate(0.0)"><rect x="-9.4" y="-9.4" width="18.8" height="18.8" rx="1" fill="#c9d8ee" fill-opacity="1" stroke="#3f6fb0" stroke-width="0.9"/><line x1="-7.0" y1="-7.8" x2="7.0" y2="-7.8" stroke="#3f6fb0" stroke-width="1.2" stroke-linecap="round"/></g>
+<g transform="translate(96.2,71.2) rotate(0.0)"><rect x="-9.4" y="-9.4" width="18.8" height="18.8" rx="1" fill="#c9d8ee" fill-opacity="1" stroke="#3f6fb0" stroke-width="0.9"/><line x1="-7.0" y1="-7.8" x2="7.0" y2="-7.8" stroke="#3f6fb0" stroke-width="1.2" stroke-linecap="round"/></g>
+<line x1="70.0" y1="45.0" x2="86.2" y2="61.2" stroke="#4f7f4a" stroke-width="0.8"/>
+<text x="81.1" y="55.1" font-size="5.5" fill="#4f7f4a" text-anchor="start" font-weight="bold">0.90”</text>
+<text x="78.1" y="101.2" font-size="5.5" fill="#4f7f4a" text-anchor="middle" font-style="italic">0.9” apart: in Cohesion</text>
+<rect x="181" y="0" width="175" height="118" fill="#f6f1e6" stroke="#6b6253" stroke-width="0.8"/>
+<text x="186.0" y="10.0" font-size="7" fill="#2b2b2b" text-anchor="start" font-weight="bold">Turned 45°: not allowed</text>
+<path d="M273.5,50.5 A21,21 0 0 1 285.7,52.0" fill="none" stroke="#b4473a" stroke-width="1.2"/>
+<path d="M289.2,54.0 L283.6,53.2 L286.6,49.0 z" fill="#b4473a"/>
+<g transform="translate(241.0,35.0) rotate(0.0)"><rect x="-22.7" y="-22.7" width="45.4" height="45.4" rx="12.7" fill="#3f6fb0" fill-opacity="0.06" stroke="#3f6fb0" stroke-width="0.5" stroke-dasharray="2 2"/></g>
+<g transform="translate(277.2,71.2) rotate(45.0)"><rect x="-22.7" y="-22.7" width="45.4" height="45.4" rx="12.7" fill="#3f6fb0" fill-opacity="0.06" stroke="#3f6fb0" stroke-width="0.5" stroke-dasharray="2 2"/></g>
+<g transform="translate(241.0,35.0) rotate(0.0)"><rect x="-9.4" y="-9.4" width="18.8" height="18.8" rx="1" fill="#c9d8ee" fill-opacity="1" stroke="#3f6fb0" stroke-width="0.9"/><line x1="-7.0" y1="-7.8" x2="7.0" y2="-7.8" stroke="#3f6fb0" stroke-width="1.2" stroke-linecap="round"/></g>
+<g transform="translate(277.2,71.2) rotate(45.0)"><rect x="-9.4" y="-9.4" width="18.8" height="18.8" rx="1" fill="#3f6fb0" fill-opacity="0.55" stroke="#3f6fb0" stroke-width="0.9"/><line x1="-7.0" y1="-7.8" x2="7.0" y2="-7.8" stroke="#3f6fb0" stroke-width="1.2" stroke-linecap="round"/></g>
+<line x1="251.0" y1="45.0" x2="270.1" y2="64.1" stroke="#b4473a" stroke-width="0.8"/>
+<text x="263.5" y="56.5" font-size="5.5" fill="#b4473a" text-anchor="start" font-weight="bold">1.06”</text>
+<text x="259.1" y="101.2" font-size="5.5" fill="#b4473a" text-anchor="middle" font-style="italic">out of Cohesion</text>
+<rect x="0" y="124" width="175" height="118" fill="#f6f1e6" stroke="#6b6253" stroke-width="0.8"/>
+<text x="5.0" y="134.0" font-size="7" fill="#2b2b2b" text-anchor="start" font-weight="bold">Legal: turn less, or move closer first</text>
+<g transform="translate(28.0,159.0) rotate(0.0)"><rect x="-22.7" y="-22.7" width="45.4" height="45.4" rx="12.7" fill="#3f6fb0" fill-opacity="0.06" stroke="#3f6fb0" stroke-width="0.5" stroke-dasharray="2 2"/></g>
+<g transform="translate(64.2,195.2) rotate(20.0)"><rect x="-22.7" y="-22.7" width="45.4" height="45.4" rx="12.7" fill="#3f6fb0" fill-opacity="0.06" stroke="#3f6fb0" stroke-width="0.5" stroke-dasharray="2 2"/></g>
+<g transform="translate(28.0,159.0) rotate(0.0)"><rect x="-9.4" y="-9.4" width="18.8" height="18.8" rx="1" fill="#c9d8ee" fill-opacity="1" stroke="#3f6fb0" stroke-width="0.9"/><line x1="-7.0" y1="-7.8" x2="7.0" y2="-7.8" stroke="#3f6fb0" stroke-width="1.2" stroke-linecap="round"/></g>
+<g transform="translate(64.2,195.2) rotate(20.0)"><rect x="-9.4" y="-9.4" width="18.8" height="18.8" rx="1" fill="#c9d8ee" fill-opacity="1" stroke="#3f6fb0" stroke-width="0.9"/><line x1="-7.0" y1="-7.8" x2="7.0" y2="-7.8" stroke="#3f6fb0" stroke-width="1.2" stroke-linecap="round"/></g>
+<line x1="38.0" y1="169.0" x2="58.2" y2="182.3" stroke="#4f7f4a" stroke-width="0.8"/>
+<text x="51.1" y="177.7" font-size="5.5" fill="#4f7f4a" text-anchor="start" font-weight="bold">0.95”</text>
+<text x="46.1" y="225.2" font-size="5.5" fill="#4f7f4a" text-anchor="middle" font-style="italic">turned 20°</text>
+<g transform="translate(98.0,159.0) rotate(0.0)"><rect x="-22.7" y="-22.7" width="45.4" height="45.4" rx="12.7" fill="#3f6fb0" fill-opacity="0.06" stroke="#3f6fb0" stroke-width="0.5" stroke-dasharray="2 2"/></g>
+<g transform="translate(129.2,190.2) rotate(45.0)"><rect x="-22.7" y="-22.7" width="45.4" height="45.4" rx="12.7" fill="#3f6fb0" fill-opacity="0.06" stroke="#3f6fb0" stroke-width="0.5" stroke-dasharray="2 2"/></g>
+<g transform="translate(98.0,159.0) rotate(0.0)"><rect x="-9.4" y="-9.4" width="18.8" height="18.8" rx="1" fill="#c9d8ee" fill-opacity="1" stroke="#3f6fb0" stroke-width="0.9"/><line x1="-7.0" y1="-7.8" x2="7.0" y2="-7.8" stroke="#3f6fb0" stroke-width="1.2" stroke-linecap="round"/></g>
+<g transform="translate(129.2,190.2) rotate(45.0)"><rect x="-9.4" y="-9.4" width="18.8" height="18.8" rx="1" fill="#c9d8ee" fill-opacity="1" stroke="#3f6fb0" stroke-width="0.9"/><line x1="-7.0" y1="-7.8" x2="7.0" y2="-7.8" stroke="#3f6fb0" stroke-width="1.2" stroke-linecap="round"/></g>
+<line x1="108.0" y1="169.0" x2="122.1" y2="183.1" stroke="#4f7f4a" stroke-width="0.8"/>
+<text x="118.0" y="178.0" font-size="5.5" fill="#4f7f4a" text-anchor="start" font-weight="bold">0.78”</text>
+<text x="116.1" y="225.2" font-size="5.5" fill="#4f7f4a" text-anchor="middle" font-style="italic">moved closer, then 45°</text>
+<rect x="181" y="124" width="175" height="118" fill="#f6f1e6" stroke="#6b6253" stroke-width="0.8"/>
+<text x="186.0" y="134.0" font-size="7" fill="#2b2b2b" text-anchor="start" font-weight="bold">Cavalry: no swinging into a neighbour</text>
+<polygon points="269.5,161.0 294.5,161.0 294.5,211.0 269.5,211.0" fill="#c9d8ee" fill-opacity="1" stroke="#3f6fb0" stroke-width="0.9"/>
+<line x1="272.5" y1="163.2" x2="291.5" y2="163.2" stroke="#3f6fb0" stroke-width="1.2" stroke-linecap="round"/>
+<polygon points="238.5,161.0 263.5,161.0 263.5,211.0 238.5,211.0" fill="#c9d8ee" fill-opacity="0.3" stroke="#3f6fb0" stroke-width="0.9" stroke-dasharray="2 1.5"/>
+<line x1="241.5" y1="163.2" x2="260.5" y2="163.2" stroke="#3f6fb0" stroke-width="1.2" stroke-linecap="round"/>
+<polygon points="259.8,159.5 277.5,177.2 242.2,212.5 224.5,194.8" fill="#f0cfc9" fill-opacity="0.75" stroke="#b4473a" stroke-width="0.9"/>
+<line x1="260.4" y1="163.2" x2="273.8" y2="176.6" stroke="#b4473a" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M266.0,160.0 A30,30 0 0 1 277.6,172.1" fill="none" stroke="#b4473a" stroke-width="1.2"/>
+<path d="M279.2,175.7 L275.0,171.9 L279.9,170.2 z" fill="#b4473a"/>
+<text x="300.0" y="224.0" font-size="5.5" fill="#b4473a" text-anchor="middle" font-style="italic">its corner would overlap</text>
+<rect x="189.0" y="230" width="25.4" height="3" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="0.5"/>
+<rect x="214.4" y="230" width="25.4" height="3" fill="#fff" stroke="#2b2b2b" stroke-width="0.5"/>
+<text x="189.0" y="228.0" font-size="5" fill="#2b2b2b" text-anchor="middle">0</text>
+<text x="214.4" y="228.0" font-size="5" fill="#2b2b2b" text-anchor="middle">1"</text>
+<text x="239.8" y="228.0" font-size="5" fill="#2b2b2b" text-anchor="middle">2"</text>
+<text x="4" y="255" font-size="8" font-weight="bold" fill="#2b2b2b">Open Order Turning</text>
+<text x="4" y="266" font-size="6" fill="#2b2b2b">Square and rectangular bases reach farther at their corners, so turning a model in place can break</text>
+<text x="4" y="274" font-size="6" fill="#2b2b2b">Cohesion or swing it into another base. Top left: two 20 mm bases 0.9” apart corner to corner are in</text>
+<text x="4" y="282" font-size="6" fill="#2b2b2b">Cohesion. Top right: turning one 45° leaves them about 1.06” apart, out of Cohesion, so that turn is not</text>
+<text x="4" y="290" font-size="6" fill="#2b2b2b">allowed. Bottom left: the legal options are to turn less, or to move closer first and then turn. Bottom</text>
+<text x="4" y="298" font-size="6" fill="#2b2b2b">right: a cavalry base turning in place may not swing into its neighbour.</text>
+</svg>

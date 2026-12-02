@@ -1,8 +1,8 @@
 // Two-page Quick Reference, printed with the army list (or on its own).
-// Condensed from the Syrrhēxis rulebook plus the rulings decided in table/RULINGS.md that haven't reached the rulebook yet.
-// When the rulebook changes, update this file and the "basis" line. It moves into the rulebook's appendix at v1.1.
+// Condensed from the Syrrhēxis rulebook. It is also printed as the rulebook's last appendix (tools/rulebook-pdf/build.py).
+// When the rulebook changes, update this file and the "basis" line.
 window.NHB_QUICKREF = (function () {
-  const basis = "Rulebook 1.0, plus the rulings decided through Dec 1, 2026 (coming in Rulebook 1.1)";
+  const basis = "Rulebook 1.1 (December 2026)";
   const head = (n, title) => `<header class="qr-head"><div><div class="qr-game">Syrrhēxis: Ancient Battles · Quick Reference</div><h2>${title}</h2></div><div class="qr-pg">${n} / 2</div></header>`;
   const foot = `<footer class="qr-foot">${basis}. Where a rule and this page disagree, the full rule applies.</footer>`;
   const hitRows = [[1, "5+, Lose 3"], [2, "5+, Lose 2"], [3, "5+, Lose 1"], [4, "5+"], [5, "4+"], [6, "3+"], [7, "3+, Gain 1"], [8, "3+, Gain 2"], [9, "3+, Gain 3"], [10, "3+, Gain 4"]];
@@ -239,8 +239,8 @@ window.NHB_QUICKREF = (function () {
         <ul>
           <li><b>Break test</b> (units with Break tokens, not Fleeing ones): -1 per token after the first; +1 with Hold. Pass: remove 1 token (all if not Locked and undamaged this round). Fail: clear its tokens, give it a Flee token.</li>
           <li><b>Fear test</b>: -1 per Break token; +1 with Hold. Failing only does what the effect says.</li>
-          <li><b>Rally</b> (instead of shooting): itself, or (with Hold) a unit within 12" using its own Training. -1 per Break token on the fleeing unit; no other bonuses. Mercenaries: only Nobles or higher-Training Mercenaries. Elephants: only Elephants.</li>
-          <li><b>Flee</b>: 2× Move toward your edge, shortest legal route. Friendly units passed through gain a Break token. Destroyed if it can't move 1" or end clear, or reaches its edge.</li>
+          <li><b>Rally</b> (instead of shooting): itself, or (with Hold, not Locked) a unit within 12" using its own Training. A 1 always fails. -1 per Break token on the fleeing unit; no other bonuses. Mercenaries: only Nobles or higher-Training Mercenaries. Elephants: only Elephants.</li>
+          <li><b>Flee</b>: 2× Move toward your edge (Move through Difficult Terrain), shortest route by eye; Initiative player first. Friendly units passed through gain a Break token. Can't end within 1" of an enemy; the opponent re-places strays in Cohesion. Destroyed if it can't move 1" or stop legally, or reaches its edge.</li>
         </ul>
       </div>
 
