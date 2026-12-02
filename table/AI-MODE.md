@@ -24,7 +24,10 @@ For each unit the AI may activate:
 1. **Make candidates.** List legal actions: Standard Move, Run, Charge, Hold, shooting and Command orders. Each movement action gets a handful of end positions, not every possible one: toward the best target, toward the nearest friendly leader, onto the nearest good terrain, the flank of the nearest enemy, straight back, and staying put.
 2. **Score each candidate** as a weighted sum of terms. The profile sets the weights.
    - *Damage dealt*: expected hits and wounds from a charge or shot, using the guessed distance to decide whether it can reach.
-   - *Damage taken*: the enemy's likely reply next activation. Can a faster enemy charge it (guessed reach), and will it be caught with a Run token (−1 Strength)?
+   - *Damage taken*: the enemy's likely reply before this unit acts again. Can a faster enemy charge it (guessed reach), and with which Action Token will it be caught?
+     - **Hold lasts until the unit's next activation**, so it protects through the enemy's turn: +1 to Break and Fear tests, +1 Armor with a Shield or Heavy Shield, and the unit can still throw Throwing Weapons if it ends up Locked in Combat. Holding is the default answer to "I'm in range of an enemy charge and can't get out".
+     - **A Run token** lasts until the End of the Round: −1 Strength, no shooting, a Closed Order unit may only turn once, and a Heavy Shield gives −1 Armor. The upside: an Open Order unit with Evasion gets −1 Accuracy against shots aimed at it while Running, so skirmishers can run in the open more safely.
+     - **Standard Move** gives no token: no penalty, but no protection either.
    - *Position*: flank or rear on an enemy is good; showing its own flank is bad; good terrain is good; Difficult Terrain on the path is bad.
    - *Cohesion*: distance to friendly units and to the leaders that matter for that unit.
    - *Morale*: the Army Morale at stake (unit value, Lord, Standard Bearer, Musician), weighed against the Army Morale it could take from the enemy.
@@ -38,7 +41,13 @@ Profiles are weights for the scorer, not separate AIs. A unit's profile is built
 
 **Role from weapons**
 - **Melee**: Runs toward the best charge target until it judges it can charge next activation (Charge is up to twice Move). Slows down (a Standard Move, or Hold) when Running would leave it within charge reach of a faster enemy while it carries a Run token. Prefers targets it beats in the fight, and avoids charging into a unit's front when that unit has the advantage.
-- **Ranged**: Runs until it judges it's in range, then shoots. A Run means it can't shoot that activation, so once roughly in range it makes a Standard Move and shoots instead. If it has Volley, a Volleymaster or Bowmaster, or anything else that rewards Hold, it Holds and shoots instead of closing in. Keeps away from melee threats and falls back when charged, if it can.
+- **Ranged**: Runs until it judges it's in range. It weighs every shot as a trade-off, not just "in range or not":
+  - **Hold and shoot**: +1 Accuracy (Hold), and no −1 On the Move. That's 2 points better than moving and shooting, so once a target is in range it usually stays put.
+  - **Move and shoot** (Standard Move, or any turn): −1 Accuracy On the Move. Only worth it to bring a target into range or line of sight, reach Close Range (+1 Accuracy) or Direct Fire range (+1 Strength), or get out of a threat.
+  - **Run**: can't shoot at all (except Chariots and Elephants at −2 Accuracy, Stable Firing), so it's only for closing distance or escaping.
+  - **Throwing Weapons** ignore On the Move, so hybrid units with them lose nothing by moving first.
+  - **Aim and Volley** also reduce Cover by one step, so they're worth more against a target in Cover. Volley costs −1 Accuracy and −1 Strength. Check their exact conditions when building this.
+  - Keeps away from melee threats and falls back when charged, if it can.
 - **Hybrid** (throwing weapons plus melee): Shoots on the way in and charges when the target is weakened or Suppressed. Otherwise it acts as ranged. If it Holds while charged, it uses its Throwing Weapons.
 
 **By unit type**
@@ -55,7 +64,8 @@ Profiles are weights for the scorer, not separate AIs. A unit's profile is built
 - **Heavy vs light** sits on top of the role. Heavy units hold the line, take frontal fights and keep formation. Light units screen, harass, go for flanks and avoid fair frontal fights.
 - **Levy and Mercenary units**: when Army Morale drops low, they automatically fail Break tests and can't be Rallied. A Mercenary unit can only be Rallied by a Noble unit or a Mercenary unit with greater base Training. So they are deployed and kept within reach of a Noble or a higher-Training Mercenary unit where possible, and score staying close to one highly. Check the Levy Rally rule when building this.
 - **Units with valuable characters** (Lord, Standard Bearer, Musician, Commander and other Retinue characters): high Army Morale value, so they take fewer risks. The Retinue stays close to the units it buffs (a Commander orders within 6”, or 18” for a unit with a Standard Bearer). It is committed late, to a fight that's already going, or against a breaking unit.
-- **Low Training**: more cautious, because Break tests are more likely to fail.
+- **Low Training**: more cautious, because Break tests are more likely to fail. It values Hold's +1 to Break and Fear tests more, especially near Fear-causing enemies.
+- **Shield or Heavy Shield**: values Hold more (+1 Armor). A Heavy Shield unit avoids Running near enemies (−1 Armor).
 
 ## Deployment
 Rules of thumb in order, each placement made with guessed distances like everything else:
