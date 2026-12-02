@@ -2,7 +2,7 @@
 
 Every rules question that came up while building the digital table (`table/`), in one place for review. Each entry says what the rule question was, what was decided, and what the table does. Section 1 is decided by Kevin. Kevin is collecting rulings here and the rulebook is not edited until he says so; section 2 lists choices the table made where the rulebook is silent, which still need a yes or a change; section 3 is still open; section 4 lists the rulebook text that should change as a result.
 
-Last updated 2026-12-02 (#81 added; #70, #80 and #81 written into Rulebook 1.1. Earlier: #69, #70, #71, #75 built; #80 added. Before that, 2026-12-01: rulings #6, #14, #15, #19 to #79 from Kevin's rulebook review; #39 and #57 amended).
+Last updated 2026-12-02 (#81 and #82 added; #70, #80, #81 and #82 written into Rulebook 1.1. Earlier: #69, #70, #71, #75 built; #80 added. Before that, 2026-12-01: rulings #6, #14, #15, #19 to #79 from Kevin's rulebook review; #39 and #57 amended).
 
 **For the table session: rulings decided but not built into the table yet.** Items ticked below were built 2026-11-30 and 2026-12-01; the unticked ones at the top were decided 2026-12-01 and still need building or checking. Kevin wants every decided ruling used by the table now, even before it reaches the rulebook (Rulebook 1.1 will collect them later). Build these, then tick them off here:
 
@@ -140,6 +140,7 @@ Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out th
 | 79 | Furious: if one blow takes an Elephant unit from above Half Strength straight to Eradicated, is it already Suicidal for that Damage? (was Z) | Yes: it gains Suicidal the moment it reaches Half Strength, so it stays until the end of the Combat Phase and still strikes if it hasn't yet. (Already what the table does.) | 2026-12-01 |
 | 80 | Complete Rout at the end of the game: Complete Rout is checked in the Update step at the start of the Morale Phase, so Army Morale lost later in round 6 (Break tests, Flee moves, abandoned war engines) was never checked, and an army at 0% or less could still be compared on Morale %. (Found by AI vs AI, 2026-12-02.) | Check for Complete Rout again at the end of round 6, before Morale % is compared: an army at 0% or less, or with no units left on the battlefield, is Completely Routed and loses; both routed is a draw. Built 2026-12-02. | 2026-12-02 |
 | 81 | Push from behind, and from the flank. A Pushed Closed Order unit moves directly back and stops if it would touch an enemy unit; a Pushed unit that can't move at least 1" gains 2 Break Tokens. (Found by AI vs AI, 2026-12-02: the table first slid a unit Pushed from its rear back into the pusher.) | **From the rear:** moving back takes the unit straight into the enemy touching its rear, so it can't move at all and gains 2 Break Tokens. Caught from behind, there is no room to give ground. **From the flank:** staying in base contact with the enemy that made the Combat Move doesn't stop a unit; only moving into a unit does. So a unit Pushed from its flank slides back along the pusher until it comes free. Written out in Rulebook 1.1 (Melee: Combat Moves and Push) because it isn't obvious (Kevin). | 2026-12-02 |
+| 82 | Pull from the rear. | Nothing new, but not obvious, so a note in Rulebook 1.1 (Melee: Pull) (Kevin). **Your unit hit the enemy's rear:** a Closed Order enemy faces away and can't follow with a 45° Alignment turn, so it doesn't move and the Pull is just a Withdraw; an Open Order enemy (models turn freely) does follow. **An enemy is touching your unit's rear:** your unit can't move back, and no enemy follows (your unit is touching another enemy), so the Pull does nothing; no Break Tokens, since those are only for a Pushed unit. Against a Closed Order enemy caught from behind, Push instead (#81). The table's real-Charge follow-up (#62) already does this. | 2026-12-02 |
 
 ## 2. Choices the table makes: to confirm or change
 
@@ -186,7 +187,7 @@ None right now. Add new ones as a table: | # | Question | Options | Recommendati
 
 ## 4. Rulebook text that should change
 
-- **Written into Rulebook 1.1 (2026-12-02):** Game Round, end of the game: Complete Rout is checked once more after round 6 (#80). Psychology, Fleeing: no room for the strays removes the unit (#70). Melee, Combat Moves and Push: Push from the rear pins the unit, from the flank it slides free (#81). Quick Reference (js/quickref.js, builder 0.52.1) updated to match.
+- **Written into Rulebook 1.1 (2026-12-02):** Game Round, end of the game: Complete Rout is checked once more after round 6 (#80). Psychology, Fleeing: no room for the strays removes the unit (#70). Melee, Combat Moves and Push: Push from the rear pins the unit, from the flank it slides free (#81). Melee, Pull: note on Pulling from the rear (#82). Quick Reference (js/quickref.js, builder 0.52.1) updated to match.
 
 **Done 2026-12-01: all of the below is written into Rulebook 1.1 (and the builder data, Army Book, rules glossary and Quick Reference). New rulings go in section 1 as usual and wait for the next rulebook update.**
 
