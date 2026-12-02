@@ -236,6 +236,12 @@ window.SYR_AIPLAY = (function () {
     if (scored.length > 1 && scored[1].sc > scored[0].sc - 0.1 && rnd() < 0.25) scored.splice(0, 2, scored[1], scored[0]);
     const out = scored.map(x => x.ev);
     out.push(hold(s, u));
+    // Fallbacks, for a unit that can't Hold and can't end where it stands (within 1" of an enemy
+    // without being Locked, e.g. after a Push): back off, else Charge the nearest enemy whatever
+    // the odds (found by the 2000-point AI vs AI sweep: the AI ran out of choices).
+    const away = { x: 2 * c0.x - tc.x, y: 2 * c0.y - tc.y };
+    ["standard", "run"].forEach(action => { if (action === "run" && !hasRun) return; const pl = moveToward(s, u, action, away, 3); if (pl) out.push(go(u, pl, `away from ${t.name}`)); });
+    if (!u.isWarmachine) near.slice(0, 3).forEach(n => { const c = chargeLine(s, u, n.o); if (c) out.push({ type: "unit/charge", payload: { unit: u.id, target: n.o.id, align: c.align }, say: `${u.name} Charges ${n.o.name} (no better choice)` }); });
     return out;
   }
 
