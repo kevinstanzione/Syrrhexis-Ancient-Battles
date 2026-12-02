@@ -1869,6 +1869,31 @@
     return F2;
   });
 
+  test("AI answers defender choices: falls back, Bumps away from the enemy", ok => {
+    const F = fight(242, F => { grant(F, "p2-u4", { chars: ["Skirmish Captain"] }); poseOpen(F, "p2-u4", 24, 18, 180); pose(F, "p1-u5", 24, 30, 0); }, { p1: "p1-u5" });
+    turnOf(F, "p1");
+    F.d("unit/charge", { unit: "p1-u5", target: "p2-u4" });
+    const a = SYR_AI.decide(F.st(), "p2");
+    ok(a && a.type === "unit/fallBackChoice" && a.payload.fall === true, "the AI tries to fall back with the Skirmish Captain's unit", a && a.type);
+    ok(!SYR_AI.decide(F.st(), "p1"), "the other seat owes nothing");
+    const r = F.S.dispatch(a.type, a.payload);
+    ok(r.ok && !SYR_CARDS.windowOpen(F.st()) && lastCharge(F), "its answer is accepted and the Charge goes on", r.error);
+    // Mešedi in the path, another enemy unit off to the east: they are Bumped west (their right, facing 180).
+    const F2 = fight(243, F => {
+      pose(F, "p2-u2", 24, 14, 180);
+      pose(F, "p2-u1", 24, 14 + F.u("p2-u2").tray.d / 2 + 3 + F.u("p2-u1").tray.d / 2, 180);
+      pose(F, "p1-u3", 24, 14 + F.u("p2-u2").tray.d / 2 + 7 + F.u("p1-u3").tray.d / 2, 0);
+      pose(F, "p1-u5", 37, 24, 0);
+    }, { p1: "p1-u3" });
+    turnOf(F2, "p1");
+    F2.d("unit/charge", { unit: "p1-u3", target: "p2-u2" });
+    const b = SYR_AI.decide(F2.st(), "p2");
+    ok(b && b.type === "unit/bumpSideChoice" && b.payload.side === "right", "the AI Bumps them to their right, away from the enemy to the east", b && JSON.stringify(b.payload));
+    const r2 = F2.S.dispatch(b.type, b.payload);
+    ok(r2.ok && !SYR_CARDS.windowOpen(F2.st()), "its answer is accepted", r2.error || F2.refused.join("; "));
+    return F2;
+  });
+
   test("Player choices: Bump side, and which models go at Half Strength", ok => {
     const F = fight(241, F => {
       pose(F, "p2-u2", 24, 14, 180);

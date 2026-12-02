@@ -8,6 +8,8 @@ Every rules question and ruling from building the table is listed in [RULINGS.md
 
 ## Status: Milestone 9 (battle Command cards)
 
+**Play vs AI (first step, 2026-12-01).** The "Play vs AI" button lets the AI answer one player's choices on this computer: click to give it Player 2, again for Player 1, again to turn it off. It answers defender choices during a Charge, card windows, Half Strength models, goading, the Army Musician, Runners, Concursatio and Sound the Recall, after a short pause, with a message saying what it chose. Everything else (Order Tokens, activations, Melee steps) is still played by hand. After an Undo it waits until the game moves on. Offline only; the setting belongs to this browser, not the saved game. The plan for the rest is in [AI-MODE.md](AI-MODE.md).
+
 **Playing cards in the battle.** The Battle panel has a button for each player's hand: it opens the same pass-the-device screen as in setup. A card can be played when its own text allows (start of the Activation, Combat, Orders or Morale Phase, start of a round, end of the Orders Phase, during a phase) or, if it says nothing, at the start or end of any Phase except the End of the Round, or between two unit activations (never while a unit is mid-activation, a Melee's Combat Move is pending, or a goading choice is open). "Requires your Army Standard Bearer's / Army Musician's / Commander's unit" is checked. Cards for building the army (Supplemental Mercenaries and the like) can't be played.
 
 **Weather** cards are played only during the End of the Round by the player who had the Initiative that round, last through the next round, and replace any Weather in play. **Ongoing** cards stay in play (shown in the panel) until a player discards them when their own condition ends them.

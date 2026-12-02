@@ -1,6 +1,6 @@
 # AI mode (plan only)
 
-Status: planned 2026-12-01. **Don't start building until Rulebook 1.1 is out.** The AI plays by the rules in detail, so rules changes in 1.1 would mean rewriting AI code.
+Status: planned 2026-12-01. Building started 2026-12-01 (Kevin's call) with the steps that barely depend on the rules text; the rules-heavy steps (3 onward) are best done after Rulebook 1.1, since rules changes would mean rewriting AI code.
 
 ## What kind of AI
 - A scripted opponent built on rules of thumb, not an LLM. Each activation it looks at the legal actions, scores each one by its unit's behaviour profile (below), and picks the best, with a little randomness so it isn't fully predictable.
@@ -90,7 +90,7 @@ Rules of thumb in order, each placement made with guessed distances like everyth
 
 ## Build order (after Rulebook 1.1)
 1. **Legal actions.** Split "list legal actions" and "apply action" out of the on-screen controls, with tests.
-2. **Defender choices.** AI defaults for every choice the defender makes. Small, and it lets you play against a half-AI right away.
+2. **Defender choices.** AI defaults for every choice the defender makes. Small, and it lets you play against a half-AI right away. **Built 2026-12-01** (`js/ai.js`, the "Play vs AI" button): the AI answers the Skirmish Captain fall back (tries to fall back), the Bump side (away from enemies within 24"), Bumped model placement and Half Strength models (the table's default), Mallet and Chisel (keep), Single Combat (accept unless 2+ Training lower), goading (stay), Concursatio (2" away), Runners (the enemy with most Break Tokens), Army Musician (no change), Sound the Recall (Withdraw) and reactive card windows (pass). Still by hand: Order Tokens, activations, Melee weapons and Combat Moves.
 3. **Movement and shooting.** Candidate positions, guessed ranges, the scorer and Hold vs move-and-shoot. Melee units just walk forward and charge.
 4. **Profiles.** Unit-type profiles, Feign Retreat, charge scoring and the Run token look-ahead.
 5. **Deployment planner.**
