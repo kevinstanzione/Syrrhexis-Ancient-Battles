@@ -1907,6 +1907,19 @@
     return { st: () => s };
   });
 
+  test("#80: Complete Rout is checked again at the end of round 6", ok => {
+    const F = fight(80, () => {});
+    holdRest(F);
+    F.st().round = 6;                                  // pretend this is the last round
+    F.d("round/advance", {});                          // Combat -> Morale (the Update step: nobody routed)
+    ok(F.st().phase === "morale", "the Morale Phase starts normally", F.refused.join("; "));
+    F.st().players.p2.army.morale = -5;                // Army Morale lost after the Update step
+    F.d("morale/break", {}); F.d("morale/flee", {}); F.d("round/advance", {});
+    const r = F.st().result;
+    ok(F.st().phase === "over" && r && r.winner === "p1" && /Completely Routed at the end of round 6/.test(r.why), "Player 2 is Completely Routed, not compared on Morale %", r && r.why);
+    return F;
+  });
+
   test("AI vs AI: equal-points lists, set up and deployed by the AI, played to the end", ok => {
     const lists = SYR_AIPLAY.matchup("greek", "hittite", 1000);
     const a = lists.map(l => SYR_UNITS.buildArmy(l, "p1"));

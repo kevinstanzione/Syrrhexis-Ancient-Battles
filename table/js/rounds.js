@@ -198,6 +198,10 @@ window.SYR_ROUNDS = (function () {
       (s.terrain.features || []).filter(f => f.abandoned && s.units[f.fromUnit]).forEach(f => { const u = s.units[f.fromUnit]; if ((u.stats.contribution || 0) > (u.moraleLost || 0)) loseRestOfContribution(s, u, "war engine still abandoned at the end of the game"); });
       const pct = p => { const a = s.players[p].army; return a.startMorale ? a.morale / a.startMorale : 0; };
       const a = pct("p1"), b = pct("p2");
+      // #80: Complete Rout is checked again here, so Army Morale lost after the last Update step
+      // (Break tests, Flee moves, the line above) can still rout an army.
+      const routed = ["p1", "p2"].filter(p => pct(p) <= 0 || !onTable(s, p).length);
+      if (routed.length) { endGame(s, routed.length === 2 ? { draw: true, why: `Both armies were Completely Routed at the end of round ${LAST_ROUND}` } : { winner: other(routed[0]), why: `${s.players[routed[0]].name}'s army was Completely Routed at the end of round ${LAST_ROUND}` }); return; }
       endGame(s, Math.abs(a - b) < 1e-9 ? { draw: true, why: `Equal Morale % after round ${LAST_ROUND}` } : { winner: a > b ? "p1" : "p2", why: `Higher Morale % after round ${LAST_ROUND}` });
     }
   }

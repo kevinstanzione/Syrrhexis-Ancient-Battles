@@ -137,6 +137,7 @@ Already matching the table: #21, #22, #32, #33, #36, #38 (the table works out th
 | 77 | Command card timing in general. | One rules box in the Command Cards chapter: (1) a card that names no timing is played between two unit activations, or at the start or end of any Phase except the End of the Round; (2) "at the start of a round" means before the first Phase does anything; (3) a rule granted "until the end of the round" ends in the End of the Round Phase (a unit that has the rule of its own keeps it); (4) which units qualify for a card is fixed when it is played (Hold the Line, Wall of Shields, The Thousand Gods of Hatti, the paired weapon cards); (5) Damage from a card goes through the Health table as normal (The Colors Must Not Fall). | 2026-12-01 |
 | 78 | The table's readings of individual Command cards (section 2, Card readings). | All accepted as written (Kevin trusts them); fix each card's wording in the builder data and Army Book to match. | 2026-12-01 |
 | 79 | Furious: if one blow takes an Elephant unit from above Half Strength straight to Eradicated, is it already Suicidal for that Damage? (was Z) | Yes: it gains Suicidal the moment it reaches Half Strength, so it stays until the end of the Combat Phase and still strikes if it hasn't yet. (Already what the table does.) | 2026-12-01 |
+| 80 | Complete Rout at the end of the game: Complete Rout is checked in the Update step at the start of the Morale Phase, so Army Morale lost later in round 6 (Break tests, Flee moves, abandoned war engines) was never checked, and an army at 0% or less could still be compared on Morale %. (Found by AI vs AI, 2026-12-02.) | Check for Complete Rout again at the end of round 6, before Morale % is compared: an army at 0% or less, or with no units left on the battlefield, is Completely Routed and loses; both routed is a draw. Built 2026-12-02. | 2026-12-02 |
 
 ## 2. Choices the table makes: to confirm or change
 
@@ -179,6 +180,8 @@ None right now. Add new ones as a table: | # | Question | Options | Recommendati
 
 
 ## 4. Rulebook text that should change
+
+- **For the next rulebook update:** Missions (end of the game): check for Complete Rout at the end of round 6 before comparing Morale % (#80).
 
 **Done 2026-12-01: all of the below is written into Rulebook 1.1 (and the builder data, Army Book, rules glossary and Quick Reference). New rulings go in section 1 as usual and wait for the next rulebook update.**
 

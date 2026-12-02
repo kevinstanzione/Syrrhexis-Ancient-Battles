@@ -120,7 +120,7 @@ Rules of thumb in order, each placement made with guessed distances like everyth
 - All 28 games finished; no errors, stuck games, refused moves or overlapping units.
 - **Too few games, and too simple an AI, to say anything about army balance yet.** The lists are also lopsided by construction (the Greek list is 4 big Warrior units, the Hittite one 8 units). Worth watching: Hittite over Greece and Qin over the Mauryans, 4-0 each.
 - **The AI is passive:** many games end with both armies above 85% Army Morale, so they barely fought. Unit-type profiles and a scorer should fix that before results mean much.
-- **Rules gap found (for Kevin):** Complete Rout is only checked in the Update step at the start of the Morale Phase. Army Morale lost later in that phase (Break tests, Flee moves) counts at the next round's Update, but in round 6 there is none, so an army can end at 0% or less and the game is still decided on Morale % (Aztec v Barbarians, seed 1: the Barbarians ended at -8%). Should the end of round 6 also check for Complete Rout?
+- **Rules gap found (for Kevin):** Complete Rout is only checked in the Update step at the start of the Morale Phase. Army Morale lost later in that phase (Break tests, Flee moves) counts at the next round's Update, but in round 6 there is none, so an army can end at 0% or less and the game is still decided on Morale % (Aztec v Barbarians, seed 1: the Barbarians ended at -8%). Kevin: yes. It now does (RULINGS #80, built 2026-12-02).
 
 Each step leaves the game playable, so work can stop after any of them.
 
