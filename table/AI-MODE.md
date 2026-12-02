@@ -57,7 +57,7 @@ Profiles are weights for the scorer, not separate AIs. A unit's profile is built
 - **Light Warriors**: second line and flank guard. They fill gaps, take rough terrain and chase weakened units. They avoid frontal fights with Warriors.
 - **Skirmishing Warriors**: screen in front of the line, shoot and get out of the way. They never want a fair melee, and they fall back behind friendly lines before the main lines meet.
 - **Cavalry**: hammer. Held back until an enemy flank or rear opens, or a unit is Broken or Suppressed, then they charge. They avoid frontal charges into steady Warriors and keep out of Difficult Terrain.
-- **Light Cavalry and Skirmishing Cavalry**: harass and hunt. They shoot from range, threaten flanks to pull enemy units out of line, chase fleeing units and kill skirmishers and Warmachines. Units with Feign Retreat use it to bait: it's a charge at only 1× Move (the enemy must be within Move, judged by guess), the enemy loses Army Morale equal to the unit's Unit Strength and the target may be goaded into chasing. The AI uses it to pull a Closed Order unit out of line, ideally into a flank charge from its own Cavalry.
+- **Light Cavalry and Skirmishing Cavalry**: harass and hunt. They shoot from range, threaten flanks to pull enemy units out of line, chase fleeing units and kill skirmishers and Warmachines. Units with Feign Retreat use it to bait: it's a charge at only 1× Move (the enemy must be within Move, judged by guess), the enemy loses Army Morale equal to the unit's Unit Strength and the target may be goaded into chasing. The AI uses it to pull a Closed Order unit out of line, ideally into a flank charge from its own Cavalry. It works best when the unit is **notably faster** than the target. Slow units like pikemen may not even be able to reach a Skirmishing Cavalry unit that Feign Retreats on them, so the bait costs the enemy and risks nothing. So the AI scores Feign Retreat by the speed gap: high when the target's charge reach (guessed) falls well short of where the unit ends up, low or never against a target as fast as it is.
 - **Chariots**: shock on open ground. They charge for impact, avoid all terrain, and don't stay in long melee if they can get out.
 - **Elephants**: battering ram aimed at the enemy's strongest block. They stay away from their own units when they might Stampede, and from enemies with Fear or anti-elephant tricks.
 - **Light Warmachines**: stay back on a good firing line and shoot the biggest target in range. They keep a friendly unit between themselves and fast enemies.
@@ -84,11 +84,12 @@ Rules of thumb in order, each placement made with guessed distances like everyth
 - **Defender choices**: Skirmish Captain fall back (away from the charger, toward friends), Bump side (the side away from more enemies), Collision target (the weakest unit in reach), Charge Leader and Focus (the weakest-armoured target), Half Strength models (keep the characters).
 - **Break and Rally**: Rally when the unit is out of combat and worth saving. Otherwise let it flee toward a Rally source.
 - **Command cards**:
-  - *Choosing the hand*: after Major Terrain is chosen and before deployment, it secretly picks 3 of its 6 cards. Rules of thumb: one card that suits the terrain, one reactive card (to save a unit or win a combat), one card that boosts its strongest unit type. It notes which of the opponent's 6 cards could counter it.
+  - *AI army lists* (Kevin, 2026-12-01): for now Kevin writes specific army lists for the AI, with Command decks made of cards the AI can play well. To do before building: go through the Command cards and mark which are easy for the AI (clear trigger, clear best target, e.g. a reactive card that saves a unit) and which to leave out (bluffs, terrain placement, cards that need long-range planning).
+  - *Choosing the hand*: with a deck of easy cards, a simple rule is enough: take the 3 cards that suit the terrain and its army best. A smarter pick waits for later.
   - *Playing cards* (first version, obvious plays only): a reactive card when it saves a unit or wins a combat. A Weather card in the End of the Round Phase when it had the Initiative and the weather favours its army more (for example rain against an enemy with more shooting). Ongoing cards when they hurt the enemy more. It holds the rest.
 
 ## First version scope
-- One difficulty level. The AI plays one side and uses a premade army list.
+- One difficulty level. The AI plays one side and uses a premade army list written for it, with an AI-friendly Command deck.
 - Later: building its own list, more difficulty levels (range error, less randomness, deeper look-ahead), two AI players (useful for automated test games), and better Command card play.
 
 ## Open questions
