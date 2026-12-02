@@ -1981,6 +1981,43 @@
     return F;
   });
 
+  // #81: Push from a flank slides back along the pusher; Push from the rear pins the unit.
+  function pushScene(seed, where) {
+    const F = fight(seed, F => {
+      const t = F.u("p2-u1"), u = F.u("p1-u3");
+      pose(F, "p2-u1", 24, 22, 0);                                     // faces up: its back is +y, its right flank +x
+      if (where === "flank") pose(F, "p1-u3", 24 + t.tray.w / 2 + u.tray.d / 2 + 0.002, 22, 270);   // front against its right flank
+      else pose(F, "p1-u3", 24, 22 + t.tray.d / 2 + u.tray.d / 2 + 0.002, 0);                        // front against its rear
+    });
+    holdRest(F);
+    const cb = F.st().turn.combat, m = cb.melees.find(x => x.units.includes("p1-u3") && x.units.includes("p2-u1"));
+    return { F, m };
+  }
+  test("#81: a unit Pushed from its flank slides back along the pusher until it comes free", ok => {
+    const { F, m } = pushScene(81, "flank");
+    if (!ok(m && F.st().phase === "combat", "the two units are in a Melee", F.refused.join("; "))) return F;
+    ok(SYR_CHARGE.sideTouched(F.u("p2-u1"), F.u("p1-u3")) === "right", "(the Hoplîtai touch its right flank)");
+    F.st().turn.combat.pending = { melee: m.id, winner: "p1" };   // Player 1 won this Melee
+    const y0 = F.u("p2-u1").y, b0 = F.u("p2-u1").tokens.break;
+    F.d("melee/move", { melee: m.id, kind: "push", unit: "p1-u3", target: "p2-u1", dist: 2, followUp: false });
+    const t = F.u("p2-u1");
+    ok(Math.abs((t.y - y0) - 2) < 0.06 && t.tokens.break === b0, "it moves the full 2″ straight back (staying in contact doesn't stop it), no Break Tokens", `moved ${(t.y - y0).toFixed(2)}, Break ${t.tokens.break - b0}`);
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+  test("#81: a unit Pushed from its rear can't give ground: it doesn't move and gains 2 Break Tokens", ok => {
+    const { F, m } = pushScene(82, "rear");
+    if (!ok(m && F.st().phase === "combat", "the two units are in a Melee", F.refused.join("; "))) return F;
+    ok(SYR_CHARGE.sideTouched(F.u("p2-u1"), F.u("p1-u3")) === "rear", "(the Hoplîtai touch its rear)");
+    F.st().turn.combat.pending = { melee: m.id, winner: "p1" };
+    const y0 = F.u("p2-u1").y, b0 = F.u("p2-u1").tokens.break;
+    F.d("melee/move", { melee: m.id, kind: "push", unit: "p1-u3", target: "p2-u1", dist: 2, followUp: false });
+    const t = F.u("p2-u1");
+    ok(Math.abs(t.y - y0) < 1e-6 && t.tokens.break === b0 + 2, "it stays put and gains 2 Break Tokens", `moved ${(t.y - y0).toFixed(2)}, Break +${t.tokens.break - b0}`);
+    ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+
   test("#80: Complete Rout is checked again at the end of round 6", ok => {
     const F = fight(80, () => {});
     holdRest(F);

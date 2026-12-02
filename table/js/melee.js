@@ -407,9 +407,11 @@ window.SYR_MELEE = (function () {
           if (p.kind === "push") {
             const tv = t.order === "closed" ? { x: -G.forward(t.facing).x, y: -G.forward(t.facing).y } : (() => { const a = U.centre(u), b = U.centre(t), dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; })();
             // The 2 Break Tokens are for a unit that CAN'T move 1", not one pushed a short way by choice.
-            // "Directly back", stopping if it would touch an enemy: a unit Pushed from behind (its back
-            // is toward the pusher) can't move at all (found by AI vs AI; RULINGS section 2).
-            const ca = U.centre(u), ct = U.centre(t), backIntoPusher = (ca.x - ct.x) * tv.x + (ca.y - ct.y) * tv.y > 0;
+            // #81: "directly back", stopping if it would move into a unit. Pushed from its rear, moving
+            // back runs into the pusher, so it can't move at all (and gains 2 Break Tokens below).
+            // Pushed from a flank, staying in contact with the pusher doesn't stop it: it slides back
+            // along the pusher until it comes free (the pusher is ignored by the slide).
+            const backIntoPusher = t.order === "closed" && CH.sideTouched(t, u) === "rear";
             const room = backIntoPusher ? 0 : slide(s, t, tv, 2, [u.id], []), d = Math.min(want, room); moveBy(t, tv, d);
             cb.lastMove = { kind: "push", unit: u.id, target: t.id, dist: d, chose: want };
             if (room < 1 - EPS) { t.tokens.break += 2; cb.lastMove.breakTokens = 2; }
