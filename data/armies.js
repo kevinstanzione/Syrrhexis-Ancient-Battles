@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.52.1",
+    "version": "0.52.2",
     "synced": "2026-11-28",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -14261,7 +14261,7 @@ window.NHB_DATA = {
       "name": "Flaming Pigs",
       "short": "Burning pigs panic the enemy, above all Elephants",
       "limit": 1,
-      "text": "Flammable. Before deployment, place 4 pig markers (20 × 20mm) in your deployment zone. Once per game, at the start of any Activation Phase, set them alight: each pig moves up to 12” toward the closest enemy unit it has a line of fire to, until it touches a unit or impassable terrain. If it touches an enemy unit, that unit takes a Fear Test and gains 1 Break Token if it fails. Elephant units automatically fail and gain 2 Break Tokens. If it touches a Flammable Obstacle, the Obstacle burns as with Fire Brands. The pig is then removed. A pig that touches a friendly unit, or travels 12”, is removed without effect. Pigs are not units: they cannot be targeted or charged, do not generate or lose Army Morale, and take no Order Tokens.",
+      "text": "Flammable. Before deployment, place 4 pig markers (20 × 20mm) in your deployment zone. Once per game, at the start of any Activation Phase, set them alight: each pig moves up to 12” toward the closest enemy unit it has a line of fire to, until it touches a unit or impassable terrain. If it touches an enemy unit, that unit takes a Fear Test and gains 1 Break Token if it fails. Elephant units automatically fail and gain 2 Break Tokens. If it touches a Flammable Obstacle, the Obstacle burns as with Fire Brands. The pig is then removed. A pig that touches a friendly unit, or travels 12”, is removed without effect. Pigs are not units: they cannot be targeted or charged, do not generate or lose Army Morale, and take no Order Tokens. Note: each pig looks in every direction from its center. Only terrain that blocks lines of fire blocks a pig’s; units do not. Each pig runs in a straight line toward the nearest point of the closest enemy unit it can see (if two are equally close, you pick) and stops at the first unit or impassable terrain it touches, so a unit in its path is the one it reaches. A pig that cannot see any enemy unit does not move and is removed without effect.",
       "flavor": "The squealing, burning swine sent the war elephants trampling back through their own lines."
     },
     {
