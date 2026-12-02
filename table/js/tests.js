@@ -2138,6 +2138,18 @@
     return F;
   });
 
+  test("AI: terrain on an enemy's path cuts the danger it poses (a Marsh caps a Charge at Move)", ok => {
+    const F = fight(94, F => { pose(F, "p2-u3", 6, 10, 180); pose(F, "p1-u1", 6, 24, 0); });
+    const s = F.st(), u = F.u("p1-u1");
+    SYR_AIPLAY.setError(0);   // judge exactly for the test
+    const open = SYR_AIPLAY.danger(s, u, u, null);
+    s.terrain.features.push(SYR_SETUP.makeFeature(s, "p2", "flooded-field", { x: 6, y: 17, facing: 0 }, ++s.terrain.seq));
+    const marsh = SYR_AIPLAY.danger(s, u, u, null);
+    SYR_AIPLAY.setError(0.15);
+    ok(open > 0 && marsh < open, "the chariots 11″ away threaten the Hoplîtai across open ground, not across a Flooded Field (Marsh)", `open ${open.toFixed(2)}, marsh ${marsh.toFixed(2)}`);
+    return F;
+  });
+
   test("#80: Complete Rout is checked again at the end of round 6", ok => {
     const F = fight(80, () => {});
     holdRest(F);

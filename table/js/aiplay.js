@@ -92,7 +92,7 @@ window.SYR_AIPLAY = (function () {
     let far = null;
     for (const align of aligns) {
       const p = SYR_CHARGE.plan(s, u.id, t.id, { align });
-      if (p.ok) return { align, side: p.arc || p.side || null, allowance: p.allowance };
+      if (p.ok) return { align, side: p.arc || p.side || null, allowance: p.allowance, bumps: p.bumps || [] };
       if (!far && /too far/.test(p.fail || "")) far = { align, side: null, allowance: p.allowance };
     }
     return far;
@@ -135,14 +135,47 @@ window.SYR_AIPLAY = (function () {
   }
   // How much danger a unit at pose `v` (a moved copy) is in from enemy Charges before it acts
   // again: each enemy that it guesses could reach it, weighted by how much stronger that enemy is.
+  // How an enemy unit `o` could Charge a unit standing at `v`, judged along the straight path a
+  // player would picture: null if terrain blocks it (impassable terrain; the Fossa for mounted units),
+  // otherwise its reach (difficult ground on the way caps a Charge at Move, the table's own rule for
+  // who is affected) and how hard it lands (across a wall a Charge is broken).
+  function chargeThreat(s, o, v) {
+    const a = U.centre(o), b = U.centre(v), L = Math.hypot(b.x - a.x, b.y - a.y);
+    if (L < 0.01) return { reach: 2 * mv(o), factor: 1 };
+    const width = o.order === "closed" ? o.tray.w : 1;
+    const path = G.rectCorners((a.x + b.x) / 2, (a.y + b.y) / 2, width, L, G.norm(Math.atan2(b.x - a.x, -(b.y - a.y)) * 180 / Math.PI));
+    let factor = 1;
+    for (const f of s.terrain.features) {
+      if (SYR_TERRAIN.isGround(f) || f.cardId === "lilia" || !G.polysOverlap(path, SYR_TERRAIN.corners(f))) continue;
+      if (f.kind === "wall") factor = Math.min(factor, 0.6);
+      else if (f.kind === "trench") { if (["Cavalry", "Chariot", "Elephant"].includes(M.family(o.type))) return null; factor = Math.min(factor, 0.7); }
+      else if (SYR_TERRAIN.isImpassable(f)) return null;
+    }
+    const capped = SYR_CHARGE.terrainCap(s, o, [path]).length > 0;
+    return { reach: capped ? mv(o) : 2 * mv(o), factor };
+  }
   function danger(s, u, v, token) {
     let d = 0;
     const mine = power(u) * (token === "run" ? 0.8 : token === "hold" ? 1.2 : 1);   // Run: -1 Strength; Hold: shields, +1 Break tests
     foes(s, u.owner).forEach(o => {
       if (o.tokens.action === "flee" || o.isWarmachine || SYR_CHARGE.locked(s, o)) return;
-      const g = guess(gap(v, o)), reach = 2 * mv(o) - (o.order === "closed" ? 0.5 : 0);
+      const th = chargeThreat(s, o, v); if (!th) return;
+      const g = guess(gap(v, o)), reach = th.reach - (o.order === "closed" ? 0.5 : 0);
       if (g > reach) return;
-      d += Math.min(3, Math.max(0, power(o) / mine - 0.7));
+      d += th.factor * Math.min(3, Math.max(0, power(o) / mine - 0.7));
+    });
+    return d + shotDanger(s, u, v);
+  }
+  // Shooting danger: enemy shooters that can see it and reach it, less for the Cover it stands in.
+  function shotDanger(s, u, v) {
+    let d = 0;
+    foes(s, u.owner).forEach(o => {
+      const r = maxRange(o); if (r < 8 || o.tokens.action === "flee" || SYR_CHARGE.locked(s, o)) return;
+      if (guess(gap(v, o)) > r) return;
+      let lof = null; try { lof = SYR_SHOOT.lineOfFire(s, o, v, false); } catch (e) { lof = null; }
+      if (lof && lof.blocked) return;
+      const cover = lof ? (lof.cover || 0) : 0;
+      d += 0.3 * Math.min(2, power(o) / Math.max(1, power(u))) * Math.max(0, 1 - 0.35 * cover);
     });
     return d;
   }
@@ -200,7 +233,9 @@ window.SYR_AIPLAY = (function () {
         const odds = power(u) * 1.15 / power(n.o) * (n.o.tokens.action === "hold" ? 0.85 : 1);
         const theyCan = 2 * mv(n.o) >= n.d && !n.o.isWarmachine;   // it could Charge us next turn anyway
         if (!fleeing && !flank && odds < (theyCan ? Math.min(pf.minOdds, 0.85) : pf.minOdds)) return;
-        const sc = 1.2 * pf.aggr * Math.min(2.5, odds) + (flank ? pf.flank : 0) + (theyCan ? 0.3 : 0) + 0.2 * (n.o.tokens.break || 0) + (fleeing ? 1 : 0) - 0.3 * Math.max(0, n.g - (reach - 2));
+        // Bumps: shoving its own unit out of line costs; brushing an enemy screen aside helps a little.
+        const bumpSc = (c.bumps || []).reduce((a, bp) => { const b = s.units[bp.unit]; return a + (b && b.owner === u.owner ? -0.4 : 0.15); }, 0);
+        const sc = bumpSc + 1.2 * pf.aggr * Math.min(2.5, odds) + (flank ? pf.flank : 0) + (theyCan ? 0.3 : 0) + 0.2 * (n.o.tokens.break || 0) + (fleeing ? 1 : 0) - 0.3 * Math.max(0, n.g - (reach - 2));
         scored.push({ sc, ev: { type: "unit/charge", payload: { unit: u.id, target: n.o.id, align: c.align }, say: `${u.name} Charges ${n.o.name}${flank ? ` in the ${c.side}` : ""}${c.align ? ` (Alignment turn ${c.align.dir === "L" ? "left" : "right"} ${c.align.deg}°)` : ""}` } });
       });
       // Feign Charge and Feign Retreat (AI-MODE.md): on contact the enemy loses Army Morale equal to

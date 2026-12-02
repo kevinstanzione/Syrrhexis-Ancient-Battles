@@ -974,6 +974,6 @@ window.SYR_CHARGE = (function () {
     }
     return null;
   }
-  return { plan, apply, handlers, bumpPlaceProblem, spotOk, disciplined, pullFollow, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
+  return { plan, apply, handlers, bumpPlaceProblem, spotOk, disciplined, terrainCap, pullFollow, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
     _test: { pileOpenOpen, trail, pileClosedClosed, bumpClosed, spotOk } };   // internals, for tests.html
 })();

@@ -1,6 +1,6 @@
 # AI mode
 
-Status: planned 2026-12-01; Rulebook 1.1 is out, and a first, simple AI plays whole games (2026-12-02): `js/ai.js` (choices) and `js/aiplay.js` (turns). It sets up and deploys too (simple version of the Deployment rules below). Moves are chosen by a profile-weighted scorer, and it plays the Command cards marked easy in AI-CARDS.md (2026-12-02).
+Status: planned 2026-12-01; Rulebook 1.1 is out, and a first, simple AI plays whole games (2026-12-02): `js/ai.js` (choices) and `js/aiplay.js` (turns). It sets up and deploys too (simple version of the Deployment rules below). Moves are chosen by a profile-weighted scorer, and it plays the Command cards marked easy in AI-CARDS.md (2026-12-02). It judges threats along the real path, so terrain that blocks or slows a Charge, and Cover against shooting, make a spot safer; it weighs Feign Charge and Feign Retreat, strikes first, backs off or flanks when that's better, and counts Bumps.
 
 ## What kind of AI
 - A scripted opponent built on rules of thumb, not an LLM. Each activation it looks at the legal actions, scores each one by its unit's behaviour profile (below), and picks the best, with a little randomness so it isn't fully predictable.
