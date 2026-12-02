@@ -460,7 +460,15 @@ window.SYR_CHARGE = (function () {
       return best;
     };
     // Close any hairline gap after a turn, moving the mover straight toward its opponent.
-    const settle = (mover, opp, dir) => { for (let k = 0; k < 40; k++) { const d = minDist(U.footprints(mover), U.footprints(opp)); if (d <= 0.004) return; mover.x += dir.x * Math.min(0.05, d - 0.002); mover.y += dir.y * Math.min(0.05, d - 0.002); } };
+    // It stops if a step would take it further away or onto anything else (it never moves away).
+    const settle = (mover, opp, dir) => {
+      for (let k = 0; k < 40; k++) {
+        const d = minDist(U.footprints(mover), U.footprints(opp)); if (d <= 0.004) return;
+        const prev = { x: mover.x, y: mover.y }, a = Math.min(0.05, d - 0.002);
+        mover.x += dir.x * a; mover.y += dir.y * a;
+        if (minDist(U.footprints(mover), U.footprints(opp)) >= d || !fine(mover, opp)) { Object.assign(mover, prev); return; }
+      }
+    };
     // Turn `mover` about `pivot` by up to `deg`, one degree at a time, stopping before trouble.
     const turnUpTo = (mover, opp, deg) => {
       const pivot = contactPoint(), step = Math.sign(deg) * Math.min(1, Math.abs(deg));
@@ -498,7 +506,7 @@ window.SYR_CHARGE = (function () {
     // Step 2: slide the attacker to the middle.
     if (flush()) { const o = offCentre(); if (Math.abs(o) > 0.02) { const did = slideUpTo(A, D, sideDir(), o); out.steps.push({ step: 2, slid: did, wanted: o }); } }
     // Step 3: the defender rotates flush instead.
-    if (!flush() && defFree()) { const want3 = -angleOff(); const did = turnUpTo(D, A, want3); out.steps.push({ step: 3, turned: did, wanted: want3 }); if (flush()) settle(D, A, G.forward(A.facing)); }
+    if (!flush() && defFree()) { const want3 = -angleOff(); const did = turnUpTo(D, A, want3); out.steps.push({ step: 3, turned: did, wanted: want3 }); if (flush()) { const f = G.forward(A.facing); settle(D, A, { x: -f.x, y: -f.y }); } }   // toward the attacker, which faces it
     // Step 4: the defender slides to centre itself.
     if (flush() && Math.abs(offCentre()) > 0.02 && defFree()) { const o = offCentre(); const did = slideUpTo(D, A, sideDir(), -o); out.steps.push({ step: 4, slid: did, wanted: -o }); }
     out.att = { x: A.x, y: A.y, facing: A.facing };

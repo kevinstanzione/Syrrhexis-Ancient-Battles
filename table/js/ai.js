@@ -1,16 +1,18 @@
 // AI opponent (AI-MODE.md, build step 2: the choices the table asks of a player).
 //
-// The AI sits in one seat (p1 or p2) on this computer. Whenever the table waits on that player
-// for a choice (a defender's choice during a Charge, a card window, Half Strength models, a
-// goading decision, the Army Musician, Runners, Concursatio, a Withdrawal), the AI answers it
-// by dispatching the same event a player's click would, after a short pause so it can be seen.
-// Everything else (Order Tokens, activations, Melee steps) is still played by hand for now.
+// The AI sits in one seat (p1 or p2) on this computer, or both ("AI vs AI"). This file answers
+// the choices the table asks of a player (a defender's choice during a Charge, a card window,
+// Half Strength models, a goading decision, the Army Musician, Runners, Concursatio, a
+// Withdrawal); aiplay.js plays the rest of its turns (Order Tokens, activations, shooting,
+// Combat Moves). Each action is the same event a player's click would send, after a short pause
+// so it can be seen. With one AI seat, the shared steps (starting a round, resolving Melees, the
+// Morale steps) are left to the person; in AI vs AI the AI takes those too.
 //
 // The seat is a setting of this browser, not part of the game log, so saves and replays are
 // unchanged. Offline only: online, both seats are people.
 window.SYR_AI = (function () {
   const KEY = "syrrhexis-table-ai";
-  const DELAY = 600;              // ms before the AI answers, so the player sees what happened
+  const DELAY = 450;              // ms before the AI acts, so the player sees what happened
   let ctx = null;                 // { store, toast, render }
   let seat = null;                // "p1" | "p2" | null
   let timer = null, failedOn = null;
@@ -115,37 +117,50 @@ window.SYR_AI = (function () {
     if (!active() || pausedAt !== null) return;
     const s = ctx.store.state;
     if (failedOn === s) return;                    // it already failed on this exact state: wait for a change
-    if (!decide(s)) return;
+    const plan = () => (window.SYR_AIPLAY ? SYR_AIPLAY.next(ctx.store.state, seat, seat === "both") : null);
+    if (!plan()) return;
     timer = setTimeout(() => {
       timer = null;
       const now = ctx.store.state;
       if (!active() || now !== s) { schedule(); return; }
-      const d = decide(now); if (!d) return;
-      const r = ctx.store.dispatch(d.type, d.payload, { by: seat });
-      if (!r.ok) { failedOn = now; ctx.toast(`AI (${label()}) couldn't answer: ${r.error}`, true); return; }
-      ctx.toast(`AI (${label()}): ${d.say}`);
+      const cands = plan(); if (!cands || !cands.length) return;
+      let last = null;
+      for (const d of cands) {
+        const r = ctx.store.dispatch(d.type, d.payload, { by: seat === "both" ? null : seat });
+        if (r.ok) { ctx.toast(`AI (${label(d)}): ${d.say}`); return; }
+        last = r.error;
+      }
+      failedOn = now; ctx.toast(`AI (${label()}) is stuck: ${last}. Play this step by hand.`, true);
     }, DELAY);
   }
-  const label = () => { const s = ctx.store.state; return (seat && s.players[seat] && s.players[seat].name) || (seat === "p1" ? "Player 1" : "Player 2"); };
+  const pname = p => { const s = ctx.store.state; return (s.players[p] && s.players[p].name) || (p === "p1" ? "Player 1" : "Player 2"); };
+  function label(d) {
+    if (seat !== "both") return pname(seat);
+    const s = ctx.store.state, p = d && d.payload && (d.payload.player || (s.units[d.payload.unit] && s.units[d.payload.unit].owner));
+    return p ? pname(p) : "both";
+  }
 
   // ---------- Setting ----------
   function setSeat(p) {
-    seat = p === "p1" || p === "p2" ? p : null;
+    seat = p === "p1" || p === "p2" || p === "both" ? p : null;
     try { if (seat) localStorage.setItem(KEY, seat); else localStorage.removeItem(KEY); } catch (_) { /* no storage */ }
     failedOn = null; pausedAt = null; button(); schedule();
   }
   function button() {
     const b = document.getElementById("btn-ai"); if (!b) return;
-    b.textContent = seat ? `AI: ${label()}` : "Play vs AI";
+    b.textContent = seat === "both" ? "AI vs AI" : seat ? `AI: ${label()}` : "Play vs AI";
     b.classList.toggle("primary", !!seat);
     b.disabled = online();
-    b.title = online() ? "Not available while playing online" : seat ? `The AI answers ${label()}'s choices. Click to change.` : "Let the AI answer one player's choices (defender choices, card windows and the like)";
+    b.title = online() ? "Not available while playing online"
+      : seat === "both" ? "The AI plays both armies, round by round. Click to stop."
+      : seat ? `The AI plays ${label()}'s army; you start each round and the Melee and Morale steps. Click to change.`
+      : "Let the AI play one army (click again for the other, again for AI vs AI)";
   }
   function init(c) {
     ctx = c;
     try { const v = localStorage.getItem(KEY); if (v === "p1" || v === "p2") seat = v; } catch (_) { /* no storage */ }
     const b = document.getElementById("btn-ai");
-    if (b) b.addEventListener("click", () => setSeat(seat === null ? "p2" : seat === "p2" ? "p1" : null));
+    if (b) b.addEventListener("click", () => setSeat(seat === null ? "p2" : seat === "p2" ? "p1" : seat === "p1" ? "both" : null));
     lastLen = ctx.store.events.length;
     ctx.store.subscribe(() => { watchUndo(); button(); schedule(); });
     button(); schedule();

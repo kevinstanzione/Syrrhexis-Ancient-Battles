@@ -1,6 +1,6 @@
-# AI mode (plan only)
+# AI mode
 
-Status: planned 2026-12-01. Building started 2026-12-01 (Kevin's call) with the steps that barely depend on the rules text; the rules-heavy steps (3 onward) are best done after Rulebook 1.1, since rules changes would mean rewriting AI code.
+Status: planned 2026-12-01; Rulebook 1.1 is out, and a first, simple AI plays whole games (2026-12-02): `js/ai.js` (choices) and `js/aiplay.js` (turns). It doesn't yet use the unit-type profiles, deployment planner or Command cards below.
 
 ## What kind of AI
 - A scripted opponent built on rules of thumb, not an LLM. Each activation it looks at the legal actions, scores each one by its unit's behaviour profile (below), and picks the best, with a little randomness so it isn't fully predictable.
@@ -89,13 +89,20 @@ Rules of thumb in order, each placement made with guessed distances like everyth
   - *Playing cards* (first version, obvious plays only): a reactive card when it saves a unit or wins a combat. A Weather card in the End of the Round Phase when it had the Initiative and the weather favours its army more (for example rain against an enemy with more shooting). Ongoing cards when they hurt the enemy more. It holds the rest.
 
 ## Build order (after Rulebook 1.1)
-1. **Legal actions.** Split "list legal actions" and "apply action" out of the on-screen controls, with tests.
+1. **Legal actions.** Split "list legal actions" and "apply action" out of the on-screen controls, with tests. **Done differently (2026-12-02):** the reducer already refuses illegal events and `SYR_MOVE.simulate`, `SYR_CHARGE.plan` and `SYR_SHOOT.plan` answer "would this work?" without changing the game, so the AI builds a short list of candidate events, best first, and sends the first one the reducer accepts.
 2. **Defender choices.** AI defaults for every choice the defender makes. Small, and it lets you play against a half-AI right away. **Built 2026-12-01** (`js/ai.js`, the "Play vs AI" button): the AI answers the Skirmish Captain fall back (tries to fall back), the Bump side (away from enemies within 24"), Bumped model placement and Half Strength models (the table's default), Mallet and Chisel (keep), Single Combat (accept unless 2+ Training lower), goading (stay), Concursatio (2" away), Runners (the enemy with most Break Tokens), Army Musician (no change), Sound the Recall (Withdraw) and reactive card windows (pass). Still by hand: Order Tokens, activations, Melee weapons and Combat Moves.
-3. **Movement and shooting.** Candidate positions, guessed ranges, the scorer and Hold vs move-and-shoot. Melee units just walk forward and charge.
+3. **Movement and shooting.** Candidate positions, guessed ranges, the scorer and Hold vs move-and-shoot. Melee units just walk forward and charge. **First version built 2026-12-02** (`js/aiplay.js`): Order Tokens (units that can Charge or shoot first); Charges by guessed distance (±15%), checking the path and Alignment turn as a player can see them; melee units advance to Charge, holding back from a faster enemy rather than Running into its reach; ranged units Hold and shoot in range (Aim, or Volley beyond normal range); the winner of a Melee Pushes. No scorer yet: fixed rules of thumb.
 4. **Profiles.** Unit-type profiles, Feign Retreat, charge scoring and the Run token look-ahead.
 5. **Deployment planner.**
 6. **Command cards** from the AI-friendly list.
-7. **AI vs AI** to tune the weights, then a first playtest against Kevin.
+7. **AI vs AI** to tune the weights, then a first playtest against Kevin. **Runner built 2026-12-02:** `SYR_AIPLAY.playGame(seed)` plays a whole Quick battle with no screen (about 0.6 s), and the button's "AI vs AI" setting plays one on the table to watch.
+
+### First AI vs AI playtest (2026-12-02, 40 Quick battles)
+- All 40 games finished (36 on Morale % after round 6, 4 by Complete Rout). No stuck games, reducer errors or refused AI moves.
+- **Table bug found and fixed:** a defender that turned flush during Pile In (step 3) then slid up to 2" *away* from the charger, could end on top of a friendly unit and out of contact. It now closes in toward the charger and stops before touching anything else (regression test added).
+- **Charges:** 20% fail, all from misjudged distance (by design). Before the AI checked the Charge's path and Alignment turn, 53% failed, mostly blocked paths (units that can't be Bumped) and targets not straight ahead.
+- **Results:** Classical Greece (Player 1) won 35 of 40, ending with 80% of its Army Morale on average against 44%. The Quick battle armies aren't matched (896 vs 640 points), so this says nothing about army balance yet. Matched lists are needed before AI vs AI results mean anything.
+- About 6 Melees and 5 shooting attacks per game.
 
 Each step leaves the game playable, so work can stop after any of them.
 

@@ -1894,6 +1894,38 @@
     return F2;
   });
 
+  test("AI vs AI: a whole Quick battle plays to the end", ok => {
+    const g = SYR_AIPLAY.playGame(3);
+    ok(g.over && g.result && (g.result.winner || g.result.draw), "the game ends with a result", g.stuck ? JSON.stringify(g.stuck).slice(0, 200) : `phase ${g.store.state.phase}`);
+    ok(!g.errors.length, "no reducer errors", g.errors.map(e => e.message).join("; ").slice(0, 200));
+    ok(!g.refused.some(r => r.bug), "no refused AI choice is a crash", g.refused.filter(r => r.bug).map(r => r.error).join("; ").slice(0, 200));
+    ok((g.counts["unit/activate"] || 0) + (g.counts["unit/charge"] || 0) > 10 && (g.counts["melee/resolve"] || 0) > 0, "units move, Charge and fight", JSON.stringify(g.counts));
+    const s = g.store.state, us = SYR_ROUNDS.onTable(s);
+    const ov = [];
+    for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) if (U.footprints(us[i]).some(a => U.footprints(us[j]).some(b => G.polysOverlap(a, b)))) ov.push(`${us[i].name}/${us[j].name}`);
+    ok(!ov.length, "no units end on top of each other", ov.join(", "));
+    return { st: () => s };
+  });
+
+  test("Pile In: a defender that turns flush closes in toward the charger, not away (found by AI vs AI)", ok => {
+    // From AI vs AI game 27: the Mešedi Retinue charges the Hoplîtai Retinue at an angle, beside
+    // the Hoplîtai. The defender turned flush, then slid 2" the wrong way, onto the Hoplîtai.
+    const F = fight(27, F => {
+      // Everyone else well out of the way (Open Order units placed model by model).
+      const away = (id, x, y, f) => (F.u(id).order === "open" ? poseOpen : pose)(F, id, x, y, f);
+      ["p1-u3", "p1-u4", "p1-u5"].forEach((id, i) => away(id, 24 + 9 * i, 42, 0));
+      ["p2-u2", "p2-u3", "p2-u4"].forEach((id, i) => away(id, 24 + 9 * i, 6, 180));
+      pose(F, "p1-u1", 6.04, 35.19, 12); pose(F, "p1-u2", 8.55, 32.33, 323); pose(F, "p2-u1", 6, 28.69, 180);
+    }, { p2: "p2-u1" });
+    turnOf(F, "p2");
+    F.d("unit/charge", { unit: "p2-u1", target: "p1-u2" });
+    const c = lastCharge(F), a = F.u("p2-u1"), b = F.u("p1-u2"), h = F.u("p1-u1");
+    ok(c && c.ok, "the Charge reaches", (c && c.fail) || F.refused.join("; "));
+    ok(touching(a, b), "the two units end in contact", dist(a, b).toFixed(2));
+    ok(!U.footprints(b).some(p => U.footprints(h).some(q => G.polysOverlap(p, q))), "the Hoplîtai Retinue doesn't end on top of the Hoplîtai");
+    return F;
+  });
+
   test("Player choices: Bump side, and which models go at Half Strength", ok => {
     const F = fight(241, F => {
       pose(F, "p2-u2", 24, 14, 180);
