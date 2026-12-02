@@ -92,46 +92,135 @@ window.SYR_AIPLAY = (function () {
     let far = null;
     for (const align of aligns) {
       const p = SYR_CHARGE.plan(s, u.id, t.id, { align });
-      if (p.ok) return { align };
-      if (!far && /too far/.test(p.fail || "")) far = { align };
+      if (p.ok) return { align, side: p.arc || p.side || null, allowance: p.allowance };
+      if (!far && /too far/.test(p.fail || "")) far = { align, side: null, allowance: p.allowance };
     }
     return far;
   }
   const hold = (s, u) => ({ type: "unit/activate", payload: { unit: u.id, plan: { action: canHold(s, u) ? "hold" : "standard", steps: [] } }, say: `${u.name} ${canHold(s, u) ? "Holds" : "stays put"}` });
   const go = (u, pl, why) => ({ type: "unit/activate", payload: { unit: u.id, plan: { action: pl.action, steps: pl.steps } }, say: `${u.name} ${pl.action === "run" ? "Runs" : "moves"} ${pl.d.toFixed(1)}″ ${why}` });
 
+  let debug = null;   // set to [] to collect each activation's scored options (for tuning)
+  // ---------- Profiles and scoring (AI-MODE.md, "Behaviour by unit type" and "How a move is chosen") ----------
+  // A unit's fighting power, roughly: Unit Strength x Training x armor, scaled by Health left.
+  function power(u) {
+    const h = u.stats.health || {}, hp = h.hp || 1, left = Math.max(0.1, (hp - (u.damage || 0)) / hp);
+    const us = (u.order === "open" && u.stats.unitStrengthOpen != null ? u.stats.unitStrengthOpen : u.stats.unitStrength) || u.modelCount || 1;
+    const arm = (u.stats.armor && u.stats.armor.value) || 0;
+    return us * (u.stats.training || 5) * (1 + arm / 4) * left;
+  }
+  // Weights by role. aggr: how much it wants to close in and fight; caution: how much it fears
+  // ending where a stronger enemy can Charge it; minOdds: power ratio it wants before Charging a front.
+  const PROFILES = {
+    line:    { aggr: 1.0, caution: 0.5, minOdds: 0.8, flank: 0.6 },
+    mounted: { aggr: 0.8, caution: 0.7, minOdds: 1.2, flank: 1.2 },
+    screen:  { aggr: 0.4, caution: 1.2, minOdds: 1.5, flank: 0.6 },
+    shooter: { aggr: 0.2, caution: 1.0, minOdds: 2.0, flank: 0.4 },
+    retinue: { aggr: 0.6, caution: 0.8, minOdds: 1.0, flank: 0.8 },
+  };
+  function profile(s, u) {
+    const r = role(u);
+    const base = /Retinue/.test(u.name) && r === "line" ? "retinue" : r;
+    const pf = Object.assign({}, PROFILES[base]);
+    // Retinues commit later in the game; everyone gets bolder as the rounds run out.
+    if (base === "retinue" && s.round >= 3) pf.aggr = 0.9;
+    pf.aggr *= 1 + 0.08 * Math.max(0, s.round - 2);
+    // Low Training: more careful (Break tests are likelier to fail).
+    if ((u.stats.training || 5) <= 4) pf.caution *= 1.3;
+    return pf;
+  }
+  // How much danger a unit at pose `v` (a moved copy) is in from enemy Charges before it acts
+  // again: each enemy that it guesses could reach it, weighted by how much stronger that enemy is.
+  function danger(s, u, v, token) {
+    let d = 0;
+    const mine = power(u) * (token === "run" ? 0.8 : token === "hold" ? 1.2 : 1);   // Run: -1 Strength; Hold: shields, +1 Break tests
+    foes(s, u.owner).forEach(o => {
+      if (o.tokens.action === "flee" || o.isWarmachine || SYR_CHARGE.locked(s, o)) return;
+      const g = guess(gap(v, o)), reach = 2 * mv(o) - (o.order === "closed" ? 0.5 : 0);
+      if (g > reach) return;
+      d += Math.min(3, Math.max(0, power(o) / mine - 0.7));
+    });
+    return d;
+  }
+  // How well placed a unit at `v` is to fight next activation.
+  function prospects(s, u, v, pf) {
+    let best = 0;
+    foes(s, u.owner).forEach(o => {
+      if (o.isWarmachine && role(u) !== "mounted") return;
+      const g = guess(gap(v, o)), odds = power(u) / power(o);
+      const can = g <= 2 * mv(u) - 1;
+      const val = (can ? 1 : Math.max(0, 1 - (g - 2 * mv(u)) / 24)) * Math.min(2, odds) * (1 + 0.15 * (o.tokens.break || 0));
+      best = Math.max(best, val);
+    });
+    return best * pf.aggr;
+  }
+  // Shooting value from `v`: in range of something, plus the Accuracy it would shoot at.
+  function shotValue(s, u, v, action) {
+    if (!isRanged(u) && maxRange(u) < 6) return 0;
+    const r = maxRange(u); if (!r) return 0;
+    const inRange = foes(s, u.owner).some(o => guess(gap(v, o)) <= r);
+    if (!inRange || action === "run") return 0;
+    return (isRanged(u) ? 1.5 : 0.5) * (action === "hold" ? 1.4 : 0.9);   // Hold +1 Accuracy, moving -1 (On the Move)
+  }
+  // Progress: how much closer to the nearest enemy it ends (its own move, so measured exactly),
+  // for a ranged unit only until it is in range.
+  function progress(s, u, v) {
+    const near = o => Math.min(...foes(s, u.owner).map(x => gap(o, x)));
+    const g0 = near(u), g1 = near(v);
+    const stop = isRanged(u) ? maxRange(u) * 0.85 : 1;
+    return Math.max(-1, Math.min(1, (Math.max(g0, stop) - Math.max(g1, stop)) / (2 * mv(u))));
+  }
+  function scoreMove(s, u, pf, cand) {
+    const v = cand.v, token = cand.action;
+    const bog = (u.order === "closed" || role(u) === "mounted") && M.inDifficult(s, v) ? 0.6 : 0;   // slow, no Charge bonus, no Hold Accuracy
+    return prospects(s, u, v, pf) + 1.2 * pf.aggr * progress(s, u, v) + shotValue(s, u, v, token) - pf.caution * danger(s, u, v, token) - bog;
+  }
+
   // One unit's activation. Returns a list of choices, best first: the caller tries them in order
   // until the reducer accepts one (a Charge it may not declare, a move that turns out blocked).
   function activation(s, u) {
-    const out = [], near = nearest(s, u);
+    const near = nearest(s, u);
     if (!near.length) return [hold(s, u)];
-    const ranged = isRanged(u), reach = 2 * mv(u), hasRun = !SYR_CARDS.synaspismos(s, u);
-    // Charge: the target it thinks it reaches, preferring units close to breaking, then the closest.
+    const pf = profile(s, u), reach = 2 * mv(u), hasRun = !SYR_CARDS.synaspismos(s, u);
+    const scored = [];
+    // Charges: odds (power, the +1 Strength of a Charge), a flank or rear, a target close to breaking;
+    // a failed Charge costs Army Morale, so it must think it reaches with a little to spare.
     if (!u.isWarmachine) {
-      near.map(n => Object.assign({ g: guess(n.d) }, n))
-        .filter(n => n.g <= reach - 0.25 && (!ranged || n.o.tokens.action === "flee" || n.o.tokens.break >= 2 || n.g <= mv(u)))
-        .sort((a, b) => (b.o.tokens.break || 0) - (a.o.tokens.break || 0) || a.g - b.g)
-        .forEach(n => { const c = chargeLine(s, u, n.o); if (c && c.align && n.g > reach - 1.25 - M.unwieldy(u)) return;   // the Alignment turn costs 1" (+ Unwieldy)
-          if (c) out.push({ type: "unit/charge", payload: { unit: u.id, target: n.o.id, align: c.align }, say: `${u.name} Charges ${n.o.name}${c.align ? ` (Alignment turn ${c.align.dir === "L" ? "left" : "right"} ${c.align.deg}°)` : ""}` }); });
+      near.map(n => Object.assign({ g: guess(n.d) }, n)).filter(n => n.g <= reach - 0.25).forEach(n => {
+        const c = chargeLine(s, u, n.o); if (!c) return;
+        // Its real allowance (terrain it stands in can cap a Charge at its Move: a player sees that),
+        // less the Alignment turn's 1" (+ Unwieldy), must cover its guess with a little to spare.
+        const allow = c.allowance != null ? c.allowance : reach;
+        if (n.g > allow - (c.align ? 1 + M.unwieldy(u) : 0) - 0.25) return;
+        const flank = c.side && c.side !== "front", fleeing = n.o.tokens.action === "flee";
+        const odds = power(u) * 1.15 / power(n.o) * (n.o.tokens.action === "hold" ? 0.85 : 1);
+        if (!fleeing && !flank && odds < pf.minOdds) return;
+        const sc = 1.2 * pf.aggr * Math.min(2.5, odds) + (flank ? pf.flank : 0) + 0.2 * (n.o.tokens.break || 0) + (fleeing ? 1 : 0) - 0.3 * Math.max(0, n.g - (reach - 2));
+        scored.push({ sc, ev: { type: "unit/charge", payload: { unit: u.id, target: n.o.id, align: c.align }, say: `${u.name} Charges ${n.o.name}${flank ? ` in the ${c.side}` : ""}${c.align ? ` (Alignment turn ${c.align.dir === "L" ? "left" : "right"} ${c.align.deg}°)` : ""}` } });
+      });
     }
-    const t = near[0].o, g = guess(near[0].d), tc = U.centre(t);
-    if (ranged) {
-      if (g <= maxRange(u) && canHold(s, u)) out.push(hold(s, u));
-      else {
-        // Close in: a Standard Move if that brings it into range (it can still shoot), else Run.
-        const need = g - maxRange(u) * 0.9;
-        if (need <= mv(u)) { const pl = moveToward(s, u, "standard", tc, need + 0.5); if (pl) out.push(go(u, pl, `toward ${t.name}`)); }
-        if (hasRun) { const pl = moveToward(s, u, "run", tc, need + 0.5); if (pl) out.push(go(u, pl, `toward ${t.name}`)); }
-      }
-    } else {
-      // Advance to Charge next activation, ending just outside 1".
-      const want = g - 1.5;
-      // Would a Run leave it inside a faster enemy's Charge reach, with a Run token (-1 Strength)?
-      const caught = foes(s, u.owner).some(o => mv(o) > mv(u) && guess(gap(u, o)) - Math.min(want, 2 * mv(u)) <= 2 * mv(o));
-      if (hasRun && !caught && want > mv(u)) { const pl = moveToward(s, u, "run", tc, want); if (pl) out.push(go(u, pl, `toward ${t.name}`)); }
-      if (caught && canHold(s, u) && g <= 2 * mv(t) + 2 * mv(u)) out.push(hold(s, u));
-      const pl = moveToward(s, u, "standard", tc, want); if (pl) out.push(go(u, pl, `toward ${t.name}`));
-    }
+    // Moves: toward the nearest enemy (Standard, Run, or half a Standard Move), or toward the best
+    // charge target for mounted units; and Hold. Each is scored where it would end.
+    const t = (role(u) === "mounted" ? near.slice().sort((a, b) => power(a.o) / (a.d + 6) - power(b.o) / (b.d + 6))[0] : near[0]).o;
+    const tc = U.centre(t), g = guess(gap(u, t));
+    const want = isRanged(u) ? g - maxRange(u) * 0.85 : g - 1.5;
+    const tries = [["standard", want], ["standard", Math.min(want, mv(u) / 2)]];
+    if (hasRun) tries.push(["run", want]);
+    // Aim at the target, or 30° either side of it (round a friend in the way, or onto a flank).
+    const c0 = U.centre(u), aims = [0, -30, 30].map(a => { const r = a * Math.PI / 180, dx = tc.x - c0.x, dy = tc.y - c0.y; return { x: c0.x + dx * Math.cos(r) - dy * Math.sin(r), y: c0.y + dx * Math.sin(r) + dy * Math.cos(r) }; });
+    const seen = new Set();
+    tries.forEach(([action, w]) => aims.forEach((pt, k) => {
+      const pl = moveToward(s, u, action, pt, w); if (!pl) return;
+      const key = JSON.stringify(pl.steps).slice(0, 200); if (seen.has(key)) return; seen.add(key);
+      const r = M.simulate(s, u.id, { action: pl.action, steps: pl.steps }); if (!r.ok) return;
+      scored.push({ sc: scoreMove(s, u, pf, { v: r.unit, action }), ev: go(u, pl, k ? `toward ${t.name}, bearing ${k === 1 ? "left" : "right"}` : `toward ${t.name}`) });
+    }));
+    if (canHold(s, u)) scored.push({ sc: scoreMove(s, u, pf, { v: u, action: "hold" }), ev: hold(s, u) });
+    scored.sort((a, b) => b.sc - a.sc);
+    if (debug) debug.push({ round: s.round, unit: u.name, opts: scored.map(x => `${x.sc.toFixed(2)} ${x.ev.say}`) });
+    // A little variety: now and then take a close second.
+    if (scored.length > 1 && scored[1].sc > scored[0].sc - 0.1 && rnd() < 0.25) scored.splice(0, 2, scored[1], scored[0]);
+    const out = scored.map(x => x.ev);
     out.push(hold(s, u));
     return out;
   }
@@ -190,7 +279,9 @@ window.SYR_AIPLAY = (function () {
     const rows = { screen: [0.4, 2, 4], line: [2.5, 4, 1, 6], mounted: [2.5, 1, 5], shooter: [7, 5, 9, 2.5] }[r];
     const front = bottom ? z.y0 : z.y1, inward = bottom ? 1 : -1;
     const xs = []; for (let dx = 0; dx <= W; dx += 1) { xs.push(wantX + dx); if (dx) xs.push(wantX - dx); }
-    for (const row of rows) for (const x of xs) {
+    // Closed Order and mounted units keep out of difficult ground if there is room elsewhere.
+    const fussy = u.order === "closed" || r === "mounted";
+    for (const avoid of fussy ? [true, false] : [false]) for (const row of rows) for (const x of xs) {
       if (x < 1 || x > W - 1) continue;
       const v = JSON.parse(JSON.stringify(u)); v.status = "table";
       let pose;
@@ -201,6 +292,7 @@ window.SYR_AIPLAY = (function () {
         pose = { x, y, facing: f, models: U.layoutOpen(u, x, y, f) };
         v.models.forEach((m, i) => Object.assign(m, pose.models[i])); const c = U.centre(v); v.x = c.x; v.y = c.y; v.facing = f;
       }
+      if (avoid && M.inDifficult(s, v)) continue;
       if (!SYR_SETUP.deployProblems(s, v, "deploy").length) return pose;
     }
     return null;
@@ -354,5 +446,5 @@ window.SYR_AIPLAY = (function () {
     return { seed: gameSeed, over: s.phase === "over", result: s.result || null, round: s.round, events: S.events.length, p1: pl("p1"), p2: pl("p2"), stuck, refused, counts, errors: S.errors.slice(), store: S };
   }
 
-  return { next, playGame, armyList, matchup, deployPose, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
+  return { next, playGame, armyList, matchup, deployPose, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
 })();
