@@ -170,6 +170,9 @@ Reviewed with Kevin 2026-12-01. Core-rule choices became #68 to #77. The rest we
 - The windows and their moments: Trumpeting Charge when an Elephant declares a Charge (before anything is measured); Staggering Impact (target had a Hold token and Unit Strength allows) and Breaking the Ranks (Elephant into Closed Order) right after the charge makes contact, which gives the same result as before Collision and Break Tokens since neither depends on the Hold token; Bow of the Kushite King after a resolved Shooting attack; Golden Spearmen when a Mešedi unit enters Half Strength (the removed models and its 2 Break Tokens are restored); Raid the Baggage when a unit's move or charge ends touching the enemy's board edge; Disengage and Flaming Ammunition at the start of the unit's activation.
 - Disengage moves a Closed Order unit straight back up to 2" (an Open Order model directly away from the closest enemy it touches), as far as it can end clear of every unit.
 
+**New table choices (2026-12-02), to confirm or change**
+- **Push from behind** (found by AI vs AI). A Pushed Closed Order unit "moves directly back up to 2\"" and "stops if it would touch an enemy unit". When the winner is in contact with its rear, moving back runs straight into the winner, so the table reads it literally: the Pushed unit can't move at all and gains 2 Break Tokens for not moving 1". (Before, the table ignored the pusher and slid the unit back into it.) The alternative would be to Push it directly away from the winner.
+
 Add new table choices here as they come up.
 
 ## 3. Open questions

@@ -102,6 +102,7 @@ window.SYR_AIPLAY = (function () {
 
   let debug = null;   // set to [] to collect each activation's scored options (for tuning)
   // ---------- Profiles and scoring (AI-MODE.md, "Behaviour by unit type" and "How a move is chosen") ----------
+  const isLight = u => /^(Light|Skirmishing) Cavalry$/.test(u.type);
   // A unit's fighting power, roughly: Unit Strength x Training x armor, scaled by Health left.
   function power(u) {
     const h = u.stats.health || {}, hp = h.hp || 1, left = Math.max(0.1, (hp - (u.damage || 0)) / hp);
@@ -117,10 +118,13 @@ window.SYR_AIPLAY = (function () {
     screen:  { aggr: 0.4, caution: 1.2, minOdds: 1.5, flank: 0.6 },
     shooter: { aggr: 0.2, caution: 1.0, minOdds: 2.0, flank: 0.4 },
     retinue: { aggr: 0.6, caution: 0.8, minOdds: 1.0, flank: 0.8 },
+    // Light and Skirmishing Cavalry: harass from outside enemy reach, hunt flanks and fleeing
+    // units, bait slower enemies with Feign Retreat; never a fair frontal fight.
+    light:   { aggr: 0.45, caution: 1.5, minOdds: 1.6, flank: 1.4 },
   };
   function profile(s, u) {
     const r = role(u);
-    const base = /Retinue/.test(u.name) && r === "line" ? "retinue" : r;
+    const base = isLight(u) ? "light" : /Retinue/.test(u.name) && r === "line" ? "retinue" : r;
     const pf = Object.assign({}, PROFILES[base]);
     // Retinues commit later in the game; everyone gets bolder as the rounds run out.
     if (base === "retinue" && s.round >= 3) pf.aggr = 0.9;
@@ -167,7 +171,7 @@ window.SYR_AIPLAY = (function () {
   function progress(s, u, v) {
     const near = o => Math.min(...foes(s, u.owner).map(x => gap(o, x)));
     const g0 = near(u), g1 = near(v);
-    const stop = isRanged(u) ? maxRange(u) * 0.85 : 1;
+    const stop = isRanged(u) ? maxRange(u) * 0.85 : isLight(u) ? Math.max(maxRange(u) * 0.9, 4) : 1;
     return Math.max(-1, Math.min(1, (Math.max(g0, stop) - Math.max(g1, stop)) / (2 * mv(u))));
   }
   function scoreMove(s, u, pf, cand) {
@@ -198,6 +202,16 @@ window.SYR_AIPLAY = (function () {
         const sc = 1.2 * pf.aggr * Math.min(2.5, odds) + (flank ? pf.flank : 0) + 0.2 * (n.o.tokens.break || 0) + (fleeing ? 1 : 0) - 0.3 * Math.max(0, n.g - (reach - 2));
         scored.push({ sc, ev: { type: "unit/charge", payload: { unit: u.id, target: n.o.id, align: c.align }, say: `${u.name} Charges ${n.o.name}${flank ? ` in the ${c.side}` : ""}${c.align ? ` (Alignment turn ${c.align.dir === "L" ? "left" : "right"} ${c.align.deg}°)` : ""}` } });
       });
+      // Feign Retreat as bait (AI-MODE.md): only against an enemy clearly slower than it, so the
+      // enemy can't catch it afterwards; it costs the enemy Army Morale and may goad it out of line.
+      if (M.hasRule(u, "Feign Retreat") && !M.negatedIn(s, u, "Feign Retreat")) {
+        near.map(n => Object.assign({ g: guess(n.d) }, n)).filter(n => n.g <= mv(u) - 0.25 && mv(n.o) + 2 <= mv(u) && n.o.tokens.action !== "flee").forEach(n => {
+          const p = SYR_CHARGE.plan(s, u.id, n.o.id, { feign: "retreat" });
+          if (!p.ok && !/too far/.test(p.fail || "")) return;
+          const sc = 1.0 + 0.25 * (mv(u) - mv(n.o)) + (n.o.order === "closed" ? 0.4 : 0);
+          scored.push({ sc, ev: { type: "unit/charge", payload: { unit: u.id, target: n.o.id, feign: "retreat" }, say: `${u.name} makes a Feign Retreat on ${n.o.name}` } });
+        });
+      }
     }
     // Moves: toward the nearest enemy (Standard, Run, or half a Standard Move), or toward the best
     // charge target for mounted units; and Hold. Each is scored where it would end.
