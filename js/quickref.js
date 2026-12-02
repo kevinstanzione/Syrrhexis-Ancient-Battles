@@ -162,7 +162,7 @@ window.NHB_QUICKREF = (function () {
         <p>Least Damage taken wins the Melee (tie: Initiative). The winner may move one Closed Order unit up to 2":</p>
         <table class="qr-t">
           <tr><th></th><th>Enemy unit</th><th>Your unit</th></tr>
-          <tr><td><b>Push</b></td><td>Moves back (Open Order: out of contact)</td><td>May follow up (Closed Order enemy in front arc)</td></tr>
+          <tr><td><b>Push</b></td><td>Moves back (Open Order: out of contact); from the rear: can't move, 2 Break</td><td>May follow up (Closed Order enemy in front arc)</td></tr>
           <tr><td><b>Withdraw</b></td><td>Stays</td><td>Moves straight back</td></tr>
           <tr><td><b>Pull</b><span class="qr-dim"> (Training above every enemy's)</span></td><td>Charges back in, if in your front arc</td><td>Moves straight back</td></tr>
         </table>
@@ -180,7 +180,7 @@ window.NHB_QUICKREF = (function () {
       </div>
 
       <div class="qr-box"><h3>Ending the Game <span class="qr-dim">(draft)</span></h3>
-        <p>6 Rounds. A Complete Rout loses at once (both: draw). Otherwise the higher Morale % after Round 6 wins; engines still abandoned first cost the rest of their Contribution.</p>
+        <p>6 Rounds. A Complete Rout loses at once (both: draw). After Round 6, engines still abandoned cost the rest of their Contribution, then check Complete Rout again; otherwise the higher Morale % wins.</p>
       </div>
     </div>
 
@@ -240,7 +240,7 @@ window.NHB_QUICKREF = (function () {
           <li><b>Break test</b> (units with Break tokens, not Fleeing ones): -1 per token after the first; +1 with Hold. Pass: remove 1 token (all if not Locked and undamaged this round). Fail: clear its tokens, give it a Flee token.</li>
           <li><b>Fear test</b>: -1 per Break token; +1 with Hold. Failing only does what the effect says.</li>
           <li><b>Rally</b> (instead of shooting): itself, or (with Hold, not Locked) a unit within 12" using its own Training. A 1 always fails. -1 per Break token on the fleeing unit; no other bonuses. Mercenaries: only Nobles or higher-Training Mercenaries. Elephants: only Elephants.</li>
-          <li><b>Flee</b>: 2× Move toward your edge (Move through Difficult Terrain), shortest route by eye; Initiative player first. Friendly units passed through gain a Break token. Can't end within 1" of an enemy; the opponent re-places strays in Cohesion. Destroyed if it can't move 1" or stop legally, or reaches its edge.</li>
+          <li><b>Flee</b>: 2× Move toward your edge (Move through Difficult Terrain), shortest route by eye; Initiative player first. Friendly units passed through gain a Break token. Can't end within 1" of an enemy; the opponent re-places strays in Cohesion (no room: removed). Destroyed if it can't move 1" or stop legally, or reaches its edge.</li>
         </ul>
       </div>
 
