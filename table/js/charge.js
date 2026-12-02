@@ -701,12 +701,18 @@ window.SYR_CHARGE = (function () {
       // move with it, by the Leader's vector (as for a failed Open Order Charge), if they have room.
       if (u.order !== "closed") {
         const lp = pl.leaderPose, o0 = origins[lp.i], v = { x: lp.x - o0.x, y: lp.y - o0.y };
-        const nv = clone(u);
-        nv.models.forEach((m, i) => { if (i !== lp.i && m.x != null) { m.x += v.x; m.y += v.y; } });
-        const fp = U.footprints(nv);
-        const clear = fp.every(p => p.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS))
-          && onTable(s).every(o => o.id === u.id || !U.footprints(o).some(p => fp.some(q => G.polysOverlap(p, q))));
-        if (clear) { u.models.forEach((m, i) => Object.assign(m, nv.models[i])); const c = U.centre(u); u.x = c.x; u.y = c.y; res.notes.push("The rest of the unit moves with its Leader (no Pile In)"); }
+        // As far along the Leader's vector as they have room: on the board, clear of other units and
+        // of the Leader itself (which turned to face its target: found by AI vs AI).
+        const lPoly = G.rectCorners(u.models[lp.i].x, u.models[lp.i].y, u.models[lp.i].w, u.models[lp.i].d, u.models[lp.i].facing);
+        for (let k = 1; k > 0.001; k = Math.round((k - 0.05) * 100) / 100) {
+          const nv = clone(u);
+          nv.models.forEach((m, i) => { if (i !== lp.i && m.x != null) { m.x += v.x * k; m.y += v.y * k; } });
+          const fp = U.footprints(nv), rest = nv.models.filter((m, i) => i !== lp.i && m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing));
+          const clear = fp.every(p => p.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS))
+            && onTable(s).every(o => o.id === u.id || !U.footprints(o).some(p => fp.some(q => G.polysOverlap(p, q))))
+            && !rest.some(q => G.polysOverlap(q, lPoly));
+          if (clear) { u.models.forEach((m, i) => Object.assign(m, nv.models[i])); const c = U.centre(u); u.x = c.x; u.y = c.y; res.notes.push(k === 1 ? "The rest of the unit moves with its Leader (no Pile In)" : "The rest of the unit moves after its Leader as far as it has room (no Pile In)"); break; }
+        }
       }
       hazard(u, fpU, "Feign Charge");
       SYR_SPECIAL.feignAway(s, u, t, res);

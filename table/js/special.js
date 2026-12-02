@@ -25,6 +25,16 @@ window.SYR_SPECIAL = (function () {
     const common = +Object.keys(count).sort((a, b) => count[b] - count[a])[0];
     for (const g of [f, common]) { u.models.forEach(m => { if (m.x != null) m.facing = g; }); if (!clash()) return; }
     u.models.forEach((m, i) => { m.facing = old[i]; });
+    // Last: only the models that still clash turn, one at a time, to the first facing that clears
+    // everything (a Leader that turned toward its target can overlap its neighbours: AI vs AI).
+    const polyOf = m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing);
+    const bad = m => { const p = polyOf(m); return u.models.some(o => o !== m && o.x != null && G.polysOverlap(p, polyOf(o))) || others.some(o => G.polysOverlap(p, o)); };
+    u.models.forEach(m => {
+      if (m.x == null || !bad(m)) return;
+      const keep = m.facing;
+      for (const g of [f, common, f + 90, f - 90, common + 90, common - 90]) { m.facing = G.norm(g); if (!bad(m)) return; }
+      m.facing = keep;
+    });
   }
   const unitVec = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; };
   const fam = t => M.family(t);
@@ -103,6 +113,9 @@ window.SYR_SPECIAL = (function () {
     }
     const t = furthest(s, u, v, mv, { ignorePath: [def.id] });
     moveUnit(u, v, t);
+    // Clear of the enemy, the models have room to face the way they ran (a Leader that turned to
+    // face the target can't turn back while it still touches it: found by AI vs AI).
+    if (u.order !== "closed") faceAll(s, u, facingOf(v));
     u.tokens.action = "run";
     res.away = { aboutFace: u.order === "closed", dist: t };
     res.notes.push(`${u.name} ${res.feign === "retreat" ? "pretends to flee" : "pulls back"}: ${u.order === "closed" ? "About Face, then " : ""}${fmt(t)}″ away${t < mv - 0.05 ? ` (could not go the full ${mv}″)` : ""}, Run token`);

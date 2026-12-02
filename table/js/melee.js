@@ -412,7 +412,15 @@ window.SYR_MELEE = (function () {
             // Pushed from a flank, staying in contact with the pusher doesn't stop it: it slides back
             // along the pusher until it comes free (the pusher is ignored by the slide).
             const backIntoPusher = t.order === "closed" && CH.sideTouched(t, u) === "rear";
-            const room = backIntoPusher ? 0 : slide(s, t, tv, 2, [u.id], []), d = Math.min(want, room); moveBy(t, tv, d);
+            // Touching the pusher doesn't stop it, but moving into it does (#81): the slide ignores
+            // the pusher, then is cut where the Pushed unit would first overlap it (an angled contact
+            // that isn't squarely its rear: found by AI vs AI).
+            let room = backIntoPusher ? 0 : slide(s, t, tv, 2, [u.id], []);
+            for (let x = 0.05; x <= room + 1e-9; x = Math.round((x + 0.05) * 100) / 100) {
+              const nv = JSON.parse(JSON.stringify(t)); moveBy(nv, tv, x);
+              if (U.footprints(nv).some(p2 => U.footprints(u).some(q => G.polysOverlap(p2, q)))) { room = Math.max(0, Math.round((x - 0.05) * 100) / 100); break; }
+            }
+            const d = Math.min(want, room); moveBy(t, tv, d);
             cb.lastMove = { kind: "push", unit: u.id, target: t.id, dist: d, chose: want };
             if (room < 1 - EPS) { t.tokens.break += 2; cb.lastMove.breakTokens = 2; }
             // Following up is optional ("may follow up"); the default is to follow.
