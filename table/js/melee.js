@@ -406,6 +406,7 @@ window.SYR_MELEE = (function () {
           const otherContact = () => CH.enemiesInContact(s, u).some(e => e.id !== t.id);
           if (p.kind === "push") {
             need(!CH.disciplined(t), `${t.name} is Disciplined and cannot be Pushed`);
+            need(!U.enginePolys(t).length, `${t.name}'s war engine cannot be Pushed`);
             const tv = t.order === "closed" ? { x: -G.forward(t.facing).x, y: -G.forward(t.facing).y } : (() => { const a = U.centre(u), b = U.centre(t), dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; })();
             // The 2 Break Tokens are for a unit that CAN'T move 1", not one pushed a short way by choice.
             // #81: "directly back", stopping if it would move into a unit. Pushed from its rear, moving

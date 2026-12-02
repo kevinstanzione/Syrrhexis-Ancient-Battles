@@ -2110,6 +2110,34 @@
     return F;
   });
 
+  test("War engines can't be Bumped, Pushed or moved through", ok => {
+    // A Roman Scorpiō (war engine + Engineers) for Player 2, set down between a charger and its target.
+    const addEngine = (F, x, y, facing) => {
+      const s = F.S.state, l = { armyId: "rome", size: 2000, commands: [], units: [{ unitId: "scorpio", count: 3, chars: {} }] };
+      const w = SYR_UNITS.buildArmy(l, "p2").units[0]; w.id = "p2-wm"; w.status = "table";
+      U.layoutOpen(w, x, y, facing).forEach((p, i) => Object.assign(w.models[i], p)); const c = U.centre(w); w.x = c.x; w.y = c.y; w.facing = facing;
+      s.units[w.id] = w; s.unitOrder.push(w.id); return w;
+    };
+    const F = fight(92, F => { pose(F, "p2-u1", 40, 10, 180); pose(F, "p1-u3", 40, 22, 0); addEngine(F, 40, 15, 180); });
+    turnOf(F, "p1");
+    const pl = SYR_CHARGE.plan(F.st(), "p1-u3", "p2-u1", {});
+    ok(!pl.ok && /war engine/.test(pl.fail || ""), "a Charge whose path crosses the war engine fails", pl.fail);
+    // Locked with the Hoplîtai Retinue, the Scorpiō's unit can't be Pushed.
+    const F2 = fight(93, F => {
+      const w = addEngine(F, 40, 18, 180), h = F.u("p1-u2");
+      const low = Math.max(...U.footprints(w).flat().map(q => q.y));
+      pose(F, "p1-u2", 40, low + h.tray.d / 2 + 0.001, 0);
+    });
+    holdRest(F2);
+    const m = F2.st().turn.combat && F2.st().turn.combat.melees.find(x => x.units.includes("p2-wm"));
+    if (ok(m, "(the Scorpiō is in a Melee with the Hoplîtai Retinue)")) {
+      F2.st().turn.combat.pending = { melee: m.id, winner: "p1" };
+      const r = F2.S.dispatch("melee/move", { melee: m.id, kind: "push", unit: "p1-u2", target: "p2-wm", dist: 2 });
+      ok(!r.ok && /war engine/.test(r.error || ""), "the Push is refused: its war engine can't be Pushed", r.error);
+    }
+    return F;
+  });
+
   test("#80: Complete Rout is checked again at the end of round 6", ok => {
     const F = fight(80, () => {});
     holdRest(F);

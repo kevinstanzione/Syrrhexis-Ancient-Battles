@@ -65,7 +65,7 @@ window.SYR_SPECIAL = (function () {
         if (!opts.edgeOk && !sw.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS)) return false;
         for (const o of onTable(s)) {
           if (o.id === u.id || ign.has(o.id)) continue;
-          if (o.owner === u.owner && opts.throughFriends) continue;
+          if (o.owner === u.owner && opts.throughFriends && !U.enginePolys(o).some(p => G.polysOverlap(sw, p))) continue;
           if (M.pathBody(o, u).some(p => G.polysOverlap(sw, p))) return false;
         }
         // Terrain: the same rules as a charge (no walls; impassable pieces block; the Fossa stops mounted units).

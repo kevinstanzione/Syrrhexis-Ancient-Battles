@@ -337,6 +337,9 @@ window.SYR_CHARGE = (function () {
     const onB = poly => poly.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS);
     // After an Alignment turn that ended partly off the board, the Charge only has to end wholly on it (#39).
     if (!onB(sweep) && !(r.startOff && onB(endPoly))) return "would leave the board";
+    // A war engine can't be passed through or Bumped (only its Engineers can).
+    const eng = onTable(s).find(o => o.id !== u.id && o.id !== target.id && U.enginePolys(o).some(p => G.polysOverlap(p, sweep)));
+    if (eng) return `cannot pass through ${eng.name}'s war engine`;
     const inPath = onTable(s).filter(o => o.id !== u.id && o.id !== target.id && M.pathBody(o, u).some(p => G.polysOverlap(p, sweep)));
     if (!inPath.length) return null;
     if (inPath.length > 1) return `more than one unit in the way (${inPath.map(o => o.name).join(", ")})`;
@@ -404,6 +407,7 @@ window.SYR_CHARGE = (function () {
         if (!ok) return;
         const poly = () => G.rectCorners(m.x, m.y, m.w, m.d, m.facing);
         if (G.polyDistance(poly(), endPoly) > TOUCH) return;
+        if (m.kind === "engine") { ok = false; return; }   // the war engine stays: if it's in the way, no Bump
         // Step aside until clear of the attacker's end spot and of the unit's own models.
         const hitsOwn = () => nv.models.some(o => o !== m && o.x != null && G.polysOverlap(G.rectCorners(o.x, o.y, o.w, o.d, o.facing), poly()));
         let t = 0;

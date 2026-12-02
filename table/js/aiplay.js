@@ -297,7 +297,7 @@ window.SYR_AIPLAY = (function () {
   function combatMove(s, p) {
     const cb = s.turn.combat, m = cb.melees.find(x => x.id === cb.pending.melee), out = [];
     m.units.map(id => s.units[id]).filter(u => u && u.status === "table" && u.owner === p && u.order === "closed").forEach(u => {
-      const f = SYR_CHARGE.enemiesInContact(s, u).find(o => !SYR_CHARGE.disciplined(o));   // Disciplined units can't be Pushed
+      const f = SYR_CHARGE.enemiesInContact(s, u).find(o => !SYR_CHARGE.disciplined(o) && !U.enginePolys(o).length);   // Disciplined units and war engines can't be Pushed
       if (f) out.push({ type: "melee/move", payload: { melee: m.id, kind: "push", unit: u.id, target: f.id, dist: 2, followUp: true }, say: `${u.name} Pushes ${f.name}` });
     });
     out.push({ type: "melee/move", payload: { melee: m.id, kind: "none" }, say: "makes no Combat Move" });

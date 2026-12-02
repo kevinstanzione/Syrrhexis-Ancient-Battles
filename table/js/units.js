@@ -195,5 +195,7 @@ window.SYR_UNITS = (function () {
     return { x: ms.reduce((s, m) => s + m.x, 0) / ms.length, y: ms.reduce((s, m) => s + m.y, 0) / ms.length };
   }
 
-  return { buildArmy, layoutOpen, trayModelPoses, footprints, centre, baseMM, armyById };
+  // War engines (Warmachines): can't be Bumped, Pushed or moved through; only their Engineers can.
+  function enginePolys(unit) { return unit.status === "table" && unit.isWarmachine ? unit.models.filter(m => m.kind === "engine" && m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing)) : []; }
+  return { enginePolys, buildArmy, layoutOpen, trayModelPoses, footprints, centre, baseMM, armyById };
 })();

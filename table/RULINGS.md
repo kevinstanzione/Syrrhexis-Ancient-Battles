@@ -180,6 +180,7 @@ Reviewed with Kevin 2026-12-01. Core-rule choices became #68 to #77. The rest we
 **New table choices (2026-12-02), to confirm or change**
 - Push from behind: decided, see #81.
 - Flaming Pigs: decided, see #83.
+- **Pushing a Warmachine unit.** Unit Types says a war engine "cannot be Bumped, Pushed, or moved through, but its Engineers can be Bumped as normal". It doesn't say whether the Engineers can be Pushed without their engine. The table treats a unit with a war engine as one that can't be Pushed at all (like a Disciplined unit); the winner picks another Combat Move. In a Bump, the Engineers step aside and the engine stays put: if the engine is in the charger's way, the Charge fails. No unit may move through an engine, even a friendly one Fleeing or a Skirmish Captain falling back.
 - **Fire Oxen: "in a direction you choose".** The event takes a direction for each ox. The on-screen button (and the AI) sends each ox straight at the closest enemy unit; choosing another direction isn't on screen yet (Manual adjust can stand in).
 - **Pigs and Oxen stop** at the first unit or impassable terrain they touch, or at a Flammable Obstacle, which burns. Other pigs and oxen don't stop them, and ground terrain doesn't either. An unreleased Rolling Wagon is a Flammable Obstacle, so one stops them and burns.
 
