@@ -177,6 +177,9 @@ Reviewed with Kevin 2026-12-01. Core-rule choices became #68 to #77. The rest we
 
 **New table choices (2026-12-02), to confirm or change**
 - Push from behind: decided, see #81.
+- **Flaming Pigs: "the closest enemy unit it has a line of fire to".** The table draws a straight line from the pig to the enemy unit's centre. Terrain that blocks lines of fire blocks it, and so does any other unit in the way. The pig then runs straight along that line, without re-aiming. The rulebook's full line of fire (Open Order gaps, the Leader model) isn't used for a marker.
+- **Fire Oxen: "in a direction you choose".** The event takes a direction for each ox. The on-screen button (and the AI) sends each ox straight at the closest enemy unit; choosing another direction isn't on screen yet (Manual adjust can stand in).
+- **Pigs and Oxen stop** at the first unit or impassable terrain they touch, or at a Flammable Obstacle, which burns. Other pigs and oxen don't stop them, and ground terrain doesn't either. An unreleased Rolling Wagon is a Flammable Obstacle, so one stops them and burns.
 
 Add new table choices here as they come up.
 
@@ -184,7 +187,11 @@ Add new table choices here as they come up.
 
 (D was answered by #30 and #31, K by the #15 amendment, E to J by #32 to #37, P by #46, Q to T by #47 to #50, U and V by #51 and #52, W by #57, X by #59 and #61, Y by #60, Z by #79.)
 
-None right now. Add new ones as a table: | # | Question | Options | Recommendation |
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| AA | **A Charge that has to end on the Fossa.** The target stands right beside a Fossa, so the charger can only touch it by ending on top of the trench. A normal move may not end on a trench; the Fossa rules only say a Charge that crosses it is broken. (Found by AI vs AI, 2026-12-02: Greek Peltastaí charging Roman Praetōriānī standing beside their own Fossa.) | (a) Allowed: the Charge is broken anyway (no +1 Strength, no Collision) and the charger stands on the trench while Locked. (b) The Charge fails: it can't end on the trench. (c) Like a wall: the charger stops at the near edge of the trench and the two fight across it. | (c), the same as a wall: it reads naturally and the table already has the "fight across" rule. The table does (a) today. |
+
+Add new ones to this table.
 
 
 ## 4. Rulebook text that should change

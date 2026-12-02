@@ -50,7 +50,7 @@ Each needs a judgment call or planning the AI doesn't make yet.
 
 **Weather other than Downpour:** Sandstorm, Scorching Heat, The Eclipse, Trasimene Fog.
 
-## Setup cards (28): the AI plays 24 of them (2026-12-02)
+## Setup cards (28): the AI plays 25 of them (2026-12-02)
 
 **Terrain and Obstacles, on its terrain turn.** Each goes to a spot the AI prefers, then the nearest spot the table accepts:
 - Field Wall, Phocian Wall, the Watchtower and the Wagon Laager: along the front of its own deployment zone.
@@ -63,12 +63,14 @@ Each needs a judgment call or planning the AI doesn't make yet.
 
 **Deployment cards, while declaring:** Hidden Ravine, Vanguard, Kadesh Ambush, The Aruna Road, Teutoburg and Mago's Ambush go to their fastest eligible units. Every unit with Scout or Ambush (its own rule or granted) Scouts or Ambushes, placed as close to the enemy army as the rules allow (Ambushers toward its flank).
 
+**Flaming Pigs and Fire Oxen** (automated in the table 2026-12-02) are set alight at the start of an Activation Phase when an enemy unit is within 11" of one (pigs: one it can see) and no friendly unit is nearer. Each ox runs at the closest enemy unit.
+
 **Other:** Spy is always played. Night March is played when the enemy has more shooting units. **Rolling Wagons** are released at the start of an Activation Phase when an enemy unit stands in a wagon's lane with no friendly unit in the way.
 
-**Not yet (4):**
+**Not yet (3):**
 - Oblique Advance and Battle Array (positional judgment).
 - Sappers: the AI lets enemy Obstacles stand.
-- Flaming Pigs and Fire Oxen are placed but never set alight: the table doesn't automate their release yet.
+
 
 Known gap: a Rolling Wagon placed in the Major Terrain (Marsh, Woodland or Stony Plain) stops at once when released.
 

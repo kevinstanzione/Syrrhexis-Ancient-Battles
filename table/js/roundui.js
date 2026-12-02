@@ -167,6 +167,12 @@ window.SYR_ROUNDUI = (function () {
       ["p1", "p2"].filter(q => !s.players[q].wagonsReleased && s.terrain.features.some(f => f.cardId === "rolling-wagons" && f.owner === q)).forEach(q => {
         h += `<div class="choice"><span>Rolling Wagons (${name(q)}): release them now, once per game</span><button class="small" data-ro="wagons" data-player="${q}">Release the wagons</button></div>`;
       });
+    // Flaming Pigs and Fire Oxen: the same moment, once per game each.
+    if (s.phase === "activation" && s.turn && !s.turn.activating && ["p1", "p2"].every(q => s.turn.orders[q] && s.turn.orders[q].next === 1 && !s.turn.orders[q].passesUsed))
+      [["flaming-pigs", "pigsReleased", "Flaming Pigs", "each runs at the closest enemy it can see"], ["alpm", "oxenReleased", "Fire Oxen", "each runs straight at the closest enemy unit"]].forEach(([cid, flag, nm, how]) =>
+        ["p1", "p2"].filter(q => !s.players[q][flag] && s.terrain.features.some(f => f.cardId === cid && f.owner === q)).forEach(q => {
+          h += `<div class="choice"><span>${nm} (${name(q)}): set them alight now, once per game (${how})</span><button class="small" data-ro="beasts" data-card="${cid}" data-player="${q}">Set them alight</button></div>`;
+        }));
     // Fidēlitās: once per game, recover a played card.
     R.onTable(s).filter(u => SYR_CARDS.custom(u, "Fidēlitās") && u.stats.chars.includes("Commander") && !u.fidelitasUsed).forEach(u => {
       const c = s.players[u.owner].cards; if (!c.played.length) return;
@@ -461,6 +467,7 @@ window.SYR_ROUNDUI = (function () {
       case "runners": ctx.act("unit/runners", { unit: d.unit, target: d.target || null }); break;
       case "concursatio": ctx.act("unit/concursatio", { unit: s.turn.concursatio.unit, dist: +d.d }); break;
       case "wagons": ctx.act("cards/releaseWagons", { player: d.player }); break;
+      case "beasts": ctx.act("cards/releaseBeasts", { player: d.player, card: d.card }); break;
       case "fidelitas": ctx.act("unit/fidelitas", { unit: d.unit, slot: +d.slot }); break;
       case "halfgo": ctx.act("unit/halfModels", { unit: halfSel.unit, player: SYR_CARDS.windowOpen(s).player, remove: halfSel.rm }); halfSel = null; break;
       case "bumpgo": { const w = SYR_CARDS.windowOpen(s); const r = ctx.act("unit/bumpPlace", { unit: w.ctx.bumpPlace, player: w.player, models: bumpDraft(s).models }); if (r.ok) bumpSel = null; break; }

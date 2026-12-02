@@ -14,6 +14,20 @@ window.SYR_CARDS = (function () {
   const other = p => (p === "p1" ? "p2" : "p1");
   const fam = t => M.family(t);
   const minDist = (A, B) => { let d = Infinity; A.forEach(a => B.forEach(b => { d = Math.min(d, G.polyDistance(a, b)); })); return d; };
+  const unitVec = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; };
+  // Flaming Pigs and Fire Oxen: the closest enemy unit to a marker. With `sight`, only one it has a
+  // line of fire to: the straight line from the marker to the unit's centre crosses no terrain that
+  // blocks lines of fire and no other unit (any Closed Order unit, or any unit's model).
+  function beastTarget(s, f, player, sight) {
+    const mc = { x: f.x, y: f.y }, mp = [SYR_TERRAIN.corners(f)];
+    const clear = t => {
+      const c = U.centre(t), L = Math.hypot(c.x - mc.x, c.y - mc.y); if (L < 0.01) return true;
+      const line = G.rectCorners((c.x + mc.x) / 2, (c.y + mc.y) / 2, 0.05, L, G.norm(Math.atan2(c.x - mc.x, -(c.y - mc.y)) * 180 / Math.PI));
+      if (s.terrain.features.some(o => (o.los === "blocks" || (o.burning)) && o !== f && G.polysOverlap(SYR_TERRAIN.corners(o), line))) return false;
+      return !onTable(s).some(o => o.id !== t.id && U.footprints(o).some(z => G.polysOverlap(z, line)));
+    };
+    return onTable(s, other(player)).map(t => ({ t, d: minDist(mp, U.footprints(t)) })).sort((a, b) => a.d - b.d).map(x => x.t).find(t => !sight || clear(t)) || null;
+  }
   const dist = (a, b) => minDist(U.footprints(a), U.footprints(b));
   const hasChar = (u, c) => (u.stats.chars || []).includes(c);
 
@@ -523,6 +537,61 @@ window.SYR_CARDS = (function () {
     // takes a Fear Test and a Break Token, then 2 attacks at Accuracy 9, Strength 7 (Accuracy 5 if
     // it passed). The wagon is then removed; one that touches a friendly unit or impassable terrain,
     // or travels 18", is removed without effect.
+    // Flaming Pigs and Fire Oxen: once per game each, at the start of any Activation Phase, set
+    // them alight. A pig runs up to 12" toward the closest enemy unit it has a line of fire to; an
+    // ox runs up to 12" straight in the direction its player chooses (p.dirs: { featureId: facing },
+    // by default toward the closest enemy unit). Each stops when it touches a unit or impassable
+    // terrain. An enemy unit it touches takes a Fear Test: pigs give 1 Break Token on a fail
+    // (Elephants fail automatically and gain 2); oxen on a fail take away its Hold token, give a
+    // Break Token, and it can't declare a Charge this round. A Flammable Obstacle it touches burns.
+    // Then it is removed; touching a friendly unit, or running the full 12", does nothing.
+    "cards/releaseBeasts"(s, p) {
+      need(s.phase === "activation" && s.turn && !s.turn.activating && ["p1", "p2"].every(q => s.turn.orders[q].next === 1 && !s.turn.orders[q].passesUsed), "Set them alight at the start of an Activation Phase");
+      need(p.card === "flaming-pigs" || p.card === "alpm", "Choose Flaming Pigs or Fire Oxen");
+      const pl = s.players[p.player], flag = p.card === "alpm" ? "oxenReleased" : "pigsReleased";
+      const beasts = s.terrain.features.filter(f => f.cardId === p.card && f.owner === p.player);
+      need(beasts.length, "None on the battlefield");
+      need(!pl[flag], "Set alight once per game");
+      pl[flag] = s.round;
+      const notes = [], rec = { kind: p.card, player: p.player, round: s.round, beasts: [] };
+      beasts.forEach(f => {
+        const c0 = { x: f.x, y: f.y };
+        let v;
+        if (p.card === "alpm" && p.dirs && p.dirs[f.id] != null) v = G.forward(+p.dirs[f.id]);
+        else { const t = beastTarget(s, f, p.player, p.card === "flaming-pigs"); if (t) { const c = U.centre(t); v = unitVec(c0, c); } }
+        const b = { beast: f.id, moved: 0 };
+        if (!v) { b.noEffect = "no enemy in sight"; rec.beasts.push(b); notes.push(`a ${f.name} has no target`); return; }
+        const base = SYR_TERRAIN.corners(f);
+        let hit = null;
+        for (let t = 0.05; t <= 12 + 1e-9; t = Math.round((t + 0.05) * 100) / 100) {
+          const poly = base.map(q => ({ x: q.x + v.x * t, y: q.y + v.y * t }));
+          if (!poly.every(q => q.x >= -1e-6 && q.y >= -1e-6 && q.x <= s.board.w + 1e-6 && q.y <= s.board.h + 1e-6)) { hit = { edge: true }; break; }
+          const u = onTable(s).find(o => U.footprints(o).some(z => G.polyDistance(z, poly) <= 0.02));
+          if (u) { hit = { unit: u.id }; b.moved = t; break; }
+          const o = s.terrain.features.find(o2 => o2 !== f && o2.cardId !== p.card && !SYR_TERRAIN.isGround(o2) && (SYR_TERRAIN.isImpassable(o2) || burnable(o2)) && G.polyDistance(SYR_TERRAIN.corners(o2), poly) <= 0.02);
+          if (o) { hit = { feature: o }; b.moved = t; break; }
+          b.moved = t;
+        }
+        const tu = hit && hit.unit && s.units[hit.unit];
+        if (tu && tu.owner !== p.player) {
+          b.target = tu.id;
+          if (p.card === "flaming-pigs" && M.family(tu.type) === "Elephant") { tu.tokens.break += 2; b.auto = true; notes.push(`a pig reaches ${tu.name}: Elephants fail automatically, +2 Break Tokens`); }
+          else {
+            const fear = SYR_PSYCH.fearTest(s, tu); b.fear = fear;
+            if (!fear.pass) {
+              tu.tokens.break += 1;
+              if (p.card === "alpm") { if (tu.tokens.action === "hold") tu.tokens.action = null; tu.noChargeRound = s.round; }
+            }
+            notes.push(`a ${p.card === "alpm" ? "fire ox" : "flaming pig"} reaches ${tu.name}: Fear Test ${fear.pass ? "passed" : `failed, +1 Break Token${p.card === "alpm" ? ", loses its Hold token and can't Charge this round" : ""}`}`);
+          }
+        } else if (hit && hit.feature && burnable(hit.feature)) { b.burnt = hit.feature.id; notes.push(burn(s, hit.feature)); }
+        else { b.noEffect = tu ? `touched ${tu.name} (friendly)` : hit && hit.feature ? `touched ${hit.feature.name}` : "ran 12″ or reached the board edge"; notes.push(`a ${p.card === "alpm" ? "fire ox" : "flaming pig"} ${b.noEffect}`); }
+        rec.beasts.push(b);
+      });
+      s.terrain.features = s.terrain.features.filter(f => !(f.cardId === p.card && f.owner === p.player));
+      s.cardLog = s.cardLog || []; s.cardLog.push({ cardId: p.card, player: p.player, round: s.round, notes });
+      s.beastLog = (s.beastLog || []).concat([rec]);
+    },
     "cards/releaseWagons"(s, p) {
       need(s.phase === "activation" && s.turn && !s.turn.activating && ["p1", "p2"].every(q => s.turn.orders[q].next === 1 && !s.turn.orders[q].passesUsed), "Release the wagons at the start of an Activation Phase");
       const wagons = s.terrain.features.filter(f => f.cardId === "rolling-wagons" && f.owner === p.player);
@@ -954,5 +1023,5 @@ window.SYR_CARDS = (function () {
   const riposte = (s, u) => chose(s, "riposte", u) && holding(s, u);
   const impetus = (s, u) => !!eff(s, "impetus", u.owner);
   return { burnable, burn, featuresTouching, panoplia, furorUp, furorPen, custom, ruleRallyBlock, rallyRange, tenThousand, cannotHold, impetus, changping, trumpets, riposte, recallUnits, flaming, afterFlamingHit, amun, inspired, inspireTargets, holding, orontes, dropMarsh, synaspismos, armorBonus, spearheadRange, noMeleeAttacks, usMult, netted, ipsusBlock, piye, initiativeCards, omens, eclipseRetinues, retinueOff, endOfOrders, discard, downpourChariot, sandstorm, shootMods, volleyThrow, meleeMods, lengthBonus, setSpears, breakMods, fearMods, fearAutoPass, noTerrify, ndr, rallyMods, rallyAnyone, moveBonus, eagleNoLoss, specialMoveBlocked, hammer, terrifyAll, scorch, eclipse, afterMelee, onCharged, onFlee, onBreakFail, endOfRoundDiscards, rangeLimit, bribed, cmdRange,
-    REACTIVE, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
+    REACTIVE, beastTarget, trigger, windowOpen, handlers, playable, targets, timingOf, def, DEFS, endOfRound, accuracyMods, quiet };
 })();

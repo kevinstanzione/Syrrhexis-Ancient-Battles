@@ -2018,6 +2018,22 @@
     return F;
   });
 
+  test("Flaming Pigs and Fire Oxen: set alight at the start of an Activation Phase, they run into the enemy", ok => {
+    for (const cid of ["flaming-pigs", "alpm"]) {
+      const F = fight(77, F => { pose(F, "p2-u1", 24, 12, 180); });
+      const s = F.st(), f = SYR_SETUP.makeFeature(s, "p1", cid, { x: 24, y: 20, facing: 0 }, ++s.terrain.seq);
+      s.terrain.features.push(f);
+      ok(s.phase === "activation" && SYR_CARDS.beastTarget(s, f, "p1", cid === "flaming-pigs").id === "p2-u1", `${f.name}: the closest enemy is the Mešedi Retinue`);
+      const b0 = F.u("p2-u1").tokens.break;
+      F.d("cards/releaseBeasts", { player: "p1", card: cid });
+      const rec = (F.st().beastLog || []).slice(-1)[0], b = rec && rec.beasts[0], t = F.u("p2-u1");
+      ok(b && b.target === "p2-u1" && Math.abs(b.moved - (20 - 0.5 * f.d - (12 + t.tray.d / 2))) < 0.1, `${f.name}: runs straight into it`, JSON.stringify(b).slice(0, 160) + " " + F.refused.join("; "));
+      ok(b && (b.fear.pass ? t.tokens.break === b0 : t.tokens.break === b0 + 1 && (cid !== "alpm" || t.noChargeRound === F.st().round)), `${f.name}: Fear Test; on a fail +1 Break Token${cid === "alpm" ? " and no Charge this round" : ""}`, b && JSON.stringify(b.fear).slice(0, 80));
+      ok(!F.st().terrain.features.some(x => x.cardId === cid) && !F.S.dispatch("cards/releaseBeasts", { player: "p1", card: cid }).ok, `${f.name}: removed, and once per game`);
+    }
+    return null;
+  });
+
   test("#80: Complete Rout is checked again at the end of round 6", ok => {
     const F = fight(80, () => {});
     holdRest(F);

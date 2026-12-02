@@ -329,6 +329,7 @@
       case "unit/shoot": return `${n} shoots at ${unitById(p.target) ? unitById(p.target).name : p.target} with ${p.weapon}${p.aim ? " (Aim)" : ""}${p.volley ? " (Volley)" : ""}`;
       case "unit/burnFeature": return `${n} shoots Flaming Ammunition at a Flammable Obstacle`;
       case "cards/releaseWagons": return `${pn(p.player)} released the Rolling Wagons`;
+      case "cards/releaseBeasts": return `${pn(p.player)} set the ${p.card === "alpm" ? "Fire Oxen" : "Flaming Pigs"} alight`;
       case "unit/holdFire": return `${n} does not shoot`;
       case "unit/charge": return `${n} ${p.feign === "retreat" ? "Feign Retreat at" : p.feign ? "Feign Charge at" : "charges"} ${unitById(p.target) ? unitById(p.target).name : p.target}`;
       case "melee/resolve": return "Melee resolved";

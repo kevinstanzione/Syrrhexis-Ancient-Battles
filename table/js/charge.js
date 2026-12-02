@@ -184,20 +184,37 @@ window.SYR_CHARGE = (function () {
         r.defPose = shift(p, f, t);
       }
     } else {
+      // Every model moves the same way, square-on to the wall (not each to its own nearest point,
+      // which drew them all onto one spot: found by AI vs AI), nearest the wall first, stopping at
+      // the wall or before it would touch a model of its own unit that has already moved.
       let reached = 0;
-      r.defModels = target.models.map(m => {
-        if (m.x == null) return { x: m.x, y: m.y, facing: m.facing };
-        const mp = G.rectCorners(m.x, m.y, m.w, m.d, m.facing);
-        if (G.polyDistance(mp, W[0]) <= TOUCH) { reached++; return { x: m.x, y: m.y, facing: m.facing }; }
-        const c = W[0].reduce((a, q) => ({ x: a.x + q.x / 4, y: a.y + q.y / 4 }), { x: 0, y: 0 });
-        // Straight toward the nearest point of the wall.
-        let best = null; for (let i = 0; i < 4; i++) { const q = closestOnSeg(m, W[0][i], W[0][(i + 1) % 4]); const dd = Math.hypot(q.x - m.x, q.y - m.y); if (!best || dd < best.d) best = { q, d: dd }; }
-        const dx = best.q.x - m.x, dy = best.q.y - m.y, l = Math.hypot(dx, dy) || 1, v = { x: dx / l, y: dy / l };
-        const t = firstContact(x => G.rectCorners(m.x + v.x * x, m.y + v.y * x, m.w, m.d, m.facing), W, mvT);
-        const go = t == null ? mvT : t;
-        if (t != null) reached++;
-        return { x: m.x + v.x * go, y: m.y + v.y * go, facing: m.facing };
+      const wc = W[0].reduce((a, q) => ({ x: a.x + q.x / 4, y: a.y + q.y / 4 }), { x: 0, y: 0 });
+      const e0 = { x: W[0][1].x - W[0][0].x, y: W[0][1].y - W[0][0].y }, e1 = { x: W[0][2].x - W[0][1].x, y: W[0][2].y - W[0][1].y };
+      const long = Math.hypot(e0.x, e0.y) >= Math.hypot(e1.x, e1.y) ? e0 : e1, ll = Math.hypot(long.x, long.y) || 1;
+      let v = { x: -long.y / ll, y: long.x / ll };
+      const tc = U.centre(target); if ((wc.x - tc.x) * v.x + (wc.y - tc.y) * v.y < 0) v = { x: -v.x, y: -v.y };
+      const out = target.models.map(m => ({ x: m.x, y: m.y, facing: m.facing }));
+      const placed = [];
+      const order = target.models.map((m, i) => ({ m, i })).filter(o => o.m.x != null).sort((a, b) => minDist([G.rectCorners(a.m.x, a.m.y, a.m.w, a.m.d, a.m.facing)], W) - minDist([G.rectCorners(b.m.x, b.m.y, b.m.w, b.m.d, b.m.facing)], W));
+      order.forEach(({ m, i }) => {
+        const poly = x => G.rectCorners(m.x + v.x * x, m.y + v.y * x, m.w, m.d, m.facing);
+        if (G.polyDistance(poly(0), W[0]) <= TOUCH) { reached++; placed.push(poly(0)); return; }
+        // Never past the wall's line (a model beyond the end of the wall), nor into another unit.
+        const cap = Math.min(mvT, (wc.x - m.x) * v.x + (wc.y - m.y) * v.y - Math.max(m.w, m.d) / 2);
+        const others = onTable(s).filter(o => o.id !== target.id).map(o => U.footprints(o)).flat();
+        let go = 0, touched = false;
+        for (let x = 0.05; x <= cap + 1e-9; x = Math.round((x + 0.05) * 100) / 100) {
+          const pp = poly(x);
+          if (placed.some(q => G.polysOverlap(q, pp)) || others.some(q => G.polyDistance(q, pp) <= TOUCH)) break;
+          if (G.polysOverlap(pp, W[0])) { touched = true; break; }
+          go = x;
+          if (G.polyDistance(pp, W[0]) <= TOUCH) { touched = true; break; }
+        }
+        if (touched) reached++;
+        out[i] = { x: m.x + v.x * go, y: m.y + v.y * go, facing: m.facing };
+        placed.push(poly(go));
       });
+      r.defModels = out;
       if (!reached) { failed.fail = `${target.name} cannot reach ${wall.name} to defend it`; return failed; }
     }
     r.broken = "Wall";

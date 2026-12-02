@@ -253,7 +253,9 @@ window.SYR_AIPLAY = (function () {
     if (SYR_SHOOT.canShoot(s, u)) {
       const ws = SYR_SHOOT.usableWeapons(s, u).filter(w => !w.problem).sort((a, b) => (b.range || 0) - (a.range || 0));
       const held = u.tokens.action === "hold";
-      const targets = foes(s, u.owner).map(o => ({ o, g: guess(gap(u, o)) })).sort((a, b) => (b.o.tokens.break >= 3) - (a.o.tokens.break >= 3) || a.g - b.g);
+      // Parthian Shot and Locked-in-Combat throws may only target one enemy, or those it touches.
+      const only = md && md.kind === "parthian" ? [md.target] : md && md.kind === "locked" ? SYR_CHARGE.enemiesInContact(s, u).map(o => o.id) : null;
+      const targets = foes(s, u.owner).filter(o => !only || only.includes(o.id)).map(o => ({ o, g: guess(gap(u, o)) })).sort((a, b) => (b.o.tokens.break >= 3) - (a.o.tokens.break >= 3) || a.g - b.g);
       for (const tg of targets) {
         for (const w of ws) {
           const volley = held && M.hasRule(u, "Volley") && tg.g > w.range && tg.g <= w.range * 1.5;
@@ -415,6 +417,20 @@ window.SYR_AIPLAY = (function () {
       return enemy.length && (!friend.length || Math.min(...enemy) < Math.min(...friend));
     });
     return hit ? { type: "cards/releaseWagons", payload: { player: p }, say: "releases the Rolling Wagons" } : null;
+  }
+  // Flaming Pigs and Fire Oxen: set them alight at the start of an Activation Phase when an enemy
+  // unit is within 11" of one of them (pigs: one it can see) and no friendly unit is nearer it.
+  function beastRelease(s, p) {
+    const t = s.turn;
+    if (s.phase !== "activation" || !t || t.activating) return null;
+    if (!["p1", "p2"].every(q => t.orders[q] && t.orders[q].next === 1 && !t.orders[q].passesUsed)) return null;
+    for (const [cid, flag, nm] of [["flaming-pigs", "pigsReleased", "Flaming Pigs"], ["alpm", "oxenReleased", "Fire Oxen"]]) {
+      if (s.players[p][flag]) continue;
+      const bs = s.terrain.features.filter(f => f.cardId === cid && f.owner === p);
+      const good = bs.some(f => { const e = SYR_CARDS.beastTarget(s, f, p, cid === "flaming-pigs"); if (!e) return false; const mp = [SYR_TERRAIN.corners(f)], de = Math.min(...U.footprints(e).map(z => G.polyDistance(z, mp[0]))); if (de > 11) return false; return !R().onTable(s, p).some(o => Math.min(...U.footprints(o).map(z => G.polyDistance(z, mp[0]))) < de); });
+      if (good) return { type: "cards/releaseBeasts", payload: { player: p, card: cid }, say: `sets the ${nm} alight` };
+    }
+    return null;
   }
 
   // Setup steps for `mine` players; `shared` also covers steps that are both players'.
@@ -676,7 +692,7 @@ window.SYR_AIPLAY = (function () {
     if (!s || s.phase === "setup" || s.phase === "over" || SYR_CARDS.windowOpen(s) || !SYR_CARDS.quiet(s)) return base;
     for (const p of ["p1", "p2"]) {
       if (!(who === "both" || who === p)) continue;
-      const c = wagonRelease(s, p) || cardPlay(s, p, null);
+      const c = wagonRelease(s, p) || beastRelease(s, p) || cardPlay(s, p, null);
       if (c) return [c].concat(base || []);
     }
     return base;
