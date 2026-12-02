@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.52.2",
+    "version": "0.52.3",
     "synced": "2026-11-28",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -14771,7 +14771,7 @@ window.NHB_DATA = {
         "rome"
       ],
       "limit": 1,
-      "text": "Obstacle. Before deployment, place a trench up to 12” long and 1” wide that starts in your deployment zone (only one end needs to be in it; the rest may run out of it). It is not a Wall. Cavalry, Chariots, Elephants and Warmachines cannot cross it. Other units cross it at half their Move Allowance. A Charge that crosses it is broken: the charging unit gains no +1 Strength from its Charge Action Token, causes no Collision, and cannot use weapons that may only be used on the Charge.",
+      "text": "Obstacle. Before deployment, place a trench up to 12” long and 1” wide that starts in your deployment zone (only one end needs to be in it; the rest may run out of it). It is not a Wall. Cavalry, Chariots, Elephants and Warmachines cannot cross it. Other units cross it at half their Move Allowance. A Charge that crosses it is broken: the charging unit gains no +1 Strength from its Charge Action Token, causes no Collision, and cannot use weapons that may only be used on the Charge. A Charge may end on the trench (this counts as crossing it), but no other move may. Use a flat strip for the trench so units can stand on it.",
       "flavor": "Caesar's spades guard the flanks better than any cohort."
     },
     {
