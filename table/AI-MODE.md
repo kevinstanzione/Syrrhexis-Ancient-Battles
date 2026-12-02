@@ -88,6 +88,17 @@ Rules of thumb in order, each placement made with guessed distances like everyth
   - *Choosing the hand*: with a deck of easy cards, a simple rule is enough: take the 3 cards that suit the terrain and its army best. A smarter pick waits for later.
   - *Playing cards* (first version, obvious plays only): a reactive card when it saves a unit or wins a combat. A Weather card in the End of the Round Phase when it had the Initiative and the weather favours its army more (for example rain against an enemy with more shooting). Ongoing cards when they hurt the enemy more. It holds the rest.
 
+## Build order (after Rulebook 1.1)
+1. **Legal actions.** Split "list legal actions" and "apply action" out of the on-screen controls, with tests.
+2. **Defender choices.** AI defaults for every choice the defender makes. Small, and it lets you play against a half-AI right away.
+3. **Movement and shooting.** Candidate positions, guessed ranges, the scorer and Hold vs move-and-shoot. Melee units just walk forward and charge.
+4. **Profiles.** Unit-type profiles, Feign Retreat, charge scoring and the Run token look-ahead.
+5. **Deployment planner.**
+6. **Command cards** from the AI-friendly list.
+7. **AI vs AI** to tune the weights, then a first playtest against Kevin.
+
+Each step leaves the game playable, so work can stop after any of them.
+
 ## First version scope
 - One difficulty level. The AI plays one side and uses a premade army list written for it, with an AI-friendly Command deck.
 - Later: building its own list, more difficulty levels (range error, less randomness, deeper look-ahead), two AI players (useful for automated test games), and better Command card play.
