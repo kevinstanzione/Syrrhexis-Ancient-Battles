@@ -427,7 +427,7 @@ window.SYR_AIPLAY = (function () {
     for (const [cid, flag, nm] of [["flaming-pigs", "pigsReleased", "Flaming Pigs"], ["alpm", "oxenReleased", "Fire Oxen"]]) {
       if (s.players[p][flag]) continue;
       const bs = s.terrain.features.filter(f => f.cardId === cid && f.owner === p);
-      const good = bs.some(f => { const e = SYR_CARDS.beastTarget(s, f, p, cid === "flaming-pigs"); if (!e) return false; const mp = [SYR_TERRAIN.corners(f)], de = Math.min(...U.footprints(e).map(z => G.polyDistance(z, mp[0]))); if (de > 11) return false; return !R().onTable(s, p).some(o => Math.min(...U.footprints(o).map(z => G.polyDistance(z, mp[0]))) < de); });
+      const good = bs.some(f => { const bt = SYR_CARDS.beastTarget(s, f, p, cid === "flaming-pigs"), e = bt && bt.unit; if (!e) return false; const mp = [SYR_TERRAIN.corners(f)], de = Math.min(...U.footprints(e).map(z => G.polyDistance(z, mp[0]))); if (de > 11) return false; return !R().onTable(s, p).some(o => Math.min(...U.footprints(o).map(z => G.polyDistance(z, mp[0]))) < de); });
       if (good) return { type: "cards/releaseBeasts", payload: { player: p, card: cid }, say: `sets the ${nm} alight` };
     }
     return null;

@@ -2023,7 +2023,7 @@
       const F = fight(77, F => { pose(F, "p2-u1", 24, 12, 180); });
       const s = F.st(), f = SYR_SETUP.makeFeature(s, "p1", cid, { x: 24, y: 20, facing: 0 }, ++s.terrain.seq);
       s.terrain.features.push(f);
-      ok(s.phase === "activation" && SYR_CARDS.beastTarget(s, f, "p1", cid === "flaming-pigs").id === "p2-u1", `${f.name}: the closest enemy is the Mešedi Retinue`);
+      ok(s.phase === "activation" && SYR_CARDS.beastTarget(s, f, "p1", cid === "flaming-pigs").unit.id === "p2-u1", `${f.name}: the closest enemy is the Mešedi Retinue`);
       const b0 = F.u("p2-u1").tokens.break;
       F.d("cards/releaseBeasts", { player: "p1", card: cid });
       const rec = (F.st().beastLog || []).slice(-1)[0], b = rec && rec.beasts[0], t = F.u("p2-u1");
@@ -2032,6 +2032,19 @@
       ok(!F.st().terrain.features.some(x => x.cardId === cid) && !F.S.dispatch("cards/releaseBeasts", { player: "p1", card: cid }).ok, `${f.name}: removed, and once per game`);
     }
     return null;
+  });
+
+  test("#83: a unit in the way doesn't block a pig's sight, but the pig stops at it", ok => {
+    const F = fight(83, F => { pose(F, "p2-u1", 24, 10, 180); pose(F, "p1-u1", 24, 16, 0); });
+    const s = F.st(), f = SYR_SETUP.makeFeature(s, "p1", "flaming-pigs", { x: 24, y: 22, facing: 0 }, ++s.terrain.seq);
+    s.terrain.features.push(f);
+    const bt = SYR_CARDS.beastTarget(s, f, "p1", true);
+    ok(bt && bt.unit.id === "p2-u1", "it still sees the Mešedi Retinue past its own Hoplîtai", bt && bt.unit.name);
+    const b0 = F.u("p2-u1").tokens.break;
+    F.d("cards/releaseBeasts", { player: "p1", card: "flaming-pigs" });
+    const b = (F.st().beastLog || []).slice(-1)[0].beasts[0];
+    ok(!b.target && /friendly/.test(b.noEffect || "") && F.u("p2-u1").tokens.break === b0, "it runs into the friendly unit first: no effect", JSON.stringify(b).slice(0, 160));
+    return F;
   });
 
   test("#80: Complete Rout is checked again at the end of round 6", ok => {
