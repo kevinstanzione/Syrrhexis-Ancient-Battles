@@ -218,6 +218,9 @@ window.SYR_CHARGE = (function () {
       const prob = sweeps.map(p => M.sweepProblems(s, u, p, "charge", true).errors).flat().filter(e => !e.includes(target.name));
       if (prob.length) { r.fail = `Alignment turn: ${prob[0]}`; return r; }
       pose = deg > 45 ? M.turnPose(u, M.turnPose(u, pose, dir, 45), dir, deg - 45) : M.turnPose(u, pose, dir, deg);
+      // The target is left out of the sweep check above (a unit may turn while touching it), but
+      // the turn may not end on top of it (found by the 2000-point AI vs AI sweep).
+      if (U.footprints(target).some(p => G.polysOverlap(p, trayAt(u, pose)))) { r.fail = `Alignment turn: would end on top of ${target.name}`; return r; }
       const freeAlign = rhombus || (SYR_CARDS.custom(u, "Right Wheel") && dir === "R");   // Rhombus, Right Wheel
       spent += (freeAlign ? 0 : 1 + M.unwieldy(u)) + (deg > 45 ? 1 + M.unwieldy(u) : 0);
       if (deg > 45) r.notes.push("Rhombus: two Alignment turns, the first free");

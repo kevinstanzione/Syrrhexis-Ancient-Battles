@@ -290,7 +290,9 @@ window.SYR_AIPLAY = (function () {
     const placed = R().onTable(s, p), r = role(u);
     const side = placed.filter(o => role(o) === "mounted").length % 2 ? 1 : -1;
     const wantX = r === "mounted" ? W / 2 + side * W * 0.38 : W / 2 + (placed.filter(o => role(o) === r).length % 2 ? 1 : -1) * Math.min(W * 0.3, 3 * placed.filter(o => role(o) === r).length);
-    const rows = { screen: [0.4, 2, 4], line: [2.5, 4, 1, 6], mounted: [2.5, 1, 5], shooter: [7, 5, 9, 2.5] }[r];
+    // Its preferred depths first, then anywhere in the zone (a big army can fill the favourite rows).
+    const pref = { screen: [0.4, 2, 4], line: [2.5, 4, 1, 6], mounted: [2.5, 1, 5], shooter: [7, 5, 9, 2.5] }[r] || [2.5];
+    const rows = pref.concat([0.2, 1.5, 3, 4.5, 6, 7.5, 9, 10.5].filter(x => !pref.includes(x)));
     const front = bottom ? z.y0 : z.y1, inward = bottom ? 1 : -1;
     const xs = []; for (let dx = 0; dx <= W; dx += 1) { xs.push(wantX + dx); if (dx) xs.push(wantX - dx); }
     // Closed Order and mounted units keep out of difficult ground if there is room elsewhere.

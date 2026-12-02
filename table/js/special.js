@@ -11,6 +11,18 @@ window.SYR_SPECIAL = (function () {
   const onTable = s => s.unitOrder.map(id => s.units[id]).filter(u => u.status === "table");
   const minDist = (A, B) => { let d = Infinity; A.forEach(a => B.forEach(b => { d = Math.min(d, G.polyDistance(a, b)); })); return d; };
   const facingOf = v => G.norm(Math.atan2(v.x, -v.y) * 180 / Math.PI);
+  // Turn every Open Order model to face `f`, unless turning in place would swing long bases into
+  // each other (found by the 2000-point AI vs AI sweep): then they keep their facing.
+  // Failing that, they all take the facing most of them already have (a Leader that turned to face
+  // a charge target lines up again), and failing that they keep their own.
+  function faceAll(u, f) {
+    const old = u.models.map(m => m.facing);
+    const clash = () => { const ps = u.models.filter(m => m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing)); return ps.some((a, i) => ps.some((b, j) => j > i && G.polysOverlap(a, b))); };
+    const count = {}; old.forEach(x => { if (x != null) count[x] = (count[x] || 0) + 1; });
+    const common = +Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+    for (const g of [f, common]) { u.models.forEach(m => { if (m.x != null) m.facing = g; }); if (!clash()) return; }
+    u.models.forEach((m, i) => { m.facing = old[i]; });
+  }
   const unitVec = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; };
   const fam = t => M.family(t);
   const hasChar = (u, c) => (u.stats.chars || []).includes(c);
@@ -84,7 +96,7 @@ window.SYR_SPECIAL = (function () {
     if (u.order === "closed") { u.facing = G.norm(u.facing + 180); v = G.forward(u.facing); }
     else {
       v = unitVec(U.centre(def), U.centre(u));
-      u.models.forEach(m => { if (m.x != null) m.facing = facingOf(v); });
+      faceAll(u, facingOf(v));
     }
     const t = furthest(s, u, v, mv, { ignorePath: [def.id] });
     moveUnit(u, v, t);
@@ -134,7 +146,7 @@ window.SYR_SPECIAL = (function () {
       v = G.forward(u.facing);
     } else {
       v = unitVec(U.centre(u), U.centre(by));
-      u.models.forEach(m => { if (m.x != null) m.facing = facingOf(v); });
+      faceAll(u, facingOf(v));
     }
     const t = furthest(s, u, v, mv, { edgeOk: true });
     moveUnit(u, v, t);
@@ -314,7 +326,7 @@ window.SYR_SPECIAL = (function () {
     // Can't reach: it Runs toward the target instead (up to twice its Move, or its Move through
     // Difficult ground), stopping more than 1" from every enemy.
     const before = U.footprints(u), mv = M.moveValue(u), v = unitVec(U.centre(u), U.centre(t));
-    u.models.forEach(m => { if (m.x != null) m.facing = facingOf(v); });
+    faceAll(u, facingOf(v));
     let t2 = furthest(s, u, v, 2 * mv, { action: "run" });
     const touched = M.terrainTouched(s, before.map(p => M.hull(p.concat(p.map(q => ({ x: q.x + v.x * t2, y: q.y + v.y * t2 }))))), u);
     const capped = [...touched].some(g => g === "Marsh" || ((g === "Stony Plain" || g === "Woodland") && !M.surefooted(u, g)));
