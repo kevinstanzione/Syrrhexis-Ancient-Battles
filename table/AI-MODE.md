@@ -40,13 +40,15 @@ For each unit the AI may activate:
 Profiles are weights for the scorer, not separate AIs. A unit's profile is built from its type (Warrior, Light Warrior, Skirmishing Warrior, Cavalry, Light Cavalry, Skirmishing Cavalry, Chariot, Elephant, Light Warmachine), then adjusted for its weapons and special rules.
 
 **Role from weapons**
-- **Melee**: Runs toward the best charge target until it judges it can charge next activation (Charge is up to twice Move). Slows down (a Standard Move, or Hold) when Running would leave it within charge reach of a faster enemy while it carries a Run token. Prefers targets it beats in the fight, and avoids charging into a unit's front when that unit has the advantage.
+- **Melee**: Runs toward the best charge target until it judges it can charge next activation (Charge is up to twice Move). Slows down (a Standard Move, or Hold) when Running would leave it within charge reach of a faster enemy while it carries a Run token. Prefers targets it beats in the fight, and avoids charging into a unit's front when that unit has the advantage. Charge scoring counts the +1 Strength from the Charge token, the Break Tokens a flank or rear charge and Terrify give, and the defender's Hold bonuses (+1 Armor with shields, +1 to Break tests). A failed charge leaves it short and exposed, so a cautious profile only charges when its guess is comfortably inside 2× Move.
 - **Ranged**: Runs until it judges it's in range. It weighs every shot as a trade-off, not just "in range or not":
   - **Hold and shoot**: +1 Accuracy (Hold), and no −1 On the Move. That's 2 points better than moving and shooting, so once a target is in range it usually stays put.
   - **Move and shoot** (Standard Move, or any turn): −1 Accuracy On the Move. Only worth it to bring a target into range or line of sight, reach Close Range (+1 Accuracy) or Direct Fire range (+1 Strength), or get out of a threat.
   - **Run**: can't shoot at all (except Chariots and Elephants at −2 Accuracy, Stable Firing), so it's only for closing distance or escaping.
   - **Throwing Weapons** ignore On the Move, so hybrid units with them lose nothing by moving first.
-  - **Aim and Volley** also reduce Cover by one step, so they're worth more against a target in Cover. Volley costs −1 Accuracy and −1 Strength. Check their exact conditions when building this.
+  - **Aim and Volley** both need the Hold action, and a unit can't use both in the same round. Both reduce Cover by one step.
+    - *Aim*: another +1 Accuracy, so Hold + Aim is +2 Accuracy. Pick it when the target is already in range.
+    - *Volley*: range +50% (a 24” bow reaches 36”) at −1 Accuracy and −1 Strength, and friendly units don't block the shot. Pick it when the target is out of normal range or behind the AI's own line. It suits a unit standing behind the battle line.
   - Keeps away from melee threats and falls back when charged, if it can.
 - **Hybrid** (throwing weapons plus melee): Shoots on the way in and charges when the target is weakened or Suppressed. Otherwise it acts as ranged. If it Holds while charged, it uses its Throwing Weapons.
 
@@ -55,14 +57,16 @@ Profiles are weights for the scorer, not separate AIs. A unit's profile is built
 - **Light Warriors**: second line and flank guard. They fill gaps, take rough terrain and chase weakened units. They avoid frontal fights with Warriors.
 - **Skirmishing Warriors**: screen in front of the line, shoot and get out of the way. They never want a fair melee, and they fall back behind friendly lines before the main lines meet.
 - **Cavalry**: hammer. Held back until an enemy flank or rear opens, or a unit is Broken or Suppressed, then they charge. They avoid frontal charges into steady Warriors and keep out of Difficult Terrain.
-- **Light Cavalry and Skirmishing Cavalry**: harass and hunt. They shoot from range, threaten flanks to pull enemy units out of line, chase fleeing units and kill skirmishers and Warmachines. They use Feign Retreat when charged by anything they can't beat.
+- **Light Cavalry and Skirmishing Cavalry**: harass and hunt. They shoot from range, threaten flanks to pull enemy units out of line, chase fleeing units and kill skirmishers and Warmachines. Units with Feign Retreat use it to bait: it's a charge at only 1× Move (the enemy must be within Move, judged by guess), the enemy loses Army Morale equal to the unit's Unit Strength and the target may be goaded into chasing. The AI uses it to pull a Closed Order unit out of line, ideally into a flank charge from its own Cavalry.
 - **Chariots**: shock on open ground. They charge for impact, avoid all terrain, and don't stay in long melee if they can get out.
 - **Elephants**: battering ram aimed at the enemy's strongest block. They stay away from their own units when they might Stampede, and from enemies with Fear or anti-elephant tricks.
 - **Light Warmachines**: stay back on a good firing line and shoot the biggest target in range. They keep a friendly unit between themselves and fast enemies.
 
 **Modifiers**
 - **Heavy vs light** sits on top of the role. Heavy units hold the line, take frontal fights and keep formation. Light units screen, harass, go for flanks and avoid fair frontal fights.
-- **Levy and Mercenary units**: when Army Morale drops low, they automatically fail Break tests and can't be Rallied. A Mercenary unit can only be Rallied by a Noble unit or a Mercenary unit with greater base Training. So they are deployed and kept within reach of a Noble or a higher-Training Mercenary unit where possible, and score staying close to one highly. Check the Levy Rally rule when building this.
+- **Levy and Mercenary units**: they're the first to go when Army Morale drops. At 75% or less they get −1 Training, and at 25% or less they automatically fail Break tests and can't be Rallied.
+  - *Mercenary*: can Rally itself, but another unit can only Rally it if that unit is Noble or a Mercenary with greater base Training. So Mercenary units are deployed and kept near a Noble or a higher-Training Mercenary unit where possible, and score staying close to one highly.
+  - *Levy*: the core rules give no extra Rally limit, but a Levy unit counts less Unit Strength (the rear rank doesn't count, or half for Open Order). It's a weak unit, so it holds a quiet part of the line or sits in support behind a better unit, near a leader if an army rule rewards that. Check each army's own Levy rules when building this.
 - **Units with valuable characters** (Lord, Standard Bearer, Musician, Commander and other Retinue characters): high Army Morale value, so they take fewer risks. The Retinue stays close to the units it buffs (a Commander orders within 6”, or 18” for a unit with a Standard Bearer). It is committed late, to a fight that's already going, or against a breaking unit.
 - **Low Training**: more cautious, because Break tests are more likely to fail. It values Hold's +1 to Break and Fear tests more, especially near Fear-causing enemies.
 - **Shield or Heavy Shield**: values Hold more (+1 Armor). A Heavy Shield unit avoids Running near enemies (−1 Armor).
@@ -70,7 +74,7 @@ Profiles are weights for the scorer, not separate AIs. A unit's profile is built
 ## Deployment
 Rules of thumb in order, each placement made with guessed distances like everything else:
 1. Battle line of Warriors in the center, the strongest blocks opposite the enemy's strongest (or the middle if the enemy hasn't deployed yet).
-2. Levy and Mercenary units next to the Nobles or higher-Training Mercenaries that can Rally them.
+2. Mercenary units next to the Nobles or higher-Training Mercenaries that can Rally them. Levy units on a quiet stretch of the line or in support behind better units.
 3. Retinue behind the center, within its order range of the most units.
 4. Cavalry and Chariots on the wings with open ground in front, Light Cavalry on the far flanks.
 5. Skirmishers in front of the line, Warmachines behind it with a clear line of fire.
@@ -79,7 +83,9 @@ Rules of thumb in order, each placement made with guessed distances like everyth
 ## Choices it must make
 - **Defender choices**: Skirmish Captain fall back (away from the charger, toward friends), Bump side (the side away from more enemies), Collision target (the weakest unit in reach), Charge Leader and Focus (the weakest-armoured target), Half Strength models (keep the characters).
 - **Break and Rally**: Rally when the unit is out of combat and worth saving. Otherwise let it flee toward a Rally source.
-- **Command cards**: first version plays only obvious cards: a reactive card when it saves a unit or wins a combat, Weather and Ongoing cards when they hurt the enemy more. It holds the rest.
+- **Command cards**:
+  - *Choosing the hand*: after Major Terrain is chosen and before deployment, it secretly picks 3 of its 6 cards. Rules of thumb: one card that suits the terrain, one reactive card (to save a unit or win a combat), one card that boosts its strongest unit type. It notes which of the opponent's 6 cards could counter it.
+  - *Playing cards* (first version, obvious plays only): a reactive card when it saves a unit or wins a combat. A Weather card in the End of the Round Phase when it had the Initiative and the weather favours its army more (for example rain against an enemy with more shooting). Ongoing cards when they hurt the enemy more. It holds the rest.
 
 ## First version scope
 - One difficulty level. The AI plays one side and uses a premade army list.
