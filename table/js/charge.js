@@ -533,15 +533,19 @@ window.SYR_CHARGE = (function () {
     const order = nv.models.map((m, i) => ({ m, i })).filter(o => o.m.x != null).sort((a, b) => G.segPointDist(a.m, seg[0], seg[1]) - G.segPointDist(b.m, seg[0], seg[1]));
     // Every other unit, the one being piled onto included: models touch it but never overlap it.
     const others = onTable(s).filter(o => o.id !== mover.id);
-    const placed = [];
+    // Where every model of the unit stands now (moved ones at their new spot): a model may not end
+    // on any of them, including those still waiting to move (found by AI vs AI, 2026-12-02).
+    const cur = nv.models.map(m => (m.x != null ? G.rectCorners(m.x, m.y, m.w, m.d, m.facing) : null));
+    let moving = -1;
     const free = (x, y, m) => {
       const poly = G.rectCorners(x, y, m.w, m.d, m.facing === undefined ? face : (m.facing === null ? face : m.facing));
-      if (placed.some(p => G.polysOverlap(p, poly))) return false;
+      if (cur.some((p, k) => k !== moving && p && G.polysOverlap(p, poly))) return false;
       if (others.some(o => U.footprints(o).some(z => G.polysOverlap(z, poly)))) return false;
       return true;
     };
     const done = [];
     order.forEach(({ m, i }) => {
+      moving = i;
       const from = { x: m.x, y: m.y, facing: m.facing }, origin = (origins && origins[i]) || from;
       const cands = slots.filter(sl => !sl.used).map(sl => ({ sl, dist: Math.hypot(sl.x - m.x, sl.y - m.y) })).sort((a, b) => a.dist - b.dist);
       // A contact spot must keep the unit in Cohesion: within 1" of a model that has already piled in.
@@ -553,8 +557,8 @@ window.SYR_CHARGE = (function () {
         const tgt = cands[0] ? cands[0].sl : { x: mid.x, y: mid.y };
         Object.assign(m, trail(m, from, tgt, done, maxMove, (x, y, f) => free(x, y, Object.assign({}, m, { facing: f }))));
       }
-      placed.push(G.rectCorners(m.x, m.y, m.w, m.d, m.facing));
-      done.push({ from: origin, to: { x: m.x, y: m.y }, poly: placed[placed.length - 1], w: m.w, d: m.d });
+      cur[i] = G.rectCorners(m.x, m.y, m.w, m.d, m.facing);
+      done.push({ from: origin, to: { x: m.x, y: m.y }, poly: cur[i], w: m.w, d: m.d });
     });
     const c = U.centre(nv); nv.x = c.x; nv.y = c.y;
     return nv.models.map(m => ({ x: m.x, y: m.y, facing: m.facing }));

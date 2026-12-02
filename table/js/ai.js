@@ -70,8 +70,9 @@ window.SYR_AI = (function () {
         const ok = acceptChallenge(s, x.challenge);
         return { type: "cards/challenge", payload: { player: seat, accept: ok }, say: ok ? "accepts the Single Combat" : "refuses the Single Combat" };
       }
-      // A reactive Command card window: Command card play comes in a later step, so pass.
-      return { type: "window/pass", payload: { player: seat }, say: "doesn't respond" };
+      // A reactive Command card window: answer with a card it knows how to play (AI-CARDS.md), else pass.
+      const c = window.SYR_AIPLAY && SYR_AIPLAY.cardPlay(s, seat, w);
+      return c || { type: "window/pass", payload: { player: seat }, say: "doesn't respond" };
     }
     const t = s.turn;
     if (t.goad && s.units[t.goad.unit] && s.units[t.goad.unit].owner === seat) {

@@ -1,6 +1,6 @@
 # AI mode
 
-Status: planned 2026-12-01; Rulebook 1.1 is out, and a first, simple AI plays whole games (2026-12-02): `js/ai.js` (choices) and `js/aiplay.js` (turns). It sets up and deploys too (simple version of the Deployment rules below). Moves are chosen by a profile-weighted scorer (2026-12-02); Command cards aren't played yet.
+Status: planned 2026-12-01; Rulebook 1.1 is out, and a first, simple AI plays whole games (2026-12-02): `js/ai.js` (choices) and `js/aiplay.js` (turns). It sets up and deploys too (simple version of the Deployment rules below). Moves are chosen by a profile-weighted scorer, and it plays the Command cards marked easy in AI-CARDS.md (2026-12-02).
 
 ## What kind of AI
 - A scripted opponent built on rules of thumb, not an LLM. Each activation it looks at the legal actions, scores each one by its unit's behaviour profile (below), and picks the best, with a little randomness so it isn't fully predictable.
@@ -94,7 +94,7 @@ Rules of thumb in order, each placement made with guessed distances like everyth
 3. **Movement and shooting.** Candidate positions, guessed ranges, the scorer and Hold vs move-and-shoot. Melee units just walk forward and charge. **First version built 2026-12-02** (`js/aiplay.js`): Order Tokens (units that can Charge or shoot first); Charges by guessed distance (±15%), checking the path and Alignment turn as a player can see them; melee units advance to Charge, holding back from a faster enemy rather than Running into its reach; ranged units Hold and shoot in range (Aim, or Volley beyond normal range); the winner of a Melee Pushes. No scorer yet: fixed rules of thumb.
 4. **Profiles.** Unit-type profiles, Feign Retreat, charge scoring and the Run token look-ahead. **First version built 2026-12-02:** five profiles (line, mounted, screen, shooter, retinue) set the weights for aggression, caution, the odds needed to Charge a front, and the value of a flank. Each candidate (Charge, Hold, Standard Move or Run toward the target or 30° either side of it, half a Standard Move) is scored on: progress toward the enemy, how well placed it ends to Charge next activation, shooting value (Hold +1 Accuracy, moving -1), and danger (each enemy it guesses could Charge it, weighted by how much stronger it is, worse with a Run token, better with Hold), less a cost for ending Closed Order or mounted units in difficult ground. Charges are scored on power odds (Unit Strength x Training x armor x Health left), a flank or rear, Break Tokens and fleeing targets, and need the real allowance (terrain caps a Charge at Move, which a player can see) to cover the guessed distance. Retinues commit from round 3; everyone gets bolder as the rounds run out; Training 4 or less is more careful. Deployment keeps Closed Order and mounted units out of difficult ground when there's room. Not yet: Feign Retreat as bait, screening by skirmishers, holding units back in reserve, and support between units.
 5. **Deployment planner.** **First version built 2026-12-02:** the AI takes every setup step (Major Terrain, hand, terrain passes, declarations, who deploys first: the other player) and deploys battle line in the center, Cavalry, Chariots and Elephants on the wings, skirmishers in front and shooters behind, searching outward from those spots for a legal place. No terrain cards, Reserves, Scouts or Ambush yet.
-6. **Command cards** from the AI-friendly list.
+6. **Command cards** from the AI-friendly list. **Built 2026-12-02:** all 124 cards triaged in [AI-CARDS.md](AI-CARDS.md): 54 easy (the AI plays them, each with a when-and-on-whom rule), 36 later, 28 setup cards (not yet: the AI places no terrain), 6 army-list only. It answers reactive windows with an easy card, picks easy cards for its hand, and AI vs AI lists get a 6-card deck of them.
 7. **AI vs AI** to tune the weights, then a first playtest against Kevin. **Runner built 2026-12-02:** `SYR_AIPLAY.playGame(seed)` plays a whole Quick battle with no screen (about 0.6 s), and the button's "AI vs AI" setting plays one on the table to watch.
 
 ### First AI vs AI playtest (2026-12-02, 40 Quick battles)
@@ -125,6 +125,19 @@ Rules of thumb in order, each placement made with guessed distances like everyth
 - **Why the old AI was passive:** it Held whenever *any* faster enemy could reach it with a Run token, and nearly every army has fast cavalry or chariots, so whole armies stood 20" apart all game. It also deployed Closed Order units into a Marsh, where they crawl and Charge only their Move.
 - With the scorer: losers end on 30% Army Morale on average (was about 85%), winners on 63% (was about 90%), 3 Complete Routs (was 0); Charges fail 24% of the time (misjudged distance). No errors, stuck games, refused moves or overlaps.
 - Results: Greece v Hittite 2-2 (was 4-0 to the Hittites: an artefact of the old AI), Egypt v Assyria 2-2, Sumer v Kush 2-2, Persia over Alexander 3-1, and 4-0 for Qin over the Mauryans, Rome over Hannibal, and the Barbarians over the Aztecs. Still only 4 games per pairing with auto-built lists: worth watching, not conclusive.
+
+### Fourth AI vs AI playtest (2026-12-02, Command cards; the three 4-0 pairings, 10 seeds each, both sides)
+- **Table bug found and fixed:** when Open Order models Piled In onto a side, a model could land on a squadmate that hadn't moved yet; the unit then couldn't even Hold and the game stuck (3 of 58 games). Every model of the unit is now checked (regression test added).
+- After the fix: 54 games, no errors, stuck games or refused moves. The AI played its cards most games (e.g. War Hymn, The Crescent, Impetus in all 20 Rome v Hannibal games).
+
+| Pairing (points) | Wins | Avg Army Morale left |
+|---|---|---|
+| European Barbarians v Aztec Empire | Barbarians 16-1 | 58% v 33% |
+| Imperial Rome v Hannibal's Forces | Rome 14-6 | 68% v 51% |
+| Qin China v Mauryan Empire | Qin 12-5 | 58% v 34% |
+
+- **Who does the damage:** the Barbarians' Marhōz (Germanic cavalry) and Harjōz (warband); the Aztec Cuāuhocēlōmeh Retinue (Light Warrior) was destroyed in 16 of 17 games. Qin's Gajs Srə (crossbow cavalry) did 260 damage over 17 games, three times the next unit; the Mauryan Aśvāroha (javelin horsemen) were destroyed in 15 of 17. Rome's Lēgiōnāriī and Veterānī did most of Rome's damage.
+- **Read with care:** one auto-built list per army (the Aztec list is mostly Light Warriors), and the AI still throws light cavalry into fights it shouldn't (Explōrātōrēs and Equitēs Hispānī destroyed in 12 of 20). Worth a look for pricing: Gajs Srə, and the Aztec Light Warriors against heavier infantry.
 - **Rules gap found (for Kevin):** Complete Rout is only checked in the Update step at the start of the Morale Phase. Army Morale lost later in that phase (Break tests, Flee moves) counts at the next round's Update, but in round 6 there is none, so an army can end at 0% or less and the game is still decided on Morale % (Aztec v Barbarians, seed 1: the Barbarians ended at -8%). Kevin: yes. It now does (RULINGS #80, built 2026-12-02).
 
 Each step leaves the game playable, so work can stop after any of them.

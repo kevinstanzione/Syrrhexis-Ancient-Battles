@@ -308,7 +308,12 @@ window.SYR_AIPLAY = (function () {
     }
     if (step === "hands") {
       // Command card play comes later: pick the first cards (AI-MODE.md: AI lists get AI-friendly decks).
-      for (const p of ["p1", "p2"]) if (mine(p) && !s.players[p].cards.hand) { const n = Math.min(3, s.players[p].cards.deck.length); return [{ type: "cards/pickHand", payload: { player: p, hand: Array.from({ length: n }, (_, i) => i) }, say: "picks its hand" }]; }
+      for (const p of ["p1", "p2"]) if (mine(p) && !s.players[p].cards.hand) {
+        // Cards it knows how to play first (AI-CARDS.md), then the rest in deck order.
+        const deck = s.players[p].cards.deck, n = Math.min(3, deck.length);
+        const order = deck.map((cid, i) => i).sort((a, b) => easyCard(deck[b]) - easyCard(deck[a]) || a - b);
+        return [{ type: "cards/pickHand", payload: { player: p, hand: order.slice(0, n) }, say: "picks its hand" }];
+      }
       return null;
     }
     if (step === "terrain") return mine(st.terrainTurn) ? [{ type: "terrain/pass", payload: { player: st.terrainTurn }, say: "places no terrain" }] : null;
@@ -356,7 +361,18 @@ window.SYR_AIPLAY = (function () {
       }
     }
     list.points = base.pts;
+    list.commands = aiDeck(armyId, list);
     return list;
+  }
+  // A 6-card Command deck of cards the AI plays well (AI-CARDS.md): the army's own first, then
+  // general ones. Cards that need a Special Character the list doesn't take are left out.
+  function aiDeck(armyId, list) {
+    const all = (window.NHB_DATA && NHB_DATA.commands) || [];
+    const ok = c => easyCard(c.id) && !/Requires your/.test(c.text) && !(SYR_SETUP.SETUP_CARDS || {})[c.id];
+    const faction = all.filter(c => ok(c) && (c.armies || []).includes(armyId));
+    const generic = ["war-hymn", "hold-the-line", "staggering-impact", "mass-volley", "last-stand", "downpour", "favorable-omens"]
+      .map(id => all.find(c => c.id === id)).filter(c => c && ok(c) && !(c.armies || []).length);
+    return faction.concat(generic).map(c => c.id).filter((id, i, a) => a.indexOf(id) === i).slice(0, 6);
   }
   // Two lists as close in points as the armies allow: the bigger one is rebuilt to the smaller's total.
   function matchup(a, b, target) {
@@ -365,10 +381,105 @@ window.SYR_AIPLAY = (function () {
     return [A, B];
   }
 
+  // ---------- Command cards (AI-MODE.md, "Command cards"; the triage is in AI-CARDS.md) ----------
+  // Only the cards marked easy have a rule here: when to play it, and on whom. The table checks
+  // timing and eligible units (SYR_CARDS.playable / targets); the AI only decides yes or no.
+  const own = (s, p) => R().onTable(s, p);
+  const nearFoe = (s, u) => { const f = foes(s, u.owner); return f.length ? Math.min(...f.map(o => gap(u, o))) : 99; };
+  const closeTo = (s, p, d, f) => own(s, p).some(u => (!f || f(u)) && (SYR_CHARGE.locked(s, u) || nearFoe(s, u) <= d));
+  const hasShots = (s, p, f) => own(s, p).some(u => (!f || f(u)) && maxRange(u) && nearFoe(s, u) <= maxRange(u));
+  const inMelee = (s, p, f) => own(s, p).some(u => (!f || f(u)) && SYR_CHARGE.locked(s, u));
+  const pct = (s, p) => { const a = s.players[p].army; return a.startMorale ? a.morale / a.startMorale : 1; };
+  const fam = (u, k) => M.family(u.type) === k;
+  const byNear = (s, list) => list.slice().sort((a, b) => nearFoe(s, a) - nearFoe(s, b));
+  const CARD_AI = {
+    // Fighting buffs: play when contact is close (an own unit within 8" of an enemy, or Locked).
+    "gods-steward":            { when: (s, p) => closeTo(s, p, 8) },
+    "war-hymn":                { when: (s, p) => closeTo(s, p, 12, u => u.order === "closed") },
+    "hold-the-line":           { when: (s, p) => closeTo(s, p, 8, u => u.order === "closed") },
+    "melammu-of-assur":        { when: (s, p) => closeTo(s, p, 8) },
+    "wall-of-shields":         { when: (s, p) => closeTo(s, p, 8, u => fam(u, "Warrior")) },
+    "othismos":                { when: (s, p) => s.phase === "combat" && inMelee(s, p, u => M.hasRule(u, "Phalanx") && u.tokens.action === "charge") },
+    "embolon":                 { when: (s, p) => closeTo(s, p, 12, u => u.order === "closed" && (fam(u, "Cavalry") || fam(u, "Chariot"))) },
+    "trampling-the-nine-bows": { when: (s, p) => own(s, p).some(u => fam(u, "Chariot") && foes(s, p).some(o => (o.tokens.break || o.tokens.action === "flee") && gap(u, o) <= 2 * mv(u))) },
+    "blood-for-huitzilopochtli": { when: (s, p) => closeTo(s, p, 8, u => (u.stats.chars || []).includes("Shaman")) },
+    "thousand-gods-of-hatti":  { when: (s, p) => own(s, p).some(u => /Mešedi Retinue/.test(u.name)) && closeTo(s, p, 8) },
+    "chariots-of-the-storm-god": { when: (s, p) => closeTo(s, p, 12, u => fam(u, "Chariot")) },
+    "lead-from-the-front":     { when: (s, p) => inMelee(s, p, u => (u.stats.chars || []).includes("Commander")) && pct(s, p) > 0.5 },
+    "purification-before-amun": { when: (s, p) => closeTo(s, p, 12) },
+    "running-stele":           { when: (s, p) => s.round <= 3 && !closeTo(s, p, 4) },
+    "sound-the-advance":       { when: (s, p) => s.round <= 2 },
+    "follow-the-eagle":        { when: (s, p) => closeTo(s, p, 14) },
+    "crossing-the-orontes":    { when: (s, p) => own(s, p).some(u => M.groundsUnder(s, u).has("Marsh")) },
+    "amun-my-father":          { when: (s, p) => closeTo(s, p, 12) },
+    "sweeping-flood":          { when: (s, p) => own(s, p).some(u => /Mugerri Šarri Retinue/.test(u.name)) && closeTo(s, p, 20) },
+    "groups-of-five":          { when: (s, p) => closeTo(s, p, 16) },
+    "in-the-shade":            { when: (s, p) => own(s, p).some(u => M.hasRule(u, "Phalanx")) && foes(s, p).some(o => maxRange(o) >= 12) },
+    // Shooting buffs: play when its shooters have targets in range.
+    "shoot-in-ranks":          { when: (s, p) => hasShots(s, p, u => M.hasRule(u, "Volley")) },
+    "blot-out-the-sun":        { when: (s, p) => hasShots(s, p) },
+    "archers-of-assur":        { when: (s, p) => hasShots(s, p, u => M.hasRule(u, "Pavise")) },
+    "ten-thousand-crossbows":  { when: (s, p) => hasShots(s, p) },
+    "ta-seti":                 { when: (s, p) => hasShots(s, p, u => M.hasRule(u, "Aim")) },
+    "mass-volley":             { when: (s, p) => hasShots(s, p), pick: (s, p, tg) => byNear(s, tg.units).slice(0, 1) },
+    "impetus":                 { when: (s, p) => closeTo(s, p, 10) },
+    "scythicon-poison":        { when: (s, p) => hasShots(s, p), pick: (s, p, tg) => byNear(s, tg.units).slice(0, tg.max) },
+    "visa":                    { when: (s, p) => closeTo(s, p, 8), pick: (s, p, tg) => byNear(s, tg.units).slice(0, tg.max) },
+    // Break Tokens off, Health back.
+    "aristanders-eagle":       { when: (s, p) => own(s, p).reduce((a, u) => a + (u.tokens.break || 0), 0) >= 3 },
+    "horses-of-piye":          { when: (s, p) => own(s, p).some(u => /Wrrywt|Ssmtyw/.test(u.name) && u.tokens.break) },
+    "the-colors-must-not-fall": { when: (s, p, tg) => tg.units.some(u => u.tokens.break >= 2 || u.tokens.action === "flee"), pick: (s, p, tg) => tg.units.filter(u => u.tokens.break >= 2 || u.tokens.action === "flee") },
+    "triplex-acies":           { when: (s, p, tg) => tg.units.some(u => (u.damage || 0) >= u.stats.health.hp / 3), pick: (s, p, tg) => tg.units.slice().sort((a, b) => (b.damage || 0) - (a.damage || 0)).slice(0, 1) },
+    // The Combat Phase, when its units are fighting.
+    "ranks-of-merit":          { when: (s, p) => inMelee(s, p) },
+    "heads-for-rank":          { when: (s, p) => inMelee(s, p) },
+    "changping":               { when: (s, p) => inMelee(s, p) },
+    "the-crescent":            { when: (s, p) => inMelee(s, p) },
+    // Against the enemy.
+    "words-of-the-rab-shaqe":  { when: (s, p, tg) => tg.units.length > 0, pick: (s, p, tg) => tg.units.slice().sort((a, b) => (b.tokens.break || 0) - (a.tokens.break || 0) || power(b) - power(a)).slice(0, 1) },
+    "death-whistle":           { when: (s, p) => foes(s, p).filter(o => o.tokens.action === "hold").length >= 2 },
+    "bribed-mercenaries":      { when: (s, p, tg) => tg.units.some(o => nearFoe(s, o) <= 12), pick: (s, p, tg) => byNear(s, tg.units).slice(0, 1) },
+    "last-stand":              { when: (s, p) => pct(s, p) < 0.4 && inMelee(s, p) },
+    "flower-war":              { when: (s, p) => Object.values(s.units).filter(u => u.owner !== p && u.status === "removed").length >= 2 },
+    "favorable-omens":         { when: () => true },
+    "brq":                     { when: (s, p) => own(s, p).filter(u => u.tokens.action === "hold").length >= 2 },
+    "all-of-mankind":          { when: (s, p) => own(s, p).some(u => M.hasRule(u, "Mercenary")) },
+    "caturanga":               { when: () => true },
+    // Weather: Downpour when the enemy relies on shooting more than it does.
+    "downpour":                { when: (s, p) => foes(s, p).filter(o => isRanged(o)).length > own(s, p).filter(u => isRanged(u)).length },
+    // Reactions: always worth it when the moment comes.
+    "staggering-impact":       { react: true },
+    "trumpeting-charge":       { react: true },
+    "breaking-the-ranks":      { react: true },
+    "golden-spearmen":         { react: true },
+    "raid-the-baggage":        { react: true },
+    "bow-of-the-kushite-king": { react: true, pick: (s, p, tg) => tg.units.slice(0, tg.max) },
+  };
+  const easyCard = cid => !!CARD_AI[cid];
+  // A card event for `p` now, or null. `w`: an open window it may answer.
+  function cardPlay(s, p, w) {
+    const c = s.players[p] && s.players[p].cards; if (!c || !c.hand) return null;
+    for (const slot of c.hand) {
+      const cid = c.deck[slot], rule = CARD_AI[cid];
+      if (!rule || (w && !w.cards.includes(cid)) || (!w && rule.react)) continue;
+      if (SYR_CARDS.playable(s, p, slot)) continue;
+      const tg = SYR_CARDS.targets(s, p, cid);
+      if (rule.when && !rule.when(s, p, tg)) continue;
+      let targets = [];
+      if (tg.max || tg.enemy) {
+        targets = (rule.pick ? rule.pick(s, p, tg) : byNear(s, tg.units).slice(0, tg.exact || tg.max || 1)).map(u => u.id);
+        if (!targets.length || (tg.exact && targets.length !== tg.exact)) continue;
+      }
+      const name = (SYR_SETUP.card(cid) || { name: cid }).name;
+      return { type: "cards/battle", payload: { player: p, slot, targets }, say: `plays ${name}` };
+    }
+    return null;
+  }
+
   // ---------- What happens next ----------
   // Returns a list of candidate events for `who` (best first), or null. `shared`: also take the
   // steps that belong to both players (starting a round, resolving Melees, Morale steps).
-  function next(s, who, shared) {
+  function nextAction(s, who, shared) {
     const mine = p => who === "both" || who === p;
     if (!s || s.phase === "over") return null;
     if (s.phase === "setup") return setup(s, mine, shared);
@@ -418,6 +529,18 @@ window.SYR_AIPLAY = (function () {
     return null;
   }
 
+  // Before its own action at a quiet moment, the AI may play a Command card.
+  function next(s, who, shared) {
+    const base = nextAction(s, who, shared);
+    if (!s || s.phase === "setup" || s.phase === "over" || SYR_CARDS.windowOpen(s) || !SYR_CARDS.quiet(s)) return base;
+    for (const p of ["p1", "p2"]) {
+      if (!(who === "both" || who === p)) continue;
+      const c = cardPlay(s, p, null);
+      if (c) return [c].concat(base || []);
+    }
+    return base;
+  }
+
   // ---------- AI vs AI, without the screen ----------
   // Plays one game on a fresh store: Quick battle (two small armies already deployed), the AI on
   // both sides. Returns what happened, every refused AI choice, and where it got stuck if it did.
@@ -446,5 +569,5 @@ window.SYR_AIPLAY = (function () {
     return { seed: gameSeed, over: s.phase === "over", result: s.result || null, round: s.round, events: S.events.length, p1: pl("p1"), p2: pl("p2"), stuck, refused, counts, errors: S.errors.slice(), store: S };
   }
 
-  return { next, playGame, armyList, matchup, deployPose, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
+  return { next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
 })();

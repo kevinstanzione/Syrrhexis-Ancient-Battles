@@ -2005,6 +2005,25 @@
     return { st: () => g.store.state };
   });
 
+  test("AI Command cards: AI lists get a legal deck of cards it plays well, and it plays them", ok => {
+    const lists = SYR_AIPLAY.matchup("egypt", "assyria", 1000);
+    const a = lists.map(l => SYR_UNITS.buildArmy(l, "p1"));
+    ok(a.every(x => x.deck.length === 6 && !x.warnings.length && x.deck.every(id => SYR_AIPLAY.easyCard(id))), "two 6-card decks, every card one the AI knows how to play", a.map(x => x.deck.join(",")).join(" / "));
+    const g = SYR_AIPLAY.playGame(1, { lists });
+    const plays = (g.store.state.cardLog || []).filter(r => r.battle);
+    ok(plays.length >= 1 && !g.refused.length && !g.errors.length, "it plays cards during the battle, none refused", plays.map(r => r.cardId).join(", ") + " " + g.refused.map(r => r.error).join("; ").slice(0, 200));
+    return { st: () => g.store.state };
+  });
+
+  test("Open Order Pile In never puts two of the unit's models on top of each other (found by AI vs AI)", ok => {
+    // Barbarians v Aztecs, seed 3: a charged Open Order unit's Pile In moved a model onto a
+    // squadmate that hadn't moved yet; the unit then couldn't even Hold and the game stuck.
+    const g = SYR_AIPLAY.playGame(3, { lists: SYR_AIPLAY.matchup("barbarians", "aztec", 1000) });
+    ok(g.over && !g.refused.length && !g.errors.length, "the game plays to the end with no refused moves", g.stuck ? JSON.stringify(g.stuck).slice(0, 200) : g.refused.map(r => r.error).join("; ").slice(0, 200));
+    ok(!audit(g.store.state).length, "no overlaps at the end", audit(g.store.state).join("; "));
+    return { st: () => g.store.state };
+  });
+
   test("Pile In: a defender that turns flush closes in toward the charger, not away (found by AI vs AI)", ok => {
     // From AI vs AI game 27: the Mešedi Retinue charges the Hoplîtai Retinue at an angle, beside
     // the Hoplîtai. The defender turned flush, then slid 2" the wrong way, onto the Hoplîtai.
