@@ -1,8 +1,8 @@
 # Command cards and the AI
 
-Triage of all 124 Command cards (2026-12-02) for building AI army lists. The AI plays the **easy** cards itself: each has a rule in `js/aiplay.js` (`CARD_AI`) for when to play it and on whom. The table checks timing and eligible units, so the AI only decides yes or no. Put only easy cards in an AI list's deck.
+Triage of all 124 Command cards (2026-12-02) for building AI army lists. The AI plays the **easy** cards itself: each has a rule in `js/aiplay.js` (`CARD_AI`) for when to play it and on whom. The table checks timing and eligible units, so the AI only decides yes or no. Put only easy cards (and the setup cards it plays, below) in an AI list's deck.
 
-When it picks its 3-card hand, the AI takes easy cards first. For AI vs AI, `SYR_AIPLAY.matchup` gives each list a 6-card deck: the army's own easy cards first, then War Hymn, Hold the Line, Staggering Impact, Mass Volley, Last Stand, Downpour and Favorable Omens. Cards that need a Special Character the list doesn't have are skipped.
+When it picks its 3-card hand, the AI takes easy cards first. For AI vs AI, `SYR_AIPLAY.matchup` gives each list a 6-card deck: the army's own easy cards first, then War Hymn, Field Wall, Hold the Line, Vanguard, Staggering Impact, Mass Volley, Dense Brush, Last Stand and Downpour. Cards that need a Special Character the list doesn't have are skipped.
 
 ## Easy: the AI plays these (54)
 
@@ -50,12 +50,27 @@ Each needs a judgment call or planning the AI doesn't make yet.
 
 **Weather other than Downpour:** Sandstorm, Scorching Heat, The Eclipse, Trasimene Fog.
 
-## Setup cards: not yet (28)
+## Setup cards (28): the AI plays 24 of them (2026-12-02)
 
-The AI passes on terrain and doesn't use deployment cards, so leave these out of AI decks for now:
-- **Terrain and Obstacles:** Muriq-Tidnim, Monument, Field Wall, Watchtower, Dense Brush, Crumbled Ruins, Flooded Field, Prepared Ground, Fossa, Līlia, Chinampas, The Straight Road, Phocian Wall, Wagon Laager.
-- **Released Obstacles:** Rolling Wagons, Flaming Pigs, Fire Oxen.
-- **Deployment and scouting:** Night March, Sappers, Hidden Ravine, Vanguard, Spy, Kadesh Ambush, Oblique Advance, The Aruna Road, Battle Array, Mago's Ambush, Teutoburg.
+**Terrain and Obstacles, on its terrain turn.** Each goes to a spot the AI prefers, then the nearest spot the table accepts:
+- Field Wall, Phocian Wall, the Watchtower and the Wagon Laager: along the front of its own deployment zone.
+- Muriq-Tidnim and Līlia: just in front of its zone.
+- Rolling Wagons, Flaming Pigs and Fire Oxen: in a row along its front.
+- The Monument: on its own side of the field.
+- Dense Brush, Mago's Ambush and Teutoburg: the center.
+- Flooded Field, Chinampas and Crumbled Ruins: the enemy's side, to slow it down.
+- The Fossa: across its own front. The Straight Road: off center. Prepared Ground: its own half.
+
+**Deployment cards, while declaring:** Hidden Ravine, Vanguard, Kadesh Ambush, The Aruna Road, Teutoburg and Mago's Ambush go to their fastest eligible units. Every unit with Scout or Ambush (its own rule or granted) Scouts or Ambushes, placed as close to the enemy army as the rules allow (Ambushers toward its flank).
+
+**Other:** Spy is always played. Night March is played when the enemy has more shooting units. **Rolling Wagons** are released at the start of an Activation Phase when an enemy unit stands in a wagon's lane with no friendly unit in the way.
+
+**Not yet (4):**
+- Oblique Advance and Battle Array (positional judgment).
+- Sappers: the AI lets enemy Obstacles stand.
+- Flaming Pigs and Fire Oxen are placed but never set alight: the table doesn't automate their release yet.
+
+Known gap: a Rolling Wagon placed in the Major Terrain (Marsh, Woodland or Stony Plain) stops at once when released.
 
 ## Army list only (6)
 

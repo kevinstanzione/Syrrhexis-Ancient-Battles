@@ -2061,6 +2061,19 @@
     return { st: () => g.store.state };
   });
 
+  test("AI setup cards: terrain placed, Scout and Ambush granted and used, wagons released", ok => {
+    const g = SYR_AIPLAY.playGame(1, { lists: SYR_AIPLAY.matchup("rome", "hittite", 1000) });
+    const s = g.store.state, played = p => s.players[p].cards.played.filter(x => !x.battle).map(x => x.cardId);
+    ok(played("p1").includes("fossa") && s.terrain.features.some(f => f.cardId === "fossa" && f.owner === "p1"), "Rome plays the Fossa and places it legally", played("p1").join(","));
+    ok(played("p2").includes("kadesh-ambush") && Object.values(s.units).some(u => u.owner === "p2" && u.deployedAs === "scout"), "the Hittites give a Chariot Scout (Kadesh Ambush) and Scout with it", played("p2").join(","));
+    ok(Object.values(s.units).some(u => u.deployedAs === "ambush"), "units with Ambush deploy from Ambush");
+    ok(g.over && !g.refused.length && !g.errors.length, "the game plays to the end, nothing refused", g.refused.map(r => r.error).join("; ").slice(0, 200));
+    const L = SYR_AIPLAY.matchup("greek", "persia", 1000); L[0].commands = ["rolling-wagons", "monument", "spy", "war-hymn", "hold-the-line", "field-wall"];
+    const w = SYR_AIPLAY.playGame(1, { lists: L }), ws = w.store.state;
+    ok(ws.players.p1.cards.played.some(x => x.cardId === "rolling-wagons") && ws.players.p1.wagonsReleased, "Rolling Wagons: placed, then released when an enemy stands in a lane (released wagons leave the board)", String(ws.players.p1.wagonsReleased));
+    return { st: () => s };
+  });
+
   test("Pile In: a defender that turns flush closes in toward the charger, not away (found by AI vs AI)", ok => {
     // From AI vs AI game 27: the Mešedi Retinue charges the Hoplîtai Retinue at an angle, beside
     // the Hoplîtai. The defender turned flush, then slid 2" the wrong way, onto the Hoplîtai.

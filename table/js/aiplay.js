@@ -291,7 +291,8 @@ window.SYR_AIPLAY = (function () {
     return "line";
   }
   // A legal deployment pose for `u`, searched from the spot its role wants, or null.
-  function deployPose(s, u) {
+  function deployPose(s, u, mode) {
+    if (mode === "scout" || mode === "ambush") return forwardPose(s, u, mode);
     const p = u.owner, z = SYR_SETUP.zone(s, p), bottom = s.players[p].edge === "bottom", f = bottom ? 0 : 180, W = s.board.w;
     const placed = R().onTable(s, p), r = role(u);
     const side = placed.filter(o => role(o) === "mounted").length % 2 ? 1 : -1;
@@ -319,6 +320,103 @@ window.SYR_AIPLAY = (function () {
     }
     return null;
   }
+  // ---------- Setup cards (AI-CARDS.md: the setup cards the AI plays) ----------
+  // Scouts and Ambushers: the legal spot (the table's own deployProblems) closest to the enemy army,
+  // Scouts as far forward as they may go, Ambushers toward the enemy's flank.
+  function forwardPose(s, u, mode) {
+    const p = u.owner, bottom = s.players[p].edge === "bottom", f = bottom ? 0 : 180, W = s.board.w, H = s.board.h;
+    const en = foes(s, p);
+    if (!en.length) return null;
+    const ec = en.reduce((a, o) => { const c = U.centre(o); return { x: a.x + c.x / en.length, y: a.y + c.y / en.length }; }, { x: 0, y: 0 });
+    const want = mode === "ambush" ? { x: ec.x < W / 2 ? ec.x + 10 : ec.x - 10, y: ec.y } : ec;
+    const cands = [];
+    for (let x = 1; x <= W - 1; x += 1) for (let y = 1; y <= H - 1; y += 1) cands.push({ x, y, d: Math.hypot(x - want.x, y - want.y) });
+    cands.sort((a, b) => a.d - b.d);
+    for (const c of cands) {
+      const v = JSON.parse(JSON.stringify(u)); v.status = "table";
+      let pose;
+      if (u.order === "closed") { pose = { x: c.x, y: c.y, facing: f }; Object.assign(v, pose); }
+      else { pose = { x: c.x, y: c.y, facing: f, models: U.layoutOpen(u, c.x, c.y, f) }; v.models.forEach((m, i) => Object.assign(m, pose.models[i])); const cc = U.centre(v); v.x = cc.x; v.y = cc.y; v.facing = f; }
+      if (!SYR_SETUP.deployProblems(s, v, mode).length) return pose;
+    }
+    return null;
+  }
+  // Where a terrain card's feature wants to go, then the nearest spot the table accepts.
+  function featurePose(s, p, cid) {
+    const T = SYR_TERRAIN.FEATURES[cid]; if (!T) return null;
+    const z = SYR_SETUP.zone(s, p), bottom = s.players[p].edge === "bottom", W = s.board.w, H = s.board.h;
+    const front = bottom ? z.y0 : z.y1, dy = bottom ? -1 : 1;   // dy: toward the enemy
+    const k = s.terrain.features.filter(f => f.owner === p && f.cardId === cid).length;
+    const spread = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 7;
+    let want;
+    if (T.place === "own") want = { x: W / 2 + spread, y: front - dy * (T.kind === "marker" ? 1 : 2) };
+    else if (T.place === "within6") want = { x: W / 2 + spread, y: front + dy * 3 };
+    else if (T.place === "trenchStart") want = { x: W / 2 + 8, y: front };
+    else if (T.place === "road") want = { x: W / 2 - 10, y: H / 2 };
+    else if (T.place === "anywhere") want = { x: W / 2, y: (front + H / 2) / 2 };
+    else if (cid === "monument") want = { x: W / 2, y: front + dy * 4 };
+    else if (T.ground === "Marsh" || T.ground === "Stony Plain") want = { x: W / 2, y: H / 2 + dy * 6 };   // slow the enemy, on its side of the field
+    else want = { x: W / 2, y: H / 2 };
+    const facings = T.rotate === false || T.facingEnemy || T.place === "road" ? [0] : [0, 90];
+    const cands = [];
+    for (let dx = -14; dx <= 14; dx += 0.5) for (let dyy = -14; dyy <= 14; dyy += 0.5) facings.forEach(fc => cands.push({ x: want.x + dx, y: want.y + dyy, facing: fc, d: Math.hypot(dx, dyy) + (fc ? 0.3 : 0) }));
+    cands.sort((a, b) => a.d - b.d);
+    for (const c of cands) {
+      const f = SYR_SETUP.makeFeature(s, p, cid, c, 9999);
+      if (!SYR_SETUP.checkFeature(s, f).length) return { x: c.x, y: c.y, facing: c.facing };
+    }
+    return null;
+  }
+  // Setup cards the AI plays, and when: terrain cards on its terrain turn, deployment cards while
+  // declaring, Spy always, Night March against more shooting. Not: Oblique Advance, Battle Array
+  // (positional judgment) and Sappers (it lets enemy Obstacles stand).
+  const SETUP_AI = {
+    "spy": () => true,
+    // (Before deployment nothing is on the table yet, so it counts every unit in each army.)
+    "night-march": (s, p) => { const n = q => Object.values(s.units).filter(u => u.owner === q && isRanged(u)).length; return n(other(p)) > n(p); },
+  };
+  ["muriq-tidnim", "monument", "field-wall", "watchtower", "dense-brush", "rolling-wagons", "flaming-pigs", "crumbled-ruins", "flooded-field", "prepared-ground", "fossa", "lilia", "chinampas", "the-straight-road", "phocian-wall", "alpm", "magos-ambush", "hidden-ravine", "vanguard", "kadesh-ambush", "aruna-road", "teutoburg", "wagon-laager"].forEach(id => { SETUP_AI[id] = () => true; });
+  // A setup card play for `p` now, or null.
+  function setupCardPlay(s, p) {
+    const c = s.players[p] && s.players[p].cards; if (!c || !c.hand) return null;
+    for (const slot of c.hand) {
+      const cid = c.deck[slot], ok = SETUP_AI[cid], def = SYR_SETUP.SETUP_CARDS[cid];
+      if (!ok || !def || SYR_SETUP.cardPlayable(s, p, slot)) continue;
+      if (!ok(s, p)) continue;
+      let targets;
+      if (def.grant) {
+        // The grant goes to its fastest eligible units (Scouts and Ambushers want to get stuck in).
+        const el = SYR_SETUP.grantTargets(s, p, def.grant).sort((a, b) => mv(b) - mv(a));
+        if (!el.length) continue;
+        targets = el.slice(0, def.grant.max).map(u => u.id);
+      }
+      if (def.feature && !featurePose(s, p, cid)) continue;
+      const name = (SYR_SETUP.card(cid) || { name: cid }).name;
+      return { type: "cards/play", payload: { player: p, slot, targets }, say: `plays ${name}` };
+    }
+    return null;
+  }
+  // Rolling Wagons: release them at the start of an Activation Phase when an enemy unit stands in
+  // a wagon's lane, within 18" in front of it.
+  function wagonRelease(s, p) {
+    const t = s.turn;
+    if (s.phase !== "activation" || !t || t.activating || s.players[p].wagonsReleased) return null;
+    if (!["p1", "p2"].every(q => t.orders[q] && t.orders[q].next === 1 && !t.orders[q].passesUsed)) return null;
+    const ws = s.terrain.features.filter(f => f.cardId === "rolling-wagons" && f.owner === p);
+    if (!ws.length) return null;
+    // A wagon's lane: its width, 18" straight ahead. It's worth releasing if an enemy unit is in the
+    // lane and no friendly unit is in it nearer the wagon (a wagon that touches a friend is wasted).
+    const hit = ws.some(w => {
+      const fw = G.forward(w.facing), mid = { x: w.x + fw.x * (w.d / 2 + 9), y: w.y + fw.y * (w.d / 2 + 9) };
+      const lane = G.rectCorners(mid.x, mid.y, w.w, 18, w.facing);
+      const dist = o => { const c = U.centre(o); return (c.x - w.x) * fw.x + (c.y - w.y) * fw.y; };
+      const inLane = o => U.footprints(o).some(q => G.polysOverlap(q, lane));
+      const enemy = foes(s, p).filter(inLane).map(dist), friend = R().onTable(s, p).filter(inLane).map(dist);
+      return enemy.length && (!friend.length || Math.min(...enemy) < Math.min(...friend));
+    });
+    return hit ? { type: "cards/releaseWagons", payload: { player: p }, say: "releases the Rolling Wagons" } : null;
+  }
+
   // Setup steps for `mine` players; `shared` also covers steps that are both players'.
   function setup(s, mine, shared) {
     const st = s.setup, step = st.step, fp = s.firstPlayer, op = other(fp || "p1");
@@ -338,9 +436,30 @@ window.SYR_AIPLAY = (function () {
       }
       return null;
     }
-    if (step === "terrain") return mine(st.terrainTurn) ? [{ type: "terrain/pass", payload: { player: st.terrainTurn }, say: "places no terrain" }] : null;
+    // A feature waiting to be placed, or an enemy Obstacle it may answer with Sappers (it doesn't).
+    if (st.pendingPlacement) {
+      const pp = st.pendingPlacement; if (!mine(pp.player)) return null;
+      const pose = featurePose(s, pp.player, pp.cardId);
+      return pose ? [{ type: "terrain/place", payload: Object.assign({ player: pp.player }, pose), say: `places ${(SYR_TERRAIN.FEATURES[pp.cardId] || {}).name || pp.cardId}` }] : null;
+    }
+    if (st.pendingObstacle) { const q = other(st.pendingObstacle.player); return mine(q) ? [{ type: "cards/respond", payload: { player: q, slot: null }, say: "lets the Obstacle stand" }] : null; }
+    if (step === "terrain") {
+      const q = st.terrainTurn; if (!mine(q)) return null;
+      const c = setupCardPlay(s, q);
+      return (c ? [c] : []).concat([{ type: "terrain/pass", payload: { player: q }, say: "places no more terrain" }]);
+    }
     if (step === "declare" || step === "after") {
-      for (const p of ["p1", "p2"]) if (mine(p) && !st.ready[p]) return [{ type: "setup/ready", payload: { player: p }, say: step === "declare" ? "deploys every unit normally" : "is ready" }];
+      for (const p of ["p1", "p2"]) if (mine(p) && !st.ready[p]) {
+        const out = [];
+        if (step === "declare") {
+          const c = setupCardPlay(s, p); if (c) out.push(c);
+          // Units that may Scout or Ambush do.
+          const u = Object.values(s.units).find(x => x.owner === p && x.status !== "table" && SYR_SETUP.modeOf(s, x) === "deploy" && (x.stats.rules.includes("Scout") || x.stats.rules.includes("Ambush")));
+          if (u) out.push({ type: "deploy/declare", payload: { unit: u.id, mode: u.stats.rules.includes("Ambush") ? "ambush" : "scout" }, say: `${u.name} will ${u.stats.rules.includes("Ambush") ? "Ambush" : "Scout"}` });
+        }
+        out.push({ type: "setup/ready", payload: { player: p }, say: step === "declare" ? "is ready to deploy" : "is ready" });
+        return out;
+      }
       return null;
     }
     if (/First$/.test(step)) return mine(fp) ? [{ type: "deploy/chooseFirst", payload: { player: fp, first: op }, say: "lets the other player deploy first" }] : null;
@@ -350,7 +469,7 @@ window.SYR_AIPLAY = (function () {
       const order = { line: 0, mounted: 1, shooter: 2, screen: 3 };
       const list = SYR_SETUP.toPlace(s, p, step).slice().sort((a, b) => order[role(a)] - order[role(b)]);
       const out = [];
-      for (const u of list) { const pose = deployPose(s, u); if (pose) { out.push({ type: "unit/place", payload: Object.assign({ unit: u.id }, pose), say: `deploys ${u.name}` }); break; } }
+      for (const u of list) { const pose = deployPose(s, u, step); if (pose) { out.push({ type: "unit/place", payload: Object.assign({ unit: u.id }, pose), say: `deploys ${u.name}` }); break; } }
       if (step === "deploy" && st.byes[p] > 0) out.push({ type: "deploy/bye", payload: { player: p }, say: "takes a Bye" });
       return out.length ? out : null;
     }
@@ -390,9 +509,9 @@ window.SYR_AIPLAY = (function () {
   // general ones. Cards that need a Special Character the list doesn't take are left out.
   function aiDeck(armyId, list) {
     const all = (window.NHB_DATA && NHB_DATA.commands) || [];
-    const ok = c => easyCard(c.id) && !/Requires your/.test(c.text) && !(SYR_SETUP.SETUP_CARDS || {})[c.id];
+    const ok = c => easyCard(c.id) && !/Requires your/.test(c.text);
     const faction = all.filter(c => ok(c) && (c.armies || []).includes(armyId));
-    const generic = ["war-hymn", "hold-the-line", "staggering-impact", "mass-volley", "last-stand", "downpour", "favorable-omens"]
+    const generic = ["war-hymn", "field-wall", "hold-the-line", "vanguard", "staggering-impact", "mass-volley", "dense-brush", "last-stand", "downpour"]
       .map(id => all.find(c => c.id === id)).filter(c => c && ok(c) && !(c.armies || []).length);
     return faction.concat(generic).map(c => c.id).filter((id, i, a) => a.indexOf(id) === i).slice(0, 6);
   }
@@ -477,7 +596,7 @@ window.SYR_AIPLAY = (function () {
     "raid-the-baggage":        { react: true },
     "bow-of-the-kushite-king": { react: true, pick: (s, p, tg) => tg.units.slice(0, tg.max) },
   };
-  const easyCard = cid => !!CARD_AI[cid];
+  const easyCard = cid => !!CARD_AI[cid] || !!(typeof SETUP_AI !== "undefined" && SETUP_AI[cid]);
   // A card event for `p` now, or null. `w`: an open window it may answer.
   function cardPlay(s, p, w) {
     const c = s.players[p] && s.players[p].cards; if (!c || !c.hand) return null;
@@ -557,7 +676,7 @@ window.SYR_AIPLAY = (function () {
     if (!s || s.phase === "setup" || s.phase === "over" || SYR_CARDS.windowOpen(s) || !SYR_CARDS.quiet(s)) return base;
     for (const p of ["p1", "p2"]) {
       if (!(who === "both" || who === p)) continue;
-      const c = cardPlay(s, p, null);
+      const c = wagonRelease(s, p) || cardPlay(s, p, null);
       if (c) return [c].concat(base || []);
     }
     return base;
