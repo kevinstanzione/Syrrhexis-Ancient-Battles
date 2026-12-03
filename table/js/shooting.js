@@ -270,7 +270,8 @@ window.SYR_SHOOT = (function () {
     const uw = numRule(w, "Unwieldy");
     if (uw && u.order === "open" && (moved || turned)) add(r.mods, `Unwieldy (${uw}) in Open Order`, -uw);
     if (dist <= w.range / 2 + EPS) add(r.mods, "Close Range", 1);
-    if (SYR_CARDS.holding(s, u) && !inDifficult(s, u)) add(r.mods, u.tokens.action === "hold" ? "Hold Action Token" : "Othismos (counts as Hold)", 1);
+    // Variant noHoldShootBonus: a Hold token's +1 Accuracy is for Melee attacks only.
+    if (SYR_CARDS.holding(s, u) && !inDifficult(s, u) && !SYR_STATE.variant(s, "noHoldShootBonus")) add(r.mods, u.tokens.action === "hold" ? "Hold Action Token" : "Othismos (counts as Hold)", 1);
     if (aim) add(r.mods, "Aim", 1);
     if (volley && !cm.noVolleyPenalty) add(r.mods, "Volley", -1);
     const big = ["Chariot", "Elephant"].includes(family(u.type));

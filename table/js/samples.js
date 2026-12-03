@@ -54,6 +54,9 @@ window.SYR_SAMPLES.quickBattle = function (store, opts) {
     { unitId: "hattian-peltasts", count: 8, chars: {} }] };
   d("player/setArmy", { player: "p1", list: A, army: SYR_UNITS.buildArmy(A, "p1") });
   d("player/setArmy", { player: "p2", list: B, army: SYR_UNITS.buildArmy(B, "p2") });
+  // The sample battle's Stony Plain stands in the centre, as the scenario tests were built on it:
+  // a game option (allowCentre) since the Major Terrain normally goes left or right (#90).
+  d("game/options", { variant: { allowCentre: true } });
   d("setup/begin", {});
   const s = () => store.state, fp = s().firstPlayer, op = fp === "p1" ? "p2" : "p1";
   d("setup/major", { player: fp, what: "type", value: "Stony Plain" });

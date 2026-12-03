@@ -45,7 +45,11 @@ window.SYR_STATE = (function () {
         p1: { id: "p1", name: "Player 1", color: "#9b3b2a", edge: "bottom", army: null },
         p2: { id: "p2", name: "Player 2", color: "#2d5a7b", edge: "top", army: null }
       },
-      options: { strictMoves: false },   // game options chosen before setup begins
+      // Game options chosen before setup begins. variant: rule variants for comparison runs
+      // (window.SYR_VARIANT when the game is created, or "game/options"): allowCentre (the Major
+      // Terrain may go in the centre, as before 2026-12-03), noHoldShootBonus (a Hold token's +1
+      // Accuracy is for Melee only). Normal play has none on.
+      options: { strictMoves: false, variant: Object.assign({}, window.SYR_VARIANT || {}) },
       units: {},               // by unit id
       unitOrder: [],           // unit ids in import order, for stable iteration
       setup: {
@@ -342,5 +346,7 @@ window.SYR_STATE = (function () {
     };
   }
 
-  return { SCHEMA, APP_VERSION, createInitial, apply, replay, hash, createStore, clone };
+  // Is a rule variant on in this game? (Games made before variants existed have none.)
+  const variant = (s, key) => !!(s && s.options && s.options.variant && s.options.variant[key]);
+  return { SCHEMA, APP_VERSION, createInitial, apply, replay, hash, createStore, clone, variant };
 })();

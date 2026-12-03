@@ -54,5 +54,12 @@ window.SYR_TERRAIN = (function () {
     wall: "#6b4d32", trench: "#4a3a2a", impass: "#7a7468", brush: "#3f5a33", marker: "#8a6d3b", lilia: "#5a4636"
   };
 
-  return { MAJOR_TYPES, MAJOR_LOCATIONS, majorRect, FEATURES, isImpassable, isGround, corners, COLORS };
+  // Where the Major Terrain may go (Kevin 2026-12-03, RULINGS #90, provisional): the left or right
+  // only. The centre stays behind the allowCentre variant for comparison runs; games made before
+  // variants existed (no options.variant) keep all three, so old saves still replay.
+  function majorLocations(s) {
+    const v = s && s.options && s.options.variant;
+    return !v || v.allowCentre ? MAJOR_LOCATIONS : MAJOR_LOCATIONS.filter(l => l !== "Center");
+  }
+  return { MAJOR_TYPES, MAJOR_LOCATIONS, majorLocations, majorRect, FEATURES, isImpassable, isGround, corners, COLORS };
 })();
