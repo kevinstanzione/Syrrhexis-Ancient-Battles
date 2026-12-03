@@ -134,7 +134,7 @@ window.NHB_QUICKREF = (function () {
       <div class="qr-box"><h3>Melee</h3>
         <ol class="qr-seq">
           <li><b>Choose one weapon</b> each, longest available first.</li>
-          <li><b>Attacks</b>: Closed Order 1 per front-rank model, plus X ranks with Reach (X). Open Order 1 per model in contact.</li>
+          <li><b>Attacks</b>: Closed Order 1 per front-rank model, plus X ranks with Reach (X), not while engaged on a flank or rear. Open Order 1 per model in contact.</li>
           <li><b>Strike by Length</b>, longest first; equal Lengths are simultaneous.</li>
           <li><b>First Blood</b>: -1 attack per model's worth of Damage already taken this Melee (a whole chariot or elephant), at most half.</li>
           <li><b>Collision</b>: Closed Order +1 Hit per full rank not attacking, Str 5 at Length 0 (last). No First Blood or Suppression; lost if engaged on a flank or rear.</li>
