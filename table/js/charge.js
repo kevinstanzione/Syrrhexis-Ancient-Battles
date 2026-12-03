@@ -301,6 +301,9 @@ window.SYR_CHARGE = (function () {
       r.focus = focus.i; destPolys = [focus.p];
     }
     const dP = destPolys[0];
+    // The Leader stops at the first model of the target it touches, which may be a neighbour of the
+    // one it aims at; it never ends on top of one (found by AI vs AI, 2026-12-02).
+    const hitPolys = target.order === "closed" ? destPolys : target.models.filter(m => m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing));
     // Step 2: the Leader (the model closest to the Destination, unless chosen).
     const pick = opts.leader != null && ms.some(o => o.i === opts.leader) ? ms.find(o => o.i === opts.leader)
       : ms.slice().sort((a, b) => G.polyDistance(G.rectCorners(a.m.x, a.m.y, a.m.w, a.m.d, a.m.facing), dP) - G.polyDistance(G.rectCorners(b.m.x, b.m.y, b.m.w, b.m.d, b.m.facing), dP))[0];
@@ -310,7 +313,7 @@ window.SYR_CHARGE = (function () {
     const dx = aim.x - L.x, dy = aim.y - L.y, len = Math.hypot(dx, dy) || 1, v = { x: dx / len, y: dy / len };
     const face = facingOf(v);
     const base = t => G.rectCorners(L.x + v.x * t, L.y + v.y * t, L.w, L.d, face);
-    const tHit = firstContact(base, destPolys, 80);
+    const tHit = firstContact(base, hitPolys, 80);
     if (tHit == null) { r.fail = `the Leader cannot reach ${target.name} in a straight line`; return failOpen(s, u, target, r, allowance, mv); }
     const sweep = M.hull(base(0).concat(base(tHit)));
     const cap = terrainCap(s, u, [sweep]);

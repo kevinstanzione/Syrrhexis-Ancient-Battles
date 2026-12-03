@@ -2240,6 +2240,49 @@
     return F;
   });
 
+  test("A unit that begins within 1″ of an enemy may stay put: the move is undone (found by AI vs AI)", ok => {
+    // After a Melee ends, a unit can be left 0.5″ from an enemy without touching it.
+    const F = fight(301, F => { pose(F, "p1-u1", 24, 24, 0); pose(F, "p2-u2", 24 + F.u("p1-u1").tray.w / 2 + 0.5 + F.u("p2-u2").tray.w / 2, 24, 0); }, { p1: "p1-u1" });
+    turnOf(F, "p1");
+    const fwd = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "standard", steps: [{ t: "fwd", d: 1 }] });
+    ok(!fwd.ok, "a move that still ends within 1″ is refused", fwd.errors && fwd.errors.join("; "));
+    const r = F.d("unit/activate", { unit: "p1-u1", plan: { action: "standard", steps: [] } });
+    ok(r.ok, "staying where it began is allowed", r.error);
+    return F;
+  });
+
+  test("A fleeing unit may not end on a wall (found by AI vs AI)", ok => {
+    const F = fight(302, F => pose(F, "p1-u1", 24, 24, 0));
+    const wall = Object.assign({}, SYR_TERRAIN.FEATURES["field-wall"], { id: "test-wall", cardId: "field-wall", owner: "p2", x: 24, y: 28, facing: 0, w: 8, d: 0.5 });
+    F.st().terrain.features.push(wall);
+    toMorale(F, F => tok(F, "p1-u1", { action: "flee" }));
+    F.d("morale/break", {}); F.d("morale/flee", {});
+    const u = F.u("p1-u1"), W = SYR_TERRAIN.corners(wall);
+    ok(u.status !== "table" || !U.footprints(u).some(p => G.polysOverlap(p, W)), "it does not end on the wall", `${u.status} ${u.x.toFixed(2)}, ${u.y.toFixed(2)}`);
+    ok(!audit(F.st()).length, "nothing overlaps", audit(F.st()).join("; "));
+    return F;
+  });
+
+  test("Open Order charges Open Order: the Leader stops at the first enemy model it touches (found by AI vs AI)", ok => {
+    // The Leader aims at the end model of a line; its straight path clips the model beside it.
+    const F = fight(303, F => {
+      const d = F.u("p2-u4");
+      F.d("unit/setPose", { unit: "p2-u4", manual: true, x: 33, y: 20, facing: 90, models: d.models.map((m, i) => ({ x: 30 + i * 0.82, y: 20, facing: 90 })) });
+      poseOpen(F, "p1-u4", 40, 21.2, 0);
+    }, { p1: "p1-u4", p2: "p2-u4" });
+    ok(!audit(F.st()).length, "the setup overlaps nothing", audit(F.st()).join("; "));
+    turnOf(F, "p1");
+    const pl = SYR_CHARGE.plan(F.st(), "p1-u4", "p2-u4", { focus: 0 });
+    F.d("unit/charge", { unit: "p1-u4", target: "p2-u4", focus: 0 });
+    const c = F.st().chargeLog.slice(-1)[0];
+    ok(c && c.ok, "the charge succeeds", c && c.fail);
+    const D = F.u("p2-u4"), Lp = pl.leaderPose, Lm = F.u("p1-u4").models[Lp.i];
+    ok(!D.models.some(m => G.polysOverlap(G.rectCorners(Lp.x, Lp.y, Lm.w, Lm.d, Lp.facing), G.rectCorners(m.x, m.y, m.w, m.d, m.facing))), "the Leader's end spot is on no enemy model", JSON.stringify(Lp));
+    ok(modelsTouching(F.u("p1-u4"), F.u("p2-u4")) >= 1, "in contact", modelsTouching(F.u("p1-u4"), F.u("p2-u4")));
+    ok(!audit(F.st()).length, "no model ends on an enemy model", audit(F.st()).join("; "));
+    return F;
+  });
+
   test("Player choices: Bump side, and which models go at Half Strength", ok => {
     const F = fight(241, F => {
       pose(F, "p2-u2", 24, 14, 180);
