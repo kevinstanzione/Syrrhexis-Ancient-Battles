@@ -168,6 +168,43 @@ Rules of thumb in order, each placement made with guessed distances like everyth
 - **Outliers past chance:** Assyria and Rome on top, Sumer and Egypt at the bottom. The other ten are within noise of 50% at this sample size.
 - **Read with care:** this is one AI list per army played by one AI, so it measures "this list in this AI's hands", not the army. A strong showing can come from units the AI plays well (heavy foot that just advances), and a weak one from units it plays badly (chariots, skirmishers). Before touching points, look at which Sumerian and Egyptian units lose the Morale, and replay the outliers with other lists.
 
+### Sixth AI vs AI playtest (2026-12-03, deployment and movement; 2000 against 1500 points)
+- **Why:** a per-unit replay of the round robin found about a third of units never fought (no shot, no melee, no damage taken). Units were boxed in by friends: lines deployed 0.8" apart, screens straight in front of their own line, a second line right behind. They also wheeled toward light cavalry on a flank, chose Hold at the edge of enemy reach, and valued shots they could not see.
+- **Changes in `aiplay.js`:**
+  - **Deployment plan (`deployPlan`):**
+    - the main line goes 1.5–4" apart across the widest clear stretch, centre out, and the weakest units drop to a second line when it would not fit;
+    - screens go in the gaps in front, and the second line goes behind the gaps;
+    - skirmishers and long-range foot shooters (Volley, or 18" or more) deploy in a Stony Plain or Woodland in the zone, and Open Order Warriors and Surefooted units can too;
+    - long-range shooters also go into a Marsh unless they have Phalanx, Shieldwall or Pavise;
+    - Scouts with missiles look for a harassing spot in fitting terrain about ¾ of their range from the enemy, and avoid a Marsh.
+  - **Order tokens:** units that can Charge go first, then front to back from their own edge.
+  - **Movement:**
+    - a friend in the lane toward the enemy costs score, and so does Closed Order or mounted crowding;
+    - a line unit whose lane is blocked can step aside, or advance straight ahead or on the enemy's main line;
+    - shots count only with a line of fire;
+    - danger counts only enemies at least 0.9× as strong (was 0.7×);
+    - line caution 0.35 (was 0.5), retinue caution 0.6 (was 0.8);
+    - aggression grows each round from round 3, and more for the side behind on Morale.
+- **Setup:** the first 40 pairings of the round robin (same seeds), with the old AI and the new AI at 2000, and the new AI at 1500. No crashes, refused moves or table errors in any of the 120 games.
+
+| | Old AI, 2000 | New AI, 2000 | New AI, 1500 |
+|---|---|---|---|
+| Units per side | 11.4 | 11.4 | 9.5 |
+| Units that never fought | 30% | 25% | 14% |
+|  skirmishers / mounted | 8% / 33% | 6% / 9% | 3% / 5% |
+|  Light Warriors / Warriors | 41% / 34% | 34% / 40% | 18% / 22% |
+| Units removed | 24% | 26% | 32% |
+| Morale lost per side | 41% | 46% | 52% |
+| Games where the loser fell to 50% Morale or less | 22 | 28 | 33 |
+| Skirmisher share of Morale caused | 21% | 16% | 13% |
+
+- **Findings:**
+  - The new AI frees the mounted units (idle 33% to 9%) and fights harder.
+  - At 2000 points Warriors still often never reach a fight. That is mostly Retinues held back until round 3, plus second-line units.
+  - At 1500 the board is less crowded: idleness halves and games end more decisively.
+  - Only 18 of the 40 pairings had the same winner at 2000 and at 1500. The lists differ, but single games are also noisy.
+- **Game size is Kevin's call.** These numbers say the AI uses a 1500-point army much more fully than a 2000-point one on a 48" board. Whether that holds for people is a tabletop question.
+
 Each step leaves the game playable, so work can stop after any of them.
 
 ## First version scope

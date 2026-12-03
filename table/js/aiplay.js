@@ -46,11 +46,16 @@ window.SYR_AIPLAY = (function () {
 
   // ---------- Orders Phase ----------
   function orders(s, p) {
+    // Units that can Charge go first (to strike before the enemy moves), nearest target first. The
+    // rest go front to back, measured from its own board edge, so a unit in front clears the way
+    // for the one behind it (moves may not pass through friends); skirmishers first on a tie.
+    // (Sorting the rest by distance to the nearest enemy put units behind first whenever an enemy
+    // Ambusher or Scout stood on a flank.)
+    const bottom = s.players[p].edge === "bottom";
     const list = R().onTable(s, p).map(u => {
-      const n = nearest(s, u)[0], g = n ? guess(n.d) : 99;
-      const pr = g <= 2 * mv(u) ? 0 : isRanged(u) && g <= maxRange(u) ? 1 : 2;
-      return { id: u.id, pr, g };
-    }).sort((a, b) => a.pr - b.pr || a.g - b.g);
+      const n = nearest(s, u)[0], g = n ? guess(n.d) : 99, c = U.centre(u);
+      return { id: u.id, charge: g <= 2 * mv(u) ? 0 : 1, g, front: bottom ? s.board.h - c.y : c.y, screen: role(u) === "screen" ? 0 : 1 };
+    }).sort((a, b) => a.charge - b.charge || (a.charge === 0 ? a.g - b.g : 0) || (Math.abs(a.front - b.front) > 1 ? b.front - a.front : a.screen - b.screen));
     const assign = {}; list.forEach((x, i) => { assign[x.id] = i + 1; });
     return { type: "orders/assign", payload: { player: p, assign }, say: "places its Order Tokens" };
   }
@@ -113,11 +118,11 @@ window.SYR_AIPLAY = (function () {
   // Weights by role. aggr: how much it wants to close in and fight; caution: how much it fears
   // ending where a stronger enemy can Charge it; minOdds: power ratio it wants before Charging a front.
   const PROFILES = {
-    line:    { aggr: 1.0, caution: 0.5, minOdds: 0.8, flank: 0.6 },
+    line:    { aggr: 1.0, caution: 0.35, minOdds: 0.8, flank: 0.6 },
     mounted: { aggr: 0.8, caution: 0.7, minOdds: 1.2, flank: 1.2 },
     screen:  { aggr: 0.4, caution: 1.2, minOdds: 1.5, flank: 0.6 },
     shooter: { aggr: 0.2, caution: 1.0, minOdds: 2.0, flank: 0.4 },
-    retinue: { aggr: 0.6, caution: 0.8, minOdds: 1.0, flank: 0.8 },
+    retinue: { aggr: 0.6, caution: 0.6, minOdds: 1.0, flank: 0.8 },
     // Light and Skirmishing Cavalry: harass from outside enemy reach, hunt flanks and fleeing
     // units, bait slower enemies with Feign Retreat; never a fair frontal fight.
     light:   { aggr: 0.45, caution: 1.5, minOdds: 1.6, flank: 1.4 },
@@ -128,7 +133,11 @@ window.SYR_AIPLAY = (function () {
     const pf = Object.assign({}, PROFILES[base]);
     // Retinues commit later in the game; everyone gets bolder as the rounds run out.
     if (base === "retinue" && s.round >= 3) pf.aggr = 0.9;
-    pf.aggr *= 1 + 0.08 * Math.max(0, s.round - 2);
+    // (Balance runs, 2026-12-03: both sides stopped just outside each other's Charge reach and
+    // waited, so main lines often never met. Bolder by the round, and bolder still when behind.)
+    pf.aggr *= 1 + 0.15 * Math.max(0, s.round - 2);
+    const pa = s.players[u.owner].army, pe = s.players[other(u.owner)].army;
+    if (s.round >= 3 && pa.startMorale && pe.startMorale && pa.morale / pa.startMorale < pe.morale / pe.startMorale - 0.05) { pf.aggr *= 1.25; pf.caution *= 0.75; }
     // Low Training: more careful (Break tests are likelier to fail).
     if ((u.stats.training || 5) <= 4) pf.caution *= 1.3;
     return pf;
@@ -162,7 +171,7 @@ window.SYR_AIPLAY = (function () {
       const th = chargeThreat(s, o, v); if (!th) return;
       const g = guess(gap(v, o)), reach = th.reach - (o.order === "closed" ? 0.5 : 0);
       if (g > reach) return;
-      d += th.factor * Math.min(3, Math.max(0, power(o) / mine - 0.7));
+      d += th.factor * Math.min(3, Math.max(0, power(o) / mine - 0.9));   // only enemies about as strong or stronger
     });
     return d + shotDanger(s, u, v);
   }
@@ -195,8 +204,12 @@ window.SYR_AIPLAY = (function () {
   function shotValue(s, u, v, action) {
     if (!isRanged(u) && maxRange(u) < 6) return 0;
     const r = maxRange(u); if (!r) return 0;
-    const inRange = foes(s, u.owner).some(o => guess(gap(v, o)) <= r);
-    if (!inRange || action === "run") return 0;
+    if (action === "run") return 0;
+    // In range and with a line of fire: a target behind its own units is no target (balance runs,
+    // 2026-12-03: crossbowmen Held all game behind their own line, valuing shots they couldn't take).
+    const inRange = foes(s, u.owner).map(o => ({ o, g: guess(gap(v, o)) })).filter(x => x.g <= r).sort((a, b) => a.g - b.g).slice(0, 3)
+      .some(x => { let lof = null; try { lof = SYR_SHOOT.lineOfFire(s, v, x.o, false); } catch (e) { return true; } return !(lof && lof.blocked); });
+    if (!inRange) return 0;
     return (isRanged(u) ? 1.5 : 0.5) * (action === "hold" ? 1.4 : 0.9);   // Hold +1 Accuracy, moving -1 (On the Move)
   }
   // Progress: how much closer to the nearest enemy it ends (its own move, so measured exactly),
@@ -206,6 +219,55 @@ window.SYR_AIPLAY = (function () {
     const g0 = near(u), g1 = near(v);
     const stop = isRanged(u) ? maxRange(u) * 0.85 : isLight(u) ? Math.max(maxRange(u) * 0.9, 4) : 1;
     return Math.max(-1, Math.min(1, (Math.max(g0, stop) - Math.max(g1, stop)) / (2 * mv(u))));
+  }
+  // A unit's lane: the strip (its own width) from where it stands toward its nearest enemy, as far
+  // as it could Charge. null if there is no enemy.
+  function lane(s, u, v) {
+    const en = foes(s, u.owner); if (!en.length) return null;
+    const o = en.map(e => ({ e, d: gap(v, e) })).sort((a, b) => a.d - b.d)[0];
+    const a = U.centre(v), b = U.centre(o.e), L = Math.min(Math.hypot(b.x - a.x, b.y - a.y), 2 * mv(u) + 2);
+    if (L < 0.5) return null;
+    const ang = Math.atan2(b.x - a.x, -(b.y - a.y)), w = v.order === "closed" && v.tray ? v.tray.w : 2;
+    const half = L / 2 + (v.order === "closed" && v.tray ? v.tray.d / 2 : 1);
+    const cx = a.x + Math.sin(ang) * half, cy = a.y - Math.cos(ang) * half;
+    return G.rectCorners(cx, cy, w, L, G.norm(ang * 180 / Math.PI));
+  }
+  const friendsIn = (s, u, poly) => R().onTable(s, u.owner).filter(f => f.id !== u.id && U.footprints(f).some(q => G.polysOverlap(q, poly)));
+  // Getting into the fight (balance runs, 2026-12-03: about 40% of units never shot or fought):
+  // a unit with a friend standing in its lane can't Charge or shoot through it, so it pays to step
+  // into a clear lane; and skirmishers and shooters shouldn't park in the lane of a fighting unit
+  // behind them.
+  function laneScore(s, u, pf, v) {
+    const r = role(u);
+    let sc = 0;
+    if (r !== "screen") {
+      const ln = lane(s, u, v);
+      if (ln && friendsIn(s, u, ln).some(f => role(f) !== "screen" || r === "shooter")) sc -= 0.35 * Math.max(pf.aggr, isRanged(u) ? 0.6 : 0);
+    }
+    if (r === "screen" || r === "shooter") {
+      const fp = U.footprints(v);
+      const blocks = R().onTable(s, u.owner).filter(f => f.id !== u.id && ["line", "mounted"].includes(role(f)) && !SYR_CHARGE.locked(s, f) && gap(f, v) <= 2 * mv(f)).some(f => {
+        const ln = lane(s, f, f); return ln && fp.some(q => G.polysOverlap(q, ln));
+      });
+      if (blocks) sc -= 0.25;
+    }
+    return sc;
+  }
+  // Crowding: ending close beside friends leaves no room to wheel or to get out later (moves may
+  // not pass through friends). Balance runs, 2026-12-03: units drifted together toward the same
+  // target until they couldn't move at all.
+  function crowding(s, u, v) {
+    if (u.order !== "closed" && role(u) !== "mounted") return 0;
+    let c = 0;
+    R().onTable(s, u.owner).forEach(f => {
+      if (f.id === u.id || SYR_CHARGE.locked(s, f)) return;
+      const d = gap(v, f);
+      if (d < 1) c += 0.3; else if (d < 1.5) c += 0.1;
+    });
+    return Math.min(0.9, c);
+  }
+  function scoreParts(s, u, pf, v, token) {
+    return { prospects: prospects(s, u, v, pf), progress: 1.2 * pf.aggr * progress(s, u, v), shot: shotValue(s, u, v, token), danger: -pf.caution * danger(s, u, v, token), lane: laneScore(s, u, pf, v), crowd: -crowding(s, u, v) };
   }
   function scoreMove(s, u, pf, cand) {
     const v = cand.v, token = cand.action;
@@ -221,7 +283,7 @@ window.SYR_AIPLAY = (function () {
         if (w) wallSc = token === "hold" ? 0.5 : 0.3;
       }
     }
-    return prospects(s, u, v, pf) + 1.2 * pf.aggr * progress(s, u, v) + shotValue(s, u, v, token) - pf.caution * danger(s, u, v, token) - bog + wallSc;
+    return prospects(s, u, v, pf) + 1.2 * pf.aggr * progress(s, u, v) + shotValue(s, u, v, token) - pf.caution * danger(s, u, v, token) - bog + wallSc + laneScore(s, u, pf, v) - crowding(s, u, v);
   }
 
   // One unit's activation. Returns a list of choices, best first: the caller tries them in order
@@ -280,8 +342,22 @@ window.SYR_AIPLAY = (function () {
     const c0 = U.centre(u), aims0 = [0, -30, 30].map(a => { const r = a * Math.PI / 180, dx = tc.x - c0.x, dy = tc.y - c0.y; return { x: c0.x + dx * Math.cos(r) - dy * Math.sin(r), y: c0.y + dx * Math.sin(r) + dy * Math.cos(r) }; });
     // Also: round to either flank of the target (mounted and light units), and straight back.
     const flankPts = (role(u) === "mounted" || isLight(u)) && t.order === "closed" ? [1, -1].map(sd => { const r = G.right(t.facing), half = t.tray.w / 2 + 4; return { x: tc.x + r.x * half * sd, y: tc.y + r.y * half * sd }; }) : [];
-    const aims = aims0.concat(flankPts);
-    const labels = ["", ", bearing left", ", bearing right", ", round its right flank", ", round its left flank"];
+    // A fighting unit with a friend in its lane may also step well aside (60°) into a clear one.
+    const ln0 = ["line", "mounted"].includes(role(u)) ? lane(s, u, u) : null;
+    const aside = ln0 && friendsIn(s, u, ln0).some(f => role(f) !== "screen") ? [-60, 60].map(a => { const r = a * Math.PI / 180, dx = tc.x - c0.x, dy = tc.y - c0.y; return { x: c0.x + dx * Math.cos(r) - dy * Math.sin(r), y: c0.y + dx * Math.sin(r) + dy * Math.cos(r) }; }) : [];
+    // Advancing on the enemy army as a whole: straight ahead (no turn, so a Closed Order unit keeps
+    // its whole Move), and toward the middle of the enemy's battle line. Without these a battle line
+    // wheeled after the nearest enemy, often light cavalry out on a flank, and its turns ate the Move
+    // (balance runs, 2026-12-03: line units made 1" moves and Held for whole games).
+    const advance = [];
+    if (!isRanged(u) || g > maxRange(u)) {
+      const fw = G.forward(u.order === "closed" ? u.facing : bearing(c0, tc));
+      advance.push({ x: c0.x + fw.x * 30, y: c0.y + fw.y * 30 });
+      const body = foes(s, u.owner).filter(o => o.order === "closed" && !isLight(o));
+      if (body.length) advance.push(body.reduce((a, o) => { const c = U.centre(o); return { x: a.x + c.x / body.length, y: a.y + c.y / body.length }; }, { x: 0, y: 0 }));
+    }
+    const aims = aims0.concat(flankPts, aside, advance);
+    const labels = ["", ", bearing left", ", bearing right"].concat(flankPts.length ? [", round its right flank", ", round its left flank"] : [], aside.length ? [", stepping aside left", ", stepping aside right"] : [], advance.length ? [" (advancing straight ahead)", " (advancing on the enemy line)"] : []);
     const seen = new Set();
     // Back off from the nearest enemy (the threat), not from the target it was heading for.
     const thc = U.centre(near[0].o), awayPt = { x: 2 * c0.x - thc.x, y: 2 * c0.y - thc.y };
@@ -295,11 +371,12 @@ window.SYR_AIPLAY = (function () {
       const pl = moveToward(s, u, action, pt, w); if (!pl) return;
       const key = JSON.stringify(pl.steps).slice(0, 200); if (seen.has(key)) return; seen.add(key);
       const r = M.simulate(s, u.id, { action: pl.action, steps: pl.steps }); if (!r.ok) return;
-      scored.push({ sc: scoreMove(s, u, pf, { v: r.unit, action }), ev: go(u, pl, `toward ${t.name}${labels[k] || ""}`) });
+      const lab = labels[k] || "", why = lab.startsWith(" (") ? lab.slice(2, -1) : `toward ${t.name}${lab}`;
+      scored.push({ sc: scoreMove(s, u, pf, { v: r.unit, action }), ev: go(u, pl, why) });
     }));
     if (canHold(s, u)) scored.push({ sc: scoreMove(s, u, pf, { v: u, action: "hold" }), ev: hold(s, u) });
     scored.sort((a, b) => b.sc - a.sc);
-    if (debug) debug.push({ round: s.round, unit: u.name, opts: scored.map(x => `${x.sc.toFixed(2)} ${x.ev.say}`) });
+    if (debug) debug.push({ round: s.round, unit: u.name, type: u.type, near: +near[0].d.toFixed(1), nearName: near[0].o.name, opts: scored.map(x => `${x.sc.toFixed(2)} ${x.ev.say}`) });
     // A little variety: now and then take a close second.
     if (scored.length > 1 && scored[1].sc > scored[0].sc - 0.1 && rnd() < 0.25) scored.splice(0, 2, scored[1], scored[0]);
     const out = scored.map(x => x.ev);
@@ -360,21 +437,121 @@ window.SYR_AIPLAY = (function () {
     if (u.isWarmachine || (isRanged(u) && u.order === "closed")) return "shooter";
     return "line";
   }
-  // A legal deployment pose for `u`, searched from the spot its role wants, or null.
+  // The whole army's deployment, planned at once so the battle line uses the width of the board:
+  // one line with the strongest units in the middle, shooters at its ends (not behind it, where
+  // their own line blocks their shots), mounted units outside them, skirmishers in front over the
+  // gaps. Only units that don't fit in one line stand in a second line, behind the gaps.
+  // Returns { unitId: { x, row } }: x is the unit's centre, row how far its front stands back from
+  // the front of the deployment zone. (Found by the balance runs: the old unit-by-unit placement
+  // bunched lines in the middle and started 41% of units behind a friend, many of which never fought.)
+  function deployPlan(s, p) {
+    const W = s.board.w, all = Object.values(s.units).filter(u => u.owner === p && SYR_SETUP.modeOf(s, u) === "deploy");
+    const D = {};
+    all.forEach(u => {
+      if (u.order === "closed") D[u.id] = { w: u.tray.w, d: u.tray.d };
+      else { const b = G.bounds(U.layoutOpen(u, 0, 0, 0)); D[u.id] = { w: b.x1 - b.x0 + u.base.w, d: b.y1 - b.y0 + u.base.d }; }
+    });
+    const by = r => all.filter(u => role(u) === r).sort((a, b) => power(b) - power(a));
+    const line = by("line"), shooters = by("shooter"), mounted = by("mounted"), screens = by("screen");
+    // The line goes on the widest stretch of open ground across the zone: Closed Order and mounted
+    // units keep out of difficult ground (a major terrain feature can cover a whole side), so the
+    // line is laid out where they will really stand. Probed with a 1" tray along the line's depth.
+    let lo = 0, hi = W;
+    const probeU = all.find(u => u.order === "closed");
+    if (probeU) {
+      const z = SYR_SETUP.zone(s, p), bottom = s.players[p].edge === "bottom", y = (bottom ? z.y0 : z.y1) + (bottom ? 1 : -1) * 3;
+      const clear = x => { const v = JSON.parse(JSON.stringify(probeU)); v.status = "table"; v.tray = { w: 1, d: 1 }; Object.assign(v, { x, y, facing: bottom ? 0 : 180 }); return !M.inDifficult(s, v); };
+      let run = null, best = null;
+      for (let x = 0.5; x <= W - 0.5; x += 1) {
+        if (clear(x)) { run = run ? [run[0], x] : [x, x]; if (!best || run[1] - run[0] > best[1] - best[0]) best = run.slice(); } else run = null;
+      }
+      if (best && best[1] - best[0] >= W * 0.4) { lo = Math.max(0, best[0] - 0.5); hi = Math.min(W, best[1] + 0.5); }
+    }
+    // At least 1.5" between units: moves may not pass through friends, so a unit packed tighter
+    // can't wheel without its corners hitting its neighbours, and sits out the battle.
+    const room = hi - lo - 1, mid = (lo + hi) / 2, minGap = 1.5, maxGap = 4;
+    const out = {};
+    // A Stony Plain or Woodland (or for long-range shooters, a Marsh) in the zone is the place for Open Order foot (and units Surefooted
+    // there): it doesn't cap their Charges as it caps Closed Order troops', Woodland gives them
+    // Light Cover, and it leaves the open ground to the battle line. Laid out from its inner edge,
+    // so skirmishers in a wood don't shoot out through more than 6" of it.
+    const maj = s.terrain.major;
+    if (maj && maj.rect && ["Stony Plain", "Woodland", "Marsh"].includes(maj.type)) {
+      const z = SYR_SETUP.zone(s, p), bottom = s.players[p].edge === "bottom", r = maj.rect;
+      const fy = bottom ? z.y0 : z.y1, depthOk = bottom ? r.y0 <= fy + 0.5 && r.y1 >= fy + 3 : r.y1 >= fy - 0.5 && r.y0 <= fy - 3;
+      const x0 = Math.max(0.5, r.x0), x1 = Math.min(W - 0.5, r.x1);
+      if (depthOk && x1 - x0 >= 4) {
+        // Long-range foot shooters too (Volley, or 18"+): they don't Charge, so the cap costs them
+        // nothing, Woodland gives them Cover, and their range still reaches the fight (they only
+        // lose the +1 Accuracy of Holding there).
+        const longShot = u => role(u) === "shooter" && !u.isWarmachine && M.family(u.type) === "Warrior" && (M.hasRule(u, "Volley") || maxRange(u) >= 18);
+        // A Marsh caps everyone's moves, so only shooters that stand and shoot go there (enemies
+        // charging them are capped too), and not those whose Phalanx, Shieldwall or Pavise it negates.
+        const marsh = maj.type === "Marsh", keepsRules = u => !["Phalanx", "Shieldwall", "Pavise"].some(k => M.hasRule(u, k));
+        const fits = u => M.surefooted(u, maj.type) || (marsh ? longShot(u) && keepsRules(u) : (u.order === "open" && M.family(u.type) === "Warrior") || longShot(u));
+        const fromInner = Math.abs(x1 - W / 2) < Math.abs(x0 - W / 2);   // the inner edge is the one nearer the middle
+        let used = 0;
+        for (const grp of [screens, shooters, line]) for (const u of grp.slice()) {
+          if (!fits(u) || used + D[u.id].w > x1 - x0) continue;
+          const cx = fromInner ? x1 - used - D[u.id].w / 2 : x0 + used + D[u.id].w / 2;
+          out[u.id] = { x: cx, row: 0.2, terrain: true }; used += D[u.id].w + 1;
+          grp.splice(grp.indexOf(u), 1);
+        }
+      }
+    }
+    const wid = us => us.reduce((a, u) => a + D[u.id].w, 0) + minGap * Math.max(0, us.length - 1);
+    // Too wide for one line: the weakest line units step back first (at least two stay in front),
+    // then the weakest shooters, then the weakest mounted units.
+    const second = [];
+    for (const grp of [line, shooters, mounted]) while (grp.length > (grp === line ? 2 : 0) && wid(line.concat(shooters, mounted)) > room) second.push(grp.pop());
+    // Centre outward: line units alternate either side of the middle, then shooters, then mounted.
+    const row = [];
+    [line, shooters, mounted].forEach(grp => grp.forEach(u => { if (row.length % 2) row.unshift(u); else row.push(u); }));
+    const sumW = row.reduce((a, u) => a + D[u.id].w, 0);
+    const gap = row.length > 1 ? Math.max(minGap, Math.min(maxGap, (room - sumW) / (row.length - 1))) : 0;
+    let x = mid - (sumW + gap * (row.length - 1)) / 2;
+    const gaps = [];
+    row.forEach((u, i) => { out[u.id] = { x: x + D[u.id].w / 2 }; x += D[u.id].w; if (i < row.length - 1) { gaps.push(x + gap / 2); x += gap; } });
+    if (!gaps.length) gaps.push(mid - 6, mid + 6);
+    const byCentre = gaps.slice().sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
+    // Rows: skirmishers at the very front, the line just behind them, the second line behind that.
+    const screenD = Math.max(0, ...screens.map(u => D[u.id].d));
+    // Room to move: 2.5" behind the skirmishers (so the line can advance before they clear off) and
+    // 2" in front of the second line (so both can wheel).
+    const lineRow = screens.length ? Math.min(5, screenD + 2.5) : 0.5;
+    const frontD = Math.max(0, ...row.map(u => D[u.id].d));
+    row.forEach(u => { out[u.id].row = lineRow; });
+    second.forEach((u, i) => { out[u.id] = { x: byCentre[i % byCentre.length], row: Math.min(lineRow + frontD + 2, 12 - D[u.id].d - 0.2) }; });
+    screens.forEach((u, i) => {
+      const xs = screens.length <= byCentre.length ? byCentre[i] : lo + (hi - lo) * (i + 1) / (screens.length + 1);
+      out[u.id] = { x: xs, row: 0.2 };
+    });
+    return out;
+  }
+  // A legal deployment pose for `u`, searched from the spot the army's plan gives it, or null.
   function deployPose(s, u, mode) {
     if (mode === "scout" || mode === "ambush") return forwardPose(s, u, mode);
     const p = u.owner, z = SYR_SETUP.zone(s, p), bottom = s.players[p].edge === "bottom", f = bottom ? 0 : 180, W = s.board.w;
-    const placed = R().onTable(s, p), r = role(u);
-    const side = placed.filter(o => role(o) === "mounted").length % 2 ? 1 : -1;
-    const wantX = r === "mounted" ? W / 2 + side * W * 0.38 : W / 2 + (placed.filter(o => role(o) === r).length % 2 ? 1 : -1) * Math.min(W * 0.3, 3 * placed.filter(o => role(o) === r).length);
-    // Its preferred depths first, then anywhere in the zone (a big army can fill the favourite rows).
-    const pref = { screen: [0.4, 2, 4], line: [2.5, 4, 1, 6], mounted: [2.5, 1, 5], shooter: [7, 5, 9, 2.5] }[r] || [2.5];
+    const r = role(u), plan = deployPlan(s, p)[u.id] || { x: W / 2, row: 2.5 };
+    const wantX = plan.x;
+    // Its planned depth first, then near it, then anywhere in the zone.
+    const pref = [plan.row, plan.row + 1, Math.max(0.2, plan.row - 1), plan.row + 2.5];
     const rows = pref.concat([0.2, 1.5, 3, 4.5, 6, 7.5, 9, 10.5].filter(x => !pref.includes(x)));
     const front = bottom ? z.y0 : z.y1, inward = bottom ? 1 : -1;
     const xs = []; for (let dx = 0; dx <= W; dx += 1) { xs.push(wantX + dx); if (dx) xs.push(wantX - dx); }
+    // Near its planned spot first (up to 6" aside, its planned depth then the others), and only then
+    // anywhere: sliding a whole row's width takes another unit's place in the line.
+    const near = xs.filter(x => Math.abs(x - wantX) <= 6);
+    const tries = [];
     // Closed Order and mounted units keep out of difficult ground if there is room elsewhere.
-    const fussy = u.order === "closed" || r === "mounted";
-    for (const avoid of fussy ? [true, false] : [false]) for (const row of rows) for (const x of xs) {
+    // Open Order foot only mind a Marsh (it slows everyone and costs Evasion).
+    const fussy = (u.order === "closed" || r === "mounted") && !plan.terrain;   // unless the plan put it in the terrain on purpose
+    const bad = v => plan.terrain ? false : fussy ? M.inDifficult(s, v) : M.groundsUnder(s, v).has("Marsh") && !M.surefooted(v, "Marsh");
+    for (const avoid of [true, false]) {
+      for (const row of rows) for (const x of near) tries.push([avoid, row, x]);
+      for (const row of rows) for (const x of xs) tries.push([avoid, row, x]);
+    }
+    for (const [avoid, row, x] of tries) {
       if (x < 1 || x > W - 1) continue;
       const v = JSON.parse(JSON.stringify(u)); v.status = "table";
       let pose;
@@ -385,7 +562,7 @@ window.SYR_AIPLAY = (function () {
         pose = { x, y, facing: f, models: U.layoutOpen(u, x, y, f) };
         v.models.forEach((m, i) => Object.assign(m, pose.models[i])); const c = U.centre(v); v.x = c.x; v.y = c.y; v.facing = f;
       }
-      if (avoid && M.inDifficult(s, v)) continue;
+      if (avoid && bad(v)) continue;
       if (!SYR_SETUP.deployProblems(s, v, "deploy").length) return pose;
     }
     return null;
@@ -399,15 +576,48 @@ window.SYR_AIPLAY = (function () {
     if (!en.length) return null;
     const ec = en.reduce((a, o) => { const c = U.centre(o); return { x: a.x + c.x / en.length, y: a.y + c.y / en.length }; }, { x: 0, y: 0 });
     const want = mode === "ambush" ? { x: ec.x < W / 2 ? ec.x + 10 : ec.x - 10, y: ec.y } : ec;
+    const poseAt = (x, y) => {
+      const v = JSON.parse(JSON.stringify(u)); v.status = "table";
+      let pose;
+      if (u.order === "closed") { pose = { x, y, facing: f }; Object.assign(v, pose); }
+      else { pose = { x, y, facing: f, models: U.layoutOpen(u, x, y, f) }; v.models.forEach((m, i) => Object.assign(m, pose.models[i])); const cc = U.centre(v); v.x = cc.x; v.y = cc.y; v.facing = f; }
+      return SYR_SETUP.deployProblems(s, v, mode).length ? null : { pose, v };
+    };
+    // Scouts with missiles harass: a spot about three-quarters of their range from the enemy, inside a
+    // Stony Plain or Woodland if they move freely there (Open Order foot, or Surefooted in it):
+    // there Closed Order troops' Charges are capped at their Move and Woodland gives Cover. The
+    // AI's own danger estimate (which counts both) weighs each legal spot.
+    if (mode === "scout" && maxRange(u) >= 6) {   // javelins and slings too: harassers
+      const maj = s.terrain.major, r = maxRange(u), pf = profile(s, u);
+      const fits = !!(maj && maj.rect && ["Stony Plain", "Woodland"].includes(maj.type) && ((u.order === "open" && M.family(u.type) === "Warrior") || M.surefooted(u, maj.type)));
+      const ecs = en.map(o => U.centre(o)), pts = [];
+      // A Marsh caps its moves and costs it Evasion and Feign moves: not for harassers.
+      const inMarsh = (x, y) => !!(maj && maj.rect && maj.type === "Marsh" && !M.surefooted(u, "Marsh") && !(M.family(u.type) === "Warrior" && r >= 18) && x >= maj.rect.x0 && x <= maj.rect.x1 && y >= maj.rect.y0 && y <= maj.rect.y1);
+      for (let x = 1; x <= W - 1; x += 2) for (let y = 1; y <= H - 1; y += 2) {
+        const inT = fits && x >= maj.rect.x0 + 1 && x <= maj.rect.x1 - 1 && y >= maj.rect.y0 + 1 && y <= maj.rect.y1 - 1;
+        const dn = Math.min(...ecs.map(c => Math.hypot(c.x - x, c.y - y)));
+        if (dn > r + 16) continue;   // (centre to centre; Scouts must keep their distance anyway)
+        pts.push({ x, y, pre: (inT ? 2 : 0) - Math.abs(dn - 0.75 * r) / 6 - (inMarsh(x, y) ? 1.5 : 0) });
+      }
+      pts.sort((a, b) => b.pre - a.pre);
+      let best = null, tried = 0, legal = 0;
+      for (const c of pts) {
+        if (tried++ > 200 || legal >= 25) break;
+        const t = poseAt(c.x, c.y); if (!t) continue;
+        legal++;
+        const sc = c.pre - pf.caution * danger(s, u, t.v, "hold");
+        if (!best || sc > best.sc) best = { sc, pose: t.pose };
+      }
+      if (best) return best.pose;
+    }
     const cands = [];
     for (let x = 1; x <= W - 1; x += 1) for (let y = 1; y <= H - 1; y += 1) cands.push({ x, y, d: Math.hypot(x - want.x, y - want.y) });
     cands.sort((a, b) => a.d - b.d);
-    for (const c of cands) {
-      const v = JSON.parse(JSON.stringify(u)); v.status = "table";
-      let pose;
-      if (u.order === "closed") { pose = { x: c.x, y: c.y, facing: f }; Object.assign(v, pose); }
-      else { pose = { x: c.x, y: c.y, facing: f, models: U.layoutOpen(u, c.x, c.y, f) }; v.models.forEach((m, i) => Object.assign(m, pose.models[i])); const cc = U.centre(v); v.x = cc.x; v.y = cc.y; v.facing = f; }
-      if (!SYR_SETUP.deployProblems(s, v, mode).length) return pose;
+    // Keep out of a Marsh if there is anywhere else (it caps moves, costs Evasion and Feign moves).
+    for (const avoid of [true, false]) for (const c of cands) {
+      const t = poseAt(c.x, c.y); if (!t) continue;
+      if (avoid && M.groundsUnder(s, t.v).has("Marsh") && !M.surefooted(u, "Marsh")) continue;
+      return t.pose;
     }
     return null;
   }
@@ -801,5 +1011,5 @@ window.SYR_AIPLAY = (function () {
     return { seed: gameSeed, over: s.phase === "over", result: s.result || null, round: s.round, events: S.events.length, p1: pl("p1"), p2: pl("p2"), stuck, refused, counts, errors: S.errors.slice(), store: S };
   }
 
-  return { next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
+  return { next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, deployPlan, scoreParts, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
 })();

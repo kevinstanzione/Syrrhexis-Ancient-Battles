@@ -2215,6 +2215,7 @@
   test("AI: terrain on an enemy's path cuts the danger it poses (a Marsh caps a Charge at Move)", ok => {
     const F = fight(94, F => { pose(F, "p2-u3", 6, 10, 180); pose(F, "p1-u1", 6, 24, 0); });
     const s = F.st(), u = F.u("p1-u1");
+    u.damage = Math.floor(u.stats.health.hp / 2);   // worn down, so the chariots are clearly the stronger
     SYR_AIPLAY.setError(0);   // judge exactly for the test
     const open = SYR_AIPLAY.danger(s, u, u, null);
     s.terrain.features.push(SYR_SETUP.makeFeature(s, "p2", "flooded-field", { x: 6, y: 17, facing: 0 }, ++s.terrain.seq));
