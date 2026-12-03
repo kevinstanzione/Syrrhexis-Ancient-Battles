@@ -142,6 +142,32 @@ Rules of thumb in order, each placement made with guessed distances like everyth
 - **Read with care:** one auto-built list per army (the Aztec list is mostly Light Warriors), and the AI still throws light cavalry into fights it shouldn't (Explōrātōrēs and Equitēs Hispānī destroyed in 12 of 20). Worth a look for pricing: Gajs Srə, and the Aztec Light Warriors against heavier infantry.
 - **Rules gap found (for Kevin):** Complete Rout is only checked in the Update step at the start of the Morale Phase. Army Morale lost later in that phase (Break tests, Flee moves) counts at the next round's Update, but in round 6 there is none, so an army can end at 0% or less and the game is still decided on Morale % (Aztec v Barbarians, seed 1: the Barbarians ended at -8%). Kevin: yes. It now does (RULINGS #80, built 2026-12-02).
 
+### Fifth AI vs AI playtest (2026-12-02/03, full round robin at 2000 points)
+- **Setup:** all 14 armies, every pairing played twice with seats swapped (182 games, about 1 minute each), one auto-built 2000-point list per army (`SYR_AIPLAY.matchup`). This ran after the rules-audit fixes, rulings #85 and #86, and Special Moves ending the move.
+- **Clean:** no crashes, stuck games or table errors. Two games had refused moves, both an Open Order unit's Hold that the table turned down: Greek Sphendonêtai would have ended on the Phocian Wall (Greece v Hittites, seed 1120), and Pḏtyw would have broken 1" Cohesion (Hittites v Kush, seed 1140). The AI chose again both times and the games finished. These are AI planning gaps, not rules bugs; they have not been looked into yet.
+- **Seats:** Player 1 won 84 games and Player 2 won 98, within chance (about 1 in 3).
+- **Every game went the full 6 rounds** and was decided on Morale %. No army Broke or was Routed in any of the 182 games. 32 games were decided by less than 5% Morale. Either the AI is too cautious to finish a fight, or 6 rounds at 2000 points is short. Worth checking against the tabletop.
+
+| Army | W-L | Win % (±95%) | Avg Morale margin |
+|---|---|---|---|
+| Neo-Assyrian Empire | 20-6 | 77 (±16) | +14.5% |
+| Imperial Rome | 19-7 | 73 (±17) | +14.2% |
+| Qin China | 17-9 | 65 (±18) | +4.9% |
+| Classical Greece | 14-12 | 54 (±19) | +3.7% |
+| Kingdom of Kush | 14-12 | 54 (±19) | +3.6% |
+| European Barbarians | 14-12 | 54 (±19) | -0.7% |
+| Achaemenid Persia | 13-13 | 50 (±19) | -0.9% |
+| Hannibal's Forces | 13-13 | 50 (±19) | -4.2% |
+| Aztec Empire | 12-14 | 46 (±19) | +1.8% |
+| Hittite Empire | 12-14 | 46 (±19) | -0.9% |
+| Armies of Alexander | 12-14 | 46 (±19) | -2.7% |
+| Mauryan Empire | 11-15 | 42 (±19) | -0.1% |
+| Dynastic Egypt | 7-19 | 27 (±17) | -16.1% |
+| Sumerian City-States | 4-22 | 15 (±14) | -17.0% |
+
+- **Outliers past chance:** Assyria and Rome on top, Sumer and Egypt at the bottom. The other ten are within noise of 50% at this sample size.
+- **Read with care:** this is one AI list per army played by one AI, so it measures "this list in this AI's hands", not the army. A strong showing can come from units the AI plays well (heavy foot that just advances), and a weak one from units it plays badly (chariots, skirmishers). Before touching points, look at which Sumerian and Egyptian units lose the Morale, and replay the outliers with other lists.
+
 Each step leaves the game playable, so work can stop after any of them.
 
 ## First version scope
