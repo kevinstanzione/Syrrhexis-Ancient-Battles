@@ -228,9 +228,13 @@ window.SYR_SETUP = (function () {
   const modeOf = (state, u) => state.setup.declare[u.id] || "deploy";
   const toPlace = (state, p, mode) => unitsOf(state, p).filter(u => modeOf(state, u) === mode && u.status !== "table");
 
+  // Units held in Reserve, deploying with Scout and deploying with Ambush share one limit: together
+  // no more than 25% of the army's points (Kevin 2026-12-03, RULINGS #88; it replaces the old
+  // exemption for Scout and Ambush units held in Reserve). Units given Scout or Ambush by a Command
+  // card count too: the player picks which of them use it, and the rest deploy normally.
+  const LIMITED = ["reserve", "scout", "ambush"];
   function reserveCheck(state, p) {
-    const pts = unitsOf(state, p).filter(u => modeOf(state, u) === "reserve" && !(u.stats.rules.includes("Scout") || u.stats.rules.includes("Ambush")))
-      .reduce((s, u) => s + (u.stats.points || 0), 0);
+    const pts = unitsOf(state, p).filter(u => LIMITED.includes(modeOf(state, u))).reduce((s, u) => s + (u.stats.points || 0), 0);
     const limit = Math.floor((state.players[p].army.points || 0) * 0.25);
     return { pts, limit, ok: pts <= limit };
   }
@@ -284,7 +288,8 @@ window.SYR_SETUP = (function () {
     // Game options, chosen before setup begins. strictMoves: no takebacks while moving (#59-#61).
     "game/options"(s, p) {
       inStep(s, "armies");
-      s.options = Object.assign({}, s.options, { strictMoves: !!p.strictMoves });
+      if (p.strictMoves !== undefined) s.options = Object.assign({}, s.options, { strictMoves: !!p.strictMoves });
+      if (p.variant) s.options = Object.assign({}, s.options, { variant: Object.assign({}, s.options.variant || {}, p.variant) });
     },
     // Lock both lists and decide the First Player from the points bids (roll-off on a tie).
     "setup/begin"(s) {
@@ -307,7 +312,7 @@ window.SYR_SETUP = (function () {
       inStep(s, "major");
       const m = s.setup.major;
       need(p.what === "type" || p.what === "location", "Choose type or location");
-      need(p.what === "type" ? T.MAJOR_TYPES.includes(p.value) : T.MAJOR_LOCATIONS.includes(p.value), "Unknown choice");
+      need(p.what === "type" ? T.MAJOR_TYPES.includes(p.value) : T.majorLocations(s).includes(p.value), p.what === "location" && T.MAJOR_LOCATIONS.includes(p.value) ? "The Major Terrain goes on the left or right (#90)" : "Unknown choice");
       if (!m.decider) { need(p.player === s.firstPlayer, "The First Player chooses first"); m.decider = p.player; m.firstChoice = p.what; }
       else { need(p.player === other(m.decider), "The other player makes the remaining choice"); need(p.what !== m.firstChoice, `The ${m.firstChoice} is already chosen`); }
       m[p.what] = p.value;
@@ -407,7 +412,7 @@ window.SYR_SETUP = (function () {
       inStep(s, "declare", "after");
       need(!s.setup.pendingPlacement && !s.setup.pendingObstacle && !(s.setup.oblique && s.setup.oblique.player === p.player), "Finish the current card first");
       if (s.setup.step === "declare") {
-        const r = reserveCheck(s, p.player); need(r.ok, `Reserves are ${r.pts} pts; the limit is ${r.limit} (25% of your army)`);
+        const r = reserveCheck(s, p.player); need(r.ok, `Units in Reserve, Scouting or Ambushing are ${r.pts} pts; together they may be at most ${r.limit} (25% of your army)`);
         need(unitsOf(s, p.player).some(u => modeOf(s, u) === "deploy"), "At least one unit must deploy normally");
       }
       s.setup.ready[p.player] = true;

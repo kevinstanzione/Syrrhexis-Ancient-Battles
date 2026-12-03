@@ -35,7 +35,7 @@ window.SYR_SETUPUI = (function () {
     }
     if (step === "major") {
       const m = su.major, who = m.decider ? SU.other(m.decider) : fp;
-      const row = what => `<div class="choice"><span>${what === "type" ? "Type" : "Location"}</span>${(what === "type" ? T.MAJOR_TYPES : T.MAJOR_LOCATIONS).map(v => btn(v, "major", { what, value: v, player: who }, "small")).join("")}</div>`;
+      const row = what => `<div class="choice"><span>${what === "type" ? "Type" : "Location"}</span>${(what === "type" ? T.MAJOR_TYPES : T.majorLocations(s)).map(v => btn(v, "major", { what, value: v, player: who }, "small")).join("")}</div>`;
       body += m.decider
         ? `<p><b>${name(who)}</b> chooses the Major Terrain’s ${m.firstChoice === "type" ? "location" : "type"} (${name(m.decider)} chose ${esc(m[m.firstChoice])}).</p>${row(m.firstChoice === "type" ? "location" : "type")}`
         : `<p><b>${name(who)}</b> chooses either the Major Terrain’s type or its location.</p>${row("type")}${row("location")}`;
@@ -56,7 +56,7 @@ window.SYR_SETUPUI = (function () {
       body += `<p>Choose how each unit deploys in the rosters: normally, in Reserve, or with Scout or Ambush if it has them. Cards like Vanguard are played now, before Byes are counted.</p>`;
       ["p1", "p2"].forEach(p => {
         const r = SU.reserveCheck(s, p);
-        body += `<div class="who"><b>${name(p)}</b> · Reserves ${r.pts}/${r.limit} pts ${r.ok ? "" : `<span class="bad">over the 25% limit</span>`}<br>${su.ready[p] ? `<span class="muted">Ready.</span>` : `${handBtn(p)} ${btn("Ready", "ready", { player: p }, "primary")}`}</div>`;
+        body += `<div class="who"><b>${name(p)}</b> · Reserve, Scout and Ambush ${r.pts}/${r.limit} pts ${r.ok ? "" : `<span class="bad">over the 25% limit</span>`}<br>${su.ready[p] ? `<span class="muted">Ready.</span>` : `${handBtn(p)} ${btn("Ready", "ready", { player: p }, "primary")}`}</div>`;
       });
     }
     if (/First$/.test(step)) {

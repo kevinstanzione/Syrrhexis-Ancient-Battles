@@ -216,6 +216,13 @@ window.SYR_ROUNDS = (function () {
     const friendly = touch("y", bottom ? b.h : 0);
     const neutral = (touch("x", 0) || touch("x", b.w)) && half;
     if (!friendly && !neutral) out.push("must touch your board edge, or a side edge within your half");
+    // A Closed Order unit arriving along a side (Neutral) edge is placed with its rear edge touching
+    // that edge, facing in (Kevin 2026-12-03, RULINGS #89). Its arrival Standard Move may then turn
+    // as normal (a first turn may swing past the edge if the same move brings it back on, #39).
+    if (u.order === "closed" && !friendly && neutral) {
+      const left = touch("x", 0), face = left ? 90 : 270, rear = left ? u.x - u.tray.d / 2 : b.w - (u.x + u.tray.d / 2);
+      if (Math.abs(G.norm(u.facing - face + 180) - 180) > 0.5 || Math.abs(rear) > 0.02) out.push("a Closed Order unit arriving along a side edge stands with its rear edge on that edge, facing in");
+    }
     if (u.order === "open" && !SYR_SETUP.cohesion(u)) out.push("models are out of 1″ Cohesion");
     return out;
   }

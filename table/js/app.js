@@ -103,6 +103,13 @@
     return u.order === "closed" ? { x: u.x, y: u.y, facing: u.facing } : { x: u.x, y: u.y, facing: u.facing, models: u.models.map(m => ({ x: m.x, y: m.y, facing: m.facing })) };
   }
   function poseAt(u, x, y, facing) {
+    // Arriving from Reserve along a side edge, a Closed Order unit stands with its rear edge on that
+    // edge, facing in (#89): near a side edge the preview snaps to that.
+    if (u.order === "closed" && u.status === "reserve" && st().phase === "reserves") {
+      const W = st().board.w, hd = u.tray.d / 2;
+      if (x <= u.tray.d) return { x: hd, y, facing: 90 };
+      if (x >= W - u.tray.d) return { x: W - hd, y, facing: 270 };
+    }
     if (u.order === "closed") return { x, y, facing };
     return { x, y, facing, models: U.layoutOpen(u, x, y, facing) };
   }
