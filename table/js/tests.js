@@ -2254,7 +2254,7 @@
       d("player/setArmy", { player: "p2", list: B, army: SYR_UNITS.buildArmy(B, "p2") });
       d("setup/begin", {});
       const fp = s().firstPlayer, op = fp === "p1" ? "p2" : "p1";
-      d("setup/major", { player: fp, what: "type", value: type }); d("setup/major", { player: op, what: "location", value: "Center" });
+      d("setup/major", { player: fp, what: "type", value: type }); d("setup/major", { player: op, what: "location", value: "Left" });
       d("cards/pickHand", { player: "p1", hand: [] }); d("cards/pickHand", { player: "p2", hand: [] });
       d("terrain/pass", { player: s().setup.terrainTurn }); d("terrain/pass", { player: s().setup.terrainTurn });
       d("setup/ready", { player: "p1" }); d("setup/ready", { player: "p2" });
@@ -2268,6 +2268,125 @@
     ok(sand.found && stony.found, "every unit finds a spot both times");
     ok(sand.mid < 26, "on Sand the line uses the whole width, centred in the middle of the board (on the Sand)", sand.xs);
     ok(stony.mid > 26, "a Stony Plain over the same ground moves the line onto the open ground", stony.xs);
+  });
+
+  // ---------- 2026-12-03: sidestep (#87), one 25% limit (#88), side-edge Reserve arrival (#89),
+  // Major Terrain left or right (#90), rule variants, the AI's Scouts, Ambush and Reserves ----------
+  test("#87 Closed Order sidestep: 2″ of allowance per 1″, Standard Move only, not Chariots", ok => {
+    const F = fight(120, F => { F.S.state.terrain.major = null; pose(F, "p1-u1", 24, 34, 0); pose(F, "p2-u2", 24, 10, 180); pose(F, "p2-u3", 40, 6, 180); });
+    const s = F.st(), u = F.u("p1-u1"), m = SYR_MOVE.moveValue(u);
+    const side = SYR_MOVE.simulate(s, u.id, { action: "standard", steps: [{ t: "side", dir: "R", d: 1.5 }] });
+    ok(side.ok && Math.abs(side.spent - 3) < 1e-6, "1.5″ sideways costs 3″", side.errors.join("; ") || side.spent);
+    ok(side.unit && Math.abs(side.unit.x - 25.5) < 1e-6 && Math.abs(side.unit.y - 34) < 1e-6 && side.unit.facing === 0, "it moved straight right, facing the same way", side.unit && `${side.unit.x}, ${side.unit.y}`);
+    const both = SYR_MOVE.simulate(s, u.id, { action: "standard", steps: [{ t: "side", dir: "L", d: 0.5 }, { t: "fwd", d: m - 2 }] });
+    ok(both.ok && Math.abs(both.spent - m) < 1e-6, "a sidestep before a forward move rounds up (½″ → 1″, so 2″), then forward with the rest", both.errors.join("; ") || `${both.spent} of ${m}`);
+    const over = SYR_MOVE.simulate(s, u.id, { action: "standard", steps: [{ t: "side", dir: "L", d: m / 2 + 0.5 }] });
+    ok(!over.ok && /Spent/.test(over.errors.join(";")), "more than half its Move sideways is too far", over.errors.join("; "));
+    const run = SYR_MOVE.simulate(s, u.id, { action: "run", steps: [{ t: "side", dir: "L", d: 1 }] });
+    ok(!run.ok && /Standard Move/.test(run.errors.join(";")), "not during a Run", run.errors.join("; "));
+    const ch = SYR_MOVE.simulate(s, "p2-u3", { action: "standard", steps: [{ t: "side", dir: "L", d: 1 }] });
+    ok(!ch.ok && /cannot sidestep/.test(ch.errors.join(";")), "Chariots can't sidestep", ch.errors.join("; "));
+    // It can't sidestep through a friend.
+    pose(F, "p1-u2", 24 + u.tray.w + 0.5, 34, 0);
+    const thru = SYR_MOVE.simulate(F.st(), u.id, { action: "standard", steps: [{ t: "side", dir: "R", d: 2 }] });
+    ok(!thru.ok && /through/.test(thru.errors.join(";")), "not through a friendly unit", thru.errors.join("; "));
+    return null;
+  });
+
+  test("#87 The AI's sidestep plans are legal Standard Moves", ok => {
+    const F = fight(121, F => { F.S.state.terrain.major = null; pose(F, "p1-u1", 20, 34, 0); pose(F, "p1-u2", 20, 28, 0); pose(F, "p2-u2", 27, 14, 180); });
+    const s = F.st(), u = F.u("p1-u1"), t = F.u("p2-u2");
+    const opts = SYR_AIPLAY.sideOptions(s, u, t, null, 18);
+    ok(opts.length > 0 && opts.some(o => /line up/.test(o.why)), "the target is ahead but off to its right: it offers to line up on it", opts.map(o => o.why).join("; "));
+    ok(opts.every(o => SYR_MOVE.simulate(s, u.id, { action: "standard", steps: o.steps }).ok), "every plan is legal");
+    return null;
+  });
+
+  test("#88 Reserve, Scout and Ambush share the 25% limit", ok => {
+    const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: 122 });
+    const d = (t, p) => S.dispatch(t, p), s = () => S.state;
+    const A = { name: "A", armyId: "greek", size: 1000, commands: [], units: [{ unitId: "hoplitai", comp: 0, chars: {} }, { unitId: "hoplitai-retinue", comp: 0, chars: {} }, { unitId: "toxotai", comp: 0, chars: {} }, { unitId: "psiloi", count: 8, chars: {} }, { unitId: "hippeis", comp: 0, chars: {} }] };
+    const B = { name: "B", armyId: "hittite", size: 1000, commands: [], units: [{ unitId: "hattian-infantry", comp: 0, chars: {} }] };
+    d("player/setArmy", { player: "p1", list: A, army: SYR_UNITS.buildArmy(A, "p1") }); d("player/setArmy", { player: "p2", list: B, army: SYR_UNITS.buildArmy(B, "p2") });
+    d("setup/begin", {});
+    const fp = s().firstPlayer, op = fp === "p1" ? "p2" : "p1";
+    d("setup/major", { player: fp, what: "type", value: "Sand" }); d("setup/major", { player: op, what: "location", value: "Left" });
+    d("cards/pickHand", { player: "p1", hand: [] }); d("cards/pickHand", { player: "p2", hand: [] });
+    d("terrain/pass", { player: s().setup.terrainTurn }); d("terrain/pass", { player: s().setup.terrainTurn });
+    const mine = SYR_SETUP.unitsOf(s(), "p1"), limit = SYR_SETUP.reserveCheck(s(), "p1").limit;
+    const psi = mine.find(u => /Psil/.test(u.name)), hip = mine.find(u => /Hipp/.test(u.name)), tox = mine.find(u => /Tox/.test(u.name));
+    psi.stats.rules.push("Scout"); tox.stats.rules.push("Ambush");   // as a Command card would grant them
+    // The Scout and the Ambusher alone, then with a Reserve, against the limit.
+    d("deploy/declare", { unit: psi.id, mode: "scout" }); d("deploy/declare", { unit: tox.id, mode: "ambush" });
+    const two = SYR_SETUP.reserveCheck(s(), "p1");
+    ok(two.pts === psi.stats.points + tox.stats.points, "Scouting and Ambushing units count toward the limit", `${two.pts} pts, limit ${limit}`);
+    d("deploy/declare", { unit: hip.id, mode: "reserve" });
+    const three = SYR_SETUP.reserveCheck(s(), "p1");
+    const r = S.dispatch("setup/ready", { player: "p1" });
+    ok(three.pts > limit ? !r.ok && /together/.test(r.error) : r.ok, "Ready is refused over the limit (and allowed under it)", `${three.pts}/${limit}: ${r.error || "ok"}`);
+    // The AI's own plan keeps within it.
+    const plan = SYR_AIPLAY.declarePlan(s(), "p1"), used = Object.keys(plan).reduce((a, id) => a + s().units[id].stats.points, 0);
+    ok(used <= limit, "the AI's Reserve, Scout and Ambush declarations keep within 25%", `${used}/${limit}: ${Object.entries(plan).map(([id, m]) => `${s().units[id].name} ${m}`).join(", ")}`);
+    ok(plan[tox.id] !== "ambush", "the AI declines Ambush when two or more enemy units could reach an Ambush spot (it deploys normally)", plan[tox.id] || "deploy");
+    return null;
+  });
+
+  test("#89 A Closed Order unit arriving along a side edge stands with its rear on the edge, facing in", ok => {
+    const F = fight(123, () => {});
+    const s = F.st(), u = F.u("p1-u5"), H = s.board.h;
+    const at = (x, y, facing) => { const v = JSON.parse(JSON.stringify(u)); Object.assign(v, { status: "table", x, y, facing }); return SYR_ROUNDS.arrivalProblems(s, v); };
+    ok(!at(u.tray.d / 2, H - 10, 90).length, "on the left edge, rear edge on it, facing in: allowed", at(u.tray.d / 2, H - 10, 90).join("; "));
+    ok(!at(s.board.w - u.tray.d / 2, H - 10, 270).length, "on the right edge, facing in: allowed");
+    ok(at(u.tray.w / 2, H - 10, 0).some(x => /rear edge/.test(x)), "touching the left edge but facing ahead: refused", at(u.tray.w / 2, H - 10, 0).join("; "));
+    ok(!at(24, H - u.tray.d / 2, 0).length, "along its own board edge it faces ahead as before");
+    return null;
+  });
+
+  test("#90 The Major Terrain goes left or right; the centre only with the allowCentre variant", ok => {
+    const mk = variant => {
+      const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: 124 });
+      const d = (t, p) => S.dispatch(t, p);
+      const A = { name: "A", armyId: "greek", size: 1000, commands: [], units: [{ unitId: "hoplitai", comp: 0, chars: {} }] };
+      d("player/setArmy", { player: "p1", list: A, army: SYR_UNITS.buildArmy(A, "p1") }); d("player/setArmy", { player: "p2", list: A, army: SYR_UNITS.buildArmy(A, "p2") });
+      if (variant) d("game/options", { variant });
+      d("setup/begin", {});
+      const fp = S.state.firstPlayer, op = fp === "p1" ? "p2" : "p1";
+      d("setup/major", { player: fp, what: "type", value: "Woodland" });
+      return S.dispatch("setup/major", { player: op, what: "location", value: "Center" });
+    };
+    const plain = mk(null), centre = mk({ allowCentre: true });
+    ok(!plain.ok && /left or right/.test(plain.error), "the centre is refused in a normal game", plain.error);
+    ok(centre.ok, "the allowCentre variant allows it", centre.error);
+    ok(SYR_TERRAIN.majorLocations({ options: { variant: {} } }).join() === "Left,Right" && SYR_TERRAIN.majorLocations({ options: {} }).length === 3, "games saved before variants keep all three locations");
+    return null;
+  });
+
+  test("Variant noHoldShootBonus: a Hold token's +1 Accuracy is for Melee only", ok => {
+    const F = fight(125, F => { F.S.state.terrain.major = null; pose(F, "p1-u3", 24, 30, 0); pose(F, "p2-u2", 24, 20, 180); });
+    const s = F.st(), u = F.u("p1-u3"); u.tokens.action = "hold";
+    const normal = SYR_SHOOT.plan(s, u, F.u("p2-u2"), "Tóxon");
+    s.options.variant = { noHoldShootBonus: true };
+    const variant = SYR_SHOOT.plan(s, u, F.u("p2-u2"), "Tóxon");
+    s.options.variant = {};
+    ok(normal.mods.some(m => /Hold/.test(m.label)), "normally Hold gives +1 Accuracy to a shot", normal.mods.map(m => m.label).join(", "));
+    ok(variant.ok && !variant.mods.some(m => /Hold/.test(m.label)), "with the variant it doesn't", variant.mods.map(m => m.label).join(", "));
+    return null;
+  });
+
+  test("AI Scouts: a spot within Charge reach of at most one enemy unit", ok => {
+    const F = fight(126, () => {});
+    const s = F.st(), u = JSON.parse(JSON.stringify(F.u("p1-u4")));
+    // Lift the psiloi off the table as if Scouting now.
+    s.units[u.id].status = "unplaced";
+    const p = SYR_AIPLAY.deployPose(s, s.units[u.id], "scout");
+    ok(p, "it finds a spot");
+    if (p) {
+      const v = JSON.parse(JSON.stringify(s.units[u.id])); v.status = "table"; v.x = p.x; v.y = p.y; v.facing = p.facing; if (p.models) v.models.forEach((m, i) => Object.assign(m, p.models[i]));
+      const th = SYR_AIPLAY.threats(s, v, v);
+      ok(th <= 1, "within the Charge reach of no more than one enemy unit", th);
+    }
+    s.units[u.id].status = "table";
+    return null;
   });
 
   test("No Aim in a round the unit already used Volley (and the reverse)", ok => {
@@ -2333,7 +2452,10 @@
     const s = g.store.state, played = p => s.players[p].cards.played.filter(x => !x.battle).map(x => x.cardId);
     ok(played("p1").includes("fossa") && s.terrain.features.some(f => f.cardId === "fossa" && f.owner === "p1"), "Rome plays the Fossa and places it legally", played("p1").join(","));
     ok(played("p2").includes("kadesh-ambush") && Object.values(s.units).some(u => u.owner === "p2" && u.deployedAs === "scout"), "the Hittites give a Chariot Scout (Kadesh Ambush) and Scout with it", played("p2").join(","));
-    ok(Object.values(s.units).some(u => u.deployedAs === "ambush"), "units with Ambush deploy from Ambush");
+    // Ambush puts a unit within 12" of the enemy, inside several enemies' Charge reach: the AI now
+    // declines it (deploys normally) unless a brush card places the unit (eighth playtest, #88).
+    const amb = Object.values(s.units).filter(u => u.stats.rules.includes("Ambush"));
+    ok(amb.length && amb.every(u => u.deployedAs !== "ambush" || (u.grantFlags || []).length), "units with Ambush decline it against enemies that could reach them, and deploy normally", amb.map(u => `${u.name}: ${u.deployedAs || u.status}`).join(", "));
     ok(g.over && !g.refused.length && !g.errors.length, "the game plays to the end, nothing refused", g.refused.map(r => r.error).join("; ").slice(0, 200));
     const L = SYR_AIPLAY.matchup("greek", "persia", 1000); L[0].commands = ["rolling-wagons", "monument", "spy", "war-hymn", "hold-the-line", "field-wall"];
     const w = SYR_AIPLAY.playGame(1, { lists: L }), ws = w.store.state;
