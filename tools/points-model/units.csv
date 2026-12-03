@@ -1,0 +1,159 @@
+army,name,type,pts,model,gap,loo_gap,morale_per_pt,training,move,armor,melee,shoot,range,rules
+sumer,Eren,Warrior,12,14.2,-2.2,-2.3,0.417,5,5,2,0.2963,0,0,Shieldwall
+sumer,Šub-lugal,Warrior,14,14.2,-0.2,-0.2,0.429,6,6,1,0.2963,0,0,Guard
+sumer,Aga-ús Retinue,Warrior,16,14.5,1.5,1.7,0.5,8,5,1,0.3111,0,0,Guard
+sumer,Guruš,Warrior,7,7.2,-0.2,-0.2,0.571,4,6,0,0.1667,0,0,Levy
+sumer,Lú-ĝešpan,Light Warrior,10,11.3,-1.3,-1.4,0.5,5,7,0,0.2222,0.1111,24,
+sumer,Martu,Light Warrior,12,9.6,2.4,2.8,0.417,5,7,0,0,0.1111,6,Mercenary;Ambush
+sumer,Lú-ĝešbu,Skirmishing Warrior,10,11.5,-1.5,-1.6,0.5,5,7,0,0.2222,0.2222,8,Scout
+sumer,Lú-daluš,Skirmishing Warrior,10,11.5,-1.5,-1.5,0.5,5,7,0,0.2222,0.1111,28,
+egypt,Mnfꜣt,Warrior,11,11.5,-0.5,-0.5,0.455,5,6,1,0.2222,0,0,
+egypt,Nḫtw-ꜥ,Warrior,14,13.0,1.0,1.1,0.429,6,6,1,0.25,0,0,
+egypt,Šmsw n Ḥm.f Retinue,Warrior,16,14.4,1.6,1.7,0.5,8,5,2,0.25,0,0,
+egypt,Styw,Warrior,9,11.6,-2.6,-2.7,0.556,5,6,0,0.2222,0.1111,24,
+egypt,Nfrw,Warrior,7,7.6,-0.6,-0.6,0.571,4,6,0,0.1667,0,0,Levy
+egypt,Šrdn,Warrior,16,14.2,1.8,1.9,0.375,6,6,2,0.2963,0,0,Guard;Mercenary
+egypt,Nꜥrn,Warrior,14,13.5,0.5,0.5,0.429,6,6,1,0.25,0,0,Ambush;Mercenary
+egypt,Pḥrrw,Skirmishing Warrior,11,12.3,-1.3,-1.3,0.455,5,8,1,0.2222,0.2222,8,Surefooted (Sand)
+hittite,Nam.Ra,Warrior,8,7.5,0.5,0.6,0.5,4,6,0,0.1481,0,0,Levy
+hittite,Karaš Ḫatti,Warrior,11,11.0,0.0,0.0,0.455,5,6,0,0.2222,0,0,
+hittite,Mešedi,Warrior,15,14.4,0.6,0.6,0.4,6,5,1,0.2963,0,0,Guard;Noble
+hittite,Mešedi Retinue,Warrior,14,12.8,1.2,1.4,0.5,7,4,1,0.2963,0,0,Noble
+hittite,Giš.Ban Ḫatti,Light Warrior,10,11.3,-1.3,-1.4,0.5,5,7,0,0.2222,0.1111,24,
+hittite,Giš.Ban Arzawa,Light Warrior,10,9.2,0.8,0.9,0.4,4,7,0,0.1481,0.1481,24,Mercenary
+hittite,Šukur.Tur Ḫatti,Skirmishing Warrior,11,11.6,-0.6,-0.6,0.455,5,7,0,0.2222,0.2222,8,Ambush
+hittite,Šukur.Tur Kaška,Skirmishing Warrior,10,9.9,0.1,0.1,0.4,4,7,0,0.2222,0.2222,8,Ambush;Surefooted (Woodland);Mercenary
+assyria,Qurādū,Warrior,14,14.0,0.0,0.0,0.429,6,6,2,0.2222,0,0,
+assyria,Ṣāb Qašti,Warrior,13,16.0,-3.0,-3.2,0.462,6,5,3,0.2222,0.1111,24,Unwieldy (1)
+assyria,Kiṣir Šarrūti,Warrior,17,16.7,0.3,0.4,0.412,7,6,2,0.2963,0,0,Guard
+assyria,Ša Šēpē Retinue,Warrior,16,16.1,-0.1,-0.1,0.5,8,5,2,0.2963,0,0,Disciplined
+assyria,Ṣāb Šarri,Warrior,8,7.6,0.4,0.5,0.5,4,6,0,0.1667,0,0,Levy
+assyria,Itu'ayū,Light Warrior,9,9.7,-0.7,-0.7,0.556,5,7,0,0.1667,0.1111,24,Levy
+assyria,Gurrāyū,Light Warrior,13,12.0,1.0,1.0,0.385,5,7,2,0.2222,0,0,
+assyria,Kallāpū,Light Warrior,12,12.0,-0.0,-0.0,0.417,5,7,1,0.2222,0.1111,28,Volley
+assyria,Ša Pētḫalli,Cavalry,15,18.6,-3.6,-3.8,0.467,6,10,2,0.1667,0.1111,24,Shield Bearer
+kush,Mšꜥ,Warrior,15,13.6,1.4,1.5,0.4,6,6,1,0.1667,0.0741,24,
+kush,Ḏꜣmw,Warrior,8,8.1,-0.1,-0.1,0.5,4,6,1,0.1667,0,0,Levy
+kush,ꜥḥꜣwtyw,Light Warrior,11,12.5,-1.5,-1.5,0.545,6,7,1,0.2083,0,0,
+kush,Mšwš,Light Warrior,12,10.7,1.3,1.4,0.417,5,7,0,0.2222,0.2222,8,Mercenary
+kush,Pḏtyw,Skirmishing Warrior,13,11.5,1.5,1.6,0.385,5,6,0,0.2222,0.1481,28,
+kush,Šmsw Retinue,Light Warrior,15,12.7,2.3,2.5,0.467,7,6,0,0.2222,0.1778,28,
+kush,Mḏꜣyw,Skirmishing Warrior,10,11.6,-1.6,-1.7,0.5,5,7,0,0.2222,0.1111,6,"Ambush;Surefooted (Stony Plain, Sand)"
+kush,Ssmtyw,Light Cavalry,17,18.3,-1.3,-1.4,0.412,5,12,2,0.2222,0.2222,8,Feign Charge;Scout
+persia,Sparabārā,Warrior,14,16.3,-2.3,-2.5,0.429,6,5,3,0.2222,0.1481,24,
+persia,Kardakā,Warrior,10,9.2,0.8,0.9,0.4,4,6,2,0.2222,0,0,Levy
+persia,Anušiyā,Warrior,17,18.5,-1.5,-1.7,0.412,7,6,2,0.2222,0.1778,24,Guard;Disciplined
+persia,Anušiyā Retinue,Warrior,15,15.3,-0.3,-0.3,0.533,8,5,2,0.2222,0,0,Disciplined
+persia,Takabārā,Light Warrior,11,10.3,0.7,0.7,0.455,5,7,1,0.2222,0,0,Scout;Levy
+persia,Asabārā,Cavalry,22,21.6,0.4,0.4,0.364,7,10,2,0.2963,0.2963,6,Feign Charge
+persia,Asabārā Retinue,Cavalry,19,20.2,-1.2,-1.3,0.474,8,8,2,0.2963,0.2963,6,Feign Charge
+persia,Bāxtriya,Cavalry,22,20.2,1.8,2.0,0.318,6,9,4,0.2222,0,0,Levy
+persia,Asagartiyā,Light Cavalry,19,16.3,2.7,2.9,0.316,5,12,1,0.2222,0.4444,5,Feign Charge;Scout;Levy
+persia,Sakā,Light Cavalry,20,17.8,2.2,2.4,0.3,5,12,2,0.2222,0.1778,24,Feign Retreat;Scout;Parthian Shot;Levy
+greek,Hoplîtai,Warrior,17,18.5,-1.5,-1.6,0.412,7,5,3,0.2222,0,0,Phalanx
+greek,Hoplîtai Retinue,Warrior,16,17.1,-1.1,-1.2,0.5,8,4,3,0.2963,0,0,Disciplined
+greek,Hieròs Lóchos,Warrior,21,21.7,-0.7,-0.8,0.381,8,5,3,0.2963,0,0,Phalanx;Disciplined
+greek,Peltastaí,Light Warrior,12,12.6,-0.6,-0.6,0.417,5,7,1,0.2222,0.2222,10,Scout;Surefooted (Stony Plain)
+greek,Toxótai,Light Warrior,10,11.3,-1.3,-1.4,0.5,5,7,0,0.2222,0.1111,24,
+greek,Sphendonêtai,Skirmishing Warrior,12,11.8,0.2,0.2,0.417,5,7,0,0.2222,0.1481,28,
+greek,Psiloí,Skirmishing Warrior,10,11.2,-1.2,-1.3,0.5,5,7,0,0.1667,0.1667,10,Ambush
+greek,Hippeîs,Cavalry,19,19.9,-0.9,-1.0,0.368,6,12,2,0.2222,0,0,Feign Charge;Scout
+greek,Hippeîs Retinue,Cavalry,18,19.5,-1.5,-1.6,0.444,7,10,2,0.2963,0,0,Feign Charge;Disciplined
+alexander,Pezhétairoi,Warrior,15,16.2,-1.2,-1.3,0.4,6,6,2,0.2222,0,0,Phalanx
+alexander,Hypaspistaí,Warrior,16,16.3,-0.3,-0.3,0.438,7,6,2,0.2222,0,0,Guard
+alexander,Agēma Retinue,Warrior,17,16.1,0.9,1.0,0.471,8,5,2,0.2963,0,0,Disciplined
+alexander,Argyráspides,Warrior,19,19.4,-0.4,-0.4,0.368,7,6,2,0.2963,0,0,Phalanx;Disciplined
+alexander,Thureophóroi,Light Warrior,12,12.5,-0.5,-0.5,0.417,5,7,1,0.2963,0.2222,10,
+alexander,Agriânes,Skirmishing Warrior,13,15.0,-2.0,-2.1,0.462,6,7,1,0.2963,0.2963,10,"Scout;Surefooted (Stony Plain, Woodland)"
+alexander,Hetaîroi,Cavalry,21,21.6,-0.6,-0.6,0.381,7,12,3,0.2222,0,0,
+alexander,Basilikḕ Ílē Retinue,Cavalry,22,20.5,1.5,1.6,0.409,8,10,3,0.2963,0,0,
+alexander,Thessaloì Hippeîs,Cavalry,23,22.5,0.5,0.6,0.348,7,12,3,0.2222,0,0,Feign Charge
+alexander,Pródromoi,Light Cavalry,19,19.3,-0.3,-0.4,0.368,6,12,2,0.2222,0,0,Scout;Feign Charge
+alexander,Tarantînoi,Skirmishing Cavalry,19,19.3,-0.3,-0.3,0.316,5,14,2,0.2963,0.2963,10,Feign Retreat
+qin,Krap Tsut,Warrior,12,12.9,-0.9,-0.9,0.5,6,6,1,0.1667,0,0,
+qin,Rang Trung Retinue,Warrior,17,15.5,1.5,1.6,0.471,8,5,2,0.25,0,0,Tactician;Disciplined
+qin,Geng Da,Warrior,7,7.3,-0.3,-0.3,0.571,4,6,0,0.1111,0,0,Levy
+qin,Kwat Trang,Warrior,13,11.4,1.6,1.9,0.385,5,6,0,0,0.2083,28,
+qin,Dzen Pong,Skirmishing Warrior,10,10.1,-0.1,-0.1,0.5,5,7,0,0,0.1111,24,
+qin,Brak Kra Ləj,Skirmishing Warrior,13,13.4,-0.4,-0.4,0.385,5,7,1,0.1667,0.2083,20,Ambush;Surefooted (Woodland)
+qin,Gajs Srə,Light Cavalry,18,19.2,-1.2,-1.3,0.389,6,12,2,0.1667,0.2083,20,
+mauryan,Dhanvin,Warrior,12,11.1,0.9,0.9,0.417,5,6,0,0.1111,0.1111,28,
+mauryan,Carmin,Warrior,12,11.8,0.2,0.2,0.417,5,6,1,0.2222,0.2222,8,
+mauryan,Maula Retinue,Warrior,15,11.4,3.6,3.8,0.467,7,5,1,0.1667,0,0,
+mauryan,Śreṇībala,Light Warrior,10,10.5,-0.5,-0.6,0.5,5,7,1,0.1667,0,0,
+mauryan,Āṭavika,Skirmishing Warrior,9,8.6,0.4,0.5,0.444,4,7,0,0.1667,0.0741,24,"Levy;Ambush;Surefooted (Marsh, Woodland)"
+mauryan,Aśvāroha,Light Cavalry,16,17.9,-1.9,-2.0,0.375,5,12,2,0.2222,0.2222,8,Feign Charge
+carthage,Lbym,Warrior,14,15.5,-1.5,-1.5,0.429,6,5,2,0.2222,0,0,Phalanx
+carthage,ʿm Qrtḥdšt,Warrior,12,13.3,-1.3,-1.4,0.417,5,5,3,0.1481,0,0,Phalanx;Levy
+carthage,Mḥnt Qdšt Retinue,Warrior,22,22.1,-0.1,-0.1,0.364,8,4,4,0.2963,0,0,Phalanx;Disciplined;Noble
+carthage,Campānī,Warrior,13,14.6,-1.6,-1.7,0.462,6,5,3,0.1667,0.2778,6,Mercenary
+carthage,Caetrātī,Light Warrior,13,11.6,1.4,1.5,0.385,5,7,0,0.2778,0.2778,8,Mercenary;Surefooted (Stony Plain)
+carthage,Ligurēs,Light Warrior,13,12.4,0.6,0.6,0.385,5,7,2,0.2222,0.2222,8,"Mercenary;Surefooted (Stony Plain, Woodland)"
+carthage,Equitēs Gallī,Cavalry,24,22.1,1.9,2.1,0.292,6,12,4,0.2222,0,0,Mercenary
+carthage,Pršm hRb Retinue,Cavalry,22,21.1,0.9,1.0,0.409,8,10,3,0.2963,0,0,Noble
+carthage,Equitēs Campānī,Cavalry,22,20.2,1.8,1.9,0.318,6,12,3,0.2222,0.2222,8,Mercenary
+carthage,Equitēs Hispānī,Light Cavalry,18,20.1,-2.1,-2.3,0.389,6,12,2,0.2778,0.2778,8,Mercenary;Feign Charge;Surefooted (Stony Plain)
+barbarians,Korioi,Warrior,11,12.1,-1.1,-1.2,0.455,5,5,2,0.2222,0,0,Frenzy
+barbarians,Ambaktoi Retinue,Warrior,17,16.1,0.9,0.9,0.412,7,4,4,0.2222,0,0,
+barbarians,Harjōz,Warrior,10,12.0,-2.0,-2.1,0.5,5,7,1,0.2222,0.2222,6,
+barbarians,Gasinþōz Retinue,Warrior,17,15.6,1.4,1.6,0.412,7,6,2,0.2963,0.2963,6,Disciplined;Frenzy
+barbarians,Agrestēs,Warrior,6,7.3,-1.3,-1.4,0.667,4,6,1,0.0926,0,0,Levy
+barbarians,Centeni,Light Warrior,12,13.5,-1.5,-1.6,0.5,6,7,1,0.2222,0.2222,6,Surefooted (Woodland)
+barbarians,Gaisatoi,Light Warrior,15,14.8,0.2,0.3,0.4,6,7,1,0.2222,0.2222,8,Frenzy;Terrify Warriors
+barbarians,Gaisarioi,Skirmishing Warrior,10,11.6,-1.6,-1.6,0.5,5,7,1,0.2222,0.2222,8,
+barbarians,Pritanī,Skirmishing Warrior,11,11.0,-0.0,-0.0,0.455,5,7,0,0.2222,0.2222,8,
+barbarians,Jungōz,Skirmishing Warrior,9,8.7,0.3,0.3,0.444,4,7,1,0.2222,0.2222,6,Levy;Surefooted (Woodland)
+barbarians,Eporedoi,Cavalry,22,19.8,2.2,2.3,0.318,6,12,3,0.2222,0,0,
+barbarians,Marhōz,Light Cavalry,18,18.2,-0.2,-0.2,0.389,6,11,2,0.2222,0.2222,6,
+rome,Lēgiōnāriī,Warrior,20,19.7,0.3,0.3,0.35,7,5,4,0.2222,0.3333,6,
+rome,Lēgiōnāriī Retinue,Warrior,19,19.3,-0.3,-0.3,0.421,8,4,4,0.2963,0.4444,6,
+rome,Veterānī,Warrior,22,20.4,1.6,1.8,0.318,7,5,4,0.2963,0.4444,6,
+rome,Praetōriānī Retinue,Warrior,20,19.3,0.7,0.8,0.4,8,4,4,0.2963,0.4444,6,
+rome,Auxilia,Light Warrior,12,11.2,0.8,0.8,0.417,5,7,1,0.2222,0,0,
+rome,Sagittāriī,Light Warrior,10,11.0,-1.0,-1.0,0.5,5,7,0,0.1667,0.1111,24,
+rome,Cohors Equitāta,Cavalry,24,23.4,0.6,0.7,0.292,6,12,4,0.2222,0,0,Feign Charge
+rome,Cohors Equitāta Retinue,Cavalry,22,22.4,-0.4,-0.4,0.364,7,10,4,0.2963,0,0,Feign Charge
+rome,Explōrātōrēs,Light Cavalry,20,21.6,-1.6,-1.8,0.4,7,14,2,0.2667,0,0,Scout;Ambush
+aztec,Cuāuhocēlōmeh,Light Warrior,14,13.9,0.1,0.1,0.5,7,7,1,0.1481,0,0,
+aztec,Cuāuhocēlōmeh Retinue,Light Warrior,14,13.5,0.5,0.5,0.571,8,6,2,0.1481,0,0,
+aztec,Cuāchicqueh,Light Warrior,17,16.7,0.3,0.4,0.471,8,7,1,0.1481,0,0,Disciplined
+aztec,Yāōnāmicqueh,Skirmishing Warrior,9,10.0,-1.0,-1.1,0.556,5,7,0,0.0889,0,0,Surefooted (Woodland)
+aztec,Quimichtin,Skirmishing Warrior,10,14.2,-4.2,-4.7,0.7,7,7,0,0.1481,0,0,Scout;Surefooted
+aztec,Yāōminqueh,Skirmishing Warrior,9,10.3,-1.3,-1.4,0.556,5,7,0,0,0.0889,24,Surefooted (Woodland)
+aztec,Yāōmotlatqueh,Skirmishing Warrior,10,10.6,-0.6,-0.7,0.5,5,7,0,0,0.1111,14,Ambush;Surefooted (Woodland)
+mercs,Greek Hoplites,Warrior,16,15.1,0.9,0.9,0.375,6,5,2,0.2222,0,0,Phalanx;Mercenary
+mercs,Iberian Shock Troops,Warrior,15,14.3,0.7,0.8,0.4,6,5,3,0.2222,0,0,Mercenary
+mercs,Galatian Warriors,Warrior,12,11.5,0.5,0.6,0.417,5,5,2,0.1667,0,0,Frenzy;Mercenary
+mercs,Lydian Houndsmen,Warrior,18,13.0,5.0,5.3,0.278,5,6,2,0.2222,0,0,Mercenary;Disciplined
+mercs,Sea People Raiders,Light Warrior,13,9.7,3.3,3.6,0.308,4,7,1,0.2222,0,0,"Ambush;Surefooted (Marsh, Sand);Mercenary"
+mercs,Thracian Warriors,Light Warrior,13,11.4,1.6,1.7,0.385,5,7,1,0.3111,0,0,"Surefooted (Stony Plain, Woodland);Mercenary"
+mercs,Cretan Archers,Light Warrior,13,13.0,-0.0,-0.0,0.462,6,7,0,0.2222,0.1481,24,Mercenary
+mercs,Carduchian Tribesmen,Skirmishing Warrior,12,9.7,2.3,2.8,0.333,4,6,0,0,0.2083,28,Scout;Surefooted (Stony Plain);Mercenary
+mercs,Đông Sơn Axemen,Skirmishing Warrior,10,8.4,1.6,1.8,0.4,4,6,0,0.2222,0,0,"Surefooted (Marsh, Woodland);Mercenary"
+mercs,Balearic Slingers,Skirmishing Warrior,12,10.2,1.8,2.0,0.417,5,7,0,0,0.2222,18,Mercenary
+mercs,Cataphracts,Cavalry,28,31.0,-3.0,-5.4,0.25,6,8,5,0.2222,0,0,Feign Charge;Terrify Warriors;Mercenary
+mercs,Scythian Archers,Skirmishing Cavalry,22,19.5,2.5,2.8,0.273,5,14,2,0.2222,0.1778,24,Feign Retreat;Scout;Parthian Shot;Mercenary
+mercs,Numidian Javelineers,Skirmishing Cavalry,20,19.8,0.2,0.2,0.3,5,14,2,0.3556,0.3556,8,Feign Retreat;Ambush;Mercenary
+mercs,Arabian Camel Riders,Skirmishing Cavalry,18,17.0,1.0,1.2,0.333,5,8,1,0.2222,0.1481,24,Terrify Cavalry;Terrify Chariots;Scout;Surefooted (Sand);Mercenary
+sumer,Gigir,Chariot,48,,,,0.292,5,8,1,0.4444,0.4444,8,Unwieldy (1)
+sumer,Gigir-tur,Chariot,32,,,,0.25,4,11,1,0.2222,0.1481,8,Feign Retreat
+egypt,Snnyw,Chariot,45,,,,0.311,6,11,1,0.1667,0.2963,20,Feign Charge
+egypt,Pr-ꜥꜣ Retinue,Chariot,55,,,,0.327,8,10,2,0.2,0.3556,20,
+hittite,Anše.Kur.Ra Ḫatti,Chariot,55,,,,0.364,6,10,2,0.3889,0,0,Feign Charge;Shield Bearer
+hittite,Anše.Kur.Ra Mittanni,Chariot,46,,,,0.261,5,11,2,0.1667,0.2963,24,Mercenary
+assyria,Narkabāti,Chariot,49,,,,0.408,6,10,3,0.3,0.2222,24,Shield Bearer
+assyria,Mugerri Šarri Retinue,Chariot,90,,,,0.4,8,10,3,0.6889,0.2222,24,Shield Bearer;Spearhead
+kush,Wrrywt,Chariot,47,,,,0.34,6,11,2,0.1667,0.2963,24,Aim;Feign Charge
+persia,Raθā,Chariot,49,,,,0.286,6,10,2,0.1667,0.3556,24,Feign Charge
+persia,Raθā Retinue,Chariot,84,,,,0.333,8,10,2,0.9259,0.8889,6,
+persia,Raθā-Dāça,Chariot,46,,,,0.196,7,12,2,0.8778,0,0,Stampede;Suicidal;Terrify All
+alexander,Eléphantes,Elephant,105,,,,0.219,6,8,3,0.7778,0.4444,24,Terrify Non-Elephant
+alexander,Oxybeleîs,Light Warmachine,11,,,,0.545,6,5,1,0.2222,0.5333,40,
+qin,Ləngs,Chariot,60,,,,0.367,6,10,2,0.1333,0.1111,20,
+qin,Ka Ləngs Retinue,Chariot,78,,,,0.359,8,9,2,0.1778,0.1481,20,Tactician
+mauryan,Ratha,Chariot,70,,,,0.486,5,8,2,0.3333,0.2222,28,Shield Bearer
+mauryan,Hastin,Elephant,95,,,,0.179,6,8,3,0.7778,0.2963,24,Terrify Non-Elephant
+mauryan,Rājahastin Retinue,Elephant,120,,,,0.242,8,7,3,0.7778,0.5333,24,Terrify Non-Elephant
+carthage,Plm,Elephant,75,,,,0.147,6,8,3,0.6667,0,0,Terrify Non-Elephant
+rome,Scorpiō,Light Warmachine,12,,,,0.5,6,5,2,0.2222,0.7467,48,
+rome,Carroballista,Light Warmachine,12,,,,0.5,6,6,2,0.2222,0.5333,36,

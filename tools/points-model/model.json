@@ -1,0 +1,148 @@
+{
+ "features": [
+  {
+   "key": "base",
+   "label": "Base (Training 5, Move 6, no armor, no shooting)",
+   "value": 9.337,
+   "prior": 0
+  },
+  {
+   "key": "training",
+   "label": "per point of Training above 5",
+   "value": 1.713,
+   "prior": 2.0
+  },
+  {
+   "key": "move",
+   "label": "per inch of Move above 6 (after gear)",
+   "value": 0.318,
+   "prior": 0.5
+  },
+  {
+   "key": "durability",
+   "label": "per step of durability (wounds per Health lost, minus 1)",
+   "value": 2.635,
+   "prior": 4.0
+  },
+  {
+   "key": "melee",
+   "label": "per 0.1 expected Damage per model in Melee",
+   "value": 0.559,
+   "prior": 1.0
+  },
+  {
+   "key": "reach",
+   "label": "per point of Reach",
+   "value": 0.378,
+   "prior": 1.0
+  },
+  {
+   "key": "ranged",
+   "label": "has a ranged weapon (flat)",
+   "value": 0.088,
+   "prior": 1.0
+  },
+  {
+   "key": "shoot",
+   "label": "per 0.1 expected Damage per shot, per 24\" of range",
+   "value": 0.828,
+   "prior": 1.0
+  },
+  {
+   "key": "cavalry",
+   "label": "Cavalry (any)",
+   "value": 3.01,
+   "prior": 3.0
+  },
+  {
+   "key": "light",
+   "label": "Light or Skirmishing",
+   "value": -0.573,
+   "prior": 0.0
+  },
+  {
+   "key": "retinue",
+   "label": "Retinue unit",
+   "value": -2.501,
+   "prior": -3.0
+  },
+  {
+   "key": "levy",
+   "label": "Levy",
+   "value": -1.366,
+   "prior": -1.5
+  },
+  {
+   "key": "merc",
+   "label": "Mercenary",
+   "value": -0.335,
+   "prior": -1.0
+  },
+  {
+   "key": "guard",
+   "label": "Guard",
+   "value": 0.555,
+   "prior": 0.5
+  },
+  {
+   "key": "disciplined",
+   "label": "Disciplined",
+   "value": 1.085,
+   "prior": 1.0
+  },
+  {
+   "key": "scout",
+   "label": "Scout",
+   "value": 0.474,
+   "prior": 0.5
+  },
+  {
+   "key": "ambush",
+   "label": "Ambush",
+   "value": 0.524,
+   "prior": 0.5
+  },
+  {
+   "key": "feign",
+   "label": "Feign Charge or Feign Retreat",
+   "value": 0.906,
+   "prior": 1.0
+  },
+  {
+   "key": "surefoot",
+   "label": "Surefooted (any)",
+   "value": 0.404,
+   "prior": 0.5
+  },
+  {
+   "key": "phalanx",
+   "label": "Phalanx or Shieldwall",
+   "value": 1.805,
+   "prior": 2.0
+  },
+  {
+   "key": "noble",
+   "label": "Noble",
+   "value": 0.564,
+   "prior": 0.5
+  },
+  {
+   "key": "terrify",
+   "label": "Terrify (any)",
+   "value": 0.957,
+   "prior": 1.0
+  },
+  {
+   "key": "frenzy",
+   "label": "Frenzy",
+   "value": 0.528,
+   "prior": 0.5
+  }
+ ],
+ "fit": {
+  "units": 136,
+  "mae": 1.15,
+  "loo_mae": 1.25,
+  "r2": 0.892
+ }
+}
