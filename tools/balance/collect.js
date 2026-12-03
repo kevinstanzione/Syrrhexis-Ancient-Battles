@@ -11,7 +11,7 @@
     const start = {}, side = {};
     r.units.forEach(u => { start[u.army] = (start[u.army] || 0) + u.contrib; });
     const foe = a => (a === r.a ? r.b : r.a);
-    games.push({ a: r.a, b: r.b, seed: r.seed, pts: r.pts || 2000, winner: r.winner, m1: r.m1, m2: r.m2, round: r.round || null, why: r.why || null,
+    games.push({ a: r.a, b: r.b, seed: r.seed, pts: r.pts || 2000, winner: r.winner, m1: r.m1, m2: r.m2, round: r.round || null, why: r.why || null, terrain: r.terrain || null,
       cause: r.cause || null, refused: r.refused, errors: r.errors,
       units: r.units.filter(u => !u.split).length, idle: r.units.filter(u => !u.split && !u.never && !u.shot && !u.melee).length });
     r.units.forEach(u => {

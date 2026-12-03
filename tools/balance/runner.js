@@ -8,7 +8,7 @@
 //  - Houndmaster Morale is credited to its unit too.
 //  - `first`: the first round a unit shot or fought (null if never); `active`: how many rounds it did.
 //  - `charges`, `feigns`: Charges and feints it declared.
-//  - Per game: `round` it ended, and each side's Army Morale lost by cause (`cause.p1`, `cause.p2`):
+//  - Per game: the Major Terrain (`terrain`, type and location), `round` it ended, and each side's Army Morale lost by cause (`cause.p1`, `cause.p2`):
 //    suppression, damage (Health steps), break, flee, removed, feign, failedCharge, cards.
 //
 // Testing proposed points before they're published: set window.PRICES to a map of
@@ -109,7 +109,7 @@
       const g = SYR_AIPLAY.playGame(seed, { lists: [A, B] });
       const r = g.result || {}, s = g.store.state;
       rec = { a, b, seed, pts: PTS, prices: PRICES, winner: r.winner || null, m1: r.morale ? +r.morale.p1.toFixed(3) : null, m2: r.morale ? +r.morale.p2.toFixed(3) : null,
-        round: s.round, why: r.why || r.reason || null, start: { p1: s.players.p1.army.startMorale, p2: s.players.p2.army.startMorale },
+        round: s.round, why: r.why || r.reason || null, terrain: s.terrain.major ? s.terrain.major.type + " " + s.terrain.major.location : null, start: { p1: s.players.p1.army.startMorale, p2: s.players.p2.army.startMorale },
         cause: causes(s), refused: g.refused.length, errors: g.errors.length, units: unitStats(s, a, b) };
     } catch (e) { rec = { a, b, seed, pts: PTS, crash: String(e.message).slice(0, 200) }; }
     done.push(rec); localStorage.setItem(KEY, JSON.stringify(done));
