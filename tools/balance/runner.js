@@ -10,7 +10,21 @@
 //  - `charges`, `feigns`: Charges and feints it declared.
 //  - Per game: `round` it ended, and each side's Army Morale lost by cause (`cause.p1`, `cause.p2`):
 //    suppression, damage (Health steps), break, flee, removed, feign, failedCharge, cards.
+//
+// Testing proposed points before they're published: set window.PRICES to a map of
+// "army|Unit name" -> points per model (or per vehicle), for example
+//   window.PRICES = { "assyria|Narkabāti": 55, "assyria|Ša Pētḫalli": 17 };
+// The patch changes only this tab's copy of the army data (reload the tab to undo), and every
+// record notes it. Use window.ONLY = ["assyria"] to run just the games that army plays.
 (() => {
+  const PRICES = window.PRICES || null;
+  if (PRICES) Object.entries(PRICES).forEach(([k, v]) => {
+    const [army, name] = k.split("|");
+    const list = army === "mercs" ? NHB_DATA.mercs.units : (NHB_DATA.armies.find(a => a.id === army) || { units: [] }).units;
+    const u = list.find(x => x.name === name);
+    if (!u) throw new Error("PRICES: no unit " + k);
+    u.points = v;
+  });
   const PART = window.PART || 0, PARTS = window.PARTS || 2, PTS = window.PTS || 2000, KEY = (window.KEY || `bal3-${PTS}`) + "-" + PART;
   const ids = NHB_DATA.armies.map(a => a.id).sort();
   const jobs = [];
@@ -19,7 +33,8 @@
     jobs.push([a, b, seed]); jobs.push([b, a, seed]);
   }));
   const done = JSON.parse(localStorage.getItem(KEY) || "[]");
-  const mine = jobs.filter((j, i) => i % PARTS === PART);
+  const only = window.ONLY || null;
+  const mine = jobs.filter(j => !only || only.includes(j[0]) || only.includes(j[1])).filter((j, i) => i % PARTS === PART);
   const later = f => { const c = new MessageChannel(); c.port1.onmessage = () => f(); c.port2.postMessage(0); };
   // Army Morale lost, by the reason the table logs (rounds.js loseMorale callers).
   const causeOf = why => {
@@ -93,7 +108,7 @@
       const [A, B] = SYR_AIPLAY.matchup(a, b, PTS);
       const g = SYR_AIPLAY.playGame(seed, { lists: [A, B] });
       const r = g.result || {}, s = g.store.state;
-      rec = { a, b, seed, pts: PTS, winner: r.winner || null, m1: r.morale ? +r.morale.p1.toFixed(3) : null, m2: r.morale ? +r.morale.p2.toFixed(3) : null,
+      rec = { a, b, seed, pts: PTS, prices: PRICES, winner: r.winner || null, m1: r.morale ? +r.morale.p1.toFixed(3) : null, m2: r.morale ? +r.morale.p2.toFixed(3) : null,
         round: s.round, why: r.why || r.reason || null, start: { p1: s.players.p1.army.startMorale, p2: s.players.p2.army.startMorale },
         cause: causes(s), refused: g.refused.length, errors: g.errors.length, units: unitStats(s, a, b) };
     } catch (e) { rec = { a, b, seed, pts: PTS, crash: String(e.message).slice(0, 200) }; }

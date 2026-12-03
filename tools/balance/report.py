@@ -22,17 +22,17 @@ for path in sys.argv[1:]:
             for f, v in u.items():
                 if isinstance(v, (int, float)): units[k][f] += v
         else: units[k] = dict(u)
-ok = [g for g in games if not g.get("crash")]
+ok = [g for g in games if not g.get("crash") and g.get("winner")]   # a game with no winner (it never finished) counts for neither side
 out = []
 P = out.append
 pct = lambda a, b: f"{100 * a / b:.0f}%" if b else "–"
 
 # ---- Run summary ----
 P(f"# Round robin report\n\nFiles: {', '.join(os.path.basename(p) for p in sys.argv[1:])}\n")
-P(f"- Games: {len(ok)} (crashes {len(games) - len(ok)}, games with refused moves {sum(1 for g in ok if g.get('refused'))}, with table errors {sum(1 for g in ok if g.get('errors'))})")
+P(f"- Games: {len(ok)} (crashes or unfinished {len(games) - len(ok)}, games with refused moves {sum(1 for g in ok if g.get('refused'))}, with table errors {sum(1 for g in ok if g.get('errors'))})")
 rounds = [g["round"] for g in ok if g.get("round")]
-early = [g for g in ok if g.get("why")]
-if rounds: P(f"- Average last round {np.mean(rounds):.1f}; ended before the end of round 6 (Rout): {len(early)} ({pct(len(early), len(ok))})")
+early = [g for g in ok if "Routed" in (g.get("why") or "")]   # every game has a why; only a Rout ends it early
+if rounds: P(f"- Average last round {np.mean(rounds):.1f}; ended by a Complete Rout: {len(early)} ({pct(len(early), len(ok))})")
 P(f"- Units that never shot or fought (deployed): {pct(sum(g['idle'] for g in ok), sum(g['units'] for g in ok))}")
 P(f"- Seats: Player 1 won {sum(1 for g in ok if g['winner'] == 'p1')}, Player 2 {sum(1 for g in ok if g['winner'] == 'p2')}")
 withc = [g for g in ok if g.get("cause")]

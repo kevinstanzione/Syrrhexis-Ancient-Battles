@@ -247,6 +247,41 @@ Rules of thumb in order, each placement made with guessed distances like everyth
 
 Each step leaves the game playable, so work can stop after any of them.
 
+### Eighth AI vs AI playtest (2026-12-03, round robin 3: unit balance at 2000 and 1500 points)
+- **Setup:** the full round robin (182 games) at each size, AI v0.11.91 (sixth and seventh playtest changes), run with `tools/balance/runner.js` (v3) and collected in `tools/balance/bal3-2000.json` and `bal3-1500.json`. Full tables: `tools/balance/report-bal3-2000.md` and `report-bal3-1500.md` (made by `tools/balance/report.py`). Units are compared with the points model in `tools/points-model/` (a price formula fitted to the current points; `REPORT.md` there).
+- **Health:** no crashes or table errors; 6 and 10 refused moves (the AI chose again). **One unfinished game:** Alexander v Persia, seed 1009, at 2000: no winner, 19 of 20 units never acted and no Army Morale was lost. Replay it.
+- **Armies** (win %; 26 games per army at each size, so one standard error is about ±10%):
+
+  | Army | 2000 | 1500 | Both | Round robin 1 (2000, old AI) |
+  |---|---|---|---|---|
+  | Neo-Assyrian Empire | 69% | 77% | 73% | 77% |
+  | Mauryan Empire | 65% | 69% | 67% | |
+  | Qin China | 69% | 65% | 67% | |
+  | Classical Greece | 54% | 62% | 58% | |
+  | Aztec | 62% | 38% | 50% | |
+  | Kingdom of Kush | 54% | 42% | 48% | |
+  | Hittite Empire | 58% | 35% | 46% | |
+  | Imperial Rome | 42% | 50% | 46% | 73% |
+  | European Barbarians | 46% | 42% | 44% | |
+  | Dynastic Egypt | 35% | 54% | 44% | 27% |
+  | Hannibal's Forces | 42% | 42% | 42% | |
+  | Achaemenid Persia | 40% | 46% | 43% | |
+  | Sumerian City-States | 35% | 38% | 37% | 15% |
+  | Armies of Alexander | 28% | 38% | 33% | |
+
+- **Where Army Morale went** (both sizes): damage 34%, Fleeing 27%, failed Break Tests 16%, Suppression 11%, failed Charges 9%, units removed 2%, Feign Charges and Retreats under 1%. Games ended by a Complete Rout: 3% at 2000, 8% at 1500.
+- **Findings:**
+  - **The AI fixes changed the standings.** Rome fell from 73% to 46% and Egypt rose from 27% to 44%, so much of round robin 1 was the AI. Suppression (11%) no longer decides games.
+  - **Assyria has topped every run** (77% in round robin 1, 73% now), and the points model agrees from the other side: three of its best units are cheap for their stats. Narkabāti chariots are a top-10 unit at both sizes and the cheapest chariot but one for their toughness (Armor 3 and 5 Health for 49 points). Ṣāb Qašti (13 points; the formula gives 16.0) is a top-20 unit at both sizes, and Ša Pētḫalli (15; formula 18.6) at 1500.
+  - **Shooting wins, as this AI plays.** Nearly every top-20 unit at both sizes shoots: long-range foot archers (Dhanvin, Anušiyā, Sparabārā, Toxótai, Styw, Kwat Trang, Ṣāb Qašti, Giš.Ban), skirmishing archers and slingers (Yāōminqueh, Pḏtyw, Lú-daluš), horse archers (Gajs Srə) and archer chariots. Foot archers lose only 4–17% of their own Morale value. An army's share of points in foot shooters with 12" range or more goes with its win rate (r = +0.40 over the 28 army-sizes). Persia is the exception: the most shooting (36–41% of its points) and 43% wins. The regression of each unit's result per point on its stats says the same (shooting clearly beats its price; Training and armor slightly; Move doesn't). Two cautions: Morale lost to Break Tests and Fleeing (43% of all losses) is credited to no unit, which flatters shooters (their Suppression and Morale from shooting are credited); and archers behind a line keep their Morale because the line in front takes the losses.
+  - **Short-range skirmishers and light cavalry do worst at both sizes:** Psiloí, Āṭavika, Mḏꜣyw, Yāōmotlatqueh, Quimichtin, Šukur.Tur Ḫatti and Kaška, Brak Kra Ləj, Martu, Takabārā, Explōrātōrēs, Pródromoi, Equitēs Hispānī, ꜥḥꜣwtyw. They are destroyed in 46–97% of games (11 of the 14 in more than 75%) and give their whole Morale value away. Yāōmotlatqueh are destroyed in 94% of games but never shoot or fight in 90%: look at that one first. They're priced at or below the formula, so cheaper points won't fix them: it's how they're used, or how the rules treat them. Feints are rare (27 at 2000, 15 at 1500, about 12 Morale each), too few to judge Feign Charge or Feign Retreat.
+  - **Sumer's lines still sit idle:** Guruš 59% of games, Lú-ĝešpan 50%, Eren 47%, Šub-lugal 42%. Only its slingers and chariots do well.
+  - **Alexander has no foot shooters** in its list, and its light troops (Pródromoi, Agriânes) and cavalry (Hetaîroi) are among the losers; Pezhétairoi sit idle in 31% of games.
+  - **Slow units act later:** the average first round in action is 3.1 for Move 5 or less, 2.6 for Move 6, 2.0 for Move 7–8 and 1.5 for Move 12+. Speed still doesn't beat its price here, because the fast units are mostly the light cavalry that die.
+  - **Failed Charges cost 9% of all Morale lost.** The AI declares many Charges that fall short.
+- **Points proposals for Kevin (not applied):** Narkabāti 49 → 55 per chariot; Ša Pētḫalli 15 → 17; Ṣāb Qašti 13 → 15. That's about 65 points on a 2000-point Assyrian list. Test before publishing: the runner takes `window.PRICES` (proposed points) and `window.ONLY = ["assyria"]` (just Assyria's 26 games per size).
+- **Next:** replay games to see how short-range skirmishers and light cavalry die (caught by Charges, shot, or Fleeing); why the AI's Charges fail so often; Sumer's idle lines; the unfinished game.
+
 ## First version scope
 - One difficulty level. The AI plays one side and uses a premade army list written for it, with an AI-friendly Command deck.
 - Later: building its own list, more difficulty levels (range error, less randomness, deeper look-ahead), two AI players (useful for automated test games), and better Command card play.
