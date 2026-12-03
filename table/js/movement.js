@@ -9,6 +9,7 @@
 //   { t: "turn", dir: "L"|"R", deg } template turn (pivot on the front-right corner to turn left,
 //                                    the front-left corner to turn right), 0 < deg <= 45
 //   { t: "about" }                  About Face (180° about the tray centre)
+//   { t: "side", dir: "L"|"R", d }  sidestep d inches directly sideways, 2" of allowance per 1" (Standard Move only; #87)
 //   { t: "open" }                   Light units: leave the tray (half the Move Allowance)
 // Open Order steps:
 //   { t: "model", i, x, y }         move model i in a straight line to (x, y)
@@ -272,6 +273,19 @@ window.SYR_MOVE = (function () {
           const freeTurn = turns === 0 && ((u.stats.custom && u.stats.custom["Rhombus"]) || (u.stats.custom && u.stats.custom["Right Wheel"] && st.dir === "R"));
           endLeg(); spent += freeTurn ? 0 : 1 + unwieldy(u); turns++; lastTurn = st.dir; sinceTurn = 0;
           if (freeTurn) r.notes.push(u.stats.custom["Rhombus"] ? "Rhombus: the first turn is free" : "Right Wheel: the first turn to the right is free");
+        } else if (st.t === "side") {
+          // Closed Order sidestep (Kevin 2026-12-03, RULINGS #87): during a Standard Move, directly
+          // sideways at 2" of Move Allowance per 1". Not Chariots, Elephants or war engines.
+          if (!(st.d > 0)) { r.errors.add("A sidestep must be a positive distance"); continue; }
+          if (action !== "standard") r.errors.add("A sidestep is only part of a Standard Move (not a Run or Charge)");
+          if (["Chariot", "Elephant", "Warmachine"].includes(fam) || u.isWarmachine) r.errors.add(`${u.type} units cannot sidestep`);
+          const rt = G.right(pose.facing), sg = st.dir === "L" ? -1 : 1;
+          const sw = G.rectCorners(pose.x + rt.x * sg * st.d / 2, pose.y + rt.y * sg * st.d / 2, u.tray.w + st.d, u.tray.d, pose.facing);
+          checkSweep(state, u, sw, r, action, !onBoard(state, trayPoly(u, pose))); sweepPolys.push(sw);
+          pose = { x: pose.x + rt.x * sg * st.d, y: pose.y + rt.y * sg * st.d, facing: pose.facing };
+          // A part of the move that is not the last rounds up to the inch, as forward moves do.
+          const last = steps.slice(steps.indexOf(st) + 1).every(x => x.t === "special");
+          endLeg(); spent += 2 * (last ? st.d : cost(st.d));
         } else if (st.t === "about") {
           if (turns) r.errors.add("About Face is the unit's only turn this activation");
           if (action === "run") { /* Run allows one turn; About Face counts as it */ }
@@ -409,7 +423,7 @@ window.SYR_MOVE = (function () {
   // while a move is being planned, models can be out of Cohesion part-way through.
   function endChecks(state, u, r, action, plan) {
     // #84: a unit on the Fossa may Hold there or turn in place; only a move that goes somewhere must end off it.
-    const inPlace = action === "hold" || !((plan && plan.steps) || []).some(x => ["fwd", "model", "group", "open"].includes(x.t) || (x.t === "special" && !/^turn/.test(x.move)));
+    const inPlace = action === "hold" || !((plan && plan.steps) || []).some(x => ["fwd", "side", "model", "group", "open"].includes(x.t) || (x.t === "special" && !/^turn/.test(x.move)));
     const fp = U.footprints(u), end = r.end;
     // A move that goes nowhere is the "undone" move of the rules: the unit stays where it began and
     // keeps its action, even if it began within 1" of an enemy (say, after a Melee ended) or on a wall.
@@ -483,7 +497,7 @@ window.SYR_MOVE = (function () {
       r.effects.hits.forEach(h => SYR_COMBAT.resolveHits(s, u, h.n, h.strength, h.why));
       // Moving or turning matters for Shooting (On the Move, Braced Shot, Unwieldy).
       const steps = p.plan.steps || [];
-      const moved = steps.some(x => ["fwd", "model", "group", "about", "open"].includes(x.t) || (x.t === "special" && !/^turn/.test(x.move)));
+      const moved = steps.some(x => ["fwd", "side", "model", "group", "about", "open"].includes(x.t) || (x.t === "special" && !/^turn/.test(x.move)));
       const turned = steps.some(x => x.t === "turn" || x.t === "face" || x.t === "about" || (x.t === "special" && /^turn/.test(x.move)));
       u.lastMove = { action: p.plan.action === "testudo" ? "hold" : p.plan.action, testudo: p.plan.action === "testudo" || undefined, spent: r.spent, modelSpent: u.order === "open" ? r.modelSpent : undefined, allowance: r.allowance, notes: r.notes, round: s.round, reserve: reserveMove || undefined, moved: moved || turned && u.order === "closed", turned };
       if (!reserveMove) u.activatedRound = s.round;

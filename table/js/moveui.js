@@ -143,6 +143,7 @@ window.SYR_MOVEUI = (function () {
       return true;
     }
     if (k === "r" && closed) { push({ t: "about" }); return true; }
+    if ((k === "a" || k === "d") && closed && canSide()) { side(k === "a" ? "L" : "R", e.shiftKey ? 0.5 : 1); return true; }
     if (k === "w" && plan.action !== "hold") { forward(e.shiftKey ? "half" : "full"); return true; }
     return !!u;
   }
@@ -185,6 +186,16 @@ window.SYR_MOVEUI = (function () {
     ctx.render();
   }
   const round = v => Math.round(v * 100) / 100;
+  // Closed Order sidestep (#87): Standard Move only, not Chariots, Elephants or war engines. A
+  // sidestep the same way as the last step makes that step longer (one part of the move).
+  function canSide() { const u = unit(); return plan.action === "standard" && u && !u.isWarmachine && !["Chariot", "Elephant", "Warmachine"].includes(M.family(u.type)); }
+  function side(dir, d) {
+    if (specialMade()) { ctx.toast(AFTER_SPECIAL); return; }
+    const l = plan.steps[plan.steps.length - 1];
+    if (l && l.t === "side" && l.dir === dir) { l.d = round(l.d + d); ctx.render(); return; }
+    if (l && l.t === "side" && l.dir !== dir && !strict()) { l.d = round(l.d - d); if (l.d <= 1e-9) plan.steps.pop(); ctx.render(); return; }
+    push({ t: "side", dir, d });
+  }
 
   // ---------- Drawing (app.js merges this into the view) ----------
   function view(state) {
@@ -210,8 +221,8 @@ window.SYR_MOVEUI = (function () {
       if (plan.action !== "hold" && specials.length) body += `<p class="muted">Special Move made: it ends the Movement Step${specials.length < 2 && hasMus && cmd ? " (the other Special Move may still combine with it)" : ""}. Undo it (Backspace) to move or turn further.</p>`;
       else if (plan.action !== "hold") {
         body += closed
-          ? `<p class="muted">Drag the tray forward, or W to go the full amount (Shift+W: ½″ more). Q / E turn 45°, Shift+Q / E turn 5° (adding to or taking off the last turn; the −5° / +5° buttons trim it too, Musician turns included), R about face, Backspace undoes a step.</p>
-             <div class="choice"><button class="small" data-mv="turn" data-dir="L">⟲ Turn left</button><button class="small" data-mv="turn" data-dir="R">Turn right ⟳</button><button class="small" data-mv="about">About Face</button>${u.canChooseOrder && u.order === "closed" && !plan.steps.some(x => x.t === "open") ? `<button class="small" data-mv="open">Leave tray (½ allowance)</button>` : ""}</div>`
+          ? `<p class="muted">Drag the tray forward, or W to go the full amount (Shift+W: ½″ more). Q / E turn 45°, Shift+Q / E turn 5° (adding to or taking off the last turn; the −5° / +5° buttons trim it too, Musician turns included), R about face, A / D sidestep 1″ (Shift: ½″; 2″ of allowance per 1″, Standard Move only), Backspace undoes a step.</p>
+             <div class="choice"><button class="small" data-mv="turn" data-dir="L">⟲ Turn left</button><button class="small" data-mv="turn" data-dir="R">Turn right ⟳</button><button class="small" data-mv="about">About Face</button>${canSide() ? `<button class="small" data-mv="side" data-dir="L">← Sidestep 1″</button><button class="small" data-mv="side" data-dir="R">Sidestep 1″ →</button>` : ""}${u.canChooseOrder && u.order === "closed" && !plan.steps.some(x => x.t === "open") ? `<button class="small" data-mv="open">Leave tray (½ allowance)</button>` : ""}</div>`
           : `<p class="muted">Drag a model to move it; Shift-drag moves them all. W moves them all forward the full amount (Shift+W: ½″ more). Q / E turn every model 45° in place (free); click a model first to turn just that one (Shift+Q / E: 5°). Backspace undoes a step.</p>`;
       } else body += `<p class="muted">Holding: the unit stays put${u.order === "open" ? " (models may turn in place with Q / E; click a model first to turn just that one)" : ""}.</p>`;
       if (!closed && selModel != null) body += `<p class="muted">Model ${selModel + 1} picked: Q / E turn only it. Click it again, or empty ground, to turn them all.</p>`;
@@ -262,6 +273,7 @@ window.SYR_MOVEUI = (function () {
       case "fwd": return `forward ${f1(x.d)}″`;
       case "turn": return `turn ${x.dir === "L" ? "left" : "right"} ${x.deg}°`;
       case "about": return "about face";
+      case "side": return `sidestep ${x.dir === "L" ? "left" : "right"} ${f1(x.d)}″`;
       case "open": return "leave tray";
       case "model": return `model ${x.i + 1}`;
       case "group": return `all ${f1(Math.hypot(x.dx, x.dy))}″`;
@@ -278,6 +290,7 @@ window.SYR_MOVEUI = (function () {
     switch (d.mv) {
       case "turn": push({ t: "turn", dir: d.dir, deg: 45 }); break;
       case "about": push({ t: "about" }); break;
+      case "side": side(d.dir, 1); break;
       case "open": push({ t: "open" }); break;
       case "special": push({ t: "special", by: d.by, move: d.move, deg: 45 }); break;
       case "trim": if (trimTurn(+d.by)) ctx.render(); break;
