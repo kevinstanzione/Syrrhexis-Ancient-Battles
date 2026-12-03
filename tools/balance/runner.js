@@ -7,7 +7,7 @@
 //    charge log, not the combat log, so version 2 credited it to nobody). Also in `feign`.
 //  - Houndmaster Morale is credited to its unit too.
 //  - `first`: the first round a unit shot or fought (null if never); `active`: how many rounds it did.
-//  - `charges`, `feigns`: Charges and feints it declared.
+//  - `charges`, `feigns`: Charges and feints it declared; `mode`: how it deployed (deploy, reserve, scout, ambush).
 //  - Per game: the Major Terrain (`terrain`, type and location), `round` it ended, and each side's Army Morale lost by cause (`cause.p1`, `cause.p2`):
 //    suppression, damage (Health steps), break, flee, removed, feign, failedCharge, cards.
 //
@@ -87,7 +87,8 @@
         removed: u.status === "removed" ? 1 : 0, never: u.status === "unplaced" || u.status === "reserve" ? 1 : 0,
         shot: shots[u.id] || 0, melee: melees[u.id] || 0,
         first: rs.length ? Math.min(...rs) : null, active: rs.length,
-        charges: charges[u.id] || 0, feigns: feigns[u.id] || 0, feign: feign[u.id] || 0
+        charges: charges[u.id] || 0, feigns: feigns[u.id] || 0, feign: feign[u.id] || 0,
+        mode: window.SYR_SETUP && SYR_SETUP.modeOf ? SYR_SETUP.modeOf(s, u) : null   // deploy, reserve, scout or ambush
       };
     });
   };

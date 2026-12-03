@@ -17,11 +17,12 @@
     r.units.forEach(u => {
       const k = u.army + "|" + u.name;
       const x = units[k] = units[k] || { army: u.army, name: u.name, type: u.type, n: 0, pts: 0, contrib: 0, caused: 0, mlost: 0, swing: 0, dealt: 0, taken: 0,
-        removed: 0, never: 0, idle: 0, shot: 0, melee: 0, active: 0, firstSum: 0, firstN: 0, feign: 0, feigns: 0, charges: 0, wins: 0 };
+        removed: 0, never: 0, idle: 0, shot: 0, melee: 0, active: 0, firstSum: 0, firstN: 0, feign: 0, feigns: 0, charges: 0, wins: 0, modes: {} };
       if (!u.split) {
         x.n++; x.pts += u.pts; x.contrib += u.contrib; x.removed += u.removed; x.never += u.never;
         x.idle += (!u.never && !u.shot && !u.melee) ? 1 : 0;
         x.wins += (r.winner === (u.army === r.a ? "p1" : "p2")) ? 1 : 0;
+        if (u.mode) x.modes[u.mode] = (x.modes[u.mode] || 0) + 1;
       }
       x.caused += u.caused; x.mlost += u.mlost; x.dealt += u.dealt; x.taken += u.taken; x.shot += u.shot; x.melee += u.melee;
       x.swing += 100 * u.caused / Math.max(1, start[foe(u.army)]) - 100 * u.mlost / Math.max(1, start[u.army]);
