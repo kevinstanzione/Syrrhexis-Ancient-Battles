@@ -205,6 +205,46 @@ Rules of thumb in order, each placement made with guessed distances like everyth
   - Only 18 of the 40 pairings had the same winner at 2000 and at 1500. The lists differ, but single games are also noisy.
 - **Game size is Kevin's call.** These numbers say the AI uses a 1500-point army much more fully than a 2000-point one on a 48" board. Whether that holds for people is a tabletop question.
 
+### Seventh AI vs AI playtest (2026-12-03, Major Terrain: what difficult ground costs each unit)
+- **Why:** the AI treated all difficult ground the same. Moving a Closed Order or mounted unit into any Difficult Terrain cost a flat 0.6, and a full advance scores about 1.2. Deployment kept those units out of any of it. So Sand, which by the rules only costs the +1 Strength of a Charge token and the +1 Accuracy of a Hold token, was avoided as hard as a Stony Plain.
+- **Change (`terrainCost` in `aiplay.js`):** the cost is now what that unit really loses in that ground. The same cost is used in moves and in deployment: a unit deploys where it costs it 0.25 or less if it can, and the line is fitted to ground its strongest Closed Order unit accepts.
+
+  | What the unit loses | Cost |
+  |---|---|
+  | Any Difficult Terrain (the Charge and Hold bonuses) | 0.1 |
+  | Move-Value cap: Stony Plain or Woodland (not Open Order Warriors), or any Marsh | mounted 0.3, line 0.2, skirmishers 0.1, shooters 0.05 |
+  | Each ability of its own that the terrain negates: Phalanx, Shieldwall, Pavise, Collision | 0.2 each |
+  | Reach, Momentum | 0.15 each |
+  | Feign Charge, Feign Retreat | 0.1 each |
+  | Evasion in a Marsh | 0.2 |
+  | Volley in a Woodland | 0.15 |
+  | Chariots, Elephants and war engines in a Stony Plain, Marsh or Woodland | 1.2 (was 0.6) |
+  | Surefooted units, in their terrain | 0 |
+
+  - Woodland's Light Cover already counts in play through the shooting danger. In deployment, before the enemy stands anywhere, shooters and skirmishers count it as −0.15.
+  - Some examples: a Sand flat costs 0.1. A plain Closed Order line unit in a Stony Plain costs 0.3. Hoplîtai (Phalanx, Collision) cost 0.7, and Open Order foot cost 0.1. Psiloi (Evasion) cost 0.4 in a Marsh.
+- **Setup:** the sixth playtest's 40 pairings at 2000 points (same seeds), each Major Terrain type forced in turn (location as the AI chose it: Left 144, Centre 96, Right 80 games), old AI against new AI. 320 games, no crashes, no table errors. Runner: `tools/balance/terrain.js`.
+- **Results:** each cell is the share of units in the terrain when the battle starts / ever in it during the battle.
+
+| Terrain | AI | Closed foot | Skirmishers | Cavalry | Chariots | All units | Never fought | Morale lost per side |
+|---|---|---|---|---|---|---|---|---|
+| Sand | old | 0 / 8% | 26 / 33% | 6 / 9% | 2 / 8% | 6 / 13% | 25% | 47% |
+| Sand | new | 29 / 38% | 32 / 44% | 32 / 39% | 34 / 41% | 30 / 40% | 18% | 50% |
+| Stony Plain | old | 13 / 20% | 55 / 62% | 4 / 12% | 3 / 5% | 19 / 26% | 20% | 52% |
+| Stony Plain | new | 13 / 21% | 55 / 62% | 4 / 12% | 3 / 3% | 19 / 27% | 20% | 53% |
+| Marsh | old | 14 / 21% | 4 / 12% | 1 / 7% | 2 / 11% | 9 / 17% | 21% | 52% |
+| Marsh | new | 14 / 21% | 4 / 12% | 1 / 8% | 2 / 6% | 9 / 17% | 21% | 51% |
+| Woodland | old | 12 / 19% | 54 / 61% | 4 / 7% | 5 / 8% | 19 / 25% | 21% | 46% |
+| Woodland | new | 12 / 20% | 54 / 61% | 4 / 10% | 5 / 6% | 19 / 26% | 21% | 47% |
+
+  Each cell covers 538 closed foot, 185 skirmishers, 121–122 cavalry and 64 chariots. Elephants (3) are left out.
+- **Findings:**
+  - **Sand** is where the AI was wrong, and the fix shows. The line now deploys across it (closed foot 0% to 29%) and fights on it. Units that never fought drop from 25% to 18%, and two refused moves on Sand went away.
+  - **Stony Plain, Marsh and Woodland** barely change. Most Closed Order foot lose something real there (their Charges are capped, and many lose Phalanx, Shieldwall or Collision), so their new cost is close to the old 0.6.
+  - **Chariots** keep out of those three a little more, as they should.
+  - **Skirmishers' use of the terrain** was already set by the deployment plan (sixth playtest).
+  - **Open point:** a plain Closed Order line unit in a Stony Plain or Woodland costs 0.3, above the 0.25 it accepts at deployment. So such lines still deploy beside the terrain when there is room. Lower the cap cost for line units if that is too cautious.
+
 Each step leaves the game playable, so work can stop after any of them.
 
 ## First version scope
