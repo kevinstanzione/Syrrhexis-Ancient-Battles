@@ -124,7 +124,7 @@ window.SYR_AIPLAY = (function () {
   };
   function profile(s, u) {
     const r = role(u);
-    const base = isLight(u) ? "light" : /Retinue/.test(u.name) && r === "line" ? "retinue" : r;
+    const base = isLight(u) ? "light" : /Retinue/.test(u.baseName || u.name) && r === "line" ? "retinue" : r;
     const pf = Object.assign({}, PROFILES[base]);
     // Retinues commit later in the game; everyone gets bolder as the rounds run out.
     if (base === "retinue" && s.round >= 3) pf.aggr = 0.9;
@@ -581,7 +581,7 @@ window.SYR_AIPLAY = (function () {
     const score = l => { try { const a = SYR_UNITS.buildArmy(l, "p1"); return { pts: a.points, warn: a.warnings.length }; } catch (e) { return null; } };
     let base = score(list) || { pts: 0, warn: 0 };
     // The core of the army first: its biggest Warrior unit that fits in about 45% of the points.
-    const core = army.units.filter(u => u.type === "Warrior" && !/Retinue/.test(u.name))
+    const core = army.units.filter(u => u.type === "Warrior" && !/Retinue/.test(u.baseName || u.name))
       .map(u => { const l2 = Object.assign({}, list, { units: [entry(u)] }), sc = score(l2); return { u, sc }; })
       .filter(x => x.sc && !x.sc.warn && x.sc.pts <= target * 0.45).sort((a, b) => b.sc.pts - a.sc.pts)[0];
     if (core) { list.units = [entry(core.u)]; base = core.sc; used[core.u.id] = 1; }
@@ -635,7 +635,7 @@ window.SYR_AIPLAY = (function () {
     "embolon":                 { when: (s, p) => closeTo(s, p, 12, u => u.order === "closed" && (fam(u, "Cavalry") || fam(u, "Chariot"))) },
     "trampling-the-nine-bows": { when: (s, p) => own(s, p).some(u => fam(u, "Chariot") && foes(s, p).some(o => (o.tokens.break || o.tokens.action === "flee") && gap(u, o) <= 2 * mv(u))) },
     "blood-for-huitzilopochtli": { when: (s, p) => closeTo(s, p, 8, u => (u.stats.chars || []).includes("Shaman")) },
-    "thousand-gods-of-hatti":  { when: (s, p) => own(s, p).some(u => /Mešedi Retinue/.test(u.name)) && closeTo(s, p, 8) },
+    "thousand-gods-of-hatti":  { when: (s, p) => own(s, p).some(u => /Mešedi Retinue/.test(u.baseName || u.name)) && closeTo(s, p, 8) },
     "chariots-of-the-storm-god": { when: (s, p) => closeTo(s, p, 12, u => fam(u, "Chariot")) },
     "lead-from-the-front":     { when: (s, p) => inMelee(s, p, u => (u.stats.chars || []).includes("Commander")) && pct(s, p) > 0.5 },
     "purification-before-amun": { when: (s, p) => closeTo(s, p, 12) },
@@ -644,7 +644,7 @@ window.SYR_AIPLAY = (function () {
     "follow-the-eagle":        { when: (s, p) => closeTo(s, p, 14) },
     "crossing-the-orontes":    { when: (s, p) => own(s, p).some(u => M.groundsUnder(s, u).has("Marsh")) },
     "amun-my-father":          { when: (s, p) => closeTo(s, p, 12) },
-    "sweeping-flood":          { when: (s, p) => own(s, p).some(u => /Mugerri Šarri Retinue/.test(u.name)) && closeTo(s, p, 20) },
+    "sweeping-flood":          { when: (s, p) => own(s, p).some(u => /Mugerri Šarri Retinue/.test(u.baseName || u.name)) && closeTo(s, p, 20) },
     "groups-of-five":          { when: (s, p) => closeTo(s, p, 16) },
     "in-the-shade":            { when: (s, p) => own(s, p).some(u => M.hasRule(u, "Phalanx")) && foes(s, p).some(o => maxRange(o) >= 12) },
     // Shooting buffs: play when its shooters have targets in range.
@@ -659,7 +659,7 @@ window.SYR_AIPLAY = (function () {
     "visa":                    { when: (s, p) => closeTo(s, p, 8), pick: (s, p, tg) => byNear(s, tg.units).slice(0, tg.max) },
     // Break Tokens off, Health back.
     "aristanders-eagle":       { when: (s, p) => own(s, p).reduce((a, u) => a + (u.tokens.break || 0), 0) >= 3 },
-    "horses-of-piye":          { when: (s, p) => own(s, p).some(u => /Wrrywt|Ssmtyw/.test(u.name) && u.tokens.break) },
+    "horses-of-piye":          { when: (s, p) => own(s, p).some(u => /Wrrywt|Ssmtyw/.test(u.baseName || u.name) && u.tokens.break) },
     "the-colors-must-not-fall": { when: (s, p, tg) => tg.units.some(u => u.tokens.break >= 2 || u.tokens.action === "flee"), pick: (s, p, tg) => tg.units.filter(u => u.tokens.break >= 2 || u.tokens.action === "flee") },
     "triplex-acies":           { when: (s, p, tg) => tg.units.some(u => (u.damage || 0) >= u.stats.health.hp / 3), pick: (s, p, tg) => tg.units.slice().sort((a, b) => (b.damage || 0) - (a.damage || 0)).slice(0, 1) },
     // The Combat Phase, when its units are fighting.

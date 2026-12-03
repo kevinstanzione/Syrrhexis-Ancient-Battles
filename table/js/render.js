@@ -111,6 +111,11 @@ window.SYR_RENDER = (function () {
       U.footprints(plan.start).forEach(p => { poly(ctx, p); ctx.stroke(); });
       ctx.restore();
     }
+    // The Open Order model picked to turn on its own (Q / E).
+    if (plan && plan.selModel) {
+      const su = state.units[plan.selModel.unit], m = su && su.models[plan.selModel.i];
+      if (m && m.x != null) { ctx.save(); ctx.strokeStyle = "rgba(230,170,20,0.95)"; ctx.lineWidth = 2.5 * px; poly(ctx, G.rectCorners(m.x, m.y, m.w + 0.12, m.d + 0.12, m.facing)); ctx.stroke(); ctx.restore(); }
+    }
   }
 
   // Simple deterministic speckle so each Major Terrain type reads at a glance. Drawn once into an

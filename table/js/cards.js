@@ -47,7 +47,7 @@ window.SYR_CARDS = (function () {
   const DEFS = {
     "gods-steward": { grant: { rule: "Frenzy", ok: u => !u.stats.rules.includes("Mercenary") } },
     "feigned-flight": { grant: { rule: "Feign Retreat", pick: 2, ok: u => ["Light Cavalry", "Skirmishing Cavalry"].includes(u.type) } },
-    "bodyguard": { grant: { rule: "Guard", pick: 1, ok: u => WARRIORS.includes(u.type) && u.stats.training >= 7 && !/Retinue/i.test(u.name) } },
+    "bodyguard": { grant: { rule: "Guard", pick: 1, ok: u => WARRIORS.includes(u.type) && u.stats.training >= 7 && !/Retinue/i.test(u.baseName || u.name) } },
     "mass-volley": { grant: { rule: "Volley", pick: 1, ok: u => SYR_SHOOT.rangedWeapons(u).length > 0 } },
     "hold-the-line": { grant: { rule: "Disciplined", ok: u => u.order === "closed" } },
     "local-guides": { grant: { rule: "Surefooted", pick: 2, ok: u => WARRIORS.includes(u.type) } },
@@ -93,13 +93,13 @@ window.SYR_CARDS = (function () {
     "battle-net-of-ningirsu": { round: true },
     "ipsus": { ongoing: true, pick: 1, ok: u => u.type === "Elephant" },
     "horses-of-piye": { round: true },
-    "scythicon-poison": { round: true, pick: 2, ok: u => /Sak|Scythian/i.test(u.name) },
+    "scythicon-poison": { round: true, pick: 2, ok: u => /Sak|Scythian/i.test(u.baseName || u.name) },
     "sweeping-flood": { round: true },
     "synaspismos": { round: true },
     "triplex-acies": { pick: 1, ok: u => u.order === "closed" },
     "othismos": { round: true },
     "crossing-the-orontes": { round: true },
-    "visa": { round: true, pick: 2, ok: u => /[ĀA]ṭavika|Atavika/i.test(u.name) },
+    "visa": { round: true, pick: 2, ok: u => /[ĀA]ṭavika|Atavika/i.test(u.baseName || u.name) },
     "amun-my-father": { round: true },
     "thousand-gods-of-hatti": { effect: "hatti" },
     "fulcum": { effect: "fulcum" },
@@ -109,7 +109,7 @@ window.SYR_CARDS = (function () {
     "riposte": { round: true, pick: 2, pair: true, ok: u => weaponWith(u, /Parrying Blade/) },
     "changping": { round: true },
     "trumpets-of-the-divisions": { round: true },
-    "bow-of-the-kushite-king": { pick: 2, ok: (u, s) => { const w = windowOpen(s), t = w && s.units[w.ctx.target]; return !!t && /P[ḏd]tyw/i.test(u.name) && !SYR_CHARGE.locked(s, u) && dist(u, t) <= 12 + EPS; } },
+    "bow-of-the-kushite-king": { pick: 2, ok: (u, s) => { const w = windowOpen(s), t = w && s.units[w.ctx.target]; return !!t && /P[ḏd]tyw/i.test(u.baseName || u.name) && !SYR_CHARGE.locked(s, u) && dist(u, t) <= 12 + EPS; } },
     "impetus": { round: true },
     "brq": { round: true }, "all-of-mankind": { round: true }, "caturanga": { round: true },
     "favorable-omens": { ongoing: true },
@@ -395,10 +395,10 @@ window.SYR_CARDS = (function () {
         }
       } else if (cid === "thousand-gods-of-hatti") {
         // Units within 18" of a Mešedi Retinue (not the Retinue itself), by name.
-        const rets = onTable(s, p.player).filter(u => /Me[sš]edi Retinue/i.test(u.name));
+        const rets = onTable(s, p.player).filter(u => /Me[sš]edi Retinue/i.test(u.baseName || u.name));
         const near = onTable(s, p.player).filter(u => !rets.some(r2 => r2.id === u.id) && rets.some(r2 => dist(r2, u) <= 18 + EPS));
-        const A = near.filter(u => /Gi[sš]\.Ban Arzawa|[SŠ]ukur\.Tur Ka[sš]ka|An[sš]e\.Kur\.Ra Mittanni/i.test(u.name));
-        const B = near.filter(u => /Kara[sš] [HḪ]atti|Gi[sš]\.Ban [HḪ]atti|[SŠ]ukur\.Tur [HḪ]atti|An[sš]e\.Kur\.Ra [HḪ]atti|^Me[sš]edi$/i.test(u.name));
+        const A = near.filter(u => /Gi[sš]\.Ban Arzawa|[SŠ]ukur\.Tur Ka[sš]ka|An[sš]e\.Kur\.Ra Mittanni/i.test(u.baseName || u.name));
+        const B = near.filter(u => /Kara[sš] [HḪ]atti|Gi[sš]\.Ban [HḪ]atti|[SŠ]ukur\.Tur [HḪ]atti|An[sš]e\.Kur\.Ra [HḪ]atti|^Me[sš]edi$/i.test(u.baseName || u.name));
         const L = near.filter(u => u.stats.rules.includes("Levy"));
         s.roundGrants = s.roundGrants || [];
         A.forEach(u => { u.stats.rules.push("Aim"); s.roundGrants.push({ unit: u.id, rule: "Aim", card: cid, round: s.round }); });
@@ -515,7 +515,7 @@ window.SYR_CARDS = (function () {
         rec.answer = REACTIVE[cid];
       } else rec.manual = true;   // the table doesn't automate this card: the players resolve its text
       if (tm.kind === "weather") { s.weather = { cardId: cid, owner: p.player, round: s.round + 1 }; rec.notes.push("Weather for the next round"); }
-      if (cid === "horses-of-piye") onTable(s, p.player).filter(u => /Wrrywt|Ssmtyw/i.test(u.name)).forEach(u => { if (u.tokens.break > 0) u.tokens.break -= 1; rec.notes.push(`${u.name} removes 1 Break Token and may Rally itself even at Half Strength or Mass Casualties this round`); });
+      if (cid === "horses-of-piye") onTable(s, p.player).filter(u => /Wrrywt|Ssmtyw/i.test(u.baseName || u.name)).forEach(u => { if (u.tokens.break > 0) u.tokens.break -= 1; rec.notes.push(`${u.name} removes 1 Break Token and may Rally itself even at Half Strength or Mass Casualties this round`); });
       if (/^Ongoing\./.test(k.text) || (d && d.ongoing)) { s.ongoing = s.ongoing || []; s.ongoing.push({ cardId: cid, owner: p.player, round: s.round, targets: chosen.slice() }); }
       c.played.push(rec);
       s.cardLog = s.cardLog || []; s.cardLog.push(Object.assign({ player: p.player }, rec));
@@ -748,7 +748,7 @@ window.SYR_CARDS = (function () {
   function eclipseRetinues(s) {
     if (!wx(s, "the-eclipse")) return [];
     ["p1", "p2"].forEach(p => discard(s, "favorable-omens", p, "The Eclipse"));
-    return s.unitOrder.map(id => s.units[id]).filter(u => u.status === "table" && /Retinue/i.test(u.name)).map(u => {
+    return s.unitOrder.map(id => s.units[id]).filter(u => u.status === "table" && /Retinue/i.test(u.baseName || u.name)).map(u => {
       const f = SYR_PSYCH.fearTest(s, u);
       if (!f.pass) u.retinueOff = s.round;
       return { unit: u.id, test: f };
@@ -769,7 +769,7 @@ window.SYR_CARDS = (function () {
   const custom = (u, k) => !!(u && u.stats.custom && u.stats.custom[k]);
   function ruleBreakMods(s, u) {
     const out = [];
-    if (/[ṢS][āa]b [ŠS]arri|Itu.ay[ūu]/i.test(u.name) && onTable(s, u.owner).some(o => o.id !== u.id && custom(o, "Enforcers") && dist(o, u) <= 6 + EPS)) out.push({ label: "Enforcers", v: 1 });
+    if (/[ṢS][āa]b [ŠS]arri|Itu.ay[ūu]/i.test(u.baseName || u.name) && onTable(s, u.owner).some(o => o.id !== u.id && custom(o, "Enforcers") && dist(o, u) <= 6 + EPS)) out.push({ label: "Enforcers", v: 1 });
     if (custom(u, "Guild Bonds") && onTable(s, u.owner).some(o => o.id !== u.id && custom(o, "Guild Bonds") && dist(o, u) <= 6 + EPS)) out.push({ label: "Guild Bonds", v: 1 });
     if (custom(u, "Sons of Mars")) out.push({ label: "Sons of Mars", v: 1 });
     return out;
@@ -851,7 +851,7 @@ window.SYR_CARDS = (function () {
   const synaspismos = (s, u) => !!eff(s, "synaspismos", u.owner) && aspis(u);
   const armorBonus = (s, t) => (synaspismos(s, t) && t.tokens.action === "hold" ? 1 : 0) - (crimisus(s, t) ? 1 : 0);   // Crimisus: -1 Armor in Difficult Terrain
   // Sweeping Flood: the Mugerri Šarri Retinue's Spearhead reaches 24".
-  const spearheadRange = (s, o) => (eff(s, "sweeping-flood", o.owner) && /Mugerri/i.test(o.name) ? 24 : 12);
+  const spearheadRange = (s, o) => (eff(s, "sweeping-flood", o.owner) && /Mugerri/i.test(o.baseName || o.name) ? 24 : 12);
   // Storm of Javelins: Volley with a Throwing Weapon after the Hold action.
   const volleyThrow = (s, u) => chose(s, "storm-of-javelins", u);
   // Melee: modifiers for u attacking t with weapon w.
@@ -944,7 +944,7 @@ window.SYR_CARDS = (function () {
     return e && e.status === "table" && dist(e, u) <= 6 + EPS ? e : null;
   }
   // Horses of Piye: these units may Rally themselves at Half Strength or Mass Casualties.
-  const piye = (s, u) => !!eff(s, "horses-of-piye", u.owner) && /Wrrywt|Ssmtyw/i.test(u.name);
+  const piye = (s, u) => !!eff(s, "horses-of-piye", u.owner) && /Wrrywt|Ssmtyw/i.test(u.baseName || u.name);
   // Downpour: Chariots treat the whole battlefield as Difficult Terrain.
   const downpourChariot = (s, u) => wx(s, "downpour") && fam(u.type) === "Chariot";
   // Sandstorm: at the end of each activation, a unit within 12" of Sand that didn't Hold takes 1 Hit at Strength 4.

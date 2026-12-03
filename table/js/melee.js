@@ -85,8 +85,9 @@ window.SYR_MELEE = (function () {
       const inContact = u.models.filter(m => { if (m.x == null) return false; const mp = G.rectCorners(m.x, m.y, m.w, m.d, m.facing); return enemies.some(e => U.footprints(e).some(p => G.polyDistance(p, mp) <= TOUCH)) || walls.some(f => G.polyDistance(SYR_TERRAIN.corners(f), mp) <= TOUCH); }).length;
       return spec.kind === "count" ? Math.min(inContact, spec.n) : inContact;
     }
-    // Set the Spears: on Hold only the front rank strikes with the Reach weapon.
-    const ranks = rankCounts(u), use = SYR_CARDS.setSpears(s, u) ? 1 : 1 + reachOf(w, s, u);
+    // Set the Spears: on Hold only the front rank strikes with the Reach weapon. Engaged on a flank
+    // or the rear, a Closed Order unit loses Reach: only its front rank attacks (#86).
+    const ranks = rankCounts(u), use = SYR_CARDS.setSpears(s, u) || engagedFlankOrRear(s, u) ? 1 : 1 + reachOf(w, s, u);
     let n = 0;
     ranks.slice(0, use).forEach((c, k) => { if (spec.kind === "front" && k > 0) return; if (spec.kind === "rest" && k === 0) return; n += c; });
     if (spec.kind === "count") n = Math.min(n, spec.n);

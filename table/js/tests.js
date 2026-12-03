@@ -968,6 +968,41 @@
     return null;
   });
 
+  test("#85 Army Musician: a flanked unit, or one charged by a bigger enemy, keeps its Hold token", ok => {
+    const F = fight(305, F => {
+      grant(F, "p1-u1", { chars: ["Army Musician"] });
+      pose(F, "p1-u1", 40, 36, 0);
+      pose(F, "p2-u2", 40 - F.u("p1-u1").tray.w / 2 - F.u("p2-u2").tray.d / 2, 36, 90);   // touching its left flank
+      pose(F, "p1-u3", 10, 36, 0);
+      pose(F, "p2-u3", 10, 36 - F.u("p1-u3").tray.d / 2 - F.u("p2-u3").tray.d / 2, 180);   // front to front
+    });
+    holdRest(F);
+    const US = x => SYR_COMBAT.unitStrengthNow(x);
+    // Units already in contact don't activate: give them the Hold tokens they would have kept.
+    tok(F, "p1-u1", { action: "hold" }); tok(F, "p1-u3", { action: "hold" });
+    tok(F, "p2-u3", { action: "charge" });
+    const bigger = US(F.u("p2-u3")) > US(F.u("p1-u3")) && !F.u("p1-u3").stats.rules.includes("Frenzy");
+    F.d("musician/choose", { player: "p1", choice: "charge" });
+    ok(F.u("p1-u1").tokens.action === "hold", "the flanked unit keeps its Hold token", F.u("p1-u1").tokens.action);
+    ok(F.u("p1-u3").tokens.action === (bigger ? "hold" : "charge"), bigger ? "the unit in contact with a bigger charging enemy keeps its Hold token" : "a unit facing a smaller charger still swaps", F.u("p1-u3").tokens.action);
+    const rest = SYR_ROUNDS.onTable(F.st(), "p1").filter(u => !["p1-u1", "p1-u3"].includes(u.id) && !["Chariot", "Elephant"].includes(SYR_MOVE.family(u.type)));
+    ok(rest.every(u => u.tokens.action !== "hold"), "the other units' Hold tokens become Charge tokens", rest.map(u => u.tokens.action).join(","));
+    return null;
+  });
+
+  test("#86 A Closed Order unit engaged on a flank loses Reach: only its front rank attacks", ok => {
+    const F = fight(306, F => pose(F, "p1-u1", 40, 36, 0));
+    const h = F.u("p1-u1"), dory = SYR_MELEE.meleeWeapons(h).find(w => w.name === "Dóry");
+    const before = SYR_MELEE.attackers(F.st(), h, dory);
+    ok(before > h.files, "head on, the Reach ranks attack too", before);
+    pose(F, "p2-u2", 40 - h.tray.w / 2 - F.u("p2-u2").tray.d / 2, 36, 90);
+    const h2 = F.u("p1-u1");
+    ok(SYR_MELEE.engagedFlankOrRear(F.st(), h2), "it is engaged on its flank");
+    ok(SYR_MELEE.attackers(F.st(), h2, dory) === h2.files, "only the front rank attacks", SYR_MELEE.attackers(F.st(), h2, dory));
+    ok(SYR_MELEE.collisionHits(F.st(), h2, dory) === 0, "and no Collision bonus Hits");
+    return F;
+  });
+
   test("#39 A turn may swing past the board edge if it ends on the board", ok => {
     const on = p => p.every(q => q.x >= -1e-6 && q.y >= -1e-6 && q.x <= 48 + 1e-6 && q.y <= 48 + 1e-6);
     const F = fight(189, F => pose(F, "p1-u1", 2.8, 24, 45), { p1: "p1-u1" });
@@ -1087,6 +1122,43 @@
     return F;
   });
 
+  test("A Special Move ends the Movement Step: no moving or turning after it (reported by Kevin)", ok => {
+    const F = fight(307, F => { pose(F, "p1-u1", 24, 30, 0); grant(F, "p1-u1", { chars: ["Musician", "Commander"] }); }, { p1: "p1-u1" });
+    turnOf(F, "p1");
+    const after = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "standard", steps: [{ t: "special", by: "commander", move: "turnR", deg: 45 }, { t: "fwd", d: 2 }] });
+    ok(!after.ok && after.errors.some(e => /end of the Movement Step/.test(e)), "a forward move after a Commander turn is refused", after.errors.join("; "));
+    const both = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "standard", steps: [{ t: "fwd", d: 2 }, { t: "special", by: "commander", move: "turnR", deg: 45 }, { t: "special", by: "musician", move: "fwd" }] });
+    ok(both.ok && Math.abs(both.unit.facing - 45) < 0.01, "move, then the Commander turn and the Musician move combine", both.errors.join("; "));
+    const f = G.forward(45), t = SYR_MOVE.simulate(F.st(), "p1-u1", { action: "standard", steps: [{ t: "fwd", d: 2 }, { t: "special", by: "commander", move: "turnR", deg: 45 }] }).unit;
+    ok(Math.abs((both.unit.x - t.x) - f.x) < 0.01 && Math.abs((both.unit.y - t.y) - f.y) < 0.01, "the Musician's 1″ goes the new way the unit faces", `${(both.unit.x - t.x).toFixed(2)}, ${(both.unit.y - t.y).toFixed(2)}`);
+    return F;
+  });
+
+  test("A charger with no model wholly in any arc chooses only between the arcs it stands in (reported by Kevin)", ok => {
+    const F = fight(309, F => pose(F, "p2-u2", 24, 20, 180));
+    const t = F.u("p2-u2"), f = G.forward(t.facing), r = G.right(t.facing);
+    // One skirmisher left, straddling the line through the target's front-right corner.
+    const k = 3, x = t.x + k * (r.x * t.tray.w / 2 + f.x * t.tray.d / 2), y = t.y + k * (r.y * t.tray.w / 2 + f.y * t.tray.d / 2);
+    const u = JSON.parse(JSON.stringify(F.u("p1-u4")));
+    u.models.forEach((m, i) => { if (i) { m.x = null; m.y = null; } else { m.x = x; m.y = y; m.facing = 0; } });
+    u.alive = 1;
+    const a = SYR_CHARGE.chooseArc(F.st(), u, t);
+    ok(Object.values(a.count).every(c => c === 0), "no model is wholly in an arc", JSON.stringify(a.count));
+    ok(a.tied.length === 2 && a.tied.includes("front") && a.tied.includes("right"), "the choice is front or right, not all four sides", a.tied.join(", "));
+    return F;
+  });
+
+  test("Units with the same name are numbered so players can tell them apart (reported by Kevin)", ok => {
+    const army = SYR_UNITS.buildArmy(SYR_AIPLAY.armyList("persia", 2000), "p1");
+    const byBase = {}; army.units.forEach(u => { (byBase[u.baseName] = byBase[u.baseName] || []).push(u.name); });
+    const rep = Object.entries(byBase).find(([, ns]) => ns.length > 1);
+    if (!ok(rep, "the list has a unit taken more than once", Object.keys(byBase).join(", "))) return null;
+    ok(rep[1].every((n, i) => n === `${rep[0]} ${i + 1}`), "they are numbered 1, 2, …", rep[1].join(", "));
+    ok(new Set(army.units.map(u => u.name)).size === army.units.length, "every unit name is different");
+    ok(Object.entries(byBase).filter(([, ns]) => ns.length === 1).every(([b, ns]) => ns[0] === b), "a unit taken once keeps its plain name");
+    return null;
+  });
+
   test("#57 A Charge whose turn left it partly off the board: kept if it ends back on, undone if not", ok => {
     const on = u => U.footprints(u).every(p => p.every(q => q.x >= -1e-6 && q.y >= -1e-6 && q.x <= 48 + 1e-6 && q.y <= 48 + 1e-6));
     // Falls short, but its failed-Charge move brings it back on: the turn is kept.
@@ -1197,6 +1269,8 @@
     const par = F.u("p2-u3"), kids = (par.splitInto || []).map(id => F.u(id));
     if (!ok(par.status === "removed" && kids.length === left, `split into ${left} one-model Open Order units`, `${par.status}, ${kids.length}`)) return F;
     ok(kids.every(k => k.order === "open" && k.models.length === 1 && k.rtdChild), "each is its own Open Order unit");
+    const stem = / \d+$/.test(u0.name) ? u0.name : `${u0.name} 1`;
+    ok(kids.every((k, i) => k.name === stem + "abcdefghijklmnopqrstuvwxyz"[i]), `named ${stem}a, ${stem}b, … (Kevin)`, kids.map(k => k.name).join(", "));
     ok(kids.reduce((a, k) => a + k.stats.contribution, 0) === contribLeft, "they share the remaining Contribution", `${kids.reduce((a, k) => a + k.stats.contribution, 0)} vs ${contribLeft}`);
     ok(Math.abs(kids.reduce((a, k) => a + (k.stats.health.hp - k.damage), 0) - Math.max(0, u0.stats.health.hp - F.u("p2-u3").damage)) < 1e-6, "and its remaining Health");
     ok(!audit(F.st()).length, "no overlaps", audit(F.st()).join("; "));
@@ -1546,7 +1620,7 @@
     F.d("cards/battle", { player: "p1", slot: 0, targets: ["p1-u1"] });
     const v = F.u("p1-u1");
     ok(v.damage === Math.max(0, d0 - Math.floor(h.hp / 3)) && v.healthCat === "full" && F.st().players.p1.army.morale > m0, "Triplex Acies: a third of its Health back, up to full, Army Morale regained", `${v.damage} ${v.healthCat}`);
-    F.u("p1-u3").stats.armor.parts.push({ name: "Makedonikḗ Aspís", v: 0, grants: [] }); F.u("p1-u3").name = "Sakā test";
+    F.u("p1-u3").stats.armor.parts.push({ name: "Makedonikḗ Aspís", v: 0, grants: [] }); F.u("p1-u3").name = F.u("p1-u3").baseName = "Sakā test";
     (F.st().roundEffects = F.st().roundEffects || []).push({ cardId: "synaspismos", owner: "p1", round: F.st().round, targets: [] });   // a start-of-round card
     F.u("p1-u3").tokens.action = "hold";
     ok(SYR_CARDS.armorBonus(F.st(), F.u("p1-u3")) === 1, "Synaspismos: +1 Armor on Hold");
@@ -1569,7 +1643,7 @@
   });
 
   test("Bow of the Kushite King: Pḏtyw shoot back at the attacker", ok => {
-    const F = fight(227, F => { deal(F, "p1", ["bow-of-the-kushite-king"]); F.u("p1-u3").name = "Pḏtyw test"; pose(F, "p1-u3", 30, 34, 0); pose(F, "p1-u1", 24, 34, 0); poseOpen(F, "p2-u4", 24, 28, 180); }, { p2: "p2-u4" });
+    const F = fight(227, F => { deal(F, "p1", ["bow-of-the-kushite-king"]); F.u("p1-u3").name = F.u("p1-u3").baseName = "Pḏtyw test"; pose(F, "p1-u3", 30, 34, 0); pose(F, "p1-u1", 24, 34, 0); poseOpen(F, "p2-u4", 24, 28, 180); }, { p2: "p2-u4" });
     turnOf(F, "p2"); F.d("unit/activate", { unit: "p2-u4", plan: { action: "hold", steps: [] } });
     F.d("unit/shoot", { unit: "p2-u4", target: "p1-u1", weapon: Object.keys(F.u("p2-u4").stats.weapons)[0] });
     const w = SYR_CARDS.windowOpen(F.st());

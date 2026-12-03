@@ -243,6 +243,10 @@ window.SYR_MOVE = (function () {
 
     for (const st of steps) {
       if (st.t === "special") { special++; continue; }      // applied after the main move
+      // A Special Move comes "at the end of the unit's Movement Step": nothing but the other Special
+      // Move may follow it (the table used to apply it last whatever the order, so a forward move made
+      // after a Commander turn went the old way).
+      if (special) { r.errors.add("A Special Move comes at the end of the Movement Step: no moving or turning after it"); continue; }
       if (action === "hold" && !(u.order === "open" && st.t === "face")) { r.errors.add("A unit that Holds does not move (Open Order models may turn in place)"); continue; }
       if (u.order === "closed") {
         if (st.t === "fwd") {

@@ -112,7 +112,10 @@ window.SYR_CHARGE = (function () {
     const count = { front: 0, rear: 0, left: 0, right: 0 };
     bases(v).forEach(b => { const arcs = new Set(b.map(q => SYR_SHOOT.arcOf(target, q))); if (arcs.size === 1) count[[...arcs][0]]++; });
     const max = Math.max(...Object.values(count));
-    const tied = Object.keys(count).filter(k => count[k] === max);
+    let tied = Object.keys(count).filter(k => count[k] === max);
+    // No model wholly in any arc (every one on a line, say a lone chariot on a corner diagonal): all
+    // four tie at 0, but the choice is only between the arcs its models actually stand in.
+    if (max === 0) { const touched = new Set(bases(v).flatMap(b => b.map(q => SYR_SHOOT.arcOf(target, q)))); tied = ["front", "rear", "left", "right"].filter(k => touched.has(k)); }
     const arc = tied.includes(wanted) ? wanted : ["rear", "left", "right", "front"].find(k => tied.includes(k));
     return { arc, count, tied };
   }

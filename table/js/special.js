@@ -258,7 +258,8 @@ window.SYR_SPECIAL = (function () {
       const kids = [];
       for (let i = 0; i < n; i++) {
         const c = clone(u);
-        c.id = `${u.id}-${i + 1}`; c.name = `${u.name} ${i + 1}`;
+        // Named after the unit with a letter: "Raθā-Dāça 1a", "1b", … (a unit taken once counts as 1).
+        c.id = `${u.id}-${i + 1}`; c.name = `${/ \d+$/.test(u.name) ? u.name : `${u.name} 1`}${"abcdefghijklmnopqrstuvwxyz"[i] || i + 1}`; c.baseName = u.baseName || u.name;
         c.modelCount = 1; c.alive = 1; c.order = "open"; c.ranks = null; c.files = null;
         c.stats.health = { hp: h.hp / u.modelCount, weakened: h.weakened / u.modelCount, half: h.half / u.modelCount, mass: h.mass / u.modelCount };
         c.damage = c.stats.health.hp - share(i);
@@ -430,7 +431,16 @@ window.SYR_SPECIAL = (function () {
       need(["none", "charge", "hold"].includes(p.choice), "Choose Charge, Hold or no change");
       const changed = [];
       if (p.choice !== "none") onTable(s).filter(u => u.owner === p.player && !["Chariot", "Elephant"].includes(fam(u.type))).forEach(u => {
-        if (p.choice === "charge" && u.tokens.action === "hold") { u.tokens.action = "charge"; changed.push(u.id); }
+        if (p.choice === "charge" && u.tokens.action === "hold") {
+          // #85: skip a unit that could not have kept a Charge token: an enemy in contact with its flank
+          // or rear, or in contact with an enemy that has a Charge token and greater Unit Strength (unless Frenzy).
+          const foes = SYR_CHARGE.enemiesInContact(s, u);
+          const flanked = u.order === "closed" && foes.some(o => ["left", "right", "rear"].includes(SYR_CHARGE.sideTouched(u, o)));
+          const US = x => SYR_COMBAT.unitStrengthNow(x);
+          const bigger = !u.stats.rules.includes("Frenzy") && foes.some(o => o.tokens.action === "charge" && US(o) > US(u));
+          if (flanked || bigger) { (mu.skipped = mu.skipped || []).push(u.id); return; }
+          u.tokens.action = "charge"; changed.push(u.id);
+        }
         if (p.choice === "hold" && u.tokens.action === "charge") { u.tokens.action = "hold"; changed.push(u.id); }
       });
       mu.log.push({ player: p.player, choice: p.choice, units: changed });

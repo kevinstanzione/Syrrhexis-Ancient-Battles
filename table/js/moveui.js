@@ -15,7 +15,7 @@ window.SYR_MOVEUI = (function () {
   const unit = () => plan && st().units[plan.unitId];
 
   function begin(unitId, action) {
-    plan = { unitId, action, steps: [] };
+    plan = { unitId, action, steps: [] }; selModel = null;
     ctx.store.crumb("move", { begin: unitId, action });
     ctx.render();
   }
@@ -36,7 +36,11 @@ window.SYR_MOVEUI = (function () {
       if (!r.pathErrors.length) { l.d = d; return; }
     }
   }
+  let selModel = null;   // Open Order: a model clicked (not dragged); Q / E then turn just it
+  const specialMade = () => !!plan && plan.steps.some(x => x.t === "special");
+  const AFTER_SPECIAL = "A Special Move ends the Movement Step: undo it (Backspace) to move or turn further";
   function push(step) {
+    if (step.t !== "special" && specialMade()) { ctx.toast(AFTER_SPECIAL); ctx.render(); return; }
     if (strict() && closedPlan()) {
       const l = plan.steps[plan.steps.length - 1];
       // Editing the current forward move, not a new step.
@@ -84,13 +88,15 @@ window.SYR_MOVEUI = (function () {
     if (!v) return true;
     if (v.order === "closed") {
       if (!G.pointInPoly(bp, U.footprints(v)[0])) return false;     // empty board: let the app pan
+      if (specialMade()) { ctx.toast(AFTER_SPECIAL); return true; }
       drag = { kind: "fwd", start: bp, facing: v.facing, preview: null };
       return true;
     }
     // Open Order: grab the model under the pointer (in its planned position).
     const i = v.models.findIndex(m => m.x != null && G.pointInPoly(bp, G.rectCorners(m.x, m.y, m.w, m.d, m.facing)));
-    if (i < 0) return false;
-    if (plan.action === "hold") return true;
+    if (i < 0) { if (selModel != null) { selModel = null; ctx.render(); } return false; }
+    if (plan.action === "hold") { selModel = selModel === i ? null : i; ctx.render(); return true; }
+    if (specialMade()) { ctx.toast(AFTER_SPECIAL); return true; }
     drag = e.shiftKey ? { kind: "group", start: bp, preview: null } : { kind: "model", i, start: bp, from: { x: v.models[i].x, y: v.models[i].y }, preview: null };
     return true;
   }
@@ -106,7 +112,8 @@ window.SYR_MOVEUI = (function () {
   }
   function pointerUp() {
     if (!plan || !drag) return false;
-    const p = drag.preview; drag = null;
+    const p = drag.preview, d0 = drag; drag = null;
+    if (!p && d0.kind === "model") selModel = selModel === d0.i ? null : d0.i;   // a click picks the model (again: unpicks it)
     if (p) push(p); else ctx.render();
     return true;
   }
@@ -128,8 +135,10 @@ window.SYR_MOVEUI = (function () {
           else push({ t: "turn", dir, deg: 5 });
         } else push({ t: "turn", dir, deg: 45 });
       } else if (sim && sim.unit) {
-        const fNow = sim.unit.models[0].facing;
-        push({ t: "face", i: -1, facing: G.norm(fNow + (k === "q" ? -45 : 45)) });
+        // A picked model turns on its own; otherwise every model turns. Shift: 5° instead of 45°.
+        const i = selModel != null && sim.unit.models[selModel] && sim.unit.models[selModel].x != null ? selModel : -1;
+        const fNow = sim.unit.models[i < 0 ? 0 : i].facing, deg = e.shiftKey ? 5 : 45;
+        push({ t: "face", i, facing: G.norm(fNow + (k === "q" ? -deg : deg)) });
       }
       return true;
     }
@@ -142,6 +151,7 @@ window.SYR_MOVEUI = (function () {
   // instead of adding a new one: it is the same part of the move, so it isn't rounded.
   // If the full amount ends somewhere illegal, stop at the furthest legal point instead.
   function forward(mode) {
+    if (specialMade()) { ctx.toast(AFTER_SPECIAL); return; }
     const u = unit(), steps = plan.steps, last = steps[steps.length - 1];
     const sim0 = simulate(); if (!sim0 || !sim0.unit) return;
     const closed = sim0.unit.order === "closed";
@@ -182,7 +192,7 @@ window.SYR_MOVEUI = (function () {
     const sim = simulate();
     if (!sim || !sim.unit) return null;
     const units = Object.assign({}, state.units, { [plan.unitId]: sim.unit });
-    return { state: Object.assign({}, state, { units }), start: state.units[plan.unitId], sweeps: sim.sweeps, bad: sim.pathErrors.length > 0 };
+    return { state: Object.assign({}, state, { units }), start: state.units[plan.unitId], sweeps: sim.sweeps, bad: sim.pathErrors.length > 0, selModel: selModel != null && sim.unit.order === "open" ? { unit: plan.unitId, i: selModel } : null };
   }
 
   // ---------- Panel ----------
@@ -197,12 +207,14 @@ window.SYR_MOVEUI = (function () {
       const specials = plan.steps.filter(x => x.t === "special").map(x => x.by);
       body += `<p><b>${esc(u.name)}</b>: ${{ standard: "Standard Move", run: "Run", hold: "Hold", testudo: "Testūdō (Hold, up to half its Move)" }[plan.action]}</p>`;
       body += `<div class="meter-row"><span>Allowance <b>${f1(sim.allowance || 0)}″</b></span><span>Spent <b>${closed ? f1(sim.spent || 0) : f1(Math.max(0, ...(sim.modelSpent || [0])) + (sim.flags.leftTray ? sim.spent : 0))}″</b></span><span>Left <b>${f1(sim.remaining || 0)}″</b></span></div>`;
-      if (plan.action !== "hold") {
+      if (plan.action !== "hold" && specials.length) body += `<p class="muted">Special Move made: it ends the Movement Step${specials.length < 2 && hasMus && cmd ? " (the other Special Move may still combine with it)" : ""}. Undo it (Backspace) to move or turn further.</p>`;
+      else if (plan.action !== "hold") {
         body += closed
           ? `<p class="muted">Drag the tray forward, or W to go the full amount (Shift+W: ½″ more). Q / E turn 45°, Shift+Q / E turn 5° (adding to or taking off the last turn; the −5° / +5° buttons trim it too, Musician turns included), R about face, Backspace undoes a step.</p>
              <div class="choice"><button class="small" data-mv="turn" data-dir="L">⟲ Turn left</button><button class="small" data-mv="turn" data-dir="R">Turn right ⟳</button><button class="small" data-mv="about">About Face</button>${u.canChooseOrder && u.order === "closed" && !plan.steps.some(x => x.t === "open") ? `<button class="small" data-mv="open">Leave tray (½ allowance)</button>` : ""}</div>`
-          : `<p class="muted">Drag a model to move it; Shift-drag moves them all. W moves them all forward the full amount (Shift+W: ½″ more). Q / E turn every model 45° in place (free). Backspace undoes a step.</p>`;
-      } else body += `<p class="muted">Holding: the unit stays put${u.order === "open" ? " (models may turn in place with Q / E)" : ""}.</p>`;
+          : `<p class="muted">Drag a model to move it; Shift-drag moves them all. W moves them all forward the full amount (Shift+W: ½″ more). Q / E turn every model 45° in place (free); click a model first to turn just that one (Shift+Q / E: 5°). Backspace undoes a step.</p>`;
+      } else body += `<p class="muted">Holding: the unit stays put${u.order === "open" ? " (models may turn in place with Q / E; click a model first to turn just that one)" : ""}.</p>`;
+      if (!closed && selModel != null) body += `<p class="muted">Model ${selModel + 1} picked: Q / E turn only it. Click it again, or empty ground, to turn them all.</p>`;
       const trum = plan.action === "hold" && hasMus && SYR_CARDS.trumpets(s, u);   // Trumpets of the Divisions
       if ((plan.action === "standard" && (hasMus || cmd)) || trum) {
         const opts = closed

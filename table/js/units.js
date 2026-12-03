@@ -176,8 +176,16 @@ window.SYR_UNITS = (function () {
       armyId: army.id, armyName: army.name, listName: list.name || "", size: list.size || 2000,
       points: sum.pts, bid: sum.bid, startMorale: sum.morale.total,
       deck: deck.map(c => c.id), warnings: sum.armyWarn.slice(), skipped,
-      units: sum.units.map((x, i) => buildUnit(x, owner, i))
+      units: numberRepeats(sum.units.map((x, i) => buildUnit(x, owner, i)))
     };
+  }
+  // Units with the same name get a number ("Sparabara 1", "Sparabara 2") so players can tell them
+  // apart in orders, rosters and the log. Rules that look for a unit by name use `baseName`.
+  function numberRepeats(units) {
+    const count = {}, seen = {};
+    units.forEach(u => { count[u.name] = (count[u.name] || 0) + 1; });
+    units.forEach(u => { u.baseName = u.name; if (count[u.name] > 1) { seen[u.name] = (seen[u.name] || 0) + 1; u.name = `${u.baseName} ${seen[u.baseName]}`; } });
+    return units;
   }
 
   // Footprint polygons of a unit on the table (one for a tray, one per base for Open Order).
