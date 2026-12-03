@@ -210,7 +210,8 @@ window.SYR_AIPLAY = (function () {
     const inRange = foes(s, u.owner).map(o => ({ o, g: guess(gap(v, o)) })).filter(x => x.g <= r).sort((a, b) => a.g - b.g).slice(0, 3)
       .some(x => { let lof = null; try { lof = SYR_SHOOT.lineOfFire(s, v, x.o, false); } catch (e) { return true; } return !(lof && lof.blocked); });
     if (!inRange) return 0;
-    return (isRanged(u) ? 1.5 : 0.5) * (action === "hold" ? 1.4 : 0.9);   // Hold +1 Accuracy, moving -1 (On the Move)
+    // Hold: +1 Accuracy (not under the noHoldShootBonus variant) and no On the Move; moving: -1 (On the Move).
+    return (isRanged(u) ? 1.5 : 0.5) * (action === "hold" ? (SYR_STATE.variant(s, "noHoldShootBonus") ? 1.15 : 1.4) : 0.9);
   }
   // Progress: how much closer to the nearest enemy it ends (its own move, so measured exactly),
   // for a ranged unit only until it is in range.
@@ -404,6 +405,14 @@ window.SYR_AIPLAY = (function () {
       const lab = labels[k] || "", why = lab.startsWith(" (") ? lab.slice(2, -1) : `toward ${t.name}${lab}`;
       scored.push({ sc: scoreMove(s, u, pf, { v: r.unit, action }), ev: go(u, pl, why) });
     }));
+    // Closed Order sidestep (#87, Standard Move, 2" of allowance per 1"): into a clear lane when a
+    // friend blocks the way ahead, or across to bring the target straight ahead (lining up a Charge),
+    // then forward with what is left. Scored like any move.
+    sideOptions(s, u, t, ln0, g).forEach(o => {
+      const key = JSON.stringify(o.steps).slice(0, 200); if (seen.has(key)) return; seen.add(key);
+      const r = M.simulate(s, u.id, { action: "standard", steps: o.steps }); if (!r.ok) return;
+      scored.push({ sc: scoreMove(s, u, pf, { v: r.unit, action: "standard" }), ev: go(u, { action: "standard", steps: o.steps, d: o.d }, o.why) });
+    });
     if (canHold(s, u)) scored.push({ sc: scoreMove(s, u, pf, { v: u, action: "hold" }), ev: hold(s, u) });
     scored.sort((a, b) => b.sc - a.sc);
     if (debug) debug.push({ round: s.round, unit: u.name, type: u.type, near: +near[0].d.toFixed(1), nearName: near[0].o.name, opts: scored.map(x => `${x.sc.toFixed(2)} ${x.ev.say}`) });
@@ -417,6 +426,33 @@ window.SYR_AIPLAY = (function () {
     const away = { x: 2 * c0.x - tc.x, y: 2 * c0.y - tc.y };
     ["standard", "run"].forEach(action => { if (action === "run" && !hasRun) return; const pl = moveToward(s, u, action, away, 3); if (pl) out.push(go(u, pl, `away from ${t.name}`)); });
     if (!u.isWarmachine) near.slice(0, 3).forEach(n => { const c = chargeLine(s, u, n.o); if (c) out.push({ type: "unit/charge", payload: { unit: u.id, target: n.o.id, align: c.align }, say: `${u.name} Charges ${n.o.name} (no better choice)` }); });
+    return out;
+  }
+
+  // Sidestep plans for a Closed Order foot or cavalry unit: [{ steps, d, why }].
+  function sideOptions(s, u, t, ln0, g) {
+    if (u.order !== "closed" || u.isWarmachine || ["Chariot", "Elephant", "Warmachine"].includes(M.family(u.type))) return [];
+    const m = mv(u), out = [], c0 = U.centre(u), tc = U.centre(t), rt = G.right(u.facing), fw = G.forward(u.facing);
+    const off = (tc.x - c0.x) * rt.x + (tc.y - c0.y) * rt.y, ahead = (tc.x - c0.x) * fw.x + (tc.y - c0.y) * fw.y;
+    const ks = [];
+    // A friend (not a screen that will clear off) in the lane ahead: 1" or 2" either way.
+    if (ln0 && friendsIn(s, u, ln0).some(f => role(f) !== "screen")) [1, 2].forEach(k => ["L", "R"].forEach(dir => ks.push({ k, dir, why: `sidestepping ${dir === "L" ? "left" : "right"} into a clear lane` })));
+    // The target ahead but off to one side: step across so it is straight ahead.
+    const k = Math.min(Math.floor(m / 2 * 2) / 2, Math.round(Math.abs(off) * 2) / 2);
+    if (ahead > 0 && Math.abs(off) > 0.75 && Math.abs(off) < Math.abs(ahead) && k >= 0.5) ks.push({ k, dir: off < 0 ? "L" : "R", why: `sidestepping ${off < 0 ? "left" : "right"} to line up on ${t.name}` });
+    const want = isRanged(u) ? g - maxRange(u) * 0.85 : g - 1.5;
+    ks.forEach(({ k, dir, why }) => {
+      const side = { t: "side", dir, d: k };
+      if (!M.simulate(s, u.id, { action: "standard", steps: [side] }).ok) return;
+      out.push({ steps: [side], d: k, why });
+      // Then forward with what is left (the sidestep, not the last part, rounds up).
+      const rest = Math.min(want, m - 2 * Math.ceil(k - 1e-6));
+      if (rest <= 0.25) return;
+      const ok = d => M.simulate(s, u.id, { action: "standard", steps: [side, { t: "fwd", d }] }).ok;
+      let d = rest;
+      if (!ok(d)) { let lo = 0, hi = rest, f = 0; for (let i = 0; i < 10; i++) { const mid = (lo + hi) / 2; if (ok(mid)) { lo = mid; f = mid; } else hi = mid; } d = f; }
+      if (d > 0.25) out.push({ steps: [side, { t: "fwd", d: Math.round(d * 100) / 100 }], d: k + d, why: `${why}, then forward` });
+    });
     return out;
   }
 
@@ -553,7 +589,7 @@ window.SYR_AIPLAY = (function () {
     const lineRow = screens.length ? Math.min(5, screenD + 2.5) : 0.5;
     const frontD = Math.max(0, ...row.map(u => D[u.id].d));
     row.forEach(u => { out[u.id].row = lineRow; });
-    second.forEach((u, i) => { out[u.id] = { x: byCentre[i % byCentre.length], row: Math.min(lineRow + frontD + 2, 12 - D[u.id].d - 0.2) }; });
+    second.forEach((u, i) => { out[u.id] = { x: byCentre[i % byCentre.length], row: Math.min(lineRow + frontD + 2, 12 - D[u.id].d - 0.2), second: true }; });
     screens.forEach((u, i) => {
       const xs = screens.length <= byCentre.length ? byCentre[i] : lo + (hi - lo) * (i + 1) / (screens.length + 1);
       out[u.id] = { x: xs, row: 0.2 };
@@ -601,6 +637,18 @@ window.SYR_AIPLAY = (function () {
   // ---------- Setup cards (AI-CARDS.md: the setup cards the AI plays) ----------
   // Scouts and Ambushers: the legal spot (the table's own deployProblems) closest to the enemy army,
   // Scouts as far forward as they may go, Ambushers toward the enemy's flank.
+  // How many enemy units could Charge a unit standing at `v` next round: their Charge reach (2x Move,
+  // capped at Move by difficult ground on the way, as chargeThreat judges it) covers the gap.
+  // Balance runs (eighth playtest): Ambushers placed within 12" of the enemy were destroyed in 89%
+  // of games and Scouts 3/4 of their range away in 64%, within reach of several enemies at once.
+  function threats(s, u, v) {
+    let n = 0;
+    foes(s, u.owner).forEach(o => {
+      if (o.isWarmachine || o.tokens.action === "flee") return;
+      const th = chargeThreat(s, o, v); if (th && th.reach >= gap(v, o)) n++;
+    });
+    return n;
+  }
   function forwardPose(s, u, mode) {
     const p = u.owner, bottom = s.players[p].edge === "bottom", f = bottom ? 0 : 180, W = s.board.w, H = s.board.h;
     const en = foes(s, p);
@@ -631,12 +679,14 @@ window.SYR_AIPLAY = (function () {
         pts.push({ x, y, pre: (inT ? 2 : 0) - Math.abs(dn - 0.75 * r) / 6 - (inMarsh(x, y) ? 1.5 : 0) });
       }
       pts.sort((a, b) => b.pre - a.pre);
+      // Only spots within Charge reach of at most one enemy unit, if there are any.
       let best = null, tried = 0, legal = 0;
       for (const c of pts) {
-        if (tried++ > 200 || legal >= 25) break;
+        if (tried++ > 400 || legal >= 25) break;
         const t = poseAt(c.x, c.y); if (!t) continue;
+        const th = threats(s, u, t.v), sc = c.pre - pf.caution * danger(s, u, t.v, "hold");
+        if (th > 1) continue;   // (if none is safe, the search below falls back to the fewest threats)
         legal++;
-        const sc = c.pre - pf.caution * danger(s, u, t.v, "hold");
         if (!best || sc > best.sc) best = { sc, pose: t.pose };
       }
       if (best) return best.pose;
@@ -644,13 +694,18 @@ window.SYR_AIPLAY = (function () {
     const cands = [];
     for (let x = 1; x <= W - 1; x += 1) for (let y = 1; y <= H - 1; y += 1) cands.push({ x, y, d: Math.hypot(x - want.x, y - want.y) });
     cands.sort((a, b) => a.d - b.d);
-    // Keep out of a Marsh if there is anywhere else (it caps moves, costs Evasion and Feign moves).
+    // Keep out of a Marsh if there is anywhere else (it caps moves, costs Evasion and Feign moves),
+    // and out of the Charge reach of more than one enemy unit; failing that, the fewest threats.
+    let least = null, tried = 0;
     for (const avoid of [true, false]) for (const c of cands) {
       const t = poseAt(c.x, c.y); if (!t) continue;
       if (avoid && M.groundsUnder(s, t.v).has("Marsh") && !M.surefooted(u, "Marsh")) continue;
-      return t.pose;
+      const th = threats(s, u, t.v);
+      if (th <= 1) return t.pose;
+      if (!least || th < least.th) least = { th, pose: t.pose };
+      if (++tried > 300) return least.pose;
     }
-    return null;
+    return least ? least.pose : null;
   }
   // Where a terrain card's feature wants to go, then the nearest spot the table accepts.
   function featurePose(s, p, cid) {
@@ -753,7 +808,7 @@ window.SYR_AIPLAY = (function () {
     if (step === "major") {
       const m = st.major;
       if (!m.decider) return mine(fp) ? [{ type: "setup/major", payload: { player: fp, what: "type", value: SYR_TERRAIN.MAJOR_TYPES[Math.floor(rnd() * 4)] }, say: "chooses the Major Terrain type" }] : null;
-      return mine(other(m.decider)) ? [{ type: "setup/major", payload: { player: other(m.decider), what: "location", value: SYR_TERRAIN.MAJOR_LOCATIONS[Math.floor(rnd() * 3)] }, say: "chooses the Major Terrain location" }] : null;
+      return mine(other(m.decider)) ? [{ type: "setup/major", payload: { player: other(m.decider), what: "location", value: (L => L[Math.floor(rnd() * L.length)])(SYR_TERRAIN.majorLocations(s)) }, say: "chooses the Major Terrain location" }] : null;
     }
     if (step === "hands") {
       // Command card play comes later: pick the first cards (AI-MODE.md: AI lists get AI-friendly decks).
@@ -782,9 +837,10 @@ window.SYR_AIPLAY = (function () {
         const out = [];
         if (step === "declare") {
           const c = setupCardPlay(s, p); if (c) out.push(c);
-          // Units that may Scout or Ambush do.
-          const u = Object.values(s.units).find(x => x.owner === p && x.status !== "table" && SYR_SETUP.modeOf(s, x) === "deploy" && (x.stats.rules.includes("Scout") || x.stats.rules.includes("Ambush")));
-          if (u) out.push({ type: "deploy/declare", payload: { unit: u.id, mode: u.stats.rules.includes("Ambush") ? "ambush" : "scout" }, say: `${u.name} will ${u.stats.rules.includes("Ambush") ? "Ambush" : "Scout"}` });
+          // Scout, Ambush and Reserve declarations, one unit at a time, toward the army's plan.
+          const plan = declarePlan(s, p), sayMode = { scout: "Scout", ambush: "Ambush", reserve: "wait in Reserve", deploy: "deploy normally" };
+          const u = SYR_SETUP.unitsOf(s, p).find(x => x.status !== "table" && SYR_SETUP.modeOf(s, x) !== (plan[x.id] || "deploy"));
+          if (u) out.push({ type: "deploy/declare", payload: { unit: u.id, mode: plan[u.id] || "deploy" }, say: `${u.name} will ${sayMode[plan[u.id] || "deploy"]}` });
         }
         out.push({ type: "setup/ready", payload: { player: p }, say: step === "declare" ? "is ready to deploy" : "is ready" });
         return out;
@@ -806,6 +862,86 @@ window.SYR_AIPLAY = (function () {
       return out.length ? out : null;
     }
     return null;
+  }
+
+  // ---------- Deployment declarations and Reserves ----------
+  // The army's declarations: { unitId: "scout" | "ambush" | "reserve" } (the rest deploy normally),
+  // within the shared 25% limit for Reserve, Scout and Ambush (#88).
+  //  - Scouts Scout (their spot is chosen out of the Charge reach of more than one enemy unit).
+  //  - Ambush puts a unit within 12" of an enemy, inside nearly every enemy's Charge reach (Ambush
+  //    units were destroyed in 89% of games, eighth playtest): the AI declines it when two or more
+  //    enemy units could Charge 10" or more, unless a card's brush places it (Mago's, Teutoburg).
+  //  - Reserves: fast flankers (light cavalry, or mounted units with Move 11+), then units that
+  //    would stand in the second line anyway, shooters first (they do well from a side edge).
+  //    Not war engines, nor units with the Commander, Army Musician or Standard Bearer.
+  function declarePlan(s, p) {
+    const all = SYR_SETUP.unitsOf(s, p).filter(u => u.status !== "table"), limit = SYR_SETUP.reserveCheck(s, p).limit;
+    const plan = {}; let used = 0;
+    const take = (u, mode) => { const c = u.stats.points || 0; if (used + c > limit) return false; plan[u.id] = mode; used += c; return true; };
+    all.filter(u => u.stats.rules.includes("Scout")).forEach(u => take(u, "scout"));
+    const reachers = SYR_SETUP.unitsOf(s, other(p)).filter(o => !o.isWarmachine && 2 * mv(o) >= 10).length;
+    all.filter(u => !plan[u.id] && u.stats.rules.includes("Ambush")).forEach(u => { if ((u.grantFlags || []).length || reachers <= 1) take(u, "ambush"); });
+    const s2 = Object.assign({}, s, { setup: Object.assign({}, s.setup, { declare: {} }) });
+    const dp = deployPlan(s2, p);
+    const keep = u => u.isWarmachine || (u.stats.chars || []).some(c => /Commander|Army Musician|Standard Bearer/.test(c));
+    const fast = u => role(u) === "mounted" && (isLight(u) || mv(u) >= 11) || (role(u) === "screen" && M.family(u.type) === "Cavalry");
+    all.filter(u => !plan[u.id] && !keep(u) && (fast(u) || (dp[u.id] && dp[u.id].second)))
+      .sort((a, b) => (fast(b) - fast(a)) || ((role(b) === "shooter") - (role(a) === "shooter")) || power(a) - power(b))
+      .forEach(u => take(u, "reserve"));
+    // At least one unit (here: two, if it has them) deploys normally.
+    const normal = all.filter(u => !plan[u.id]);
+    if (normal.length < Math.min(2, all.length)) Object.keys(plan).filter(id => plan[id] === "reserve").slice(0, Math.min(2, all.length) - normal.length).forEach(id => { delete plan[id]; });
+    return plan;
+  }
+  // Where a Reserve unit arrives: along its own board edge facing the enemy, or along a side edge
+  // within its own half facing in (#89), at the spot that scores best (the move scorer: prospects,
+  // progress, shots, danger). null if none is legal.
+  function arrivalPose(s, u) {
+    const p = u.owner, bottom = s.players[p].edge === "bottom", W = s.board.w, H = s.board.h, f = bottom ? 0 : 180, pf = profile(s, u);
+    const posed = (x, y, facing) => {
+      const v = JSON.parse(JSON.stringify(u)); v.status = "table";
+      if (u.order === "closed") { Object.assign(v, { x, y, facing }); return { v, pose: { x, y, facing } }; }
+      let models = U.layoutOpen(u, x, y, facing);
+      v.models.forEach((m, i) => Object.assign(m, models[i]));
+      // Slide the models to touch the edge they arrive on.
+      const pts = U.footprints(v).flat(), b = { x0: Math.min(...pts.map(q => q.x)), x1: Math.max(...pts.map(q => q.x)), y0: Math.min(...pts.map(q => q.y)), y1: Math.max(...pts.map(q => q.y)) };
+      const dx = facing === 90 ? -b.x0 : facing === 270 ? W - b.x1 : 0, dy = facing === f ? (bottom ? H - b.y1 : -b.y0) : 0;
+      models = models.map(m => Object.assign({}, m, { x: m.x + dx, y: m.y + dy }));
+      v.models.forEach((m, i) => Object.assign(m, models[i]));
+      const c = U.centre(v); v.x = c.x; v.y = c.y; v.facing = facing;
+      return { v, pose: { x: c.x, y: c.y, facing, models } };
+    };
+    const depth = u.order === "closed" ? u.tray.d : 2, wide = u.order === "closed" ? u.tray.w : 4;
+    const cands = [];
+    for (let x = 2; x <= W - 2; x += 2) cands.push(posed(x, bottom ? H - depth / 2 : depth / 2, f));
+    for (let k = wide / 2 + 0.5; k <= H / 2 - wide / 2; k += 2) {
+      const y = bottom ? H - k : k;
+      cands.push(posed(u.order === "closed" ? u.tray.d / 2 : 1, y, 90), posed(u.order === "closed" ? W - u.tray.d / 2 : W - 1, y, 270));
+    }
+    let best = null;
+    cands.forEach(c => {
+      if (R().arrivalProblems(s, c.v).length) return;
+      const sc = scoreMove(s, u, pf, { v: c.v, action: "standard" });
+      if (!best || sc > best.sc) best = { sc, pose: c.pose };
+    });
+    return best && best.pose;
+  }
+  // Reserves Phase: bring units on in round 2 (fast flankers wait for round 3, when there is more
+  // to flank), and everything left in round 3, so none is destroyed for missing round 4.
+  function reserves(s, p) {
+    const out = [], fastW = u => role(u) === "mounted" && (isLight(u) || mv(u) >= 11);
+    R().inReserve(s, p).filter(u => s.round >= 3 || !fastW(u)).forEach(u => {
+      const pose = arrivalPose(s, u);
+      if (pose) out.push({ type: "reserve/arrive", payload: Object.assign({ player: p, unit: u.id }, pose), say: `${u.name} arrives from Reserve` });
+    });
+    out.push({ type: "reserve/done", payload: { player: p }, say: out.length ? "brings no more Reserves on" : "keeps its Reserves back" });
+    return out;
+  }
+  // The arriving unit's Standard Move (no Run, Charge or Hold): the activation's best standard move.
+  function arrivalMove(s, u) {
+    const out = activation(s, u).filter(ev => ev.type === "unit/activate" && ev.payload.plan.action === "standard" && ev.payload.plan.steps.length);
+    out.push({ type: "unit/activate", payload: { unit: u.id, plan: { action: "standard", steps: [] } }, say: `${u.name} stays where it arrived` });
+    return out;
   }
 
   // ---------- Army lists for AI vs AI ----------
@@ -963,8 +1099,8 @@ window.SYR_AIPLAY = (function () {
     if (s.phase === "ready" || s.phase === "end") return shared ? [{ type: "round/start", payload: {}, say: "starts the round" }] : null;
     if (s.phase === "reserves") {
       const p = t.reserves.active || t.active;
-      if (t.reserves.moving) { const u = s.units[t.reserves.moving]; return mine(u.owner) ? [hold(s, u)] : null; }
-      return p && mine(p) ? [{ type: "reserve/done", payload: { player: p }, say: "keeps its Reserves back" }] : null;
+      if (t.reserves.moving) { const u = s.units[t.reserves.moving]; return mine(u.owner) ? arrivalMove(s, u) : null; }
+      return p && mine(p) ? reserves(s, p) : null;
     }
     if (s.phase === "orders") {
       for (const p of ["p1", "p2"]) if (mine(p) && t.orders[p] && !t.orders[p].assign) return [orders(s, p)];
@@ -1042,5 +1178,5 @@ window.SYR_AIPLAY = (function () {
     return { seed: gameSeed, over: s.phase === "over", result: s.result || null, round: s.round, events: S.events.length, p1: pl("p1"), p2: pl("p2"), stuck, refused, counts, errors: S.errors.slice(), store: S };
   }
 
-  return { next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, deployPlan, scoreParts, terrainCost, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
+  return { next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, deployPlan, declarePlan, arrivalPose, threats, sideOptions, scoreParts, terrainCost, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
 })();
