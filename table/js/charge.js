@@ -240,7 +240,7 @@ window.SYR_CHARGE = (function () {
       if (deg > 45) { M.sweepTurn(u, pose, dir, 45).forEach(p => { sweeps.push(p); }); M.sweepTurn(u, M.turnPose(u, pose, dir, 45), dir, deg - 45).forEach(p => { sweeps.push(p); }); }
       else M.sweepTurn(u, pose, dir, deg).forEach(p => { sweeps.push(p); });
       // The turn may swing past the board edge, even finish partly off it, if the Charge ends wholly on it (#39).
-      const prob = sweeps.map(p => M.sweepProblems(s, u, p, "charge", true).errors).flat().filter(e => !e.includes(target.name));
+      const prob = sweeps.map(p => M.sweepProblems(s, u, p, "charge", true, [target.id]).errors).flat();
       if (prob.length) { r.fail = `Alignment turn: ${prob[0]}`; return r; }
       pose = deg > 45 ? M.turnPose(u, M.turnPose(u, pose, dir, 45), dir, deg - 45) : M.turnPose(u, pose, dir, deg);
       // The target is left out of the sweep check above (a unit may turn while touching it), but

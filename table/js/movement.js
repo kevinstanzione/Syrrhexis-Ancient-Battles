@@ -129,9 +129,10 @@ window.SYR_MOVE = (function () {
   // edgeOk: a turn may swing past the board edge, and may even finish partly off it, if the rest of
   // the move brings the unit wholly back on (ruling #39, 2026-12-01). Units and impassable terrain
   // still block it; where the move ends is checked separately.
-  function checkSweep(state, u, poly, r, action, edgeOk) {
+  // `ignore`: ids of units the sweep may cross (by id, never by name: two units can share one).
+  function checkSweep(state, u, poly, r, action, edgeOk, ignore) {
     if (!edgeOk && !onBoard(state, poly)) r.errors.add("would leave the board");
-    const hit = others(state, u).find(o => pathBody(o, u).some(z => G.polysOverlap(poly, z)));
+    const hit = others(state, u).find(o => !(ignore || []).includes(o.id) && pathBody(o, u).some(z => G.polysOverlap(poly, z)));
     if (hit) r.errors.add(`would move through ${hit.name}`);
     state.terrain.features.forEach(f => {
       if (T.isGround(f) || !G.polysOverlap(poly, T.corners(f))) return;
@@ -489,7 +490,7 @@ window.SYR_MOVE = (function () {
   };
 
   // For charges: the same path and terrain checks as an ordinary move.
-  function sweepProblems(state, u, poly, action, edgeOk) { const r = { errors: new Set(), flags: {} }; checkSweep(state, u, poly, r, action, edgeOk); return { errors: [...r.errors], flags: r.flags }; }
+  function sweepProblems(state, u, poly, action, edgeOk, ignore) { const r = { errors: new Set(), flags: {} }; checkSweep(state, u, poly, r, action, edgeOk, ignore); return { errors: [...r.errors], flags: r.flags }; }
 
   return { pathBody, simulate, moveValue, unwieldy, groundAt, family, turnPose, trayPoly, hasRule, cost, handlers, sweepProblems, terrainTouched, surefooted, hull, sweepForward, sweepTurn, hazards, applyHazards, groundsUnder, inDifficult, negatedIn };
 })();

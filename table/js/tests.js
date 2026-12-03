@@ -2283,6 +2283,27 @@
     return F;
   });
 
+  test("An Alignment turn can't swing through a friend that shares the target's name (found by AI vs AI)", ok => {
+    // Mirror matches have units with the same name on both sides; "Mešedi Retinue" also contains "Mešedi".
+    const F = fight(304, F => {
+      pose(F, "p1-u1", 24, 30, 0);
+      const w = F.u("p1-u1").tray.w;
+      pose(F, "p1-u2", 24 - w / 2 - F.u("p1-u2").tray.w / 2 - 0.001, 30, 0);
+      pose(F, "p1-u3", 24 + w / 2 + F.u("p1-u3").tray.w / 2 + 0.001, 30, 0);
+      pose(F, "p2-u2", 26, 21, 180);
+      F.u("p1-u2").name = F.u("p2-u2").name; F.u("p1-u3").name = F.u("p2-u2").name + " Retinue";
+    }, { p1: "p1-u1" });
+    ok(!audit(F.st()).length, "the setup overlaps nothing", audit(F.st()).join("; "));
+    turnOf(F, "p1");
+    ["R", "L"].forEach(dir => {
+      const pl = SYR_CHARGE.plan(F.st(), "p1-u1", "p2-u2", { align: { dir, deg: 15 } });
+      ok(!pl.ok && /Alignment turn: would move through/.test(pl.fail || ""), `a 15° ${dir} turn is refused: it would swing through a friend`, pl.fail);
+    });
+    F.d("unit/charge", { unit: "p1-u1", target: "p2-u2", align: { dir: "R", deg: 15 } });
+    ok(!audit(F.st()).length, "nothing ends overlapping", audit(F.st()).join("; "));
+    return F;
+  });
+
   test("Player choices: Bump side, and which models go at Half Strength", ok => {
     const F = fight(241, F => {
       pose(F, "p2-u2", 24, 14, 180);
