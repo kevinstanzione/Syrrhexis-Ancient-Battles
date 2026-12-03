@@ -2225,6 +2225,51 @@
     return F;
   });
 
+  test("AI: what difficult ground costs a unit depends on the terrain and on what the unit loses there", ok => {
+    const F = fight(96, () => {});
+    const s = F.st(), all = { x0: 0, y0: 0, x1: s.board.w, y1: s.board.h };
+    const cost = (u, type) => { s.terrain.major = { type, location: "Center", rect: all }; return SYR_AIPLAY.terrainCost(s, u, u, false); };
+    const hop = F.u("p1-u1"), psi = F.u("p1-u4"), cha = F.u("p2-u3");
+    const plain = JSON.parse(JSON.stringify(hop)); plain.stats.rules = plain.stats.rules.filter(r => !/^(Phalanx|Shieldwall|Pavise|Reach|Collision|Momentum|Feign)/.test(r));
+    const sure = JSON.parse(JSON.stringify(hop)); sure.stats.rules.push("Surefooted (Stony Plain)");
+    const sand = cost(hop, "Sand"), stony = cost(hop, "Stony Plain"), plainStony = cost(plain, "Stony Plain");
+    ok(sand > 0 && sand < 0.2, "Sand costs a Closed Order unit little (only the Charge and Hold bonuses)", sand.toFixed(2));
+    ok(stony > sand, "a Stony Plain costs it more (its Charges are capped)", `${stony.toFixed(2)} vs Sand ${sand.toFixed(2)}`);
+    ok(plainStony <= stony && plainStony < 0.6, "less again without the abilities a Stony Plain negates, and below the old flat 0.6", `${plainStony.toFixed(2)}, with ${hop.stats.rules.join(", ")}: ${stony.toFixed(2)}`);
+    ok(cost(sure, "Stony Plain") === 0, "a unit Surefooted in a Stony Plain pays nothing there");
+    ok(cost(psi, "Stony Plain") < plainStony, "Open Order foot pay less in a Stony Plain (no cap)", cost(psi, "Stony Plain").toFixed(2));
+    ok(cost(psi, "Marsh") > cost(psi, "Stony Plain"), "but a Marsh caps them too", cost(psi, "Marsh").toFixed(2));
+    ok(cost(cha, "Stony Plain") >= 0.6 && cost(cha, "Woodland") >= 0.6, "Chariots keep at least the old full penalty (hits and Break Tokens)", cost(cha, "Stony Plain").toFixed(2));
+    s.terrain.major = null;
+    return F;
+  });
+
+  test("AI deployment: the line deploys on Sand, but not in a Stony Plain", ok => {
+    const place = type => {
+      const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: 97 });
+      const d = (t, p) => S.dispatch(t, p), s = () => S.state;
+      const A = { name: "A", armyId: "greek", size: 1000, commands: [], units: [{ unitId: "hoplitai", comp: 0, chars: {} }, { unitId: "hoplitai-retinue", comp: 0, chars: {} }, { unitId: "hoplitai", comp: 0, chars: {} }] };
+      const B = { name: "B", armyId: "hittite", size: 1000, commands: [], units: [{ unitId: "hattian-infantry", comp: 0, chars: {} }] };
+      d("player/setArmy", { player: "p1", list: A, army: SYR_UNITS.buildArmy(A, "p1") });
+      d("player/setArmy", { player: "p2", list: B, army: SYR_UNITS.buildArmy(B, "p2") });
+      d("setup/begin", {});
+      const fp = s().firstPlayer, op = fp === "p1" ? "p2" : "p1";
+      d("setup/major", { player: fp, what: "type", value: type }); d("setup/major", { player: op, what: "location", value: "Center" });
+      d("cards/pickHand", { player: "p1", hand: [] }); d("cards/pickHand", { player: "p2", hand: [] });
+      d("terrain/pass", { player: s().setup.terrainTurn }); d("terrain/pass", { player: s().setup.terrainTurn });
+      d("setup/ready", { player: "p1" }); d("setup/ready", { player: "p2" });
+      s().terrain.major.rect = { x0: 0, y0: 0, x1: 26, y1: s().board.h };   // the left 26" of the board, both zones
+      const mine = Object.values(s().units).filter(u => u.owner === "p1");
+      const poses = mine.map(u => SYR_AIPLAY.deployPose(s(), u, "deploy"));
+      const xs = poses.filter(Boolean).map(p => p.x);
+      return { found: poses.every(Boolean), mid: xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length), xs: xs.map(x => x.toFixed(1)).join(", ") };
+    };
+    const sand = place("Sand"), stony = place("Stony Plain");
+    ok(sand.found && stony.found, "every unit finds a spot both times");
+    ok(sand.mid < 26, "on Sand the line uses the whole width, centred in the middle of the board (on the Sand)", sand.xs);
+    ok(stony.mid > 26, "a Stony Plain over the same ground moves the line onto the open ground", stony.xs);
+  });
+
   test("No Aim in a round the unit already used Volley (and the reverse)", ok => {
     const F = fight(95, F => { pose(F, "p1-u3", 40, 30, 0); pose(F, "p2-u2", 40, 14, 180); }, { p1: "p1-u3" });
     turnOf(F, "p1");

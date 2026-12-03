@@ -267,11 +267,41 @@ window.SYR_AIPLAY = (function () {
     return Math.min(0.9, c);
   }
   function scoreParts(s, u, pf, v, token) {
-    return { prospects: prospects(s, u, v, pf), progress: 1.2 * pf.aggr * progress(s, u, v), shot: shotValue(s, u, v, token), danger: -pf.caution * danger(s, u, v, token), lane: laneScore(s, u, pf, v), crowd: -crowding(s, u, v) };
+    return { prospects: prospects(s, u, v, pf), progress: 1.2 * pf.aggr * progress(s, u, v), shot: shotValue(s, u, v, token), danger: -pf.caution * danger(s, u, v, token), lane: laneScore(s, u, pf, v), crowd: -crowding(s, u, v), terrain: -terrainCost(s, u, v, false) };
+  }
+  // What standing at `v` in difficult ground costs this unit, from what it really loses there
+  // (rulebook, Terrain). Surefooted units pay nothing in their terrain.
+  //  - Any Difficult Terrain (Sand included): no +1 Strength from a Charge token, no +1 Accuracy from Hold.
+  //  - Stony Plain / Woodland / Marsh: the next move is capped at Move Value (not Open Order
+  //    Warriors in a Stony Plain or Woodland), worth most to units that Charge; and each of its own
+  //    abilities the terrain negates. No Volley in a Woodland.
+  //  - Chariots, Elephants and war engines take hits and Break Tokens every move there: a heavy cost.
+  //  - Woodland's Light Cover: in play it is already in shotDanger (the line of fire gives Cover);
+  //    for deployment (`deploy`), before the enemy stands anywhere, units that shoot or skirmish
+  //    count it as a small gain.
+  const NEG_COST = { "Phalanx": 0.2, "Shieldwall": 0.2, "Pavise": 0.2, "Reach": 0.15, "Collision": 0.2, "Momentum": 0.15, "Feign Charge": 0.1, "Feign Retreat": 0.1 };
+  function terrainCost(s, u, v, deploy) {
+    const gs = [...M.groundsUnder(s, v)].filter(g => !M.surefooted(u, g));
+    const fam = M.family(u.type), r = role(u), mounted = ["Cavalry", "Chariot", "Elephant"].includes(fam);
+    if (!gs.length) return window.SYR_CARDS && s.turn && SYR_CARDS.downpourChariot(s, v) ? 0.6 : 0;
+    const major = gs.filter(g => ["Stony Plain", "Woodland", "Marsh"].includes(g));
+    if (major.length && (["Chariot", "Elephant"].includes(fam) || u.isWarmachine)) return 1.2;
+    let c = 0.1;                                                         // Charge / Hold bonuses
+    if (gs.includes("Caltrops") && mounted) c += 0.5;                     // hits on every move in
+    if (!major.length) return c;
+    const openFoot = u.order === "open" && fam === "Warrior";
+    if (gs.includes("Marsh") || !openFoot) c += mounted ? 0.3 : r === "line" ? 0.2 : r === "screen" ? 0.1 : 0.05;   // Move-Value cap
+    Object.entries(NEG_COST).forEach(([k, w]) => { if (M.hasRule(u, k)) c += w; });
+    if (gs.includes("Marsh") && M.hasRule(u, "Evasion")) c += 0.2;
+    if (gs.includes("Woodland")) {
+      if (M.hasRule(u, "Volley")) c += 0.15;
+      if (deploy && (r === "screen" || r === "shooter" || isRanged(u))) c -= 0.15;
+    }
+    return Math.max(0, c);
   }
   function scoreMove(s, u, pf, cand) {
     const v = cand.v, token = cand.action;
-    const bog = (u.order === "closed" || role(u) === "mounted") && M.inDifficult(s, v) ? 0.6 : 0;   // slow, no Charge bonus, no Hold Accuracy
+    const bog = terrainCost(s, u, v, false);
     // Defending a wall: touching a wall that stands between it and the nearest enemy (its Charges
     // stop at the wall and are broken). Worth most to line units and shooters, more when Holding.
     let wallSc = 0;
@@ -444,6 +474,7 @@ window.SYR_AIPLAY = (function () {
   // Returns { unitId: { x, row } }: x is the unit's centre, row how far its front stands back from
   // the front of the deployment zone. (Found by the balance runs: the old unit-by-unit placement
   // bunched lines in the middle and started 41% of units behind a friend, many of which never fought.)
+  const DEPLOY_OK = 0.25;   // terrainCost a unit accepts where it deploys (Sand yes, a Stony Plain no for a line unit)
   function deployPlan(s, p) {
     const W = s.board.w, all = Object.values(s.units).filter(u => u.owner === p && SYR_SETUP.modeOf(s, u) === "deploy");
     const D = {};
@@ -453,14 +484,15 @@ window.SYR_AIPLAY = (function () {
     });
     const by = r => all.filter(u => role(u) === r).sort((a, b) => power(b) - power(a));
     const line = by("line"), shooters = by("shooter"), mounted = by("mounted"), screens = by("screen");
-    // The line goes on the widest stretch of open ground across the zone: Closed Order and mounted
-    // units keep out of difficult ground (a major terrain feature can cover a whole side), so the
-    // line is laid out where they will really stand. Probed with a 1" tray along the line's depth.
+    // The line goes on the widest stretch of ground across the zone that its units are willing to
+    // stand on (terrainCost: a Sand flat is fine, a Stony Plain caps a line's Charges), so the
+    // line is laid out where they will really stand. Probed with a 1" tray along the line's depth,
+    // as the strongest Closed Order line unit.
     let lo = 0, hi = W;
-    const probeU = all.find(u => u.order === "closed");
+    const probeU = line.find(u => u.order === "closed") || all.find(u => u.order === "closed");
     if (probeU) {
       const z = SYR_SETUP.zone(s, p), bottom = s.players[p].edge === "bottom", y = (bottom ? z.y0 : z.y1) + (bottom ? 1 : -1) * 3;
-      const clear = x => { const v = JSON.parse(JSON.stringify(probeU)); v.status = "table"; v.tray = { w: 1, d: 1 }; Object.assign(v, { x, y, facing: bottom ? 0 : 180 }); return !M.inDifficult(s, v); };
+      const clear = x => { const v = JSON.parse(JSON.stringify(probeU)); v.status = "table"; v.tray = { w: 1, d: 1 }; Object.assign(v, { x, y, facing: bottom ? 0 : 180 }); return terrainCost(s, probeU, v, true) <= DEPLOY_OK; };
       let run = null, best = null;
       for (let x = 0.5; x <= W - 0.5; x += 1) {
         if (clear(x)) { run = run ? [run[0], x] : [x, x]; if (!best || run[1] - run[0] > best[1] - best[0]) best = run.slice(); } else run = null;
@@ -543,10 +575,9 @@ window.SYR_AIPLAY = (function () {
     // anywhere: sliding a whole row's width takes another unit's place in the line.
     const near = xs.filter(x => Math.abs(x - wantX) <= 6);
     const tries = [];
-    // Closed Order and mounted units keep out of difficult ground if there is room elsewhere.
-    // Open Order foot only mind a Marsh (it slows everyone and costs Evasion).
-    const fussy = (u.order === "closed" || r === "mounted") && !plan.terrain;   // unless the plan put it in the terrain on purpose
-    const bad = v => plan.terrain ? false : fussy ? M.inDifficult(s, v) : M.groundsUnder(s, v).has("Marsh") && !M.surefooted(v, "Marsh");
+    // Units keep out of ground that costs them much (terrainCost) if there is room elsewhere,
+    // unless the plan put them in the terrain on purpose.
+    const bad = v => plan.terrain ? false : terrainCost(s, u, v, true) > DEPLOY_OK;
     for (const avoid of [true, false]) {
       for (const row of rows) for (const x of near) tries.push([avoid, row, x]);
       for (const row of rows) for (const x of xs) tries.push([avoid, row, x]);
@@ -1011,5 +1042,5 @@ window.SYR_AIPLAY = (function () {
     return { seed: gameSeed, over: s.phase === "over", result: s.result || null, round: s.round, events: S.events.length, p1: pl("p1"), p2: pl("p2"), stuck, refused, counts, errors: S.errors.slice(), store: S };
   }
 
-  return { next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, deployPlan, scoreParts, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
+  return { next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, deployPlan, scoreParts, terrainCost, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
 })();
