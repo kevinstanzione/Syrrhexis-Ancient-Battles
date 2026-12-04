@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.52.4",
+    "version": "0.52.5",
     "synced": "2026-11-28",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -1039,7 +1039,7 @@ window.NHB_DATA = {
           "desc": "formed archers",
           "move": 6,
           "training": 5,
-          "points": 9,
+          "points": 11,
           "comps": [
             [
               4,
@@ -1236,7 +1236,7 @@ window.NHB_DATA = {
           "desc": "Sea People guardsmen",
           "move": 6,
           "training": 6,
-          "points": 16,
+          "points": 15,
           "comps": [
             [
               3,
@@ -2086,7 +2086,7 @@ window.NHB_DATA = {
           "desc": "Hittite archers",
           "move": 7,
           "training": 5,
-          "points": 10,
+          "points": 11,
           "comps": [
             [
               4,
@@ -3380,7 +3380,7 @@ window.NHB_DATA = {
           "desc": "three-man chariots with an archer and a shield-bearer",
           "move": 10,
           "training": 6,
-          "points": 49,
+          "points": 53,
           "comps": [
             [
               1,
@@ -4200,7 +4200,7 @@ window.NHB_DATA = {
           "desc": "shieldbearers and archers",
           "move": 6,
           "training": 6,
-          "points": 14,
+          "points": 15,
           "comps": [
             [
               4,
@@ -4428,7 +4428,7 @@ window.NHB_DATA = {
           "desc": "the Immortals",
           "move": 6,
           "training": 7,
-          "points": 17,
+          "points": 18,
           "comps": [
             [
               3,
@@ -5031,7 +5031,7 @@ window.NHB_DATA = {
           "desc": "Sagartian lasso riders",
           "move": 12,
           "training": 5,
-          "points": 19,
+          "points": 17,
           "comps": [
             [
               2,
@@ -5877,7 +5877,7 @@ window.NHB_DATA = {
           "desc": "archers",
           "move": 7,
           "training": 5,
-          "points": 10,
+          "points": 11,
           "comps": [
             [
               4,
@@ -8142,7 +8142,7 @@ window.NHB_DATA = {
           "desc": "hereditary royal troops",
           "move": 5,
           "training": 7,
-          "points": 15,
+          "points": 13,
           "comps": [
             [
               2,
@@ -12110,7 +12110,7 @@ window.NHB_DATA = {
           "desc": "archers and slingers",
           "move": 7,
           "training": 5,
-          "points": 9,
+          "points": 10,
           "range": [
             10,
             15

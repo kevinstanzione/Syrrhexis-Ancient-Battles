@@ -6,6 +6,14 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.52.5 — 2026-12-03
+
+Points: ten units repriced where the AI vs AI round robins (tools/balance, five runs at 1500 and 2000 points) and the points model (tools/points-model) agree. Per model, or per chariot for the Narkabāti.
+
+- Up: Narkabāti (Assyria) 49 → 53, Styw (Egypt) 9 → 11, Sparabārā (Persia) 14 → 15, Toxótai (Greek) 10 → 11, Giš.Ban Ḫatti (Hittite) 10 → 11, Yāōminqueh (Aztec) 9 → 10, Anušiyā (Persia) 17 → 18.
+- Down: Maula Retinue (Mauryan) 15 → 13, Asagartiyā (Persia) 19 → 17, Šrdn (Egypt) 16 → 15.
+- Saved lists keep their units; their totals change with the new points.
+
 ## 0.52.0 — 2026-12-01
 
 Rulebook 1.1: every ruling from the digital table (table/RULINGS.md #1 to #79) is now in the rulebook, the builder data and the Army Book.
