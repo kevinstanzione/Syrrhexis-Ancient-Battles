@@ -11,6 +11,7 @@ This is for a fresh Claude session picking up where the last one stopped. It was
   - `1872b65` (v0.11.94): rulings #91 (units deploy facing any direction), #92 (Closed Order Reserve arrival on its own edge: rear on the edge, facing in) and #93 (Open Order Reserve arrival: one group in base contact, a model touching the edge, every model within 2"; `SYR_ROUNDS.arrivalBlock` lays it out).
   - `00ca3fd` (v0.11.95): shooting danger in the Scout and Ambush spot score; Closed Order shooters' firing arc in `shotDanger`.
   - The next commit: round robin 6 (`bal6-1500.json`), the tenth playtest, and **`tools/balance/report-bal4-6-1500.md`, the stats write-up for round robins 4 to 6** (start there). `tools/balance/stats.py` makes the tables without numpy (`report.py` needs numpy, which isn't installed on this machine).
+- **Points changed (Kevin approved, 2026-12-03):** builder 0.52.5 (`3423f00`) reprices ten units where the round robins and the points model agree (CHANGELOG.md). **The Army Book PDF still shows the old points:** rebuild it with `python3 tools/army-book/build.py` (needs node and weasyprint, not installed on Kevin's Windows machine).
 - **Tests:** 165 scenarios, all pass at v0.11.95. `?v=` is now `0.11.95`.
 - **Round robins 4 to 6 at 1500 (182 games each):**
 
