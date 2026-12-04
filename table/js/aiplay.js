@@ -148,9 +148,16 @@ window.SYR_AIPLAY = (function () {
   // player would picture: null if terrain blocks it (impassable terrain; the Fossa for mounted units),
   // otherwise its reach (difficult ground on the way caps a Charge at Move, the table's own rule for
   // who is affected) and how hard it lands (across a wall a Charge is broken).
+  // A Closed Order unit makes at most one Alignment turn (45°) in a Charge and can't About Face,
+  // so it can't Charge a unit standing well off to its side or behind it: null.
   function chargeThreat(s, o, v) {
     const a = U.centre(o), b = U.centre(v), L = Math.hypot(b.x - a.x, b.y - a.y);
     if (L < 0.01) return { reach: 2 * mv(o), factor: 1 };
+    if (o.order === "closed" && o.tray) {
+      const f = G.forward(o.facing), r = G.right(o.facing), dx = b.x - a.x, dy = b.y - a.y;
+      const side = Math.max(0, Math.abs(dx * r.x + dy * r.y) - o.tray.w / 2 - 1), ahead = dx * f.x + dy * f.y + o.tray.d / 2;
+      if (ahead <= 0 || Math.atan2(side, ahead) > 50 * Math.PI / 180) return null;
+    }
     const width = o.order === "closed" ? o.tray.w : 1;
     const path = G.rectCorners((a.x + b.x) / 2, (a.y + b.y) / 2, width, L, G.norm(Math.atan2(b.x - a.x, -(b.y - a.y)) * 180 / Math.PI));
     let factor = 1;
@@ -188,14 +195,26 @@ window.SYR_AIPLAY = (function () {
     });
     return d;
   }
-  // How well placed a unit at `v` is to fight next activation.
+  // How much a Closed Order unit loses when it is caught in the flank or rear: a Phalanx (its rule
+  // works only to the front) and long spears most, slow and Unwieldy units more (they can't turn
+  // to face in time). Open Order units have no flanks: 0.
+  function flankSens(o) {
+    if (o.order !== "closed" || o.isWarmachine) return 0;
+    const mounted = ["Cavalry", "Chariot", "Elephant"].includes(M.family(o.type));
+    return (mounted ? 0.4 : 0.6) + (M.hasRule(o, "Phalanx") ? 0.5 : 0) + (M.hasRule(o, "Reach") ? 0.3 : 0) + (mv(o) <= 5 ? 0.2 : 0) + (M.unwieldy(o) > 0 ? 0.2 : 0);
+  }
+  // Which arc of the Closed Order enemy `o` a unit at `v` stands in (front for Open Order enemies).
+  const arcFrom = (o, v) => o.order === "closed" && o.tray ? SYR_SHOOT.arcOf(o, U.centre(v)) : "front";
+  // How well placed a unit at `v` is to fight next activation. Standing in an enemy's flank or rear
+  // is worth more, by how much that enemy suffers there (flankSens) and how much this unit likes it.
   function prospects(s, u, v, pf) {
     let best = 0;
     foes(s, u.owner).forEach(o => {
       if (o.isWarmachine && role(u) !== "mounted") return;
       const g = guess(gap(v, o)), odds = power(u) / power(o);
       const can = g <= 2 * mv(u) - 1;
-      const val = (can ? 1 : Math.max(0, 1 - (g - 2 * mv(u)) / 24)) * Math.min(2, odds) * (1 + 0.15 * (o.tokens.break || 0));
+      const arc = arcFrom(o, v), angle = arc === "rear" ? 0.5 : arc === "front" ? 0 : 0.35;
+      const val = (can ? 1 : Math.max(0, 1 - (g - 2 * mv(u)) / 24)) * Math.min(2, odds) * (1 + 0.15 * (o.tokens.break || 0)) * (1 + pf.flank * angle * flankSens(o));
       best = Math.max(best, val);
     });
     return best * pf.aggr;
@@ -573,8 +592,21 @@ window.SYR_AIPLAY = (function () {
     const second = [];
     for (const grp of [line, shooters, mounted]) while (grp.length > (grp === line ? 2 : 0) && wid(line.concat(shooters, mounted)) > room) second.push(grp.pop());
     // Centre outward: line units alternate either side of the middle, then shooters, then mounted.
+    // Flanks come from the Major Terrain (Kevin, 2026-12-03): the battle line spans nearly the whole
+    // board, so Scouts, Ambushers and flanking foot come through the terrain on its side. The line
+    // units that suffer most from a flank attack (flankSens: Phalanxes, pikes, slow units) take the
+    // middle of the line, and the least sensitive its end on the terrain's side: each slot's exposure
+    // is its distance from the middle of the line units, half as much again on the terrain's side.
     const row = [];
     [line, shooters, mounted].forEach(grp => grp.forEach(u => { if (row.length % 2) row.unshift(u); else row.push(u); }));
+    const side = maj && maj.rect && maj.location === "Left" ? -1 : maj && maj.rect && maj.location === "Right" ? 1 : 0;
+    const slots = row.map((u, i) => i).filter(i => line.includes(row[i]));
+    if (slots.length > 1) {
+      const c = slots.reduce((a, i) => a + i, 0) / slots.length;
+      const exposure = i => Math.abs(i - c) * (side && Math.sign(i - c) === side ? 1.5 : 1) + (side && Math.sign(i - c) === side ? 0.01 : 0);
+      const bySens = line.slice().sort((a, b) => flankSens(b) - flankSens(a) || power(b) - power(a));
+      slots.slice().sort((a, b) => exposure(a) - exposure(b)).forEach((i, k) => { row[i] = bySens[k]; });
+    }
     const sumW = row.reduce((a, u) => a + D[u.id].w, 0);
     const gap = row.length > 1 ? Math.max(minGap, Math.min(maxGap, (room - sumW) / (row.length - 1))) : 0;
     let x = mid - (sumW + gap * (row.length - 1)) / 2;
@@ -635,8 +667,6 @@ window.SYR_AIPLAY = (function () {
     return null;
   }
   // ---------- Setup cards (AI-CARDS.md: the setup cards the AI plays) ----------
-  // Scouts and Ambushers: the legal spot (the table's own deployProblems) closest to the enemy army,
-  // Scouts as far forward as they may go, Ambushers toward the enemy's flank.
   // How many enemy units could Charge a unit standing at `v` next round: their Charge reach (2x Move,
   // capped at Move by difficult ground on the way, as chargeThreat judges it) covers the gap.
   // Balance runs (eighth playtest): Ambushers placed within 12" of the enemy were destroyed in 89%
@@ -649,63 +679,75 @@ window.SYR_AIPLAY = (function () {
     });
     return n;
   }
+  // Scouts and Ambushers (Kevin, 2026-12-03, from his own games): the best of the legal spots, scored by
+  //  - safety: the enemy units that could Charge it next round (chargeThreat: difficult ground on
+  //    the way caps a Charge at Move, and a Closed Order unit can't Charge what is off its side or
+  //    behind it), weighted by their strength; spots in reach of more than one are kept only if
+  //    there is nothing else;
+  //  - the angle: standing in a Closed Order enemy's flank or rear within reach of its next moves,
+  //    by how much that enemy suffers there (flankSens: a Phalanx or pikes most);
+  //  - shooting: about three-quarters of its range from the nearest enemy, for units that shoot;
+  //  - ground: Major Terrain costs foot units little here (a Marsh too: it caps the enemies that
+  //    would chase them as much as it caps them, and an infantry unit is still quicker than a
+  //    phalanx), while Chariots, Elephants and cavalry pay the full terrainCost.
   function forwardPose(s, u, mode) {
     const p = u.owner, bottom = s.players[p].edge === "bottom", f = bottom ? 0 : 180, W = s.board.w, H = s.board.h;
     const en = foes(s, p);
     if (!en.length) return null;
-    const ec = en.reduce((a, o) => { const c = U.centre(o); return { x: a.x + c.x / en.length, y: a.y + c.y / en.length }; }, { x: 0, y: 0 });
-    const want = mode === "ambush" ? { x: ec.x < W / 2 ? ec.x + 10 : ec.x - 10, y: ec.y } : ec;
+    const ecs = en.map(o => U.centre(o));
+    // Closed Order units deploy facing straight ahead (Setting Up); an Open Order Ambusher behind the
+    // enemy line faces the nearest enemy (to 15°).
     const poseAt = (x, y) => {
+      const c = ecs.slice().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+      const fc = mode === "ambush" && u.order === "open" ? G.norm(Math.round(bearing({ x, y }, c) / 15) * 15) : f;
       const v = JSON.parse(JSON.stringify(u)); v.status = "table";
       let pose;
-      if (u.order === "closed") { pose = { x, y, facing: f }; Object.assign(v, pose); }
-      else { pose = { x, y, facing: f, models: U.layoutOpen(u, x, y, f) }; v.models.forEach((m, i) => Object.assign(m, pose.models[i])); const cc = U.centre(v); v.x = cc.x; v.y = cc.y; v.facing = f; }
+      if (u.order === "closed") { pose = { x, y, facing: fc }; Object.assign(v, pose); }
+      else { pose = { x, y, facing: fc, models: U.layoutOpen(u, x, y, fc) }; v.models.forEach((m, i) => Object.assign(m, pose.models[i])); const cc = U.centre(v); v.x = cc.x; v.y = cc.y; v.facing = fc; }
       return SYR_SETUP.deployProblems(s, v, mode).length ? null : { pose, v };
     };
-    // Scouts with missiles harass: a spot about three-quarters of their range from the enemy, inside a
-    // Stony Plain or Woodland if they move freely there (Open Order foot, or Surefooted in it):
-    // there Closed Order troops' Charges are capped at their Move and Woodland gives Cover. The
-    // AI's own danger estimate (which counts both) weighs each legal spot.
-    if (mode === "scout" && maxRange(u) >= 6) {   // javelins and slings too: harassers
-      const maj = s.terrain.major, r = maxRange(u), pf = profile(s, u);
-      const fits = !!(maj && maj.rect && ["Stony Plain", "Woodland"].includes(maj.type) && ((u.order === "open" && M.family(u.type) === "Warrior") || M.surefooted(u, maj.type)));
-      const ecs = en.map(o => U.centre(o)), pts = [];
-      // A Marsh caps its moves and costs it Evasion and Feign moves: not for harassers.
-      const inMarsh = (x, y) => !!(maj && maj.rect && maj.type === "Marsh" && !M.surefooted(u, "Marsh") && !(M.family(u.type) === "Warrior" && r >= 18) && x >= maj.rect.x0 && x <= maj.rect.x1 && y >= maj.rect.y0 && y <= maj.rect.y1);
-      for (let x = 1; x <= W - 1; x += 2) for (let y = 1; y <= H - 1; y += 2) {
-        const inT = fits && x >= maj.rect.x0 + 1 && x <= maj.rect.x1 - 1 && y >= maj.rect.y0 + 1 && y <= maj.rect.y1 - 1;
-        const dn = Math.min(...ecs.map(c => Math.hypot(c.x - x, c.y - y)));
-        if (dn > r + 16) continue;   // (centre to centre; Scouts must keep their distance anyway)
-        pts.push({ x, y, pre: (inT ? 2 : 0) - Math.abs(dn - 0.75 * r) / 6 - (inMarsh(x, y) ? 1.5 : 0) });
+    const r = maxRange(u), pf = profile(s, u), foot = !["Cavalry", "Chariot", "Elephant"].includes(M.family(u.type)) && !u.isWarmachine;
+    const score = v => {
+      let th = 0, risk = 0, opp = 0;
+      const gs = en.map(o => gap(v, o)), dn = Math.min(...gs);
+      en.forEach((o, i) => {
+        if (o.isWarmachine || o.tokens.action === "flee") return;
+        const t = chargeThreat(s, o, v);
+        if (t && gs[i] <= t.reach) { th++; risk += t.factor * Math.min(2, Math.max(0.3, power(o) / power(u))); }
+        else if (gs[i] <= 2 * mv(o) + mv(o)) risk += 0.1;   // a move and a Charge away
+        const arc = arcFrom(o, v);
+        // (A Closed Order unit facing away from it must About Face first: half its Move, a round later.)
+        const behind = u.order === "closed" && (ecs[i].x - v.x) * G.forward(f).x + (ecs[i].y - v.y) * G.forward(f).y < 0;
+        if (arc !== "front" && gs[i] <= 3 * mv(u) + 2) opp = Math.max(opp, (arc === "rear" ? 1 : 0.7) * flankSens(o) * Math.min(1.5, power(o) / power(u) + 0.5) * (gs[i] <= 2 * mv(u) ? 1 : 0.6) * (behind ? 0.6 : 1));
+      });
+      const shoot = r >= 6 ? Math.max(0, 1 - Math.abs(dn - 0.75 * r) / 8) * (isRanged(u) ? 1 : 0.6) : 0;
+      const ground = terrainCost(s, u, v, true) * (foot ? 0.3 : 1);
+      return { th, sc: pf.flank * opp + shoot - ground - pf.caution * 0.6 * risk - 0.03 * Math.max(0, dn - (mode === "scout" ? 12 : 2)) };
+    };
+    // Every legal spot on a 2" grid, then the best one's neighbours on a 1" grid.
+    const seen = new Map();
+    const at = (x, y) => {
+      const k = x + "," + y; if (seen.has(k)) return seen.get(k);
+      let out = null;
+      if (x >= 0.5 && x <= W - 0.5 && y >= 0.5 && y <= H - 0.5) {
+        const dc = Math.min(...ecs.map(c => Math.hypot(c.x - x, c.y - y)));
+        // Centre distances bound the gaps: a Scout must be over 12" from every enemy, an Ambusher within 12" of one.
+        if (!(mode === "scout" && dc < 12) && !(mode === "ambush" && dc > 22)) {
+          const t = poseAt(x, y);
+          if (t) out = Object.assign({ pose: t.pose }, score(t.v));
+        }
       }
-      pts.sort((a, b) => b.pre - a.pre);
-      // Only spots within Charge reach of at most one enemy unit, if there are any.
-      let best = null, tried = 0, legal = 0;
-      for (const c of pts) {
-        if (tried++ > 400 || legal >= 25) break;
-        const t = poseAt(c.x, c.y); if (!t) continue;
-        const th = threats(s, u, t.v), sc = c.pre - pf.caution * danger(s, u, t.v, "hold");
-        if (th > 1) continue;   // (if none is safe, the search below falls back to the fewest threats)
-        legal++;
-        if (!best || sc > best.sc) best = { sc, pose: t.pose };
-      }
-      if (best) return best.pose;
-    }
-    const cands = [];
-    for (let x = 1; x <= W - 1; x += 1) for (let y = 1; y <= H - 1; y += 1) cands.push({ x, y, d: Math.hypot(x - want.x, y - want.y) });
-    cands.sort((a, b) => a.d - b.d);
-    // Keep out of a Marsh if there is anywhere else (it caps moves, costs Evasion and Feign moves),
-    // and out of the Charge reach of more than one enemy unit; failing that, the fewest threats.
-    let least = null, tried = 0;
-    for (const avoid of [true, false]) for (const c of cands) {
-      const t = poseAt(c.x, c.y); if (!t) continue;
-      if (avoid && M.groundsUnder(s, t.v).has("Marsh") && !M.surefooted(u, "Marsh")) continue;
-      const th = threats(s, u, t.v);
-      if (th <= 1) return t.pose;
-      if (!least || th < least.th) least = { th, pose: t.pose };
-      if (++tried > 300) return least.pose;
-    }
-    return least ? least.pose : null;
+      seen.set(k, out); return out;
+    };
+    const pick = () => { let best = null; seen.forEach(c => { if (c && (!best || (c.th <= 1) - (best.th <= 1) > 0 || ((c.th <= 1) === (best.th <= 1) && (c.th <= 1 ? c.sc > best.sc : c.th < best.th || (c.th === best.th && c.sc > best.sc))))) best = c; }); return best; };
+    for (let x = 1; x <= W - 1; x += 2) for (let y = 1; y <= H - 1; y += 2) at(x, y);
+    let best = pick();
+    if (!best) return null;
+    const bx = best.pose.x, by = best.pose.y;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) at(Math.round(bx) + dx, Math.round(by) + dy);
+    best = pick();
+    if (debug) debug.push({ unit: u.name, mode, at: [+best.pose.x.toFixed(1), +best.pose.y.toFixed(1)], th: best.th, sc: +best.sc.toFixed(2) });
+    return best.pose;
   }
   // Where a terrain card's feature wants to go, then the nearest spot the table accepts.
   function featurePose(s, p, cid) {
@@ -868,9 +910,10 @@ window.SYR_AIPLAY = (function () {
   // The army's declarations: { unitId: "scout" | "ambush" | "reserve" } (the rest deploy normally),
   // within the shared 25% limit for Reserve, Scout and Ambush (#88).
   //  - Scouts Scout (their spot is chosen out of the Charge reach of more than one enemy unit).
-  //  - Ambush puts a unit within 12" of an enemy, inside nearly every enemy's Charge reach (Ambush
-  //    units were destroyed in 89% of games, eighth playtest): the AI declines it when two or more
-  //    enemy units could Charge 10" or more, unless a card's brush places it (Mago's, Teutoburg).
+  //  - Ambush puts a unit within 12" of an enemy (Ambush units were destroyed in 89% of games,
+  //    eighth playtest, when the AI placed them in front of the enemy): foot Ambushers always (they
+  //    go behind or beside the enemy line now), mounted ones only when at most one enemy unit could
+  //    Charge 10" or more, or when a card's brush places them (Mago's, Teutoburg).
   //  - Reserves: fast flankers (light cavalry, or mounted units with Move 11+), then units that
   //    would stand in the second line anyway, shooters first (they do well from a side edge).
   //    Not war engines, nor units with the Commander, Army Musician or Standard Bearer.
@@ -880,7 +923,10 @@ window.SYR_AIPLAY = (function () {
     const take = (u, mode) => { const c = u.stats.points || 0; if (used + c > limit) return false; plan[u.id] = mode; used += c; return true; };
     all.filter(u => u.stats.rules.includes("Scout")).forEach(u => take(u, "scout"));
     const reachers = SYR_SETUP.unitsOf(s, other(p)).filter(o => !o.isWarmachine && 2 * mv(o) >= 10).length;
-    all.filter(u => !plan[u.id] && u.stats.rules.includes("Ambush")).forEach(u => { if ((u.grantFlags || []).length || reachers <= 1) take(u, "ambush"); });
+    // Foot Ambushers always (Kevin, 2026-12-03): behind or beside the enemy line, where a Closed Order
+    // unit can't Charge them without turning first, they are safe (forwardPose weighs it).
+    const footU = u => !["Cavalry", "Chariot", "Elephant"].includes(M.family(u.type)) && !u.isWarmachine;
+    all.filter(u => !plan[u.id] && u.stats.rules.includes("Ambush")).forEach(u => { if ((u.grantFlags || []).length || footU(u) || reachers <= 1) take(u, "ambush"); });
     const s2 = Object.assign({}, s, { setup: Object.assign({}, s.setup, { declare: {} }) });
     const dp = deployPlan(s2, p);
     const keep = u => u.isWarmachine || (u.stats.chars || []).some(c => /Commander|Army Musician|Standard Bearer/.test(c));
@@ -1178,5 +1224,5 @@ window.SYR_AIPLAY = (function () {
     return { seed: gameSeed, over: s.phase === "over", result: s.result || null, round: s.round, events: S.events.length, p1: pl("p1"), p2: pl("p2"), stuck, refused, counts, errors: S.errors.slice(), store: S };
   }
 
-  return { next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, deployPlan, declarePlan, arrivalPose, threats, sideOptions, scoreParts, terrainCost, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
+  return { next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, deployPlan, declarePlan, arrivalPose, threats, sideOptions, flankSens, forwardPose, chargeThreat, scoreParts, terrainCost, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
 })();

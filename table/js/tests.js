@@ -2327,7 +2327,7 @@
     // The AI's own plan keeps within it.
     const plan = SYR_AIPLAY.declarePlan(s(), "p1"), used = Object.keys(plan).reduce((a, id) => a + s().units[id].stats.points, 0);
     ok(used <= limit, "the AI's Reserve, Scout and Ambush declarations keep within 25%", `${used}/${limit}: ${Object.entries(plan).map(([id, m]) => `${s().units[id].name} ${m}`).join(", ")}`);
-    ok(plan[tox.id] !== "ambush", "the AI declines Ambush when two or more enemy units could reach an Ambush spot (it deploys normally)", plan[tox.id] || "deploy");
+    ok(plan[tox.id] === "ambush" || used + tox.stats.points > limit, "a foot Ambusher Ambushes if it fits in the limit (it goes behind or beside the enemy line, Kevin 2026-12-03)", `${plan[tox.id] || "deploy"}, ${used}+${tox.stats.points}/${limit}`);
     return null;
   });
 
@@ -2386,6 +2386,63 @@
       ok(th <= 1, "within the Charge reach of no more than one enemy unit", th);
     }
     s.units[u.id].status = "table";
+    return null;
+  });
+
+  test("AI: a Closed Order enemy can't Charge a unit off its side or behind it (one 45° Alignment turn)", ok => {
+    const F = fight(127, () => {});
+    const s = F.st(), o = JSON.parse(JSON.stringify(Object.values(s.units).find(x => x.owner === "p2" && x.order === "closed")));
+    const u = JSON.parse(JSON.stringify(Object.values(s.units).find(x => x.owner === "p1" && x.order === "closed")));
+    Object.assign(o, { x: 24, y: 20, facing: 180 });
+    const at = (x, y) => { const v = JSON.parse(JSON.stringify(u)); Object.assign(v, { x, y, facing: 0 }); return SYR_AIPLAY.chargeThreat(s, o, v); };
+    ok(at(24, 20 + o.tray.d / 2 + 4 + u.tray.d / 2), "a unit 4″ in front of it: it can Charge");
+    ok(!at(24, 20 - o.tray.d / 2 - 4 - u.tray.d / 2), "a unit 4″ behind it: it can't");
+    ok(!at(24 + o.tray.w / 2 + 6 + u.tray.w / 2, 20), "a unit 6″ off its flank: it can't");
+    return null;
+  });
+
+  test("AI Ambush: a foot Ambusher goes into the flank or rear of the enemy line, out of reach", ok => {
+    const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: 128 });
+    const d = (t, p) => S.dispatch(t, p), s = () => S.state;
+    const [A, B] = SYR_AIPLAY.matchup("alexander", "persia", 1500);
+    d("player/setArmy", { player: "p1", list: A, army: SYR_UNITS.buildArmy(A, "p1") }); d("player/setArmy", { player: "p2", list: B, army: SYR_UNITS.buildArmy(B, "p2") });
+    d("setup/begin", {});
+    const fp = s().firstPlayer, op = fp === "p1" ? "p2" : "p1";
+    d("setup/major", { player: fp, what: "type", value: "Sand" }); d("setup/major", { player: op, what: "location", value: "Left" });
+    // The enemy's line, deployed by the AI's own plan (Alexander's p1 units stay off the table).
+    SYR_SETUP.unitsOf(s(), "p2").forEach(u => { const pose = SYR_AIPLAY.deployPose(s(), u, "deploy"); if (pose) Object.assign(u, pose, { status: "table" }); if (pose && pose.models) u.models.forEach((m, i) => Object.assign(m, pose.models[i])); });
+    const u = SYR_SETUP.unitsOf(s(), "p1").find(x => x.order === "open" && !["Cavalry", "Chariot", "Elephant"].includes(SYR_MOVE.family(x.type)));
+    ok(u, "Alexander has an Open Order foot unit");
+    if (!u) return null;
+    if (!u.stats.rules.includes("Ambush")) u.stats.rules.push("Ambush");   // as a Command card would grant it
+    const p = SYR_AIPLAY.forwardPose(s(), u, "ambush");
+    ok(p, "it finds a legal Ambush spot");
+    if (!p) return null;
+    const v = JSON.parse(JSON.stringify(u)); Object.assign(v, { status: "table", x: p.x, y: p.y, facing: p.facing }); if (p.models) v.models.forEach((m, i) => Object.assign(m, p.models[i]));
+    const en = SYR_SETUP.unitsOf(s(), "p2").filter(o => o.status === "table");
+    const near = en.map(o => ({ o, d: Math.min(...SYR_UNITS.footprints(v).flatMap(a => SYR_UNITS.footprints(o).map(b => SYR_GEOM.polyDistance(a, b)))) })).sort((a, b) => a.d - b.d)[0];
+    const arc = near.o.order === "closed" ? SYR_SHOOT.arcOf(near.o, SYR_UNITS.centre(v)) : "front";
+    ok(arc !== "front", "it stands off the front of the enemy unit nearest it", `${near.o.name} ${near.d.toFixed(1)}″, ${arc}; at (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`);
+    ok(SYR_AIPLAY.threats(s(), v, v) <= 1, "within the Charge reach of no more than one enemy unit", SYR_AIPLAY.threats(s(), v, v));
+    return null;
+  });
+
+  test("AI deployment: the units a flank attack hurts most stand away from the Major Terrain", ok => {
+    const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: 129 });
+    const d = (t, p) => S.dispatch(t, p), s = () => S.state;
+    const [A, B] = SYR_AIPLAY.matchup("alexander", "persia", 1500);
+    d("player/setArmy", { player: "p1", list: A, army: SYR_UNITS.buildArmy(A, "p1") }); d("player/setArmy", { player: "p2", list: B, army: SYR_UNITS.buildArmy(B, "p2") });
+    d("setup/begin", {});
+    const fp = s().firstPlayer, op = fp === "p1" ? "p2" : "p1";
+    d("setup/major", { player: fp, what: "type", value: "Marsh" }); d("setup/major", { player: op, what: "location", value: "Left" });
+    const dp = SYR_AIPLAY.deployPlan(s(), "p1"), us = s().units;
+    const line = Object.keys(dp).filter(id => !dp[id].second && !dp[id].terrain && us[id].order === "closed" && !["Cavalry", "Chariot", "Elephant"].includes(SYR_MOVE.family(us[id].type)) && !SYR_AIPLAY.terrainCost(s(), us[id], us[id], true) && !(SYR_SHOOT.rangedWeapons(us[id]).some(w => (w.range || 0) >= 12)));
+    line.sort((a, b) => dp[a].x - dp[b].x);
+    const fs = id => SYR_AIPLAY.flankSens(us[id]);
+    ok(line.length >= 2, "two or more line units in the front line", line.length);
+    const most = line.slice().sort((a, b) => fs(b) - fs(a))[0];
+    ok(fs(line[0]) <= fs(most) && line[0] !== most || line.length < 2, "the line unit nearest the Marsh (left) is not the one a flank hurts most", line.map(id => `${us[id].name} ${fs(id).toFixed(1)} @${dp[id].x.toFixed(0)}`).join(", "));
+    ok(fs(line[0]) <= fs(line[line.length - 1]), "the terrain end of the line is no more flank-sensitive than the other end", `${us[line[0]].name} ${fs(line[0]).toFixed(1)} vs ${us[line[line.length - 1]].name} ${fs(line[line.length - 1]).toFixed(1)}`);
     return null;
   });
 
@@ -2452,10 +2509,11 @@
     const s = g.store.state, played = p => s.players[p].cards.played.filter(x => !x.battle).map(x => x.cardId);
     ok(played("p1").includes("fossa") && s.terrain.features.some(f => f.cardId === "fossa" && f.owner === "p1"), "Rome plays the Fossa and places it legally", played("p1").join(","));
     ok(played("p2").includes("kadesh-ambush") && Object.values(s.units).some(u => u.owner === "p2" && u.deployedAs === "scout"), "the Hittites give a Chariot Scout (Kadesh Ambush) and Scout with it", played("p2").join(","));
-    // Ambush puts a unit within 12" of the enemy, inside several enemies' Charge reach: the AI now
-    // declines it (deploys normally) unless a brush card places the unit (eighth playtest, #88).
+    // Mounted Ambushers decline Ambush against enemies that could reach them unless a brush card places
+    // them (eighth playtest); foot Ambushers take it (they go behind or beside the enemy line).
     const amb = Object.values(s.units).filter(u => u.stats.rules.includes("Ambush"));
-    ok(amb.length && amb.every(u => u.deployedAs !== "ambush" || (u.grantFlags || []).length), "units with Ambush decline it against enemies that could reach them, and deploy normally", amb.map(u => `${u.name}: ${u.deployedAs || u.status}`).join(", "));
+    const footA = u => !["Cavalry", "Chariot", "Elephant"].includes(SYR_MOVE.family(u.type));
+    ok(amb.length && amb.every(u => u.deployedAs !== "ambush" || footA(u) || (u.grantFlags || []).length), "mounted Ambushers decline Ambush against enemies that could reach them", amb.map(u => `${u.name}: ${u.deployedAs || u.status}`).join(", "));
     ok(g.over && !g.refused.length && !g.errors.length, "the game plays to the end, nothing refused", g.refused.map(r => r.error).join("; ").slice(0, 200));
     const L = SYR_AIPLAY.matchup("greek", "persia", 1000); L[0].commands = ["rolling-wagons", "monument", "spy", "war-hymn", "hold-the-line", "field-wall"];
     const w = SYR_AIPLAY.playGame(1, { lists: L }), ws = w.store.state;
