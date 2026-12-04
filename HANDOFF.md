@@ -1,8 +1,39 @@
 # Handoff: AI vs AI balance testing (2026-12-03)
 
-This is for a fresh Claude session picking up where the last one stopped. It was last updated on 2026-12-03 after round robin 3. **Start with "Latest state" just below**: the sections further down are older notes, kept for context.
+This is for a fresh Claude session picking up where the last one stopped. It was last updated on 2026-12-03 after round robin 6. **Start with "Latest state" just below**: the sections further down are older notes, kept for context.
 
-## Latest state (2026-12-03)
+## Latest state (2026-12-03, after round robin 6)
+- **Commits since round robin 3:**
+  - `fc26416`, `b17393d`, `234550a`, `2729ac3` (v0.11.92): rulings #87 (Closed Order sidestep), #88 (one 25% limit for Reserve, Scout and Ambush), #89 (side-edge Reserve arrival), #90 (Major Terrain left or right; the centre behind `window.SYR_VARIANT = { allowCentre: true }`), and the `noHoldShootBonus` variant. AI Reserves.
+  - `ea132c6`: round robin 4 at 1500, baseline and the two variants (`tools/balance/bal4-1500-*.json`).
+  - `8504026` (v0.11.93): Scouts and Ambushers go for flanks and rears (Kevin's playtests: Major Terrain, a Marsh included, is no barrier to foot Scouts and Ambushers, and flanks come through the terrain because the battle line spans the board). A Closed Order enemy can't Charge a unit off its side or behind it (`chargeThreat`). Foot Ambushers always Ambush. Flank-sensitive line units (`flankSens`: Phalanx, Reach, slow, Unwieldy) deploy in the middle, the least sensitive at the Major Terrain's end.
+  - `b774741`: round robin 5 (`bal5-1500.json`), the ninth playtest in `table/AI-MODE.md`.
+  - `1872b65` (v0.11.94): rulings #91 (units deploy facing any direction), #92 (Closed Order Reserve arrival on its own edge: rear on the edge, facing in) and #93 (Open Order Reserve arrival: one group in base contact, a model touching the edge, every model within 2"; `SYR_ROUNDS.arrivalBlock` lays it out).
+  - `00ca3fd` (v0.11.95): shooting danger in the Scout and Ambush spot score; Closed Order shooters' firing arc in `shotDanger`.
+  - The next commit: round robin 6 (`bal6-1500.json`), the tenth playtest, and **`tools/balance/report-bal4-6-1500.md`, the stats write-up for round robins 4 to 6** (start there). `tools/balance/stats.py` makes the tables without numpy (`report.py` needs numpy, which isn't installed on this machine).
+- **Tests:** 165 scenarios, all pass at v0.11.95. `?v=` is now `0.11.95`.
+- **Round robins 4 to 6 at 1500 (182 games each):**
+
+  | | RR4 (v0.11.92) | RR5 (v0.11.93) | RR6 (v0.11.95) |
+  |---|---|---|---|
+  | Refused moves / table errors | 6 / 0 | 3 / 0 | 5 / 0 |
+  | Player 1 wins | 87 | 110 | 92 |
+  | Units that never shot or fought | 19% | 19% | 19% |
+  | Army Morale lost per side | 57% | 54% | 55% |
+  | Ambush: units / removed / caused per 100 pts | 26 / 69% / 15.9 | 282 / 76% / 17.5 | 282 / 70% / 18.4 |
+  | Scout: removed / caused per 100 pts | 71% / 9.6 | 62% / 12.8 | 66% / 12.6 |
+  | Phalanx units: removed / caused per 100 pts | 12% / 7.1 | 12% / 4.9 | 10% / 4.7 |
+- **Army win rates swing 15–30 points between runs** with one seed per pairing (Barbarians 31% then 62%, Alexander 44% then 19%). Don't read an army's strength from one run.
+- **Best units are still shooters** (Narkabāti, Sparabārā, Styw, Dhanvin, Giš.Ban, Sagittāriī). The worst include mounted Scouts (Pródromoi, Explōrātōrēs, Hippeîs), Persia's Takabārā Scouts, and line infantry such as Nfrw, Hypaspistaí, Śreṇībala and Nam.Ra.
+- **How a run is done:** nine tabs of `http://localhost:8765/table/index.html?v=...`, each with `window.PART = 0..8; window.PARTS = 9; window.PTS = 1500; window.KEY = "bal6-1500"`, then `fetch('/tools/balance/runner.js').then(r => r.text()).then(t => (0, eval)(t))`. About 80 minutes with the Browser pane hidden. Collect with `window.COLLECT = [...keys]` and `collect.js`. To save the JSON into the repo, a small local receiver (a Python `http.server` on 127.0.0.1 that writes one allowed file name into `tools/balance/`) takes a `fetch` POST from the tab; stop it afterwards.
+- **With Kevin:**
+  - pricing: no points are changed without him;
+  - the reading that units arriving from Reserve may shoot in their normal activation that round (RULINGS section 2, "Kevin to confirm");
+  - the Charge arc-tie reading;
+  - #90 is provisional.
+- **Next AI candidates:** Ambushers that strike and get clear, or wait until the enemy is engaged; mounted Scouts (decline Scout, or a safer spot, as for mounted Ambushers); two seeds per pairing to cut the noise; Phalanx units that now meet the enemy later; the Major Terrain choice is random (it could score type and side with `terrainCost`).
+
+## Earlier state (2026-12-03, after round robin 3)
 - **Commits since the notes below:**
   - `a52f59a`: AI deployment, order tokens and movement reworked (table v0.11.90). This is the sixth playtest in `table/AI-MODE.md`, with old and new AI at 2000 and the new AI at 1500.
   - `1e31d1b`: `terrainCost` in `table/js/aiplay.js` (v0.11.91). Difficult ground costs each unit what it really loses there: Sand only the Charge and Hold bonuses; a Stony Plain, Woodland or Marsh adds the Move-Value cap and the unit's negated abilities; Chariots, Elephants and war engines pay more; Surefooted units pay nothing. Deployment uses the same cost, with a 0.25 limit. There are two new tests.
@@ -35,7 +66,7 @@ This is for a fresh Claude session picking up where the last one stopped. It was
 - **Never edit the rulebook** (`rulebook/`). Rule gaps go to the user as a question, with options and a recommendation. Read their rulings literally.
 - **Commit and push only tested work.** The user gave standing approval to push what's needed. Commit as `git -c user.name=Claude -c user.email=noreply@anthropic.com commit` and end the message with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - **Debug files** the user sends (`syrrhexis-debug-*.json`) may be copied to `table/zz-debug.json` to replay. Never commit that file, and delete it after use.
-- **Cache-busting:** after JS changes, bump `?v=` (now `0.11.91`) in `table/index.html` and `table/tests.html`.
+- **Cache-busting:** after JS changes, bump `?v=` (now `0.11.95`) in `table/index.html` and `table/tests.html`.
 - **Browser limits:** one AI game takes about 60 s, and a JS tool call times out at about 30–60 s. Run games in a loop scheduled with `MessageChannel`, saving to `localStorage` (hidden tabs freeze `setTimeout`), then read the results from another tab.
 
 ## Done and pushed

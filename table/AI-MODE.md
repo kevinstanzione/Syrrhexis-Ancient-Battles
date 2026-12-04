@@ -304,6 +304,13 @@ Same seeds and runner as round robin 4's baseline (`tools/balance/bal4-1500-base
 - **Phalanx units lose no more than before but deal less** (7.1 to 4.9 per 100 points): in the middle of the line they may meet the enemy later.
 - **Next:** shooting danger in the Scout and Ambush spot scoring; Ambushers that strike and then get clear (or wait for the enemy to be engaged); why Rome and the Aztecs fell.
 
+### Tenth AI vs AI playtest (2026-12-03, round robin 6 at 1500: shooting danger for Scouts and Ambushers)
+AI v0.11.95 (`tools/balance/bal6-1500.json`), same 182 games. New since the ninth: #91 (the AI's Scouts and Ambushers face the nearest enemy), shooting danger in the Scout and Ambush spot score, and the AI's shooting danger now knows a Closed Order shooter must turn to shoot outside its front arc. The full write-up, with round robins 4 to 6 side by side, is `tools/balance/report-bal4-6-1500.md`.
+- **Ambushers:** removed 76% to 70%, never fought 8% to 2%, and they cause the most per point of any mode (18.4 per 100 points).
+- **Scouts:** removed 66% (62% in round robin 5, 71% in 4). The worst are mounted (Pródromoi, Explōrātōrēs, Hippeîs) and Persia's Takabārā, removed in 71–92% of games.
+- **Army win rates jump 15–30 points between runs** (Barbarians 31% then 62%, Alexander 44% then 19%; Player 1 won 87, 110, then 92 games): one seed per pairing is too few to read an army's rate from one run.
+- **Next:** Ambushers that strike and get clear, or wait until the enemy is engaged; mounted Scouts (decline Scout or a safer spot); two seeds per pairing.
+
 ## First version scope
 - One difficulty level. The AI plays one side and uses a premade army list written for it, with an AI-friendly Command deck.
 - Later: building its own list, more difficulty levels (range error, less randomness, deeper look-ahead), two AI players (useful for automated test games), and better Command card play.
