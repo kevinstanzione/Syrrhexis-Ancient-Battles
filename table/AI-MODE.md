@@ -282,6 +282,28 @@ Each step leaves the game playable, so work can stop after any of them.
 - **Points proposals for Kevin (not applied):** Narkabāti 49 → 55 per chariot; Ša Pētḫalli 15 → 17; Ṣāb Qašti 13 → 15. That's about 65 points on a 2000-point Assyrian list. Test before publishing: the runner takes `window.PRICES` (proposed points) and `window.ONLY = ["assyria"]` (just Assyria's 26 games per size).
 - **Next:** the AI should decline Ambush (and a forward Scout spot) when that puts the unit inside the Charge reach of several enemies, then re-measure; replay games to see how light cavalry die; why the AI's Charges fail so often; Sumer's idle lines; the unfinished game.
 
+### Ninth AI vs AI playtest (2026-12-03, Scouts and Ambushers on the flanks; round robin 5 at 1500)
+Same seeds and runner as round robin 4's baseline (`tools/balance/bal4-1500-baseline.json`), AI v0.11.93 (`bal5-1500.json`). What changed (Kevin's playtests: Major Terrain, even a Marsh, is no barrier to foot Scouts and Ambushers, and the battle line spans nearly the whole board, so flanks come through the terrain):
+- **Who can Charge a spot:** a Closed Order unit makes one 45° Alignment turn in a Charge and can't About Face, so the AI no longer counts it as able to Charge a unit standing well off its side or behind it.
+- **Scout and Ambush spots are scored** (all of them, not just shooting Scouts): safety from who can really Charge it, the flank or rear of Closed Order enemies (more for a Phalanx, pikes, slow and Unwieldy units), shooting distance, and ground (Major Terrain costs foot units little here). Foot Ambushers always Ambush now; mounted ones only when at most one enemy could reach them.
+- **Moves** value standing in an enemy's flank or rear.
+- **Deployment:** the line units a flank attack hurts most take the middle of the line, the least sensitive the end on the Major Terrain's side.
+
+| (182 games each) | Round robin 4 | Round robin 5 |
+|---|---|---|
+| Ambush: units / removed / caused per 100 pts | 26 / 69% / 15.9 | 282 / 76% / 17.5 |
+| Scout: removed / never fought / caused per 100 pts | 71% / 8% / 9.6 | 62% / 14% / 12.8 |
+| Scout and Ambush: Morale value lost (of their own) | 101% / 96% | 89% / 112% |
+| Deployed normally: removed / caused per 100 pts | 30% / 11.6 | 26% / 10.7 |
+| Phalanx units: removed / Morale lost / caused per 100 pts | 12% / 19% / 7.1 | 12% / 19% / 4.9 |
+| Army Morale lost per side, idle units, refused moves | 58%, 19%, 8 | 55%, 19%, 3 |
+
+- **Ambush is now used (26 units to 282) and hits hardest** of any mode per point, but 76% of Ambushers are still removed. Probe games show two ways they die: Ambushers placed right behind the enemy line (6–8" from the rear of the Pezhétairoi, out of Charge reach when placed) are caught in melee by round 3–4 once the enemy turns or its second line reaches them; and an Ambusher placed in front of Roman archers was shot dead in round 2. The spot scoring weighs Charges, not shooting.
+- **Scouts survive more often** (removed 71% to 62%) and cause a third more.
+- **Win rates moved most for the Ambush and Scout armies:** Hittites 54% to 69%, Kush 54% to 65%, Alexander and Persia 35% to 42%, Carthage 27% to 38%; Rome fell 65% to 38% and the Aztecs 42% to 27%. With one seed per pairing and side, a few games swing these.
+- **Phalanx units lose no more than before but deal less** (7.1 to 4.9 per 100 points): in the middle of the line they may meet the enemy later.
+- **Next:** shooting danger in the Scout and Ambush spot scoring; Ambushers that strike and then get clear (or wait for the enemy to be engaged); why Rome and the Aztecs fell.
+
 ## First version scope
 - One difficulty level. The AI plays one side and uses a premade army list written for it, with an AI-friendly Command deck.
 - Later: building its own list, more difficulty levels (range error, less randomness, deeper look-ahead), two AI players (useful for automated test games), and better Command card play.
