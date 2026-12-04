@@ -215,15 +215,59 @@ window.SYR_ROUNDS = (function () {
     const half = pts.every(q => (bottom ? q.y >= b.h / 2 - EPS : q.y <= b.h / 2 + EPS));
     const friendly = touch("y", bottom ? b.h : 0);
     const neutral = (touch("x", 0) || touch("x", b.w)) && half;
-    if (!friendly && !neutral) out.push("must touch your board edge, or a side edge within your half");
-    // A Closed Order unit arriving along a side (Neutral) edge is placed with its rear edge touching
-    // that edge, facing in (Kevin 2026-12-03, RULINGS #89). Its arrival Standard Move may then turn
-    // as normal (a first turn may swing past the edge if the same move brings it back on, #39).
-    if (u.order === "closed" && !friendly && neutral) {
-      const left = touch("x", 0), face = left ? 90 : 270, rear = left ? u.x - u.tray.d / 2 : b.w - (u.x + u.tray.d / 2);
-      if (Math.abs(G.norm(u.facing - face + 180) - 180) > 0.5 || Math.abs(rear) > 0.02) out.push("a Closed Order unit arriving along a side edge stands with its rear edge on that edge, facing in");
+    if (!friendly && !neutral) { out.push("must touch your board edge, or a side edge within your half"); return out; }
+    // A Closed Order unit stands with its rear edge on the edge it arrives from, facing in: along a
+    // side edge (Kevin 2026-12-03, RULINGS #89) and along its own edge (#92). Its arrival Standard
+    // Move may then turn as normal (a first turn may swing past the edge if the same move brings it
+    // back on, #39).
+    if (u.order === "closed") {
+      const faces = f => Math.abs(G.norm(u.facing - f + 180) - 180) <= 0.5;
+      const own = friendly && faces(bottom ? 0 : 180) && Math.abs(bottom ? b.h - (u.y + u.tray.d / 2) : u.y - u.tray.d / 2) <= 0.02;
+      const left = neutral && touch("x", 0) && faces(90) && Math.abs(u.x - u.tray.d / 2) <= 0.02;
+      const right = neutral && touch("x", b.w) && faces(270) && Math.abs(b.w - (u.x + u.tray.d / 2)) <= 0.02;
+      if (!own && !left && !right) out.push(friendly ? "a Closed Order unit arriving along your board edge stands with its rear edge on that edge, facing in" : "a Closed Order unit arriving along a side edge stands with its rear edge on that edge, facing in");
     }
-    if (u.order === "open" && !SYR_SETUP.cohesion(u)) out.push("models are out of 1″ Cohesion");
+    // An Open Order unit (#93): at least one model touches the edge it arrives from, every model is
+    // within 2" of that edge (any part), and every model is in base contact with another model of the
+    // unit, all in one connected group.
+    if (u.order === "open") {
+      const ms = fp, dist = { own: q => (bottom ? b.h - q.y : q.y), left: q => q.x, right: q => b.w - q.x };
+      const edges = [].concat(friendly ? ["own"] : [], neutral && touch("x", 0) ? ["left"] : [], neutral && touch("x", b.w) ? ["right"] : []);
+      const near = e => { const d = p => Math.min(...p.map(dist[e])); return ms.some(p => d(p) <= 0.02) && ms.every(p => d(p) <= 2 + 0.02); };
+      if (!edges.some(near)) out.push("an Open Order unit arriving from Reserve has a model touching the edge and every model within 2″ of it");
+      if (ms.length > 1) {
+        const seen = new Set([0]), todo = [0];
+        while (todo.length) { const i = todo.pop(); ms.forEach((p, j) => { if (!seen.has(j) && G.polyDistance(ms[i], p) <= 0.05) { seen.add(j); todo.push(j); } }); }
+        if (seen.size < ms.length) out.push("an Open Order unit arriving from Reserve has every model in base contact with another, in one group");
+      }
+    }
+    return out;
+  }
+  // A compact block of an Open Order unit's models against an edge ("own", "left" or "right"), centred
+  // at `along` (x along its own edge, y along a side edge), facing in, as #93 allows: rows parallel to
+  // the edge, bases touching side by side, each row's front against the next row's rear, as many
+  // rows as stay within 2" of the edge.
+  function arrivalBlock(s, u, edge, along) {
+    const b = s.board, bottom = s.players[u.owner].edge === "bottom", ms = u.models;
+    const inw = edge === "own" ? { x: 0, y: bottom ? -1 : 1 } : edge === "left" ? { x: 1, y: 0 } : { x: -1, y: 0 };
+    const alongV = edge === "own" ? { x: 1, y: 0 } : { x: 0, y: 1 };
+    const base = edge === "own" ? { x: along, y: bottom ? b.h : 0 } : { x: edge === "left" ? 0 : b.w, y: along };
+    const facing = edge === "own" ? (bottom ? 0 : 180) : edge === "left" ? 90 : 270;
+    const dMax = Math.max(...ms.map(m => m.d));
+    const rows = Math.min(ms.length, Math.floor((2 - 0.01) / dMax) + 1), per = Math.ceil(ms.length / rows);
+    const out = new Array(ms.length);
+    let front = 0;
+    for (let r = 0; r * per < ms.length; r++) {
+      const idx = ms.map((m, i) => i).slice(r * per, (r + 1) * per);
+      const dr = Math.max(...idx.map(i => ms[i].d)), wTot = idx.reduce((a, i) => a + ms[i].w, 0);
+      front += dr;
+      let lat = -wTot / 2;
+      idx.forEach(i => {
+        const m = ms[i], c = lat + m.w / 2, dep = front - m.d / 2;
+        out[i] = { x: base.x + inw.x * dep + alongV.x * c, y: base.y + inw.y * dep + alongV.y * c, facing };
+        lat += m.w;
+      });
+    }
     return out;
   }
 
@@ -386,5 +430,5 @@ window.SYR_ROUNDS = (function () {
   }
   function finishActivation(s, u) { s.turn.shooting = null; nextTurn(s, u.owner); }
 
-  return { handlers, startActivation, beginActivation, category, initiativeBonus, onTable, inReserve, arrivalProblems, afterActivation, finishActivation, hasTurn, priorOrder, LAST_ROUND, other, loseMorale, loseRestOfContribution };
+  return { handlers, startActivation, beginActivation, category, initiativeBonus, onTable, inReserve, arrivalProblems, arrivalBlock, afterActivation, finishActivation, hasTurn, priorOrder, LAST_ROUND, other, loseMorale, loseRestOfContribution };
 })();

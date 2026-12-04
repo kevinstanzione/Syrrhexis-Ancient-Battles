@@ -46,7 +46,7 @@
     let h = "";
     const pf = pendingFeature();
     if (pf) h = `Place ${T.FEATURES[pf.cardId].name}: click the board. Q / E turn (Shift: 15°)${T.FEATURES[pf.cardId].adjustLength ? ", [ ] length" : ""}.`;
-    else if (placing) h = `Click to place. ${canTurnWhilePlacing() ? "Q / E turn 45°, R about face. " : "Closed Order units deploy facing straight ahead. "}Esc cancels.`;
+    else if (placing) h = `Click to place. Q / E turn 45°, R about face. Esc cancels.`;
     else if (selection && unitById(selection) && unitById(selection).status === "table" && canDrag(unitById(selection))) h = "Drag to move. Q / E turn 45°, R about face. Alt-drag moves one Open Order model. Delete takes it back.";
     else h = "Drag the board to pan, scroll to zoom.";
     if (SYR_MOVEUI.active()) h = "Planning a move: see the panel on the left. Enter finishes, Esc cancels.";
@@ -89,7 +89,6 @@
     if (mode !== s.setup.step) return `${u.name} is declared ${mode === "reserve" ? "for Reserve" : mode === "deploy" ? "to deploy normally" : `for ${mode}`}`;
     return true;
   }
-  function canTurnWhilePlacing() { const u = placing && unitById(placing.unitId); return u && (manual || u.order === "open" || st().phase === "reserves"); }
 
   // ---------- Geometry helpers on live state ----------
   function posed(u, p) {
@@ -103,12 +102,23 @@
     return u.order === "closed" ? { x: u.x, y: u.y, facing: u.facing } : { x: u.x, y: u.y, facing: u.facing, models: u.models.map(m => ({ x: m.x, y: m.y, facing: m.facing })) };
   }
   function poseAt(u, x, y, facing) {
-    // Arriving from Reserve along a side edge, a Closed Order unit stands with its rear edge on that
-    // edge, facing in (#89): near a side edge the preview snaps to that.
-    if (u.order === "closed" && u.status === "reserve" && st().phase === "reserves") {
-      const W = st().board.w, hd = u.tray.d / 2;
-      if (x <= u.tray.d) return { x: hd, y, facing: 90 };
-      if (x >= W - u.tray.d) return { x: W - hd, y, facing: 270 };
+    // Arriving from Reserve, a Closed Order unit stands with its rear edge on the edge it arrives
+    // from, facing in (#89 side edges, #92 its own edge), and an Open Order unit as a compact block
+    // against it (#93): near an edge the preview snaps to that.
+    if (u.status === "reserve" && st().phase === "reserves") {
+      const s = st(), W = s.board.w, H = s.board.h, bottom = s.players[u.owner].edge === "bottom";
+      const reach = u.order === "closed" ? u.tray.d : 3, ownDist = bottom ? H - y : y;
+      const edge = x <= reach ? "left" : x >= W - reach ? "right" : ownDist <= reach ? "own" : null;
+      if (edge && u.order === "closed") {
+        const hd = u.tray.d / 2;
+        if (edge === "left") return { x: hd, y, facing: 90 };
+        if (edge === "right") return { x: W - hd, y, facing: 270 };
+        return { x, y: bottom ? H - hd : hd, facing: bottom ? 0 : 180 };
+      }
+      if (edge) {
+        const models = SYR_ROUNDS.arrivalBlock(s, u, edge, edge === "own" ? x : y), f = models[0].facing;
+        return { x, y, facing: f, models };
+      }
     }
     if (u.order === "closed") return { x, y, facing };
     return { x, y, facing, models: U.layoutOpen(u, x, y, facing) };
@@ -200,8 +210,6 @@
   }
 
   function render() {
-    // A Closed Order unit being placed faces straight ahead unless adjusting by hand.
-    if (placing && !canTurnWhilePlacing()) placing.facing = defaultFacing(unitById(placing.unitId).owner);
     if (placing && unitById(placing.unitId) && unitById(placing.unitId).status === "table") placing = null;
     if (!SYR_MOVEUI.render() && !SYR_ROUNDUI.render()) SYR_SETUPUI.render();
     renderPlayers(); renderInfo(); renderLog(); renderBar(); drawBoard();
@@ -534,10 +542,11 @@
   function turnSelected(deg) {
     const pf = pendingFeature();
     if (pf) { if (T.FEATURES[pf.cardId].rotate) featurePose.facing = G.norm(featurePose.facing + deg); drawBoard(); return; }
-    if (placing) { if (canTurnWhilePlacing()) placing.facing = G.norm(placing.facing + deg); else toast("Closed Order units deploy facing straight ahead"); drawBoard(); return; }
+    if (placing) { placing.facing = G.norm(placing.facing + deg); drawBoard(); return; }
     const u = selection && unitById(selection);
     if (!u || u.status !== "table" || !canDrag(u)) return;
-    if (u.order === "closed" && !manual) { toast("Closed Order units deploy facing straight ahead"); return; }
+    // Deploying (normally, Scouting or Ambushing) a unit may face any direction (#91).
+    if (u.order === "closed" && !manual && !inDeploy()) { toast("Turn a Closed Order unit with a move"); return; }
     const p = turnPose(u, poseOf(u), deg), bad = poseProblem(u, p);
     if (bad) { toast(`Can't turn ${u.name}: ${bad}`, true); return; }
     act("unit/setPose", withManual(Object.assign({ unit: u.id }, p)));

@@ -695,11 +695,11 @@ window.SYR_AIPLAY = (function () {
     const en = foes(s, p);
     if (!en.length) return null;
     const ecs = en.map(o => U.centre(o));
-    // Closed Order units deploy facing straight ahead (Setting Up); an Open Order Ambusher behind the
-    // enemy line faces the nearest enemy (to 15°).
+    // Units deploy facing any direction (#91): a Scout or Ambusher faces the nearest enemy (to 15°),
+    // so its target is ahead of it for a Charge and inside its firing arc to shoot.
     const poseAt = (x, y) => {
       const c = ecs.slice().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
-      const fc = mode === "ambush" && u.order === "open" ? G.norm(Math.round(bearing({ x, y }, c) / 15) * 15) : f;
+      const fc = G.norm(Math.round(bearing({ x, y }, c) / 15) * 15);
       const v = JSON.parse(JSON.stringify(u)); v.status = "table";
       let pose;
       if (u.order === "closed") { pose = { x, y, facing: fc }; Object.assign(v, pose); }
@@ -716,9 +716,7 @@ window.SYR_AIPLAY = (function () {
         if (t && gs[i] <= t.reach) { th++; risk += t.factor * Math.min(2, Math.max(0.3, power(o) / power(u))); }
         else if (gs[i] <= 2 * mv(o) + mv(o)) risk += 0.1;   // a move and a Charge away
         const arc = arcFrom(o, v);
-        // (A Closed Order unit facing away from it must About Face first: half its Move, a round later.)
-        const behind = u.order === "closed" && (ecs[i].x - v.x) * G.forward(f).x + (ecs[i].y - v.y) * G.forward(f).y < 0;
-        if (arc !== "front" && gs[i] <= 3 * mv(u) + 2) opp = Math.max(opp, (arc === "rear" ? 1 : 0.7) * flankSens(o) * Math.min(1.5, power(o) / power(u) + 0.5) * (gs[i] <= 2 * mv(u) ? 1 : 0.6) * (behind ? 0.6 : 1));
+        if (arc !== "front" && gs[i] <= 3 * mv(u) + 2) opp = Math.max(opp, (arc === "rear" ? 1 : 0.7) * flankSens(o) * Math.min(1.5, power(o) / power(u) + 0.5) * (gs[i] <= 2 * mv(u) ? 1 : 0.6));
       });
       const shoot = r >= 6 ? Math.max(0, 1 - Math.abs(dn - 0.75 * r) / 8) * (isRanged(u) ? 1 : 0.6) : 0;
       const ground = terrainCost(s, u, v, true) * (foot ? 0.3 : 1);
@@ -947,12 +945,9 @@ window.SYR_AIPLAY = (function () {
     const posed = (x, y, facing) => {
       const v = JSON.parse(JSON.stringify(u)); v.status = "table";
       if (u.order === "closed") { Object.assign(v, { x, y, facing }); return { v, pose: { x, y, facing } }; }
-      let models = U.layoutOpen(u, x, y, facing);
-      v.models.forEach((m, i) => Object.assign(m, models[i]));
-      // Slide the models to touch the edge they arrive on.
-      const pts = U.footprints(v).flat(), b = { x0: Math.min(...pts.map(q => q.x)), x1: Math.max(...pts.map(q => q.x)), y0: Math.min(...pts.map(q => q.y)), y1: Math.max(...pts.map(q => q.y)) };
-      const dx = facing === 90 ? -b.x0 : facing === 270 ? W - b.x1 : 0, dy = facing === f ? (bottom ? H - b.y1 : -b.y0) : 0;
-      models = models.map(m => Object.assign({}, m, { x: m.x + dx, y: m.y + dy }));
+      // A compact block against the edge (#93).
+      const edge = facing === 90 ? "left" : facing === 270 ? "right" : "own";
+      const models = R().arrivalBlock(s, u, edge, edge === "own" ? x : y);
       v.models.forEach((m, i) => Object.assign(m, models[i]));
       const c = U.centre(v); v.x = c.x; v.y = c.y; v.facing = facing;
       return { v, pose: { x: c.x, y: c.y, facing, models } };

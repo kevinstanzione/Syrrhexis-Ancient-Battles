@@ -2342,6 +2342,73 @@
     return null;
   });
 
+  test("#91 Units deploy facing any direction; the AI's Closed Order Scouts face their target", ok => {
+    const F = fight(130, () => {});
+    const s = F.st(), u = Object.values(s.units).find(x => x.owner === "p1" && x.order === "closed"), z = SYR_SETUP.zone(s, "p1");
+    const at = (mode, facing, x, y) => { const v = JSON.parse(JSON.stringify(u)); Object.assign(v, { status: "table", x, y, facing }); return SYR_SETUP.deployProblems(s, v, mode); };
+    const zy = (z.y0 + z.y1) / 2;
+    ["deploy", "scout", "ambush"].forEach(mode => ok(!at(mode, 90, 24, zy).some(x => /facing|straight/.test(x)), `${mode}: facing 90° is no problem`, at(mode, 90, 24, zy).join("; ")));
+    ok(!at("deploy", 225, 30, zy).some(x => /facing|straight/.test(x)), "deploy: facing 225° is no problem either");
+    // The AI's Closed Order Scout faces the nearest enemy.
+    const id = u.id;
+    s.units[id].status = "unplaced";
+    const p = SYR_AIPLAY.forwardPose(s, s.units[id], "scout");
+    s.units[id].status = "table";
+    ok(p, "the AI finds a Scout spot");
+    if (p) {
+      const en = Object.values(s.units).filter(o => o.owner === "p2" && o.status === "table").map(o => SYR_UNITS.centre(o));
+      const c = en.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+      const want = ((Math.atan2(c.x - p.x, -(c.y - p.y)) * 180 / Math.PI) % 360 + 360) % 360, off = Math.abs(((p.facing - want) % 360 + 540) % 360 - 180);
+      ok(off <= 8, "it faces the nearest enemy (to 15°)", `facing ${p.facing}°, enemy at ${want.toFixed(0)}°`);
+    }
+    return null;
+  });
+
+  test("#92 A Closed Order unit arriving along its own edge stands with its rear on it, facing in", ok => {
+    const F = fight(131, () => {});
+    const s = JSON.parse(JSON.stringify(F.st())), u = Object.values(s.units).find(x => x.owner === "p1" && x.order === "closed"), H = s.board.h, bottom = s.players.p1.edge === "bottom";
+    Object.values(s.units).forEach(o => { if (o.id !== u.id) o.status = "reserve"; });   // nothing else in the way
+    const at = (x, y, facing) => { const v = JSON.parse(JSON.stringify(u)); Object.assign(v, { status: "table", x, y, facing }); return SYR_ROUNDS.arrivalProblems(s, v); };
+    const y0 = bottom ? H - u.tray.d / 2 : u.tray.d / 2, fIn = bottom ? 0 : 180;
+    ok(!at(36, y0, fIn).length, "rear edge on its own edge, facing in: allowed", at(36, y0, fIn).join("; "));
+    const side = bottom ? H - u.tray.w / 2 : u.tray.w / 2;
+    ok(at(36, side, 90).some(x => /rear edge/.test(x)), "touching its edge side-on (facing along it): refused", at(36, side, 90).join("; "));
+    const back = bottom ? H - u.tray.d / 2 : u.tray.d / 2;
+    ok(at(36, back, fIn + 180).some(x => /rear edge/.test(x)), "front edge on its edge (facing out): refused", at(36, back, fIn + 180).join("; "));
+    return null;
+  });
+
+  test("#93 An Open Order unit arrives as one touching group within 2″ of the edge (a 20-model unit)", ok => {
+    const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: 132 });
+    const d = (t, p) => S.dispatch(t, p), s = () => S.state;
+    const army = NHB_DATA.armies.find(a => a.units.some(x => x.id === "pritani"));
+    const A = { name: "A", armyId: army.id, size: 1000, commands: [], units: [{ unitId: "pritani", count: 20, chars: {} }] };
+    const B = { name: "B", armyId: "hittite", size: 1000, commands: [], units: [{ unitId: "hattian-infantry", comp: 0, chars: {} }] };
+    d("player/setArmy", { player: "p1", list: A, army: SYR_UNITS.buildArmy(A, "p1") }); d("player/setArmy", { player: "p2", list: B, army: SYR_UNITS.buildArmy(B, "p2") });
+    d("setup/begin", {});
+    const u = SYR_SETUP.unitsOf(s(), "p1")[0], W = s().board.w, H = s().board.h, bottom = s().players.p1.edge === "bottom";
+    ok(u.order === "open" && u.models.length === 20, "a 20-model Open Order unit", `${u.name}: ${u.order}, ${u.models.length} models`);
+    const at = models => { const v = JSON.parse(JSON.stringify(u)); v.status = "table"; v.models.forEach((m, i) => Object.assign(m, models[i])); const c = SYR_UNITS.centre(v); v.x = c.x; v.y = c.y; return SYR_ROUNDS.arrivalProblems(s(), v); };
+    const own = SYR_ROUNDS.arrivalBlock(s(), u, "own", 24);
+    ok(!at(own).length, "a compact block against its own edge: allowed", at(own).join("; "));
+    const depth = Math.max(...own.map(m => bottom ? H - m.y : m.y)) + u.models[0].d / 2;
+    ok(depth <= 2 + 0.02 + u.models[0].d, "the block's rows start within 2″ of the edge", depth.toFixed(2));
+    const lft = SYR_ROUNDS.arrivalBlock(s(), u, "left", bottom ? H - 8 : 8);
+    ok(!at(lft).length, "a block against the left edge in its own half: allowed", at(lft).join("; "));
+    const far = SYR_ROUNDS.arrivalBlock(s(), u, "left", H / 2);
+    ok(at(far).length > 0, "a block against the left edge reaching into the enemy half: refused", at(far).join("; "));
+    // A chain at right angles to the edge (the old layout), touching the edge with one model: too deep.
+    const f = bottom ? 0 : 180, chain = SYR_UNITS.layoutOpen(u, 24, bottom ? H - 6 : 6, f);
+    const chained = chain.map(m => Object.assign({}, m, { y: bottom ? m.y + (H - (Math.max(...chain.map(q => q.y)) + u.models[0].d / 2)) : m.y - (Math.min(...chain.map(q => q.y)) - u.models[0].d / 2) }));
+    ok(at(chained).some(x => /within 2/.test(x)), "the old spread-out layout, one row touching the edge: refused (models beyond 2″)", at(chained).join("; "));
+    // One model taken from the back row and stood 0.5″ beyond the end of the front row (still
+    // touching the edge, within 2″): not in base contact with any other, refused.
+    const front = own.filter(m => Math.abs(m.y - own[0].y) < 0.01), endX = Math.max(...front.map(m => m.x));
+    const strays = own.map((m, i) => i === own.length - 1 ? Object.assign({}, m, { x: endX + u.models[0].w + 0.5, y: own[0].y }) : m);
+    ok(at(strays).some(x => /base contact/.test(x)), "a model 0.5″ away from the rest: refused", at(strays).join("; "));
+    return null;
+  });
+
   test("#90 The Major Terrain goes left or right; the centre only with the allowCentre variant", ok => {
     const mk = variant => {
       const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: 124 });
@@ -2410,7 +2477,7 @@
     const fp = s().firstPlayer, op = fp === "p1" ? "p2" : "p1";
     d("setup/major", { player: fp, what: "type", value: "Sand" }); d("setup/major", { player: op, what: "location", value: "Left" });
     // The enemy's line, deployed by the AI's own plan (Alexander's p1 units stay off the table).
-    SYR_SETUP.unitsOf(s(), "p2").forEach(u => { const pose = SYR_AIPLAY.deployPose(s(), u, "deploy"); if (pose) Object.assign(u, pose, { status: "table" }); if (pose && pose.models) u.models.forEach((m, i) => Object.assign(m, pose.models[i])); });
+    SYR_SETUP.unitsOf(s(), "p2").forEach(u => { const pose = SYR_AIPLAY.deployPose(s(), u, "deploy"); if (!pose) return; const { models, ...rest } = pose; Object.assign(u, rest, { status: "table" }); if (models) u.models.forEach((m, i) => Object.assign(m, models[i])); });
     const u = SYR_SETUP.unitsOf(s(), "p1").find(x => x.order === "open" && !["Cavalry", "Chariot", "Elephant"].includes(SYR_MOVE.family(x.type)));
     ok(u, "Alexander has an Open Order foot unit");
     if (!u) return null;

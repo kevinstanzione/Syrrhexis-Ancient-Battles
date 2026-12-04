@@ -177,8 +177,7 @@ window.SYR_SETUP = (function () {
     const fp = U.footprints(u), me = u.owner, foe = other(me);
     const enemies = placed(state).filter(o => o.owner === foe);
     const own = zone(state, me);
-    const straight = state.players[me].edge === "bottom" ? 0 : 180;
-    if (u.order === "closed" && Math.abs(G.norm(u.facing - straight)) > EPS) out.push("Closed Order units deploy facing straight ahead");
+    // Units deploy facing any direction, normally, with Scout or with Ambush (Kevin 2026-12-03, #91).
     if (u.order === "closed" && u.type === "Light Warrior" && (u.stats.chars || []).includes("Skirmish Captain")) out.push("Light Warriors with a Skirmish Captain deploy in Open Order");
     if (u.order === "open" && !cohesion(u)) out.push("models are out of 1″ Cohesion");
     if (u.order === "open") {
