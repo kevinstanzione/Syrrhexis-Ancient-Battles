@@ -191,7 +191,10 @@ window.SYR_AIPLAY = (function () {
       let lof = null; try { lof = SYR_SHOOT.lineOfFire(s, o, v, false); } catch (e) { lof = null; }
       if (lof && lof.blocked) return;
       const cover = lof ? (lof.cover || 0) : 0;
-      d += 0.3 * Math.min(2, power(o) / Math.max(1, power(u))) * Math.max(0, 1 - 0.35 * cover);
+      // A Closed Order shooter shoots into its front arc: to shoot outside it, it must turn first
+      // (and shoots On the Move), so a unit off its side or behind it is in less danger.
+      const arc = SYR_SHOOT.inFiringArc(o, v) ? 1 : 0.4;
+      d += 0.3 * arc * Math.min(2, power(o) / Math.max(1, power(u))) * Math.max(0, 1 - 0.35 * cover);
     });
     return d;
   }
@@ -680,7 +683,7 @@ window.SYR_AIPLAY = (function () {
     return n;
   }
   // Scouts and Ambushers (Kevin, 2026-12-03, from his own games): the best of the legal spots, scored by
-  //  - safety: the enemy units that could Charge it next round (chargeThreat: difficult ground on
+  //  - safety: the enemy shooters that could shoot it (shotDanger), and the enemy units that could Charge it next round (chargeThreat: difficult ground on
   //    the way caps a Charge at Move, and a Closed Order unit can't Charge what is off its side or
   //    behind it), weighted by their strength; spots in reach of more than one are kept only if
   //    there is nothing else;
@@ -720,7 +723,10 @@ window.SYR_AIPLAY = (function () {
       });
       const shoot = r >= 6 ? Math.max(0, 1 - Math.abs(dn - 0.75 * r) / 8) * (isRanged(u) ? 1 : 0.6) : 0;
       const ground = terrainCost(s, u, v, true) * (foot ? 0.3 : 1);
-      return { th, sc: pf.flank * opp + shoot - ground - pf.caution * 0.6 * risk - 0.03 * Math.max(0, dn - (mode === "scout" ? 12 : 2)) };
+      // Shooting danger too (ninth playtest: an Ambusher placed in front of archers was shot dead in
+      // round 2): each enemy shooter in range with a line of fire, less for Cover (shotDanger).
+      const shotRisk = 2 * shotDanger(s, u, v);
+      return { th, sc: pf.flank * opp + shoot - ground - pf.caution * 0.6 * (risk + shotRisk) - 0.03 * Math.max(0, dn - (mode === "scout" ? 12 : 2)) };
     };
     // Every legal spot on a 2" grid, then the best one's neighbours on a 1" grid.
     const seen = new Map();
@@ -1219,5 +1225,5 @@ window.SYR_AIPLAY = (function () {
     return { seed: gameSeed, over: s.phase === "over", result: s.result || null, round: s.round, events: S.events.length, p1: pl("p1"), p2: pl("p2"), stuck, refused, counts, errors: S.errors.slice(), store: S };
   }
 
-  return { next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, deployPlan, declarePlan, arrivalPose, threats, sideOptions, flankSens, forwardPose, chargeThreat, scoreParts, terrainCost, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
+  return { next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, deployPlan, declarePlan, arrivalPose, threats, sideOptions, flankSens, forwardPose, chargeThreat, shotDanger, scoreParts, terrainCost, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
 })();

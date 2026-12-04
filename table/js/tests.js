@@ -2491,6 +2491,9 @@
     const arc = near.o.order === "closed" ? SYR_SHOOT.arcOf(near.o, SYR_UNITS.centre(v)) : "front";
     ok(arc !== "front", "it stands off the front of the enemy unit nearest it", `${near.o.name} ${near.d.toFixed(1)}″, ${arc}; at (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`);
     ok(SYR_AIPLAY.threats(s(), v, v) <= 1, "within the Charge reach of no more than one enemy unit", SYR_AIPLAY.threats(s(), v, v));
+    // Persia's archers: a spot out of their range (or with no line of fire) when there is one.
+    const sd = SYR_AIPLAY.shotDanger(s(), v, v);
+    ok(sd <= 0.35, "in range of no more than about one enemy shooter", sd.toFixed(2));
     return null;
   });
 
