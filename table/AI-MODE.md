@@ -311,6 +311,14 @@ AI v0.11.95 (`tools/balance/bal6-1500.json`), same 182 games. New since the nint
 - **Army win rates jump 15–30 points between runs** (Barbarians 31% then 62%, Alexander 44% then 19%; Player 1 won 87, 110, then 92 games): one seed per pairing is too few to read an army's rate from one run.
 - **Next:** Ambushers that strike and get clear, or wait until the enemy is engaged; mounted Scouts (decline Scout or a safer spot); two seeds per pairing.
 
+### Eleventh AI vs AI playtest (2026-12-05, round robin 7 at 1500: mounted Scouts in Reserve, Ambushers wait)
+AI v0.11.98, builder data 0.52.5 (`tools/balance/bal7-1500.json`), same 182 games. New since the tenth: the ten repriced units; rulings #94 to #96; the AI's charge reach counts Move bonuses; mounted Scouts wait in Reserve; Ambushers wait until round 4 or the first melee; the AI takes the Straight Road's extra 2". Write-up: `tools/balance/report-bal7-1500.md`.
+- **Mounted Scouts in Reserve work:** Pródromoi, Explōrātōrēs and Hippeîs went from 77–92% removed to 23–38%, and from about −8 to −3 swing per game.
+- **The Ambusher wait did nothing:** still 71% removed, 18.0 caused per 100 points. The first melee (usually round 2) ends the wait.
+- **Styw** (9 → 11 points) went from one of the best units to break-even; Narkabāti is still near the top.
+- **Mauryan** wins 69%, 69% then 81%, and **Alexander** 44%, 19% then 23%: the only armies consistently out of line.
+- **Next:** probe what removes Ambushers, then try strike-and-get-clear; foot Scouts (Takabārā); Mauryan and Alexander with Kevin.
+
 ## First version scope
 - One difficulty level. The AI plays one side and uses a premade army list written for it, with an AI-friendly Command deck.
 - Later: building its own list, more difficulty levels (range error, less randomness, deeper look-ahead), two AI players (useful for automated test games), and better Command card play.

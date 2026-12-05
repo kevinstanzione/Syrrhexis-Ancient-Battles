@@ -1,8 +1,32 @@
-# Handoff: AI vs AI balance testing (2026-12-03)
+# Handoff: AI vs AI balance testing (2026-12-05)
 
-This is for a fresh Claude session picking up where the last one stopped. It was last updated on 2026-12-03 after round robin 6. **Start with "Latest state" just below**: the sections further down are older notes, kept for context.
+This is for a fresh Claude session picking up where the last one stopped. It was last updated on 2026-12-05 after round robin 7. **Start with "Latest state" just below**: the sections further down are older notes, kept for context.
 
-## Latest state (2026-12-03, after round robin 6)
+## Latest state (2026-12-05, after round robin 7)
+- **Since round robin 6:**
+  - builder 0.52.5 points (`3423f00`) and the Army Book rebuilt (`aa1ce15`);
+  - rulings #94 and #95 (v0.11.96, `ba51484`) and #96 (v0.11.97, `221e9c6`), all built; #85 and #86 ticked;
+  - AI v0.11.98 (`bf3dd74`): mounted Scouts wait in Reserve (unless a card gave them Scout); Ambushers wait until round 4 or the first melee; the AI takes the Straight Road's extra 2"; its charge reach counts Move bonuses (`SYR_CHARGE.chargeMove`).
+- **Round robin 7** (`tools/balance/bal7-1500.json`, write-up `tools/balance/report-bal7-1500.md`, start there):
+  - mounted Scouts in Reserve lose far less (23–38% removed instead of 77–92%);
+  - the Ambusher wait changed nothing (71% removed);
+  - Styw dropped to break-even at 11 points;
+  - Mauryan (81%) and Alexander (23%) are the only armies consistently out of line over three runs.
+- **Tests:** 174 scenarios, all pass at v0.11.98. `?v=` is `0.11.98`.
+- **Run notes:** the Browser pane allows eight tabs, so round robin 7 ran as `PARTS = 8` (keys `bal7-1500-0` to `-7`), about 40 minutes with the front tab rotated. `stats.py` needs `python -I -X utf8` (`-I` ignores `PYTHONIOENCODING`).
+- **With Kevin:**
+  - pricing, and Mauryan and Alexander;
+  - the rulebook, builder and Army Book text for #87–#96 (RULINGS.md section 4);
+  - a points recheck for the Mugerri Šarri Retinue, Centeni and the Kāmboja units;
+  - the Reserve shooting reading;
+  - Charge arc ties;
+  - #90.
+- **Next AI candidates:**
+  - probe games on Ambushers, then strike-and-get-clear;
+  - foot Scouts (Takabārā);
+  - two seeds per pairing.
+
+## Earlier state (2026-12-03, after round robin 6)
 - **Commits since round robin 3:**
   - `fc26416`, `b17393d`, `234550a`, `2729ac3` (v0.11.92): rulings #87 (Closed Order sidestep), #88 (one 25% limit for Reserve, Scout and Ambush), #89 (side-edge Reserve arrival), #90 (Major Terrain left or right; the centre behind `window.SYR_VARIANT = { allowCentre: true }`), and the `noHoldShootBonus` variant. AI Reserves.
   - `ea132c6`: round robin 4 at 1500, baseline and the two variants (`tools/balance/bal4-1500-*.json`).
