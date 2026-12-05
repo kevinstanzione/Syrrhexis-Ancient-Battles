@@ -33,6 +33,7 @@ window.SYR_AIPLAY = (function () {
   const foes = (s, p) => R().onTable(s, other(p));
   const gap = (a, b) => Math.min(...U.footprints(a).flatMap(x => U.footprints(b).map(y => G.polyDistance(x, y))));
   const mv = u => M.moveValue(u);
+  const cmv = (s, u) => SYR_CHARGE.chargeMove(s, u);   // the Move a Charge doubles, bonuses included (#95, #96)
   const maxRange = u => Math.max(0, ...SYR_SHOOT.rangedWeapons(u).map(w => w.range || 0));
   // "Ranged" means its shooting is its main job: a weapon reaching 12" or more.
   const isRanged = u => maxRange(u) >= 12;
@@ -54,7 +55,7 @@ window.SYR_AIPLAY = (function () {
     const bottom = s.players[p].edge === "bottom";
     const list = R().onTable(s, p).map(u => {
       const n = nearest(s, u)[0], g = n ? guess(n.d) : 99, c = U.centre(u);
-      return { id: u.id, charge: g <= 2 * mv(u) ? 0 : 1, g, front: bottom ? s.board.h - c.y : c.y, screen: role(u) === "screen" ? 0 : 1 };
+      return { id: u.id, charge: g <= 2 * cmv(s, u) ? 0 : 1, g, front: bottom ? s.board.h - c.y : c.y, screen: role(u) === "screen" ? 0 : 1 };
     }).sort((a, b) => a.charge - b.charge || (a.charge === 0 ? a.g - b.g : 0) || (Math.abs(a.front - b.front) > 1 ? b.front - a.front : a.screen - b.screen));
     const assign = {}; list.forEach((x, i) => { assign[x.id] = i + 1; });
     return { type: "orders/assign", payload: { player: p, assign }, say: "places its Order Tokens" };
@@ -152,7 +153,7 @@ window.SYR_AIPLAY = (function () {
   // so it can't Charge a unit standing well off to its side or behind it: null.
   function chargeThreat(s, o, v) {
     const a = U.centre(o), b = U.centre(v), L = Math.hypot(b.x - a.x, b.y - a.y);
-    if (L < 0.01) return { reach: 2 * mv(o), factor: 1 };
+    if (L < 0.01) return { reach: 2 * cmv(s, o), factor: 1 };
     if (o.order === "closed" && o.tray) {
       const f = G.forward(o.facing), r = G.right(o.facing), dx = b.x - a.x, dy = b.y - a.y;
       const side = Math.max(0, Math.abs(dx * r.x + dy * r.y) - o.tray.w / 2 - 1), ahead = dx * f.x + dy * f.y + o.tray.d / 2;
@@ -168,7 +169,7 @@ window.SYR_AIPLAY = (function () {
       else if (SYR_TERRAIN.isImpassable(f)) return null;
     }
     const capped = SYR_CHARGE.terrainCap(s, o, [path]).length > 0;
-    return { reach: capped ? mv(o) : 2 * mv(o), factor };
+    return { reach: capped ? cmv(s, o) : 2 * cmv(s, o), factor };
   }
   function danger(s, u, v, token) {
     let d = 0;
@@ -215,9 +216,9 @@ window.SYR_AIPLAY = (function () {
     foes(s, u.owner).forEach(o => {
       if (o.isWarmachine && role(u) !== "mounted") return;
       const g = guess(gap(v, o)), odds = power(u) / power(o);
-      const can = g <= 2 * mv(u) - 1;
+      const can = g <= 2 * cmv(s, u) - 1;
       const arc = arcFrom(o, v), angle = arc === "rear" ? 0.5 : arc === "front" ? 0 : 0.35;
-      const val = (can ? 1 : Math.max(0, 1 - (g - 2 * mv(u)) / 24)) * Math.min(2, odds) * (1 + 0.15 * (o.tokens.break || 0)) * (1 + pf.flank * angle * flankSens(o));
+      const val = (can ? 1 : Math.max(0, 1 - (g - 2 * cmv(s, u)) / 24)) * Math.min(2, odds) * (1 + 0.15 * (o.tokens.break || 0)) * (1 + pf.flank * angle * flankSens(o));
       best = Math.max(best, val);
     });
     return best * pf.aggr;
@@ -248,7 +249,7 @@ window.SYR_AIPLAY = (function () {
   function lane(s, u, v) {
     const en = foes(s, u.owner); if (!en.length) return null;
     const o = en.map(e => ({ e, d: gap(v, e) })).sort((a, b) => a.d - b.d)[0];
-    const a = U.centre(v), b = U.centre(o.e), L = Math.min(Math.hypot(b.x - a.x, b.y - a.y), 2 * mv(u) + 2);
+    const a = U.centre(v), b = U.centre(o.e), L = Math.min(Math.hypot(b.x - a.x, b.y - a.y), 2 * cmv(s, u) + 2);
     if (L < 0.5) return null;
     const ang = Math.atan2(b.x - a.x, -(b.y - a.y)), w = v.order === "closed" && v.tray ? v.tray.w : 2;
     const half = L / 2 + (v.order === "closed" && v.tray ? v.tray.d / 2 : 1);
@@ -269,7 +270,7 @@ window.SYR_AIPLAY = (function () {
     }
     if (r === "screen" || r === "shooter") {
       const fp = U.footprints(v);
-      const blocks = R().onTable(s, u.owner).filter(f => f.id !== u.id && ["line", "mounted"].includes(role(f)) && !SYR_CHARGE.locked(s, f) && gap(f, v) <= 2 * mv(f)).some(f => {
+      const blocks = R().onTable(s, u.owner).filter(f => f.id !== u.id && ["line", "mounted"].includes(role(f)) && !SYR_CHARGE.locked(s, f) && gap(f, v) <= 2 * cmv(s, f)).some(f => {
         const ln = lane(s, f, f); return ln && fp.some(q => G.polysOverlap(q, ln));
       });
       if (blocks) sc -= 0.25;
@@ -344,7 +345,7 @@ window.SYR_AIPLAY = (function () {
   function activation(s, u) {
     const near = nearest(s, u);
     if (!near.length) return [hold(s, u)];
-    const pf = profile(s, u), reach = 2 * mv(u), hasRun = !SYR_CARDS.synaspismos(s, u);
+    const pf = profile(s, u), reach = 2 * cmv(s, u), hasRun = !SYR_CARDS.synaspismos(s, u);
     const scored = [];
     // Charges: odds (power, the +1 Strength of a Charge), a flank or rear, a target close to breaking;
     // a failed Charge costs Army Morale, so it must think it reaches with a little to spare.
@@ -357,7 +358,7 @@ window.SYR_AIPLAY = (function () {
         if (n.g > allow - (c.align ? 1 + M.unwieldy(u) : 0) - 0.25) return;
         const flank = c.side && c.side !== "front", fleeing = n.o.tokens.action === "flee";
         const odds = power(u) * 1.15 / power(n.o) * (n.o.tokens.action === "hold" ? 0.85 : 1);
-        const theyCan = 2 * mv(n.o) >= n.d && !n.o.isWarmachine;   // it could Charge us next turn anyway
+        const theyCan = 2 * cmv(s, n.o) >= n.d && !n.o.isWarmachine;   // it could Charge us next turn anyway
         if (!fleeing && !flank && odds < (theyCan ? Math.min(pf.minOdds, 0.85) : pf.minOdds)) return;
         // Bumps: shoving its own unit out of line costs; brushing an enemy screen aside helps a little.
         const bumpSc = (c.bumps || []).reduce((a, bp) => { const b = s.units[bp.unit]; return a + (b && b.owner === u.owner ? -0.4 : 0.15); }, 0);
@@ -378,7 +379,7 @@ window.SYR_AIPLAY = (function () {
           // Caught afterwards: enemies that could reach it where it ends (about its Move back from here).
           const safe = mv(u) + Math.max(0, n.d);
           let risk = 0;
-          foes(s, u.owner).forEach(o => { if (o.isWarmachine || o.tokens.action === "flee") return; if (2 * mv(o) >= safe + gap(u, o) - n.d) risk += Math.max(0, power(o) / (power(u) * 0.8) - 0.7); });
+          foes(s, u.owner).forEach(o => { if (o.isWarmachine || o.tokens.action === "flee") return; if (2 * cmv(s, o) >= safe + gap(u, o) - n.d) risk += Math.max(0, power(o) / (power(u) * 0.8) - 0.7); });
           const sc = 1.0 + 12 * frac + (kind === "retreat" && n.o.order === "closed" ? 0.3 : 0) - pf.caution * Math.min(2, risk);
           scored.push({ sc, ev: { type: "unit/charge", payload: { unit: u.id, target: n.o.id, feign: kind }, say: `${u.name} makes a ${rule} on ${n.o.name}` } });
         });
@@ -717,9 +718,9 @@ window.SYR_AIPLAY = (function () {
         if (o.isWarmachine || o.tokens.action === "flee") return;
         const t = chargeThreat(s, o, v);
         if (t && gs[i] <= t.reach) { th++; risk += t.factor * Math.min(2, Math.max(0.3, power(o) / power(u))); }
-        else if (gs[i] <= 2 * mv(o) + mv(o)) risk += 0.1;   // a move and a Charge away
+        else if (gs[i] <= 2 * cmv(s, o) + mv(o)) risk += 0.1;   // a move and a Charge away
         const arc = arcFrom(o, v);
-        if (arc !== "front" && gs[i] <= 3 * mv(u) + 2) opp = Math.max(opp, (arc === "rear" ? 1 : 0.7) * flankSens(o) * Math.min(1.5, power(o) / power(u) + 0.5) * (gs[i] <= 2 * mv(u) ? 1 : 0.6));
+        if (arc !== "front" && gs[i] <= 3 * mv(u) + 2) opp = Math.max(opp, (arc === "rear" ? 1 : 0.7) * flankSens(o) * Math.min(1.5, power(o) / power(u) + 0.5) * (gs[i] <= 2 * cmv(s, u) ? 1 : 0.6));
       });
       const shoot = r >= 6 ? Math.max(0, 1 - Math.abs(dn - 0.75 * r) / 8) * (isRanged(u) ? 1 : 0.6) : 0;
       const ground = terrainCost(s, u, v, true) * (foot ? 0.3 : 1);
@@ -1057,7 +1058,7 @@ window.SYR_AIPLAY = (function () {
     "wall-of-shields":         { when: (s, p) => closeTo(s, p, 8, u => fam(u, "Warrior")) },
     "othismos":                { when: (s, p) => s.phase === "combat" && inMelee(s, p, u => M.hasRule(u, "Phalanx") && u.tokens.action === "charge") },
     "embolon":                 { when: (s, p) => closeTo(s, p, 12, u => u.order === "closed" && (fam(u, "Cavalry") || fam(u, "Chariot"))) },
-    "trampling-the-nine-bows": { when: (s, p) => own(s, p).some(u => fam(u, "Chariot") && foes(s, p).some(o => (o.tokens.break || o.tokens.action === "flee") && gap(u, o) <= 2 * mv(u))) },
+    "trampling-the-nine-bows": { when: (s, p) => own(s, p).some(u => fam(u, "Chariot") && foes(s, p).some(o => (o.tokens.break || o.tokens.action === "flee") && gap(u, o) <= 2 * cmv(s, u))) },
     "blood-for-huitzilopochtli": { when: (s, p) => closeTo(s, p, 8, u => (u.stats.chars || []).includes("Shaman")) },
     "thousand-gods-of-hatti":  { when: (s, p) => own(s, p).some(u => /Mešedi Retinue/.test(u.baseName || u.name)) && closeTo(s, p, 8) },
     "chariots-of-the-storm-god": { when: (s, p) => closeTo(s, p, 12, u => fam(u, "Chariot")) },

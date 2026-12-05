@@ -912,7 +912,7 @@ window.SYR_CARDS = (function () {
     const hg = eff(s, "thousand-gods-of-hatti", u.owner); if (hg && hg.move.includes(u.id)) { b += 1; notes.push("Thousand Gods of Hatti +1 Move"); }
     if (eff(s, "running-stele", u.owner) && WARRIORS.includes(u.type)) { b += 1; notes.push("Running Stele +1 Move"); }   // ruling #47
     if (crimisus(s, u)) { b -= 1; notes.push("Crimisus -1 Move"); }
-    if (custom(u, "Horse Runners") && germanicCav(s, u.owner).some(c => dist(c, u) <= 2 + EPS)) { b += 2; notes.push("Horse Runners +2 Move"); }
+    if (custom(u, "Horse Runners") && germanicCav(s, u.owner).some(c => dist(c, u) <= 2 + EPS)) { b += 1; notes.push("Horse Runners +1 Move"); }   // #96: +1 (was +2)
     if (custom(u, "Kāmboja Horses") && (kind === "run" || kind === "feign")) { b += 1; notes.push("Kāmboja Horses +1 Move"); }   // #95: +1 (was +2)
     return { bonus: b, notes };
   }

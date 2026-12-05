@@ -2335,6 +2335,25 @@
     const m = SYR_MOVE.moveValue(F.u("p1-u1"));
     const p = SYR_CHARGE.plan(F.st(), "p1-u1", "p2-u2", {});
     ok(p.ok && Math.abs(p.allowance - 2 * (m + 1)) < 1e-6, `Charge allowance 2 × (${m} + 1) = ${2 * (m + 1)}″`, p.fail || p.allowance);
+    // #96: Cavalry get +1 too (it was +2), and the AI's charge reach counts it.
+    pose(F, "p1-u5", 18, 40, 0);
+    const c = F.u("p1-u5"), mc = SYR_MOVE.moveValue(c);
+    ok(SYR_CHARGE.chargeMove(F.st(), c) === mc + 1, `#96 Hippeîs (Cavalry): +1 Move, not +2 (${mc} → ${mc + 1})`, SYR_CHARGE.chargeMove(F.st(), c));
+    ok(SYR_CHARGE.chargeMove(F.st(), F.u("p1-u1")) === m + 1 && F.u("p1-u1").sweepRound == null, "the estimate includes Spearhead and changes nothing");
+    return null;
+  });
+
+  test("#96 Horse Runners: +1 Move beside Germanic cavalry (was +2)", ok => {
+    const F = fight(198, F => { F.S.state.terrain.major = null; pose(F, "p1-u1", 24, 40, 0); pose(F, "p1-u5", 24 + 6, 40, 0); pose(F, "p2-u2", 24, 6, 180); });
+    const u = F.u("p1-u1"), m = SYR_MOVE.moveValue(u);
+    giveCustom(F, "p1-u1", "Horse Runners");
+    ok(SYR_CARDS.moveBonus(F.st(), u, "move").bonus === 0, "no bonus with no Germanic cavalry within 2″");
+    F.u("p1-u5").stats.custom = Object.assign({}, F.u("p1-u5").stats.custom, { Tribe: "Germanic" });
+    pose(F, "p1-u5", 24 + u.tray.w / 2 + F.u("p1-u5").tray.w / 2 + 1, 40, 0);
+    ok(SYR_CARDS.moveBonus(F.st(), u, "move").bonus === 1, "+1 Move with Germanic cavalry 1″ away", SYR_CARDS.moveBonus(F.st(), u, "move").bonus);
+    const run = SYR_MOVE.simulate(F.st(), u.id, { action: "run", steps: [{ t: "fwd", d: 1 }] });
+    ok(Math.abs(run.allowance - 2 * (m + 1)) < 1e-6, `a Run doubles it: 2 × (${m} + 1)`, run.allowance);
+    ok(SYR_CHARGE.chargeMove(F.st(), u) === m + 1, "the AI's charge reach counts it");
     return null;
   });
 

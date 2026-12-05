@@ -98,12 +98,19 @@ window.SYR_CHARGE = (function () {
     return cap;
   }
 
-  // Spearhead: +1 Move (+2 for Cavalry, Chariots, Elephants) for a unit that starts its activation
+  // Spearhead: +1 Move (#96; was +2 for Cavalry, Chariots, Elephants) for a unit that starts its activation
   // within 12" of a friendly unit with Spearhead and a Charge Action Token.
-  function spearhead(s, u) {
+  function spearhead(s, u, peek) {
     const sp = onTable(s).find(o => o.owner === u.owner && o.id !== u.id && o.stats.rules.includes("Spearhead") && o.tokens.action === "charge" && minDist(U.footprints(o), U.footprints(u)) <= SYR_CARDS.spearheadRange(s, o) + EPS);
-    if (sp && SYR_CARDS.spearheadRange(s, sp) > 12) u.sweepRound = s.round;   // Sweeping Flood: +1 Strength on the Charge
-    return sp ? (["Cavalry", "Chariot", "Elephant"].includes(fam(u.type)) ? 2 : 1) : 0;
+    if (sp && !peek && SYR_CARDS.spearheadRange(s, sp) > 12) u.sweepRound = s.round;   // Sweeping Flood: +1 Strength on the Charge
+    return sp ? 1 : 0;   // #96: +1 Move for every unit (no +2 for mounted units); doubled on the Charge (#95)
+  }
+
+  // The Move Value a Charge by u would double, bonuses included (Command cards, Horse Runners, Spearhead;
+  // #95, #96), for estimates such as the AI's charge reach. Changes nothing.
+  function chargeMove(s, u) {
+    if (!s.turn) return M.moveValue(u);
+    return M.moveValue(u) + SYR_CARDS.moveBonus(s, u, "charge").bonus + spearhead(s, u, true);
   }
 
   // ---------- Step 1: the charged side ----------
@@ -991,6 +998,6 @@ window.SYR_CHARGE = (function () {
     }
     return null;
   }
-  return { plan, apply, handlers, bumpPlaceProblem, spotOk, disciplined, terrainCap, pullFollow, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
+  return { chargeMove, plan, apply, handlers, bumpPlaceProblem, spotOk, disciplined, terrainCap, pullFollow, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
     _test: { pileOpenOpen, trail, pileClosedClosed, bumpClosed, spotOk } };   // internals, for tests.html
 })();
