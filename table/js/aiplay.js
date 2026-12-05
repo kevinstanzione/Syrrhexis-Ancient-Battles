@@ -80,13 +80,25 @@ window.SYR_AIPLAY = (function () {
       if (Math.abs(diff) > 135) turns.push({ t: "about" });
       else { let left = Math.abs(diff); const dir = diff > 0 ? "R" : "L"; while (left > 10) { const d = Math.min(45, left); turns.push({ t: "turn", dir, deg: Math.round(d) }); left -= d; } }
       const options = turns.length ? [turns, turns.slice(0, 1), []] : [[]];
-      for (const pre of options) { const b = best(d => pre.concat([{ t: "fwd", d }])); if (b) return { action, steps: b.steps, d: b.d }; }
+      for (const pre of options) { const b = best(d => pre.concat([{ t: "fwd", d }])); if (b) return withRoad(s, u, pt, { action, steps: b.steps, d: b.d }); }
       return null;
     }
     const c = U.centre(u), dx = pt.x - c.x, dy = pt.y - c.y, l = Math.hypot(dx, dy) || 1;
     const face = [{ t: "face", i: -1, facing: Math.round(bearing(c, pt)) }];
     const b = best(d => face.concat([{ t: "group", dx: dx / l * d, dy: dy / l * d }]));
-    return b ? { action, steps: b.steps, d: b.d } : null;
+    return b ? withRoad(s, u, pt, { action, steps: b.steps, d: b.d }) : null;
+  }
+  // The Straight Road (#95): 2" more along the road at the end of a Standard Move or Run, when the
+  // unit is on it and the extra move brings it closer to where it is going.
+  function withRoad(s, u, pt, pl) {
+    if (!["standard", "run"].includes(pl.action) || !M.roadUnder(s, u)) return pl;
+    const r0 = M.simulate(s, u.id, { action: pl.action, steps: pl.steps }); if (!r0.ok) return pl;
+    const road = M.roadUnder(s, u), ax = G.forward(road.facing), c0 = U.centre(r0.unit);
+    const dir = (pt.x - c0.x) * ax.x + (pt.y - c0.y) * ax.y >= 0 ? 1 : -1;
+    const steps = pl.steps.concat([u.order === "closed" ? { t: "road", d: 2 } : { t: "road", d: 2, dir }]);
+    const r1 = M.simulate(s, u.id, { action: pl.action, steps }); if (!r1.ok) return pl;
+    const c1 = U.centre(r1.unit), dist = c => Math.hypot(pt.x - c.x, pt.y - c.y);
+    return dist(c1) < dist(c0) - 0.5 ? Object.assign({}, pl, { steps, d: pl.d + 2 }) : pl;
   }
   // Can a Charge on `t` work, setting distance aside? A player sees whether the path is blocked
   // (a unit that can't be Bumped) and whether the target is straight ahead, so the AI checks the
@@ -141,8 +153,13 @@ window.SYR_AIPLAY = (function () {
     if (s.round >= 3 && pa.startMorale && pe.startMorale && pa.morale / pa.startMorale < pe.morale / pe.startMorale - 0.05) { pf.aggr *= 1.25; pf.caution *= 0.75; }
     // Low Training: more careful (Break tests are likelier to fail).
     if ((u.stats.training || 5) <= 4) pf.caution *= 1.3;
+    // Ambushers lie low until the lines meet (balance runs: 70% were caught by round 3-4).
+    if (ambushWait(s, u)) { pf.caution *= 1.6; pf.aggr *= 0.7; }
     return pf;
   }
+  // An Ambusher waits until round 4 or the first melee: it only strikes a flank or rear, a unit
+  // already Locked in combat, or a fleeing one, and otherwise keeps out of Charge reach.
+  const ambushWait = (s, u) => u.deployedAs === "ambush" && s.round < 4 && !foes(s, u.owner).some(o => SYR_CHARGE.locked(s, o));
   // How much danger a unit at pose `v` (a moved copy) is in from enemy Charges before it acts
   // again: each enemy that it guesses could reach it, weighted by how much stronger that enemy is.
   // How an enemy unit `o` could Charge a unit standing at `v`, judged along the straight path a
@@ -360,6 +377,7 @@ window.SYR_AIPLAY = (function () {
         const odds = power(u) * 1.15 / power(n.o) * (n.o.tokens.action === "hold" ? 0.85 : 1);
         const theyCan = 2 * cmv(s, n.o) >= n.d && !n.o.isWarmachine;   // it could Charge us next turn anyway
         if (!fleeing && !flank && odds < (theyCan ? Math.min(pf.minOdds, 0.85) : pf.minOdds)) return;
+        if (ambushWait(s, u) && !fleeing && !flank && !SYR_CHARGE.locked(s, n.o)) return;   // an Ambusher strikes only an exposed target
         // Bumps: shoving its own unit out of line costs; brushing an enemy screen aside helps a little.
         const bumpSc = (c.bumps || []).reduce((a, bp) => { const b = s.units[bp.unit]; return a + (b && b.owner === u.owner ? -0.4 : 0.15); }, 0);
         const sc = bumpSc + 1.2 * pf.aggr * Math.min(2.5, odds) + (flank ? pf.flank : 0) + (theyCan ? 0.3 : 0) + 0.2 * (n.o.tokens.break || 0) + (fleeing ? 1 : 0) - 0.3 * Math.max(0, n.g - (reach - 2));
@@ -926,7 +944,10 @@ window.SYR_AIPLAY = (function () {
     const all = SYR_SETUP.unitsOf(s, p).filter(u => u.status !== "table"), limit = SYR_SETUP.reserveCheck(s, p).limit;
     const plan = {}; let used = 0;
     const take = (u, mode) => { const c = u.stats.points || 0; if (used + c > limit) return false; plan[u.id] = mode; used += c; return true; };
-    all.filter(u => u.stats.rules.includes("Scout")).forEach(u => take(u, "scout"));
+    // Mounted Scouts wait in Reserve instead (round robins 4-6: Pródromoi, Explōrātōrēs and Hippeîs
+    // scouting were removed in 77-92% of games; Reserve units in 20%). If the limit is full they deploy normally.
+    const mountedU = u => ["Cavalry", "Chariot"].includes(M.family(u.type));
+    all.filter(u => u.stats.rules.includes("Scout")).forEach(u => take(u, mountedU(u) && !(u.grants || []).some(g => g.rule === "Scout") ? "reserve" : "scout"));   // a card that grants Scout (Kadesh Ambush) is played to Scout
     const reachers = SYR_SETUP.unitsOf(s, other(p)).filter(o => !o.isWarmachine && 2 * mv(o) >= 10).length;
     // Foot Ambushers always (Kevin, 2026-12-03): behind or beside the enemy line, where a Closed Order
     // unit can't Charge them without turning first, they are safe (forwardPose weighs it).
@@ -1226,5 +1247,5 @@ window.SYR_AIPLAY = (function () {
     return { seed: gameSeed, over: s.phase === "over", result: s.result || null, round: s.round, events: S.events.length, p1: pl("p1"), p2: pl("p2"), stuck, refused, counts, errors: S.errors.slice(), store: S };
   }
 
-  return { next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, deployPlan, declarePlan, arrivalPose, threats, sideOptions, flankSens, forwardPose, chargeThreat, shotDanger, scoreParts, terrainCost, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
+  return { activation, moveToward, ambushWait, next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, deployPlan, declarePlan, arrivalPose, threats, sideOptions, flankSens, forwardPose, chargeThreat, shotDanger, scoreParts, terrainCost, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
 })();

@@ -2431,6 +2431,50 @@
     return null;
   });
 
+  test("AI: mounted Scouts wait in Reserve; foot Scouts still Scout", ok => {
+    const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: 125 });
+    const d = (t, p) => S.dispatch(t, p), s = () => S.state;
+    const A = { name: "A", armyId: "greek", size: 1000, commands: [], units: [{ unitId: "hoplitai", comp: 0, chars: {} }, { unitId: "hoplitai-retinue", comp: 0, chars: {} }, { unitId: "toxotai", comp: 0, chars: {} }, { unitId: "psiloi", count: 8, chars: {} }, { unitId: "hippeis", comp: 0, chars: {} }] };
+    const B = { name: "B", armyId: "hittite", size: 1000, commands: [], units: [{ unitId: "hattian-infantry", comp: 0, chars: {} }] };
+    d("player/setArmy", { player: "p1", list: A, army: SYR_UNITS.buildArmy(A, "p1") }); d("player/setArmy", { player: "p2", list: B, army: SYR_UNITS.buildArmy(B, "p2") });
+    d("setup/begin", {});
+    const fp = s().firstPlayer, op = fp === "p1" ? "p2" : "p1";
+    d("setup/major", { player: fp, what: "type", value: "Sand" }); d("setup/major", { player: op, what: "location", value: "Left" });
+    d("cards/pickHand", { player: "p1", hand: [] }); d("cards/pickHand", { player: "p2", hand: [] });
+    d("terrain/pass", { player: s().setup.terrainTurn }); d("terrain/pass", { player: s().setup.terrainTurn });
+    const mine = SYR_SETUP.unitsOf(s(), "p1"), psi = mine.find(u => /Psil/.test(u.name)), hip = mine.find(u => /Hipp/.test(u.name));
+    psi.stats.rules.push("Scout"); hip.stats.rules.push("Scout");
+    const plan = SYR_AIPLAY.declarePlan(s(), "p1");
+    ok(plan[psi.id] === "scout", "the Psiloí (foot) Scout", plan[psi.id]);
+    ok(plan[hip.id] !== "scout", "the Hippeîs (Cavalry) don't Scout: Reserve, or deploy normally if the limit is full", plan[hip.id] || "deploy");
+    return null;
+  });
+
+  test("AI: an Ambusher waits until round 4 or the first melee, striking only an exposed target", ok => {
+    const F = fight(126, F => { F.S.state.terrain.major = null; headOn(F, 3); }, { p1: "p1-u1" });
+    turnOf(F, "p1");
+    const s = F.st(), u = F.u("p1-u1");
+    // Its real choices: those before Hold (after it come last-resort fallbacks for a unit that can't stay put).
+    const frontal = list => list.slice(0, list.findIndex(c => c.type === "unit/activate" && ["hold", "standard"].includes(c.payload.plan.action) && !c.payload.plan.steps.length) + 1 || list.length).some(c => c.type === "unit/charge" && c.payload.target === "p2-u2");
+    const free = SYR_AIPLAY.activation(s, u);
+    u.deployedAs = "ambush";
+    ok(SYR_AIPLAY.ambushWait(s, u), "deployed with Ambush, round 1, no melee yet: it waits");
+    ok(!frontal(SYR_AIPLAY.activation(s, u)), `no frontal Charge on the Hattian infantry 3″ away (without Ambush: ${frontal(free) ? "it Charges" : "no Charge either"})`);
+    ok(SYR_AIPLAY.profile(s, u).caution > SYR_AIPLAY.profile(Object.assign({}, s, { round: 4 }), u).caution, "more cautious while it waits");
+    ok(!SYR_AIPLAY.ambushWait(Object.assign({}, s, { round: 4 }), u), "from round 4 it fights as normal");
+    return null;
+  });
+
+  test("AI: a unit on the Straight Road takes the extra 2″ when it helps", ok => {
+    const F = fight(127, F => { F.S.state.terrain.major = null; pose(F, "p1-u1", 24, 44, 0); pose(F, "p2-u2", 40, 6, 180); });
+    const s = F.st(); s.terrain.features.push(Object.assign({}, SYR_TERRAIN.FEATURES["the-straight-road"], { id: "test-road", cardId: "the-straight-road", owner: "p1", x: 24, y: 36, facing: 0 }));
+    const pl = SYR_AIPLAY.moveToward(s, F.u("p1-u1"), "standard", { x: 24, y: 10 }, 30);
+    ok(pl && pl.steps.some(x => x.t === "road") && SYR_MOVE.simulate(s, "p1-u1", { action: "standard", steps: pl.steps }).ok, "straight up the road: a legal move ending with the road step", pl && JSON.stringify(pl.steps));
+    const back = SYR_AIPLAY.moveToward(s, F.u("p1-u1"), "standard", { x: 24, y: 47 }, 30);
+    ok(!back || !back.steps.some(x => x.t === "road"), "not when it would carry it away from where it is going", back && JSON.stringify(back.steps));
+    return null;
+  });
+
   test("#89 A Closed Order unit arriving along a side edge stands with its rear on the edge, facing in", ok => {
     const F = fight(123, () => {});
     const s = F.st(), u = F.u("p1-u5"), H = s.board.h;
@@ -2650,7 +2694,7 @@
     ok(a.every(x => !x.warnings.length && x.points <= 1000 && x.units.length >= 3), "two legal lists of at most 1000 points", a.map(x => `${x.points} pts, ${x.units.length} units, ${x.warnings.join("; ")}`).join(" / "));
     ok(Math.abs(a[0].points - a[1].points) <= 30, "within 3% of each other", `${a[0].points} vs ${a[1].points}`);
     const g = SYR_AIPLAY.playGame(1, { lists });
-    ok((g.counts["unit/place"] || 0) === a[0].units.length + a[1].units.length && !g.refused.length, "the AI deploys every unit, each placement legal", JSON.stringify(g.counts) + " " + g.refused.map(r => r.error).join("; ").slice(0, 200));
+    ok((g.counts["unit/place"] || 0) + (g.counts["reserve/arrive"] || 0) === a[0].units.length + a[1].units.length && !g.refused.length, "the AI deploys every unit (or brings it on from Reserve), each placement legal", JSON.stringify(g.counts) + " " + g.refused.map(r => r.error).join("; ").slice(0, 200));
     ok(g.over && g.result && !g.errors.length, "the game ends with a result and no reducer errors", g.stuck ? JSON.stringify(g.stuck).slice(0, 200) : g.errors.map(e => e.message).join("; "));
     return { st: () => g.store.state };
   });
