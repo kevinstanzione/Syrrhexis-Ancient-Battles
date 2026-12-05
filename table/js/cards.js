@@ -913,7 +913,7 @@ window.SYR_CARDS = (function () {
     if (eff(s, "running-stele", u.owner) && WARRIORS.includes(u.type)) { b += 1; notes.push("Running Stele +1 Move"); }   // ruling #47
     if (crimisus(s, u)) { b -= 1; notes.push("Crimisus -1 Move"); }
     if (custom(u, "Horse Runners") && germanicCav(s, u.owner).some(c => dist(c, u) <= 2 + EPS)) { b += 2; notes.push("Horse Runners +2 Move"); }
-    if (custom(u, "Kāmboja Horses") && (kind === "run" || kind === "feign")) { b += 2; notes.push("Kāmboja Horses +2 Move"); }
+    if (custom(u, "Kāmboja Horses") && (kind === "run" || kind === "feign")) { b += 1; notes.push("Kāmboja Horses +1 Move"); }   // #95: +1 (was +2)
     return { bonus: b, notes };
   }
   // Follow the Eagle: no Army Morale lost for a failed Charge within 12" of the Army Standard Bearer.

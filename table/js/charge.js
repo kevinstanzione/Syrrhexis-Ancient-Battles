@@ -147,14 +147,20 @@ window.SYR_CHARGE = (function () {
       if (M.negatedIn(s, u, rule)) { r.fail = `${rule} is negated in the terrain ${u.name} is in`; r.refuse = true; return r; }
       r.feign = opts.feign;
     }
-    const sp = opts.feign ? 0 : spearhead(s, u);
-    let allowance = opts.feign ? mv + (opts.feign === "charge" && SYR_CARDS.custom(u, "Kāmboja Horses") ? 2 : 0) : mv * 2 + sp;
+    // #95: Spearhead is a Move modifier, so it is part of the Move Value the Charge doubles (and the terrain limit).
+    const sp = opts.feign ? 0 : spearhead(s, u), mvC = mv + sp;
+    // Kāmboja Horses: +1 Move on a Feign Charge, its move away included (#95).
+    const kam = opts.feign === "charge" && SYR_CARDS.custom(u, "Kāmboja Horses") ? 1 : 0;
+    let allowance = opts.feign ? mv + kam : mvC * 2;
     if (sp) r.notes.push(`Spearhead: +${sp} Move`);
-    if (opts.feign) r.notes.push(`${opts.feign === "retreat" ? "Feign Retreat" : "Feign Charge"}: allowance is its Move (${mv}″)`);
-    r.move = mv;
+    if (kam) r.notes.push("Kāmboja Horses +1 Move");
+    if (opts.feign) r.notes.push(`${opts.feign === "retreat" ? "Feign Retreat" : "Feign Charge"}: allowance is its Move (${mv + kam}″)`);
+    r.move = mvC;
+    // The Straight Road (#95): a Charge with half the unit on the road at its start and at its end may reach 2" farther; never doubled.
+    r.road = !opts.feign && M.roadUnder(s, u) ? 2 : 0;
     if (opts.ignoreWall) r.ignoreWall = opts.ignoreWall;
     if (opts.bumpSide) r.bumpPref = opts.bumpSide;   // the player's choice of which way a unit in the path is Bumped
-    const out = u.order === "closed" ? planClosed(s, u, target, opts, r, allowance, mv) : planOpen(s, u, target, opts, r, allowance, mv);
+    const out = u.order === "closed" ? planClosed(s, u, target, opts, r, allowance, mvC) : planOpen(s, u, target, opts, r, allowance, mvC);
     // A wall in the way: the charge may still be declared if it could reach the enemy were the wall
     // not there; then the enemy defends the wall (Terrain, Defending a Wall).
     if (!out.ok && out.wallHit && !opts.ignoreWall && !opts.feign) {
@@ -277,14 +283,16 @@ window.SYR_CHARGE = (function () {
     sweeps.push(sweep);
     const cap = terrainCap(s, u, sweeps);
     if (cap.length && allowance > mv) { allowance = mv; r.notes.push(`${cap.join(" and ")}: Charge limited to Move ${mv}″`); }
-    r.distance = tHit; r.allowance = allowance; // the move after an Alignment turn is the last part: never rounded
+    const road = r.road && M.roadUnder(s, u, endPose) === M.roadUnder(s, u) ? r.road : 0;   // the Straight Road, last (#95)
+    r.distance = tHit; r.allowance = allowance + road; // the move after an Alignment turn is the last part: never rounded
     r.spent = spent + tHit;
-    if (r.spent > allowance + EPS) { r.fail = `too far: ${fmt(tHit)}″ away, ${fmt(allowance - spent)}″ left to Charge`; return failClosed(s, u, target, r, pose, spent, allowance, mv, sweeps); }
+    if (r.spent > allowance + road + EPS) { r.fail = `too far: ${fmt(tHit)}″ away, ${fmt(allowance + road - spent)}″ left to Charge`; return failClosed(s, u, target, r, pose, spent, allowance + road, mv, sweeps); }
     // Step 4: the path.
     const pathErr = pathCheck(s, u, target, sweep, endTray, r, f);
-    if (pathErr) { r.fail = pathErr; return failClosed(s, u, target, r, pose, spent, allowance, mv, sweeps); }
+    if (pathErr) { r.fail = pathErr; return failClosed(s, u, target, r, pose, spent, allowance + road, mv, sweeps); }
     // #84: crossing the Fossa (ending on it counts) halves the Move Allowance, as for any move.
-    if (r.broken === "Fossa") { allowance /= 2; r.allowance = allowance; if (r.spent > allowance + EPS) { r.fail = `too far: crossing the Fossa halves the Move Allowance (${fmt(r.spent)}″ needed, ${fmt(allowance)}″)`; return failClosed(s, u, target, r, pose, spent, allowance, mv, sweeps); } }
+    if (r.broken === "Fossa") { allowance /= 2; r.allowance = allowance + road; if (r.spent > allowance + road + EPS) { r.fail = `too far: crossing the Fossa halves the Move Allowance (${fmt(r.spent)}″ needed, ${fmt(allowance + road)}″)`; return failClosed(s, u, target, r, pose, spent, allowance + road, mv, sweeps); } }
+    if (road && r.spent > allowance + EPS) r.notes.push("The Straight Road: up to 2″ farther");
     // Step 5: move.
     r.ok = true; r.pose = endPose; r.sweeps = sweeps;
     return r;
@@ -321,11 +329,14 @@ window.SYR_CHARGE = (function () {
     const sweep = M.hull(base(0).concat(base(tHit)));
     const cap = terrainCap(s, u, [sweep]);
     if (cap.length && allowance > mv) { allowance = mv; r.notes.push(`${cap.join(" and ")}: Charge limited to Move ${mv}″`); }
-    r.distance = tHit; r.allowance = allowance; r.spent = tHit;   // a straight line: no rounding
-    if (r.spent > allowance + EPS) { r.fail = `too far: ${fmt(tHit)}″ away, ${fmt(allowance)}″ to Charge`; return failOpen(s, u, target, r, allowance, mv); }
+    // The Straight Road (#95): half the models on it at the start, and the Leader still on it at the Destination.
+    const road = r.road && M.roadUnder(s, u, null, [{ x: L.x + v.x * tHit, y: L.y + v.y * tHit }]) === M.roadUnder(s, u) ? r.road : 0;
+    r.distance = tHit; r.allowance = allowance + road; r.spent = tHit;   // a straight line: no rounding
+    if (r.spent > allowance + road + EPS) { r.fail = `too far: ${fmt(tHit)}″ away, ${fmt(allowance + road)}″ to Charge`; return failOpen(s, u, target, r, allowance + road, mv); }
     const pathErr = pathCheck(s, u, target, sweep, base(tHit), r, v);
-    if (pathErr) { r.fail = pathErr; return failOpen(s, u, target, r, allowance, mv); }
-    if (r.broken === "Fossa") { allowance /= 2; r.allowance = allowance; if (r.spent > allowance + EPS) { r.fail = `too far: crossing the Fossa halves the Move Allowance (${fmt(r.spent)}″ needed, ${fmt(allowance)}″)`; return failOpen(s, u, target, r, allowance, mv); } }   // #84
+    if (pathErr) { r.fail = pathErr; return failOpen(s, u, target, r, allowance + road, mv); }
+    if (r.broken === "Fossa") { allowance /= 2; r.allowance = allowance + road; if (r.spent > allowance + road + EPS) { r.fail = `too far: crossing the Fossa halves the Move Allowance (${fmt(r.spent)}″ needed, ${fmt(allowance + road)}″)`; return failOpen(s, u, target, r, allowance + road, mv); } }   // #84
+    if (road && r.spent > allowance + EPS) r.notes.push("The Straight Road: up to 2″ farther");
     r.ok = true;
     r.leaderPose = { i: pick.i, x: L.x + v.x * tHit, y: L.y + v.y * tHit, facing: face };
     r.sweeps = [sweep];

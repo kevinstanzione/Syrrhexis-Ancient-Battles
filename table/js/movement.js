@@ -17,6 +17,8 @@
 //   { t: "face", i, facing }        turn model i in place (free); i = -1 turns every model
 // Special moves (Musician, Commander), after the main move:
 //   { t: "special", by: "musician"|"commander", move: "fwd"|"back"|"left"|"right"|"turnL"|"turnR"|"toward"|"away", deg }
+// The Straight Road (#95), after the main move and before any Special Move:
+//   { t: "road", d, dir }           up to 2" more along the road (Closed Order: straight ahead; Open Order: dir +1 / -1 along it)
 window.SYR_MOVE = (function () {
   const G = SYR_GEOM, U = SYR_UNITS, T = SYR_TERRAIN;
   const EPS = 1e-6;
@@ -200,6 +202,49 @@ window.SYR_MOVE = (function () {
     return hz;
   }
 
+  // ---------- The Straight Road (#95) ----------
+  // The road a unit has at least half of its tray (Open Order: half of its models) on, or null.
+  // `pose` (Closed Order) or `models` (Open Order) test the unit somewhere else.
+  function roadUnder(s, u, pose, models) {
+    const rs = s.terrain.features.filter(f => f.ground === "Road");
+    if (!rs.length) return null;
+    return rs.find(f => {
+      const rp = T.corners(f), on = pt => G.pointInPoly(pt, rp);
+      if (u.order === "closed") {
+        const p = pose || u, poly = trayPoly(u, p), bb = G.bounds(poly);
+        let n = 0, k = 0;
+        for (let y = bb.y0 + 0.125; y < bb.y1; y += 0.25) for (let x = bb.x0 + 0.125; x < bb.x1; x += 0.25) if (G.pointInPoly({ x, y }, poly)) { n++; if (on({ x, y })) k++; }
+        return n > 0 && k >= n / 2 - EPS;
+      }
+      const ms = (models || u.models).filter(m => m.x != null);
+      return ms.length > 0 && ms.filter(m => on(m)).length >= ms.length / 2 - EPS;
+    }) || null;
+  }
+  // The flat extra move: never doubled, outside the Move Allowance, and only for a Standard Move or Run
+  // (a Charge gets it in charge.js) that had half the unit on the road at its start and its end.
+  function applyRoad(state, u0, u, st, r, action) {
+    const ROAD = 2;
+    if (action !== "standard" && action !== "run") { r.errors.add("The Straight Road's extra move follows a Standard Move, Run or Charge"); return; }
+    const road = roadUnder(state, u0), half = "The Straight Road: at least half the unit must be on the road for its whole move";
+    if (!road) { r.errors.add(half); return; }
+    const ax = G.forward(road.facing), f = G.forward(u.facing);
+    if (u.order === "closed" && Math.abs(f.x * ax.y - f.y * ax.x) > Math.sin(Math.PI / 180)) { r.errors.add("The Straight Road: the unit must face along the road to move along it"); return; }
+    if (roadUnder(state, u) !== road) { r.errors.add(half); return; }
+    const d = Math.min(ROAD, Math.max(0, st.d != null ? +st.d : ROAD));
+    if (d <= EPS) return;
+    if (u.order === "closed") {
+      const p = { x: u.x, y: u.y, facing: u.facing }, sw = sweepForward(u, p, d);
+      checkSweep(state, u, sw, r, action); r.sweepsExtra = (r.sweepsExtra || []).concat([sw]);
+      u.x += f.x * d; u.y += f.y * d;
+    } else {
+      const sg = st.dir === -1 ? -1 : 1, v = { x: ax.x * sg * d, y: ax.y * sg * d };
+      u.models.forEach(m => { if (m.x == null) return; const a = { x: m.x, y: m.y, facing: m.facing }, b = { x: m.x + v.x, y: m.y + v.y, facing: m.facing }, sw = sweepModel(m, a, b); checkSweep(state, u, sw, r, action); r.sweepsExtra = (r.sweepsExtra || []).concat([sw]); m.x = b.x; m.y = b.y; });
+      const c = U.centre(u); u.x = c.x; u.y = c.y;
+    }
+    if (roadUnder(state, u) !== road) r.errors.add("The Straight Road: the extra move must stay on the road");
+    r.flags.road = d; r.notes.push(`The Straight Road: ${fmt(d)}″ more along the road`);
+  }
+
   // ---------- Simulation ----------
   function simulate(state, unitId, plan, opts) {
     opts = opts || {};
@@ -218,14 +263,16 @@ window.SYR_MOVE = (function () {
     if (window.SYR_CARDS && state.turn && SYR_CARDS.bribed(state, u0) && action !== "hold") base = 0;
 
     // Marsh at the start of the activation (Elephants, Chariots, Warmachines).
+    let marshHalf = null;
     const startPolys = U.footprints(u);
     const whollyIn = (type) => startPolys.every(p => samples(p).every(pt => groundAt(state, pt, u) === type));
     if (["Elephant", "Chariot", "Warmachine"].includes(fam) && !surefooted(u, "Marsh") && whollyIn("Marsh") && !(window.SYR_CARDS && state.turn && SYR_CARDS.orontes(state, u))) {
       r.effects.breakTokens += 2; r.notes.push("Began wholly in a Marsh: 2 Break Tokens");
-      if (fam === "Elephant") { base /= 2; r.notes.push("Marsh: Move halved"); }
+      // #95: the halving comes after the terrain limit, so a Run that starts in the Marsh ends up at half Move.
+      if (fam === "Elephant") marshHalf = "Marsh: Move Allowance halved";
       else {
         const helper = others(state, u).find(o => o.order === "closed" && (o.stats.unitStrength || 0) > (u.stats.unitStrength || 0) && U.footprints(o).some(a => startPolys.some(b => G.polyDistance(a, b) <= 0.02)));
-        if (helper) { base /= 2; r.notes.push(`Marsh: Move halved (helped by ${helper.name})`); }
+        if (helper) marshHalf = `Marsh: Move Allowance halved (helped by ${helper.name})`;
         else { base = 0; r.notes.push("Stuck in a Marsh: cannot move without a larger Closed Order unit in contact"); }
       }
     }
@@ -242,8 +289,15 @@ window.SYR_MOVE = (function () {
     const sweepPolys = [];
     const chariotGap = (same) => (((u.crew || {}).horses || 0) >= 3 ? (same ? 2 : 3) : (same ? 1 : 2));
 
+    let road = null;
     for (const st of steps) {
       if (st.t === "special") { special++; continue; }      // applied after the main move
+      if (st.t === "road") {
+        if (special) r.errors.add("The Straight Road's extra move comes before any Special Move");
+        else if (road) r.errors.add("Only one extra move along the Straight Road");
+        road = st; continue;
+      }
+      if (road) { r.errors.add("The Straight Road's extra move comes at the end of the move: no moving or turning after it"); continue; }
       // A Special Move comes "at the end of the unit's Movement Step": nothing but the other Special
       // Move may follow it (the table used to apply it last whatever the order, so a forward move made
       // after a Commander turn went the old way).
@@ -292,7 +346,7 @@ window.SYR_MOVE = (function () {
           about = true; turns++;
           const p2 = { x: pose.x, y: pose.y, facing: G.norm(pose.facing + 180) };
           checkSweep(state, u, trayPoly(u, p2), r, action); sweepPolys.push(trayPoly(u, p2));
-          endLeg(); pose = p2; spent += Math.ceil(mv / 2 - EPS);
+          endLeg(); pose = p2; spent += Math.ceil(mv / 2 - EPS) + unwieldy(u);   // #94: half its Move Value, rounded up, plus Unwieldy (X)
         } else if (st.t === "open") {
           if (!u.canChooseOrder) { r.errors.add(`${u.name} cannot leave its tray`); continue; }
           u.x = pose.x; u.y = pose.y; u.facing = pose.facing;
@@ -323,7 +377,7 @@ window.SYR_MOVE = (function () {
     }
 
     spent += leg; modelLeg.forEach((L, i) => { if (L) modelSpent[i] += L.d; });   // the last part is exact
-    // Allowance: terrain first (whole move limited to Move), then walls and trenches halve it.
+    // Allowance: terrain first (whole move limited to Move), then walls, trenches and a Marsh start halve it.
     const touched = window.SYR_CARDS && state.turn ? SYR_CARDS.dropMarsh(state, u, terrainTouched(state, sweepPolys, u)) : terrainTouched(state, sweepPolys, u);
     let allowance = base;
     const openWarrior = fam === "Warrior" && u.order === "open";
@@ -333,7 +387,9 @@ window.SYR_MOVE = (function () {
       if (g === "Marsh") capBy.push(g);
     });
     if (capBy.length && allowance > mv) { allowance = mv; r.notes.push(`${capBy.join(" and ")}: Move Allowance limited to Move ${mv}″`); }
+    // #95: Move Value (with modifiers), then the action's allowance, then the terrain limit, then halving, then turns.
     if (r.flags.wall || r.flags.trench) { allowance /= 2; r.notes.push(`Crossing ${r.flags.wall || r.flags.trench}: Move Allowance halved`); }
+    if (marshHalf) { allowance /= 2; r.notes.push(marshHalf); }
     r.allowance = allowance;
 
     if (touched.has("Woodland") && fam === "Warmachine") r.errors.add("Warmachines cannot enter a Woodland");
@@ -353,6 +409,7 @@ window.SYR_MOVE = (function () {
     if (u.order === "closed") { u.x = pose.x; u.y = pose.y; u.facing = pose.facing; }
     else { u.models.forEach((m, i) => Object.assign(m, modelPose[i])); const c = U.centre(u); u.x = c.x; u.y = c.y; }
 
+    if (road) applyRoad(state, u0, u, road, r, action);
     // Special moves (Musician, Commander) after the Movement Step.
     if (special) applySpecials(state, u, plan, r, action);
 
@@ -423,7 +480,7 @@ window.SYR_MOVE = (function () {
   // while a move is being planned, models can be out of Cohesion part-way through.
   function endChecks(state, u, r, action, plan) {
     // #84: a unit on the Fossa may Hold there or turn in place; only a move that goes somewhere must end off it.
-    const inPlace = action === "hold" || !((plan && plan.steps) || []).some(x => ["fwd", "side", "model", "group", "open"].includes(x.t) || (x.t === "special" && !/^turn/.test(x.move)));
+    const inPlace = action === "hold" || !((plan && plan.steps) || []).some(x => ["fwd", "side", "model", "group", "open", "road"].includes(x.t) || (x.t === "special" && !/^turn/.test(x.move)));
     const fp = U.footprints(u), end = r.end;
     // A move that goes nowhere is the "undone" move of the rules: the unit stays where it began and
     // keeps its action, even if it began within 1" of an enemy (say, after a Melee ended) or on a wall.
@@ -497,7 +554,7 @@ window.SYR_MOVE = (function () {
       r.effects.hits.forEach(h => SYR_COMBAT.resolveHits(s, u, h.n, h.strength, h.why));
       // Moving or turning matters for Shooting (On the Move, Braced Shot, Unwieldy).
       const steps = p.plan.steps || [];
-      const moved = steps.some(x => ["fwd", "side", "model", "group", "about", "open"].includes(x.t) || (x.t === "special" && !/^turn/.test(x.move)));
+      const moved = steps.some(x => ["fwd", "side", "model", "group", "about", "open", "road"].includes(x.t) || (x.t === "special" && !/^turn/.test(x.move)));
       const turned = steps.some(x => x.t === "turn" || x.t === "face" || x.t === "about" || (x.t === "special" && /^turn/.test(x.move)));
       u.lastMove = { action: p.plan.action === "testudo" ? "hold" : p.plan.action, testudo: p.plan.action === "testudo" || undefined, spent: r.spent, modelSpent: u.order === "open" ? r.modelSpent : undefined, allowance: r.allowance, notes: r.notes, round: s.round, reserve: reserveMove || undefined, moved: moved || turned && u.order === "closed", turned };
       if (!reserveMove) u.activatedRound = s.round;
@@ -510,5 +567,5 @@ window.SYR_MOVE = (function () {
   // For charges: the same path and terrain checks as an ordinary move.
   function sweepProblems(state, u, poly, action, edgeOk, ignore) { const r = { errors: new Set(), flags: {} }; checkSweep(state, u, poly, r, action, edgeOk, ignore); return { errors: [...r.errors], flags: r.flags }; }
 
-  return { pathBody, simulate, moveValue, unwieldy, groundAt, family, turnPose, trayPoly, hasRule, cost, handlers, sweepProblems, terrainTouched, surefooted, hull, sweepForward, sweepTurn, hazards, applyHazards, groundsUnder, inDifficult, negatedIn };
+  return { roadUnder, pathBody, simulate, moveValue, unwieldy, groundAt, family, turnPose, trayPoly, hasRule, cost, handlers, sweepProblems, terrainTouched, surefooted, hull, sweepForward, sweepTurn, hazards, applyHazards, groundsUnder, inDifficult, negatedIn };
 })();

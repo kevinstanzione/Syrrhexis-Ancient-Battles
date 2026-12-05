@@ -104,7 +104,7 @@ window.SYR_SPECIAL = (function () {
   // straight forward; an Open Order unit's models go directly away from the defender. Up to its
   // Move, as far as possible, stopping more than 1" from every enemy. Then a Run token.
   function feignAway(s, u, def, res) {
-    const before = U.footprints(u), mv = M.moveValue(u) + (res.feign === "charge" && SYR_CARDS.custom(u, "Kāmboja Horses") ? 2 : 0);   // Kāmboja Horses
+    const before = U.footprints(u), mv = M.moveValue(u) + (res.feign === "charge" && SYR_CARDS.custom(u, "Kāmboja Horses") ? 1 : 0);   // Kāmboja Horses (+1, #95)
     let v;
     if (u.order === "closed") { u.facing = G.norm(u.facing + 180); v = G.forward(u.facing); }
     else {

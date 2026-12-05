@@ -2293,6 +2293,87 @@
     return null;
   });
 
+  test("#94 About Face costs half the Move Value, rounded up, plus Unwieldy (X)", ok => {
+    const F = fight(194, F => { F.S.state.terrain.major = null; pose(F, "p1-u1", 24, 34, 0); pose(F, "p2-u2", 24, 10, 180); });
+    const u = F.u("p1-u1"), m = SYR_MOVE.moveValue(u), x0 = SYR_MOVE.unwieldy(u);
+    const a = SYR_MOVE.simulate(F.st(), u.id, { action: "standard", steps: [{ t: "about" }] });
+    ok(a.ok && a.spent === Math.ceil(m / 2) + x0, `About Face costs ${Math.ceil(m / 2)} + ${x0}`, a.errors.join("; ") || a.spent);
+    u.stats.rules.push("Unwieldy (1)");
+    const b = SYR_MOVE.simulate(F.st(), u.id, { action: "standard", steps: [{ t: "about" }] });
+    ok(b.spent === Math.ceil(m / 2) + x0 + 1, "with Unwieldy (1) more it costs 1″ more", b.spent);
+    const left = m - b.spent;
+    const c = SYR_MOVE.simulate(F.st(), u.id, { action: "standard", steps: [{ t: "about" }, { t: "fwd", d: left + 0.5 }] });
+    ok(!c.ok && /Spent/.test(c.errors.join(";")), `and leaves that much less to move after it (${left}″)`, c.errors.join("; "));
+    return null;
+  });
+
+  test("#95 A Marsh start halves the allowance after the terrain limit: an Elephant's Run is half its Move", ok => {
+    const F = fight(195, F => { pose(F, "p2-u3", 24, 14, 180); pose(F, "p1-u1", 24, 40, 0); });
+    const s = F.st(), e = F.u("p2-u3"); e.type = "Elephant";
+    s.terrain.major = { type: "Marsh", location: "Center", rect: { x0: 14, y0: 4, x1: 34, y1: 26 } };
+    const m = SYR_MOVE.moveValue(e);
+    const run = SYR_MOVE.simulate(s, e.id, { action: "run", steps: [{ t: "fwd", d: 0.5 }] });
+    ok(Math.abs(run.allowance - m / 2) < 1e-6, `Run: limited to Move ${m}″, then halved to ${m / 2}″`, `${run.allowance} (${run.notes.join("; ")})`);
+    const std = SYR_MOVE.simulate(s, e.id, { action: "standard", steps: [{ t: "fwd", d: 0.5 }] });
+    ok(Math.abs(std.allowance - m / 2) < 1e-6, "Standard Move: half its Move as before", std.allowance);
+    return null;
+  });
+
+  test("#95 Kāmboja Horses: +1 Move on a Run (doubled with it), not on a Charge", ok => {
+    const F = fight(196, F => { F.S.state.terrain.major = null; pose(F, "p1-u5", 24, 40, 0); pose(F, "p2-u2", 24, 6, 180); });
+    const u = F.u("p1-u5"), m = SYR_MOVE.moveValue(u);
+    giveCustom(F, "p1-u5", "Kāmboja Horses");
+    const run = SYR_MOVE.simulate(F.st(), u.id, { action: "run", steps: [{ t: "fwd", d: 1 }] });
+    ok(Math.abs(run.allowance - 2 * (m + 1)) < 1e-6, `Run: 2 × (${m} + 1) = ${2 * (m + 1)}″`, run.allowance);
+    ok(SYR_CARDS.moveBonus(F.st(), u, "charge").bonus === 0, "no bonus on a Charge");
+    return null;
+  });
+
+  test("#95 Spearhead's +1 Move is part of the Move Value a Charge doubles", ok => {
+    const F = fight(197, F => { F.S.state.terrain.major = null; pose(F, "p1-u1", 24, 40, 0); pose(F, "p1-u2", 30, 40, 0); pose(F, "p2-u2", 24, 30, 180); });
+    F.u("p1-u2").stats.rules.push("Spearhead"); tok(F, "p1-u2", { action: "charge" });
+    const m = SYR_MOVE.moveValue(F.u("p1-u1"));
+    const p = SYR_CHARGE.plan(F.st(), "p1-u1", "p2-u2", {});
+    ok(p.ok && Math.abs(p.allowance - 2 * (m + 1)) < 1e-6, `Charge allowance 2 × (${m} + 1) = ${2 * (m + 1)}″`, p.fail || p.allowance);
+    return null;
+  });
+
+  test("#95 The Straight Road: a flat 2″ more along the road after a Standard Move, Run or Charge", ok => {
+    const road = s => { const f = Object.assign({}, SYR_TERRAIN.FEATURES["the-straight-road"], { id: "test-road", cardId: "the-straight-road", owner: "p1", x: 24, y: 36, facing: 0 }); s.terrain.features.push(f); return f; };
+    const F = fight(198, F => { F.S.state.terrain.major = null; pose(F, "p1-u1", 24, 44, 0); pose(F, "p2-u2", 40, 6, 180); });
+    const s = F.st(), u = F.u("p1-u1"), m = SYR_MOVE.moveValue(u);
+    road(s);
+    const a = SYR_MOVE.simulate(s, u.id, { action: "standard", steps: [{ t: "fwd", d: 3 }, { t: "road", d: 2 }] });
+    ok(a.ok && Math.abs(a.unit.y - 39) < 1e-6 && Math.abs(a.spent - 3) < 1e-6 && a.allowance === m, "3″ of its Move, then 2″ more along the road, outside the allowance", a.errors.join("; ") || `${a.unit.y}, spent ${a.spent} of ${a.allowance}`);
+    const run = SYR_MOVE.simulate(s, u.id, { action: "run", steps: [{ t: "fwd", d: 2 * m }, { t: "road", d: 2 }] });
+    ok(run.ok && Math.abs(run.unit.y - (44 - 2 * m - 2)) < 1e-6, "a Run gets the same flat 2″ (never doubled)", run.errors.join("; ") || run.unit.y);
+    const far = SYR_MOVE.simulate(s, u.id, { action: "standard", steps: [{ t: "road", d: 3 }] });
+    ok(far.ok && Math.abs(far.unit.y - 42) < 1e-6, "no more than 2″", far.errors.join("; ") || far.unit.y);
+    const after = SYR_MOVE.simulate(s, u.id, { action: "standard", steps: [{ t: "road", d: 2 }, { t: "fwd", d: 1 }] });
+    ok(!after.ok && /end of the move/.test(after.errors.join(";")), "it comes at the end of the move", after.errors.join("; "));
+    const turned = SYR_MOVE.simulate(s, u.id, { action: "standard", steps: [{ t: "turn", dir: "R", deg: 45 }, { t: "road", d: 2 }] });
+    ok(!turned.ok && /face along the road/.test(turned.errors.join(";")), "a Closed Order unit must face along the road", turned.errors.join("; "));
+    pose(F, "p1-u1", 12, 44, 0);
+    const off = SYR_MOVE.simulate(F.st(), u.id, { action: "standard", steps: [{ t: "fwd", d: 1 }, { t: "road", d: 2 }] });
+    ok(!off.ok && /half the unit/.test(off.errors.join(";")), "not for a unit off the road", off.errors.join("; "));
+    // Open Order: half its models on the road; every model moves along it.
+    const o = F.u("p1-u4");
+    F.d("unit/setPose", { unit: o.id, manual: true, x: 24, y: 41, facing: 0, models: o.models.map((mm, i) => ({ x: i % 2 ? 24.5 : 23.5, y: 38 + Math.floor(i / 2) * 1.2, facing: 0 })) });
+    const y0 = F.u("p1-u4").models.map(mm => mm.y);
+    const op = SYR_MOVE.simulate(F.st(), o.id, { action: "standard", steps: [{ t: "group", dx: 0, dy: -1 }, { t: "road", d: 2, dir: 1 }] });
+    ok(op.ok && op.unit.models.every((mm, i) => Math.abs(mm.y - (y0[i] - 3)) < 1e-6), "an Open Order unit: 1″ moved, then every model 2″ along the road", op.errors.join("; "));
+    // A Charge: up to 2" farther with the whole Charge on the road; without the road it falls short.
+    pose(F, "p1-u1", 24, 44, 0);
+    const t = F.u("p2-u2"), front = 44 - u.tray.d / 2, gap = 2 * m + 1;
+    pose(F, "p2-u2", 24, front - gap - t.tray.d / 2, 180);
+    const c = SYR_CHARGE.plan(F.st(), "p1-u1", "p2-u2", {});
+    ok(c.ok && /Straight Road/.test(c.notes.join(" ")), `${gap}″ away (Charge reach ${2 * m}″): it reaches along the road`, c.fail || c.notes.join("; "));
+    F.st().terrain.features = F.st().terrain.features.filter(f => f.id !== "test-road");
+    const c2 = SYR_CHARGE.plan(F.st(), "p1-u1", "p2-u2", {});
+    ok(!c2.ok && /too far/.test(c2.fail || ""), "without the road it is too far", c2.fail);
+    return null;
+  });
+
   test("#87 The AI's sidestep plans are legal Standard Moves", ok => {
     const F = fight(121, F => { F.S.state.terrain.major = null; pose(F, "p1-u1", 20, 34, 0); pose(F, "p1-u2", 20, 28, 0); pose(F, "p2-u2", 27, 14, 180); });
     const s = F.st(), u = F.u("p1-u1"), t = F.u("p2-u2");

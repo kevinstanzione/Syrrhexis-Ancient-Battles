@@ -236,6 +236,14 @@ window.SYR_MOVEUI = (function () {
           body += specials.includes(by) ? `<p class="muted">${label} used.</p>` : `<div class="choice"><span>${label}</span>${opts.map(([m, l]) => `<button class="small" data-mv="special" data-by="${by}" data-move="${m}">${l}</button>`).join("")}</div>`;
         });
       }
+      // The Straight Road (#95): up to 2" more along the road at the end of a Standard Move or Run.
+      const roadF = (plan.action === "standard" || plan.action === "run") && !specials.length && M.roadUnder(s, u);
+      const roadStep = plan.steps.find(x => x.t === "road");
+      if (roadStep) body += `<div class="choice"><span>Straight Road: <b>${f1(roadStep.d)}″</b> more along the road (up to 2″)</span><button class="small" data-mv="roadtrim" data-by="-0.25" ${roadStep.d <= 0.25 ? "disabled" : ""}>−¼″</button><button class="small" data-mv="roadtrim" data-by="0.25" ${roadStep.d >= 2 ? "disabled" : ""}>+¼″</button></div>`;
+      else if (roadF) {
+        const ax = G.forward(roadF.facing), toward = (s.players[u.owner].edge === "bottom" ? -1 : 1) * ax.y >= 0 ? 1 : -1;
+        body += `<div class="choice"><span>Straight Road (at the end of the move)</span>${closed ? `<button class="small" data-mv="road">2″ more ahead</button>` : `<button class="small" data-mv="road" data-dir="${toward}">2″ toward the enemy</button><button class="small" data-mv="road" data-dir="${-toward}">2″ away</button>`}</div>`;
+      }
       const lt = lastTurn(), ltd = lt ? (lt.deg != null ? lt.deg : 45) : 0, strictOn = strict();
       if (lt) body += `<div class="choice"><span>Last turn: <b>${ltd}°</b></span><button class="small" data-mv="trim" data-by="-5" ${ltd <= (strictOn ? 0 : 5) ? "disabled" : ""}>−5°</button><button class="small" data-mv="trim" data-by="5" ${ltd >= 45 ? "disabled" : ""}>+5°</button></div>`;
       const lf = strictOn && closed && plan.steps[plan.steps.length - 1];
@@ -278,6 +286,7 @@ window.SYR_MOVEUI = (function () {
       case "model": return `model ${x.i + 1}`;
       case "group": return `all ${f1(Math.hypot(x.dx, x.dy))}″`;
       case "face": return "turn models";
+      case "road": return `Straight Road ${f1(x.d)}″`;
       case "special": return /^turn/.test(x.move) ? `${x.by} turn ${x.move === "turnL" ? "left" : "right"} ${x.deg || 45}°` : `${x.by} ${x.move}${x.d != null ? ` ${f1(x.d)}″` : ""}`;
       default: return x.t;
     }
@@ -294,6 +303,8 @@ window.SYR_MOVEUI = (function () {
       case "open": push({ t: "open" }); break;
       case "special": push({ t: "special", by: d.by, move: d.move, deg: 45 }); break;
       case "trim": if (trimTurn(+d.by)) ctx.render(); break;
+      case "road": push({ t: "road", d: 2, dir: d.dir != null ? +d.dir : 1 }); break;
+      case "roadtrim": { const rs = plan.steps.find(x => x.t === "road"); if (rs) { rs.d = Math.max(0.25, Math.min(2, Math.round((rs.d + +d.by) * 100) / 100)); ctx.render(); } break; }
       case "fwdtrim": if (trimForward(+d.by)) ctx.render(); break;
       case "restart": returnToStart(); break;
       case "shift": if (trimShift(+d.by)) ctx.render(); break;
