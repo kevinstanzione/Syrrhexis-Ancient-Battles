@@ -37,7 +37,8 @@ window.SYR_AIPLAY = (function () {
   const maxRange = u => Math.max(0, ...SYR_SHOOT.rangedWeapons(u).map(w => w.range || 0));
   // "Ranged" means its shooting is its main job: a weapon reaching 12" or more.
   const isRanged = u => maxRange(u) >= 12;
-  const canHold = (s, u) => !u.rtdChild && !SYR_CARDS.cannotHold(s, u);
+  // An Open Order unit out of 1" Cohesion can't Hold: it must move (round robin 8: 8 refused Holds).
+  const canHold = (s, u) => !u.rtdChild && !SYR_CARDS.cannotHold(s, u) && (u.order !== "open" || SYR_SETUP.cohesion(u));
   const deg = r => r * 180 / Math.PI;
   const norm180 = a => { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; };
   function bearing(from, to) { return ((deg(Math.atan2(to.x - from.x, -(to.y - from.y))) % 360) + 360) % 360; }

@@ -328,7 +328,11 @@ AI v0.11.99. The same 32 games (8 Ambush armies × 4 opponents, 1500 points), lo
 - **Fix 3:** backing off from a threat aimed at the mirror of the enemy's centre, so a unit 1" from an enemy could only back off 0.4". It now aims a full move away.
 - **Result (same 32 games):** removed 43 → 36 of 66 (65% → 55%); Charged by the enemy in round 2 as its first event 14 → 5 (after fix 1 alone); damage dealt the same (about 4.8 per unit). 0 refused moves, 0 errors.
 - Strike-and-get-clear as such wasn't needed: the losses came from bad Charges and the broken back-off, not from staying in contact after a win.
-- **Next:** a round robin to see the whole effect (the flank-odds rule changes every army's Charges).
+- **Round robin 8** (`tools/balance/bal8-1500.json`, write-up `tools/balance/report-bal8-1500.md`), same 182 games as round robin 7:
+  - Ambushers: removed 71% → 57%, Army Morale caused per 100 points 18.0 → 31.2; most Ambush units are now near break-even (Martu still −6.3 a game);
+  - 19% fewer Charges by all armies; Kush and Sumer (Ambusher armies) won less, Alexander more;
+  - 8 refused moves, all a skirmish unit out of 1" Cohesion trying to Hold (the table lets it only move). Fixed in v0.11.100: the AI offers no Hold then.
+- **Next:** foot Scouts (Takabārā: −10.7 a game, 77% removed) with the same probe approach.
 
 ## First version scope
 - One difficulty level. The AI plays one side and uses a premade army list written for it, with an AI-friendly Command deck.

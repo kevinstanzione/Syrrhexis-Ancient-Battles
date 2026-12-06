@@ -2492,6 +2492,19 @@
     return null;
   });
 
+  test("AI: an Open Order unit out of 1″ Cohesion doesn't try to Hold", ok => {
+    // Round robin 8: 8 refused Holds by skirmishers out of Cohesion (the table allows them only to move).
+    const F = fight(131, F => { F.S.state.terrain.major = null; pose(F, "p2-u2", 24, 6, 180); poseOpen(F, "p1-u4", 24, 30, 0);
+      const x = F.u("p1-u4"); F.d("unit/setPose", { unit: "p1-u4", manual: true, x: U.centre(x).x, y: U.centre(x).y, facing: 0, models: x.models.map((m, i) => ({ x: m.x + (i === x.models.length - 1 ? 4 : 0), y: m.y, facing: 0 })) }); }, { p1: "p1-u4" });
+    turnOf(F, "p1");
+    const s = F.st(), u = F.u("p1-u4");
+    ok(!SYR_SETUP.cohesion(u), "the Psiloí are out of Cohesion (one model 4″ off)");
+    ok(!SYR_MOVE.simulate(s, u.id, { action: "hold", steps: [] }).ok, "the table refuses a Hold");
+    const ch = SYR_AIPLAY.activation(s, u);
+    ok(!ch.some(c => c.type === "unit/activate" && c.payload.plan.action === "hold"), "the AI offers no Hold", ch.slice(0, 3).map(c => c.say).join("; "));
+    return null;
+  });
+
   test("AI: a unit on the Straight Road takes the extra 2″ when it helps", ok => {
     const F = fight(127, F => { F.S.state.terrain.major = null; pose(F, "p1-u1", 24, 44, 0); pose(F, "p2-u2", 40, 6, 180); });
     const s = F.st(); s.terrain.features.push(Object.assign({}, SYR_TERRAIN.FEATURES["the-straight-road"], { id: "test-road", cardId: "the-straight-road", owner: "p1", x: 24, y: 36, facing: 0 }));

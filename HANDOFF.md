@@ -1,8 +1,8 @@
 # Handoff: AI vs AI balance testing (2026-12-05)
 
-This is for a fresh Claude session picking up where the last one stopped. It was last updated on 2026-12-05 after round robin 7. **Start with "Latest state" just below**: the sections further down are older notes, kept for context.
+This is for a fresh Claude session picking up where the last one stopped. It was last updated on 2026-12-05 after round robin 8. **Start with "Latest state" just below**: the sections further down are older notes, kept for context.
 
-## Latest state (2026-12-05, after round robin 7)
+## Latest state (2026-12-05, after round robin 8)
 - **Since round robin 6:**
   - builder 0.52.5 points (`3423f00`) and the Army Book rebuilt (`aa1ce15`);
   - rulings #94 and #95 (v0.11.96, `ba51484`) and #96 (v0.11.97, `221e9c6`), all built; #85 and #86 ticked;
@@ -21,10 +21,11 @@ This is for a fresh Claude session picking up where the last one stopped. It was
   - the Reserve shooting reading;
   - Charge arc ties;
   - #90.
-- **AI v0.11.99 (after round robin 7):** probe games found Ambushers Charging enemy flanks and rears at any odds and losing; a flank or rear Charge now needs 0.9 odds (every unit), Ambush placement only values flanks it could win, and backing off aims a full move away. Probe: Ambushers removed 65% → 55%. See the twelfth playtest in `table/AI-MODE.md`. 176 scenarios pass; `?v=` is `0.11.99`.
+- **AI v0.11.99 (after round robin 7):** probe games found Ambushers Charging enemy flanks and rears at any odds and losing; a flank or rear Charge now needs 0.9 odds (every unit), Ambush placement only values flanks it could win, and backing off aims a full move away. See the twelfth playtest in `table/AI-MODE.md`.
+- **Round robin 8** (v0.11.99; `tools/balance/bal8-1500.json`, write-up `tools/balance/report-bal8-1500.md`): Ambushers removed 71% → 57% and cause 31.2 per 100 points instead of 18.0; 19% fewer Charges overall; Mauryan 69%, Alexander 38%; Kush (27%) and Sumer (31%) fell.
+- **AI v0.11.100:** an Open Order unit out of 1" Cohesion no longer tries to Hold (round robin 8's 8 refused moves). 177 scenarios pass; `?v=` is `0.11.100`.
 - **Next AI candidates:**
-  - round robin 8 to measure v0.11.99;
-  - foot Scouts (Takabārā);
+  - foot Scouts (Takabārā, −10.7 a game, 77% removed): probe them the same way;
   - two seeds per pairing.
 
 ## Earlier state (2026-12-03, after round robin 6)
