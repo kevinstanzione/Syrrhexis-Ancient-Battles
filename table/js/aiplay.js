@@ -377,6 +377,10 @@ window.SYR_AIPLAY = (function () {
         const odds = power(u) * 1.15 / power(n.o) * (n.o.tokens.action === "hold" ? 0.85 : 1);
         const theyCan = 2 * cmv(s, n.o) >= n.d && !n.o.isWarmachine;   // it could Charge us next turn anyway
         if (!fleeing && !flank && odds < (theyCan ? Math.min(pf.minOdds, 0.85) : pf.minOdds)) return;
+        // A flank or rear Charge must still win the Melee: the target loses Reach and Collision (#86),
+        // but its models in contact strike back. Probe games (2026-12-05): below 0.9 odds, flank and
+        // rear Charges won 7 Melees of 27; at 0.9 or more, 24 of 27 (Ambushers mostly lost them in round 1).
+        if (!fleeing && flank && odds < (SYR_CHARGE.locked(s, n.o) ? 0.7 : 0.9)) return;
         if (ambushWait(s, u) && !fleeing && !flank && !SYR_CHARGE.locked(s, n.o)) return;   // an Ambusher strikes only an exposed target
         // Bumps: shoving its own unit out of line costs; brushing an enemy screen aside helps a little.
         const bumpSc = (c.bumps || []).reduce((a, bp) => { const b = s.units[bp.unit]; return a + (b && b.owner === u.owner ? -0.4 : 0.15); }, 0);
@@ -432,7 +436,10 @@ window.SYR_AIPLAY = (function () {
     const labels = ["", ", bearing left", ", bearing right"].concat(flankPts.length ? [", round its right flank", ", round its left flank"] : [], aside.length ? [", stepping aside left", ", stepping aside right"] : [], advance.length ? [" (advancing straight ahead)", " (advancing on the enemy line)"] : []);
     const seen = new Set();
     // Back off from the nearest enemy (the threat), not from the target it was heading for.
-    const thc = U.centre(near[0].o), awayPt = { x: 2 * c0.x - thc.x, y: 2 * c0.y - thc.y };
+    // (Aimed well beyond its Move: the mirror of the threat's centre was too close when the threat was
+    // near, so a unit 1" from an enemy backed off 0.4". Probe games, 2026-12-05.)
+    const thc = U.centre(near[0].o), awayD = Math.max(0.01, Math.hypot(c0.x - thc.x, c0.y - thc.y));
+    const awayPt = { x: c0.x + (c0.x - thc.x) / awayD * 30, y: c0.y + (c0.y - thc.y) / awayD * 30 };
     // (Backing off only when it's in danger where it stands.)
     if (danger(s, u, u, u.tokens.action) > 0.2) ["standard"].concat(hasRun ? ["run"] : []).forEach(action => {
       const pl = moveToward(s, u, action, awayPt, action === "run" ? 2 * mv(u) : mv(u)); if (!pl) return;
@@ -738,7 +745,8 @@ window.SYR_AIPLAY = (function () {
         if (t && gs[i] <= t.reach) { th++; risk += t.factor * Math.min(2, Math.max(0.3, power(o) / power(u))); }
         else if (gs[i] <= 2 * cmv(s, o) + mv(o)) risk += 0.1;   // a move and a Charge away
         const arc = arcFrom(o, v);
-        if (arc !== "front" && gs[i] <= 3 * mv(u) + 2) opp = Math.max(opp, (arc === "rear" ? 1 : 0.7) * flankSens(o) * Math.min(1.5, power(o) / power(u) + 0.5) * (gs[i] <= 2 * cmv(s, u) ? 1 : 0.6));
+        // Only a flank it could win a Charge into (the 0.9 odds activation() wants for one).
+        if (arc !== "front" && gs[i] <= 3 * mv(u) + 2 && power(u) * 1.15 / power(o) >= 0.9) opp = Math.max(opp, (arc === "rear" ? 1 : 0.7) * flankSens(o) * Math.min(1.5, power(o) / power(u) + 0.5) * (gs[i] <= 2 * cmv(s, u) ? 1 : 0.6));
       });
       const shoot = r >= 6 ? Math.max(0, 1 - Math.abs(dn - 0.75 * r) / 8) * (isRanged(u) ? 1 : 0.6) : 0;
       const ground = terrainCost(s, u, v, true) * (foot ? 0.3 : 1);

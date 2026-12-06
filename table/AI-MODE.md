@@ -319,6 +319,17 @@ AI v0.11.98, builder data 0.52.5 (`tools/balance/bal7-1500.json`), same 182 game
 - **Mauryan** wins 69%, 69% then 81%, and **Alexander** 44%, 19% then 23%: the only armies consistently out of line.
 - **Next:** probe what removes Ambushers, then try strike-and-get-clear; foot Scouts (Takabārā); Mauryan and Alexander with Kevin.
 
+### Twelfth AI vs AI playtest (2026-12-05, probe games: what removes Ambushers)
+AI v0.11.99. The same 32 games (8 Ambush armies × 4 opponents, 1500 points), logging every Ambush unit (66 a run), before and after each fix; and 12 games replayed to read the odds at every Charge.
+- **The cause:** 49 of 66 Ambushers opened with a Charge into an enemy flank or rear in round 1 or 2, and lost 56 of those 91 Melees. A flank or rear Charge skipped the odds check entirely, so a 6-model skirmish unit would Charge a 20-model block's rear and break. The wait (eleventh playtest) never applied, since a flank Charge was always allowed.
+- **The odds predict it:** below 0.9 power odds, flank and rear Charges won 7 Melees of 27; at 0.9 or more, 24 of 27.
+- **Fix 1:** a flank or rear Charge now needs 0.9 odds (0.7 if the target is already Locked); fleeing targets are still free. This applies to every unit, not only Ambushers.
+- **Fix 2:** Ambush placement only values an enemy's flank the unit could win a Charge into.
+- **Fix 3:** backing off from a threat aimed at the mirror of the enemy's centre, so a unit 1" from an enemy could only back off 0.4". It now aims a full move away.
+- **Result (same 32 games):** removed 43 → 36 of 66 (65% → 55%); Charged by the enemy in round 2 as its first event 14 → 5 (after fix 1 alone); damage dealt the same (about 4.8 per unit). 0 refused moves, 0 errors.
+- Strike-and-get-clear as such wasn't needed: the losses came from bad Charges and the broken back-off, not from staying in contact after a win.
+- **Next:** a round robin to see the whole effect (the flank-odds rule changes every army's Charges).
+
 ## First version scope
 - One difficulty level. The AI plays one side and uses a premade army list written for it, with an AI-friendly Command deck.
 - Later: building its own list, more difficulty levels (range error, less randomness, deeper look-ahead), two AI players (useful for automated test games), and better Command card play.

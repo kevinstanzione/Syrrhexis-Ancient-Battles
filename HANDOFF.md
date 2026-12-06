@@ -21,8 +21,9 @@ This is for a fresh Claude session picking up where the last one stopped. It was
   - the Reserve shooting reading;
   - Charge arc ties;
   - #90.
+- **AI v0.11.99 (after round robin 7):** probe games found Ambushers Charging enemy flanks and rears at any odds and losing; a flank or rear Charge now needs 0.9 odds (every unit), Ambush placement only values flanks it could win, and backing off aims a full move away. Probe: Ambushers removed 65% → 55%. See the twelfth playtest in `table/AI-MODE.md`. 176 scenarios pass; `?v=` is `0.11.99`.
 - **Next AI candidates:**
-  - probe games on Ambushers, then strike-and-get-clear;
+  - round robin 8 to measure v0.11.99;
   - foot Scouts (Takabārā);
   - two seeds per pairing.
 

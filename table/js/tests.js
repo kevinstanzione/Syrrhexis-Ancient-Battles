@@ -2465,6 +2465,33 @@
     return null;
   });
 
+  test("AI: a flank or rear Charge needs fair odds (a weak unit doesn't Charge a strong unit's rear)", ok => {
+    // Probe games (2026-12-05): Ambushers Charged enemy flanks and rears in round 1 whatever the odds
+    // and lost most of those Melees. Psiloí (power 40) behind the Karaš Ḫatti (power 100): no Charge;
+    // the Hippeîs (power 216) in the same spot: Charge the rear.
+    const setup = id => fight(128, F => { F.S.state.terrain.major = null; pose(F, "p2-u2", 24, 22, 180); if (id === "p1-u4") poseOpen(F, id, 24, 15, 180); else pose(F, id, 24, 14, 180); }, { p1: id });
+    const real = list => list.slice(0, list.findIndex(c => c.type === "unit/activate" && ["hold", "standard"].includes(c.payload.plan.action) && !c.payload.plan.steps.length) + 1 || list.length);
+    const rearCharge = (F, id) => { turnOf(F, "p1"); return real(SYR_AIPLAY.activation(F.st(), F.u(id))).some(c => c.type === "unit/charge" && c.payload.target === "p2-u2" && !c.payload.feign); };
+    const a = setup("p1-u4"), pl = SYR_CHARGE.plan(a.st(), "p1-u4", "p2-u2");
+    ok(pl.ok && (pl.arc || pl.side) === "rear", "the Psiloí could Charge the Karaš Ḫatti in the rear", pl.fail || pl.arc || pl.side);
+    ok(!rearCharge(a, "p1-u4"), "but at 0.46 odds it doesn't");
+    const b = setup("p1-u5");
+    ok(rearCharge(b, "p1-u5"), "the Hippeîs in the same spot Charge the rear");
+    return null;
+  });
+
+  test("AI: a unit in danger right next to an enemy can back off a full move", ok => {
+    // Probe games (2026-12-05): an Ambusher 1.2" from the enemy could only back off 0.4" (it aimed at
+    // the mirror of the enemy's centre), so it Held and was Charged.
+    const F = fight(129, F => { F.S.state.terrain.major = null; pose(F, "p2-u2", 24, 22, 0); poseOpen(F, "p1-u4", 24, 16.5, 180); }, { p1: "p1-u4" });
+    turnOf(F, "p1");
+    const s = F.st(), u = F.u("p1-u4"), c0 = U.centre(u);
+    const back = SYR_AIPLAY.activation(s, u).filter(c => c.type === "unit/activate" && /back, away/.test(c.say || ""));
+    const far = back.map(c => { const r = SYR_MOVE.simulate(s, u.id, c.payload.plan); return r.ok ? Math.hypot(U.centre(r.unit).x - c0.x, U.centre(r.unit).y - c0.y) : 0; });
+    ok(back.length && Math.max(...far) >= 5, "it is offered a back-off move of 5″ or more", far.map(d => d.toFixed(1)).join(", ") || "none offered");
+    return null;
+  });
+
   test("AI: a unit on the Straight Road takes the extra 2″ when it helps", ok => {
     const F = fight(127, F => { F.S.state.terrain.major = null; pose(F, "p1-u1", 24, 44, 0); pose(F, "p2-u2", 40, 6, 180); });
     const s = F.st(); s.terrain.features.push(Object.assign({}, SYR_TERRAIN.FEATURES["the-straight-road"], { id: "test-road", cardId: "the-straight-road", owner: "p1", x: 24, y: 36, facing: 0 }));
