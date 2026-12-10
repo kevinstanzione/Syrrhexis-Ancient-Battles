@@ -2916,6 +2916,9 @@
     const a = aztecKit({ 0: 2, 1: 2, 2: 3 }), kits = a.models.map(m => m.kit.join("+"));
     ok(a.arrangeable && kits.filter(k => /Tepoztōpīlli/.test(k)).length === 2 && kits.filter(k => /Quauholōlli/.test(k)).length === 2 && kits.filter(k => /Mācuahuitl/.test(k)).length === 11, "15 models: 2 spears, 2 clubs, 11 Mācuahuitl", kits.join(" "));
     ok(kits.filter(k => /Atlatl/.test(k)).length === 3, "3 models also carry an Atlatl", kits.join(" "));
+    // Atlatls go only with the Mācuahuitl or the Quauholōlli, never the Tepoztōpīlli (Kevin, 2026-12-10).
+    const b2 = aztecKit({ 0: 2, 1: 2, 2: 3, 4: 1 }).models.map(m => m.kit.join("+"));
+    ok(b2.filter(k => k === "Mācuahuitl+Atlatl").length === 3 && b2.filter(k => k === "Quauholōlli+Atlatl").length === 1 && !b2.some(k => /Tepoztōpīlli.*Atlatl/.test(k)), "3 Atlatls with Mācuahuitl, 1 with a club, none with a spear", b2.join(" "));
     ok(/^Tepoztōpīlli/.test(kits[0]) && /^Tepoztōpīlli/.test(kits[1]) && /^Mācuahuitl/.test(kits[2]) && /Quauholōlli/.test(kits[14]), "by default the spears stand in front, then the Mācuahuitl, the clubs last", kits.join(" "));
     const kitList = a.models.map(m => m.kit).concat([["Mācuahuitl"], ["Mācuahuitl"], ["Mācuahuitl"], ["Mācuahuitl"], ["Mācuahuitl"]]);
     const F = fight(243, F => { giveKits(F, "p2-u2", a, kitList); headOn(F); }, { p1: "p1-u1", p2: "p2-u2" });

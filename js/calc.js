@@ -294,6 +294,27 @@ window.NHB = (function () {
     };
   }
 
+  // Per-model options tied to a weapon ("with": e.g. Atlatls only for Mācuahuitl models): how many
+  // models carry that weapon after the other per-model choices.
+  function carriersOf(u, sel, weapon) {
+    const n = models(u, sel), opts = u.opts || [], k = i => Math.max(0, Math.min(n, (sel.counts && sel.counts[i]) || 0));
+    let took = 0, replaced = false, given = 0, optional = false;
+    opts.forEach((o, i) => {
+      if (o.kind !== "count") return;
+      if (o.replaces === weapon) { replaced = true; took += k(i); }
+      if (!o.with && (o.w || []).includes(weapon)) { optional = true; given += k(i); }
+    });
+    return replaced ? Math.max(0, n - took) : optional ? given : n;
+  }
+  // The most models option oi may have: the unit's size, or for a "with" option the models carrying
+  // that weapon, less those that already took another option giving the same weapon(s).
+  function countCap(u, sel, oi) {
+    const n = models(u, sel), o = (u.opts || [])[oi];
+    if (!o || !o.with) return n;
+    const same = (u.opts || []).reduce((a, x, i) => a + (i !== oi && x.kind === "count" && x.with === o.with && String(x.w) === String(o.w) ? ((sel.counts && sel.counts[i]) || 0) : 0), 0);
+    return Math.max(0, carriersOf(u, sel, o.with) - same);
+  }
+
   function warnings(u, sel) {
     const w = [];
     (u.chars || []).forEach((g, i) => {
@@ -301,6 +322,10 @@ window.NHB = (function () {
     });
     const lo = loadout(u, sel), n = models(u, sel);
     Object.entries(lo.groupUse || {}).forEach(([g, k]) => { const cap = (lo.groupCap || {})[g] ?? n; if (k > cap) w.push(cap < n ? `Only ${cap} models (half the unit) can swap weapons (${k} chosen)` : `Only ${n} models can swap weapons (${k} chosen)`); });
+    (u.opts || []).forEach((o, i) => {
+      const k = (sel.counts && sel.counts[i]) || 0;
+      if (o.kind === "count" && o.with && k > countCap(u, sel, i)) { const c = carriersOf(u, sel, o.with); w.push(`Only ${c} model${c === 1 ? "" : "s"} carry the ${o.with}, so at most ${countCap(u, sel, i)} can take the ${(o.w || [])[0] || "option"} (${k} chosen)`); }
+    });
     return w;
   }
 
@@ -404,6 +429,6 @@ window.NHB = (function () {
   }
 
   const charMorale = (name, t, parts) => parts ? parts.reduce((s, [n]) => s + charMorale(n, t), 0) : CHAR_MORALE[name] ? CHAR_MORALE[name](t) : 0;
-  return { mercSlots, armySlots, mercFit, charMorale, armorDef, models, ranksFiles, mixedSizes, loadout, armor, health, unitStrength, points, morale, armyMorale, moveValue, activeRules, chosenChars, warnings, summarize, saveFor, isOpen, CLOSED_ONLY, RETINUE };
+  return { mercSlots, armySlots, mercFit, charMorale, armorDef, models, ranksFiles, mixedSizes, countCap, carriersOf, loadout, armor, health, unitStrength, points, morale, armyMorale, moveValue, activeRules, chosenChars, warnings, summarize, saveFor, isOpen, CLOSED_ONLY, RETINUE };
 })();
 if (typeof module !== "undefined") module.exports = window.NHB;

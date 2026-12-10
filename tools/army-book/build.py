@@ -231,6 +231,13 @@ def options(u):
                 parts = [f"{ital(x['w'][0], u)} {per_model(x['c'], u)}" for x in grp]
                 combo = ' and '.join(parts) if len(parts) < 3 else ', '.join(parts[:-1]) + ' and ' + parts[-1]
                 out.append(f"Up to half the models (rounded down) may replace their {ital(o['replaces'], u)} with any combination of {combo}")
+        elif k == 'count' and o.get('with'):
+            # Options tied to a weapon (the Aztec Atlatl): one sentence naming every weapon that may take it.
+            grp = [x for x in u['opts'] if x.get('kind') == 'count' and x.get('with') and x.get('w') == o.get('w')]
+            if o is grp[0]:
+                withs = join_or([ital(x['with'], u) for x in grp])
+                name = re.sub(r'\s*\([^)]*models\)$', '', o['label'])
+                out.append(f"Models with a {withs} may take {ital(name, u)} {per_model(o['c'], u)}")
         elif k == 'count':
             out.append(f"Any model may take {ital(o['label'], u)} {per_model(o['c'], u)}")
         elif k == 'add':

@@ -143,6 +143,7 @@ Generic, Limit 2 each. Each targets 2 friendly units within 3” of each other t
 
 ### Outline notes (2026-12-01)
 - **Siege-only units:** some armies gain unique units that exist only for sieges, such as dismounted and light versions of existing troops. Likely listed as variants of the base unit so the builder can swap them in when a siege scenario is selected.
+- **Aztec siege unit idea (Kevin, 2026-12-10):** warriors with the large two-handed Mācuahuitl, no shield. Hassig describes a two-handed sword "about four inches wide and as tall as a man"; Cervera Obregón thinks the Spanish "two-handed" label meant the ordinary 70–80 cm sword. Thinly attested, so kept for the siege expansion rather than the field army.
 - **General-purpose units:** sappers, engineers and general siege equipment available to every army.
 - **Ladders, ropes and climbing:** rules for scaling walls and ramparts.
 - **Closed Order to Open Order:** ways to turn normally Closed Order infantry into Open Order, for example so a unit can climb a ladder or rampart.

@@ -176,9 +176,13 @@ window.SYR_UNITS = (function () {
     opts.filter(c => c.o.replaces && replaced.includes(c.o.replaces)).forEach(c => {
       for (let j = 0; j < c.k && next < ms.length; j++, next++) ms[next].kit = ms[next].kit.filter(w => w !== c.o.replaces).concat(c.o.w);
     });
-    // Options that add a weapon (an Atlatl, a sword): the first models that don't have it yet.
+    // Options that add a weapon (an Atlatl, a sword): the first models that don't have it yet; an
+    // option "with" a weapon goes only to models carrying it (Aztec Atlatls: Mācuahuitl or
+    // Quauholōlli models, never the Tepoztōpīlli).
+    const optW = opts.flatMap(c => c.o.w);
+    const fits = (m, wi) => !wi || m.kit.includes(wi) || (!replaced.includes(wi) && !optW.includes(wi));
     opts.filter(c => !(c.o.replaces && replaced.includes(c.o.replaces))).forEach(c => {
-      let k = c.k; ms.forEach(m => { if (k > 0 && !c.o.w.every(w => m.kit.includes(w))) { m.kit = m.kit.concat(c.o.w.filter(w => !m.kit.includes(w))); k--; } });
+      let k = c.k; ms.forEach(m => { if (k > 0 && fits(m, c.o.with) && !c.o.w.every(w => m.kit.includes(w))) { m.kit = m.kit.concat(c.o.w.filter(w => !m.kit.includes(w))); k--; } });
     });
     unit.stats.kitWeapons = [...new Set(ms.flatMap(m => m.kit))];
     // Default arrangement: the most models able to attack, i.e. short weapons in front and Reach

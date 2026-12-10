@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.53.1",
+    "version": "0.54.0",
     "synced": "2026-12-10",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -11762,18 +11762,29 @@ window.NHB_DATA = {
               "group": "weapon"
             },
             {
-              "label": "Atlatl dart-thrower",
+              "label": "Atlatl dart-thrower (Mācuahuitl models)",
               "kind": "count",
               "c": 2,
               "w": [
                 "Atlatl"
-              ]
+              ],
+              "with": "Mācuahuitl"
             },
             {
               "label": "Chīmalli shields (whole unit)",
               "kind": "add",
               "shield": "Chīmalli",
               "c": 1
+            },
+            {
+              "label": "Atlatl dart-thrower (Quauholōlli models)",
+              "kind": "count",
+              "c": 2,
+              "w": [
+                "Atlatl"
+              ],
+              "with": "Quauholōlli",
+              "pos": 2.5
             }
           ],
           "chars": [
@@ -11991,18 +12002,29 @@ window.NHB_DATA = {
               "group": "weapon"
             },
             {
-              "label": "Atlatl dart-thrower",
+              "label": "Atlatl dart-thrower (Mācuahuitl models)",
               "kind": "count",
               "c": 2,
               "w": [
                 "Atlatl"
-              ]
+              ],
+              "with": "Mācuahuitl"
             },
             {
               "label": "Chīmalli shields (whole unit)",
               "kind": "add",
               "shield": "Chīmalli",
               "c": 1
+            },
+            {
+              "label": "Atlatl dart-thrower (Quauholōlli models)",
+              "kind": "count",
+              "c": 2,
+              "w": [
+                "Atlatl"
+              ],
+              "with": "Quauholōlli",
+              "pos": 2.5
             }
           ],
           "chars": [

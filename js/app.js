@@ -205,16 +205,18 @@
         <select id="comp-${sel.uid}" data-act="comp" data-i="${idx}">${u.comps.map((c, ci) =>
           `<option value="${ci}" ${ci === (sel.comp || 0) ? "selected" : ""}>${c[0]} rank${c[0] > 1 ? "s" : ""} of ${c[1]} ${noun} (${c[0] * c[1]})</option>`).join("")}</select></div>`;
     }
-    const opts = (u.opts || []).map((o, oi) => {
+    // Options in display order: "pos" puts an option added later next to the one it belongs with
+    // (the Quauholōlli models' Atlatl after the Mācuahuitl models'), without changing saved indexes.
+    const opts = (u.opts || []).map((o, oi) => [o, oi]).sort((a, b) => (a[0].pos ?? a[1]) - (b[0].pos ?? b[1])).map(([o, oi]) => {
       if (o.kind === "swap") {
         return `<div class="field"><label class="label" for="sw-${sel.uid}-${oi}">${esc(o.label)}</label>
           <select id="sw-${sel.uid}-${oi}" data-act="swap" data-i="${idx}" data-o="${oi}">${o.choices.map((c, ci) =>
             `<option value="${ci}" ${ci === ((sel.swaps || {})[oi] || 0) ? "selected" : ""}>${esc(c.name)}${c.also ? ` (replaces ${esc(c.also)})` : ""}${c.c ? ` (+${c.c}/model${o.part ? " in these ranks" : ""})` : ""}</option>`).join("")}</select></div>`;
       }
       if (o.kind === "count") {
-        const n = NHB.models(u, sel), k = Math.min(n, (sel.counts || {})[oi] || 0);
+        const n = NHB.models(u, sel), k = Math.min(n, (sel.counts || {})[oi] || 0), cap = o.with ? NHB.carriersOf(u, sel, o.with) : n;
         return `<div class="field"><span class="label">${esc(o.label)} · +${o.c} each</span>
-          <div class="stepper"><button data-act="cdec" data-i="${idx}" data-o="${oi}" aria-label="Fewer">−</button><span class="num">${k} / ${n}</span><button data-act="cinc" data-i="${idx}" data-o="${oi}" aria-label="More">+</button></div></div>`;
+          <div class="stepper"><button data-act="cdec" data-i="${idx}" data-o="${oi}" aria-label="Fewer">−</button><span class="num">${k} / ${cap}</span><button data-act="cinc" data-i="${idx}" data-o="${oi}" aria-label="More">+</button></div></div>`;
       }
       const off = lo.disabled[oi];
       const on = !off && (sel.adds || {})[oi];
@@ -668,7 +670,11 @@
       case "remove": edit(() => state.units.splice(i, 1)); break;
       case "cinc": case "cdec": {
         const u = unitDef(sel.unitId, sel.src), n = NHB.models(u, sel), o = +b.dataset.o;
-        edit(() => { sel.counts = sel.counts || {}; sel.counts[o] = Math.max(0, Math.min(n, (sel.counts[o] || 0) + (act === "cinc" ? 1 : -1))); });
+        edit(() => {
+          sel.counts = sel.counts || {};
+          const k = sel.counts[o] || 0, cap = Math.min(n, NHB.countCap(u, sel, o));
+          sel.counts[o] = act === "cinc" ? (k < cap ? k + 1 : k) : Math.max(0, k - 1);
+        });
         break;
       }
       case "dup": edit(() => { const c = JSON.parse(JSON.stringify(sel)); c.uid = newUid(); openCards.add(c.uid); state.units.splice(i + 1, 0, c); }); break;

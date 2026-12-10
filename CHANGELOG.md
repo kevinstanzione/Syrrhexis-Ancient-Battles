@@ -6,6 +6,15 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.54.0 — 2026-12-10
+
+Aztec Atlatls go only with the Mācuahuitl or the Quauholōlli club, not the Tepoztōpīlli: the codices show atlatl darts held behind a shield, with a one-handed weapon, and a man-high polearm is the hardest to carry with them.
+
+- Cuāuhocēlōmeh and Cuāchicqueh: the Atlatl option is split into **Atlatl dart-thrower (Mācuahuitl models)** and **Atlatl dart-thrower (Quauholōlli models)**, same price (+2 pts per model). Each is capped at the models carrying that weapon; the stepper stops there and the card warns if a later change leaves too many.
+- Builder: a per-model option can be tied to a weapon (`"with"`), and an option can be shown out of its saved order (`"pos"`), so saved lists keep working. Old lists' Atlatls become Mācuahuitl models' Atlatls.
+- Army Book: "Models with a Mācuahuitl or Quauholōlli may take Atlatl dart-thrower (+2 pts per model)." Rebuilt.
+- Table v0.11.104: Atlatls go to the models carrying the weapon they were bought for. 181 scenario tests pass.
+
 ## 0.53.1 — 2026-12-10
 
 - Nga Tsut: the Long and Short rule is removed. The Equipment lines already say which ranks carry which weapon, Mixed Unit already has each model use its own weapon, and Unwieldy (X) already applies to a unit equipped with the weapon.
