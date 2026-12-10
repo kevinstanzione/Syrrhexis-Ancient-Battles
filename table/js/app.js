@@ -430,17 +430,35 @@
     } catch (e) { store.recordError(e, { where: "builderLists" }); }
     return out;
   }
+  // Lists to import: the builder's saved lists ("s" + index), then the sample lists by army ("x" + id).
   function openImport(player) {
     importFor = player;
     const lists = builderLists();
     $("#import-who").textContent = st().players[player].name;
-    $("#import-saved").innerHTML = lists.length
-      ? `<option value="">Choose…</option>` + lists.map((l, i) => `<option value="${i}">${esc(l.label)}</option>`).join("")
-      : `<option value="">No saved lists found in this browser</option>`;
+    const saved = lists.length
+      ? `<optgroup label="Saved in this browser">${lists.map((l, i) => `<option value="s${i}">${esc(l.label)}</option>`).join("")}</optgroup>`
+      : `<option value="" disabled>No saved lists found in this browser</option>`;
+    const samples = window.NHB_DATA.armies.map(a => {
+      const mine = SYR_SAMPLES.lists.filter(l => l.armyId === a.id);
+      return mine.length ? `<optgroup label="Sample lists: ${esc(a.name)}">${mine.map(l => `<option value="x${esc(l.id)}">${esc(l.name)}</option>`).join("")}</optgroup>` : "";
+    }).join("");
+    $("#import-saved").innerHTML = `<option value="">Choose…</option>` + saved + samples;
     $("#import-saved")._lists = lists;
-    $("#import-json").value = ""; $("#import-err").textContent = "";
+    $("#import-json").value = ""; $("#import-err").textContent = ""; $("#import-about").textContent = "";
     $("#import-dlg").showModal();
   }
+  function pickedList(v) {
+    if (!v) return null;
+    if (v[0] === "s") return ($("#import-saved")._lists[+v.slice(1)] || {}).list || null;
+    const l = SYR_SAMPLES.byId(v.slice(1));
+    return l ? JSON.parse(JSON.stringify(l)) : null;
+  }
+  $("#import-saved").addEventListener("change", guard("import.pick", () => {
+    const v = $("#import-saved").value, l = v[0] === "x" ? SYR_SAMPLES.byId(v.slice(1)) : null;
+    let pts = "";
+    try { if (l) pts = ` ${U.buildArmy(l, importFor).points} pts.`; } catch (e) { store.recordError(e, { where: "import.about" }); }
+    $("#import-about").textContent = l ? `${l.about}${pts}` : "";
+  }));
   function importList(player, list) {
     const army = U.buildArmy(list, player);
     const r = act("player/setArmy", { player, list, army });
@@ -453,7 +471,7 @@
     let list = null;
     try {
       if (raw) list = JSON.parse(raw);
-      else if (idx !== "") list = $("#import-saved")._lists[+idx].list;
+      else list = pickedList(idx);
     } catch (e) { toast("That isn't valid JSON", true); return; }
     if (!list) return;
     importList(importFor, list);

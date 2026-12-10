@@ -2972,6 +2972,24 @@
     return F;
   });
 
+  // ---------- Sample lists ----------
+  test("Sample lists: every list is a legal 2000-point army with a full Command deck", ok => {
+    const armies = new Set(SYR_SAMPLES.lists.map(l => l.armyId));
+    ok(NHB_DATA.armies.every(a => SYR_SAMPLES.lists.filter(l => l.armyId === a.id).length >= 2), "every army has at least 2 sample lists", NHB_DATA.armies.filter(a => !armies.has(a.id)).map(a => a.id).join(", "));
+    SYR_SAMPLES.lists.forEach(l => {
+      const a = U.buildArmy(l, "p1"), why = [].concat(a.warnings, a.skipped.map(x => `skipped ${x}`));
+      if (a.points > 2000 || a.points < 1975) why.push(`${a.points} pts`);
+      if (a.deck.length !== 6) why.push(`${a.deck.length} cards`);
+      if (a.units.length !== l.units.length) why.push(`${a.units.length} of ${l.units.length} units`);
+      ok(!why.length, `${l.id} (${l.name}): ${a.points} pts, ${a.units.length} units`, why.join("; "));
+    });
+    const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: 5 });
+    const r1 = S.dispatch("player/setArmy", { player: "p1", list: SYR_SAMPLES.p1, army: U.buildArmy(SYR_SAMPLES.p1, "p1") });
+    const r2 = S.dispatch("player/setArmy", { player: "p2", list: SYR_SAMPLES.p2, army: U.buildArmy(SYR_SAMPLES.p2, "p2") });
+    ok(r1.ok && r2.ok && S.dispatch("setup/begin", {}).ok, "the Sample game lists import and setup begins", [r1.error, r2.error].filter(Boolean).join("; "));
+    return { S };
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

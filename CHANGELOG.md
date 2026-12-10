@@ -6,6 +6,15 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## Table v0.11.105 — 2026-12-10
+
+Sample army lists in the table, for quick games and playtesting. The builder and its data are unchanged (0.54.0).
+
+- 28 lists, two per army, each 2000 points (1977 to 1998) with a 6-card Command deck. Sumerian City-States: Stele of the Vultures, Standard of Ur. Dynastic Egypt: Pharaoh's Chariotry, Divisions of Amun. Hittite Empire: Kadesh, The Thousand Gods. Neo-Assyrian Empire: Royal Chariot Charge, Archers of Aššur. Kingdom of Kush: Land of the Bow, Horses of Piye. Achaemenid Persia: Blot Out the Sun, All of Mankind. Classical Greece: The Spartan Line, Leuctra. Armies of Alexander: Gaugamela, The Successors. Qin China: Ten Thousand Crossbows, Changping. Mauryan Empire: The Four Arms, Kautilya's Army. Hannibal's Forces: Cannae, Defense of Carthage. European Barbarians: Gallic Warband, Teutoburg. Imperial Rome: The Legion, Frontier Field Force. Aztec Empire: Eagles and Jaguars, The Flower War Host.
+- Import dialog: the lists appear under "Sample lists", grouped by army, with a one-line description and the points total. **Sample game** now loads Kadesh against The Spartan Line (it was the old Hittite and Greek example lists).
+- AI fix: a unit given Ambush by Teutoburg must be placed touching the card's Dense Brush, and the AI only tried spots on a 2″ grid, which almost never touch it, so AI games stalled in the Ambush step. It now tries spots all round the brush, each slid in until the unit just touches it.
+- New scenario test: every sample list builds with no warnings, at 1975 to 2000 points, with 6 cards. 182 scenario tests pass. Every list also played a full AI vs AI game to the end of round 6.
+
 ## 0.54.0 — 2026-12-10
 
 Aztec Atlatls go only with the Mācuahuitl or the Quauholōlli club, not the Tepoztōpīlli: the codices show atlatl darts held behind a shield, with a one-handed weapon, and a man-high polearm is the hardest to carry with them.

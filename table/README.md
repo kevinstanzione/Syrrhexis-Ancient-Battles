@@ -8,6 +8,8 @@ Every rules question and ruling from building the table is listed in [RULINGS.md
 
 ## Status: Milestone 9 (battle Command cards)
 
+**Sample lists (2026-12-10).** Two ready-made 2000-point lists for every army, each with a 6-card Command deck, for quick games and playtesting. Pick them in the Import dialog under "Sample lists", grouped by army; each shows a one-line description and its points. A scenario test checks every list against the builder's rules (no warnings, 1975 to 2000 points, 6 cards), so a points change that breaks one shows up in `tests.html`.
+
 **Play vs AI (2026-12-02).** The "Play vs AI" button cycles through: the AI plays Player 2's army, Player 1's, both (AI vs AI, to watch), and off. The AI places its Order Tokens, activates its units (moves, Runs, Holds, Charges), shoots, makes its Combat Moves and answers every choice the table asks of its player (defender choices, card windows, Half Strength models and so on), after a short pause, with a message saying what it did. Against a person, starting each round and the Melee and Morale steps stay with the person; in AI vs AI the AI does those too. It judges distances by eye (about ±15%), so some of its Charges fall short. It also takes its setup steps and deploys its own army (battle line in the center, mounted units on the wings, skirmishers in front, shooters behind), and plays the Command cards it knows how to use (the easy ones in [AI-CARDS.md](AI-CARDS.md)), but doesn't place terrain or use Reserves, Scouts or Ambush yet. After an Undo it waits until the game moves on. Offline only; the setting belongs to this browser, not the saved game. How it works and what's next: [AI-MODE.md](AI-MODE.md).
 
 **Flaming Pigs and Fire Oxen (2026-12-02).** Once per game each, at the start of an Activation Phase (a button in the Command cards panel, like the Rolling Wagons), set them alight. Each pig (#83) looks all round, sees past units (only terrain that blocks lines of fire blocks it) and runs up to 12" straight at the nearest point of the closest enemy unit it can see, or is removed if it sees none; each ox runs up to 12" straight at the closest enemy unit (choosing another direction per ox is not on screen yet: use Manual adjust). They stop at the first unit or impassable terrain. An enemy unit reached takes a Fear Test: a pig gives a Break Token on a fail (Elephants fail automatically and take 2); an ox, on a fail, takes its Hold token, gives a Break Token and stops it Charging this round. A Flammable Obstacle reached burns. Then the marker is removed.
@@ -177,7 +179,7 @@ Two players share one screen. Secret information (Command hands, cards revealed 
 
 **Setting Up** follows rulebook chapter 9, step by step, in the Setup panel:
 
-1. **Armies**: import a list saved in the list builder on the same browser, or paste its JSON. **Sample game** loads two example armies with Command decks. **Begin setup** locks the lists.
+1. **Armies**: import one of the sample lists (two per army, under "Sample lists" in the Import dialog), a list saved in the list builder on the same browser, or paste a list's JSON. **Sample game** loads two of the sample lists (Kadesh against The Spartan Line). **Begin setup** locks the lists.
 2. **First Player** from the points bids (up to 25), with a roll-off on a tie.
 3. **Major Terrain**: the First Player picks its type or its location, and the other player picks the rest. The 1' × 4' strip is drawn on the board.
 4. **Command hands**: each player secretly picks 3 of their 6 cards.
@@ -221,7 +223,7 @@ Rounds (Orders, Activation, Combat, Morale) come in Milestone 3; movement rules 
 | `js/render.js` | Canvas drawing and camera |
 | `js/setupui.js` | Setup panel and the pass-the-device screens for Command cards |
 | `js/app.js` | The rest of the interface |
-| `js/samples.js` | Two example lists |
+| `js/samples.js` | The sample lists (two 2000-point lists per army) and the Quick battle setup |
 
 ## Game state and events
 

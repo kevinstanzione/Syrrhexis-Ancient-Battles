@@ -727,15 +727,25 @@ window.SYR_AIPLAY = (function () {
     const ecs = en.map(o => U.centre(o));
     // Units deploy facing any direction (#91): a Scout or Ambusher faces the nearest enemy (to 15°),
     // so its target is ahead of it for a Charge and inside its firing arc to shoot.
-    const poseAt = (x, y) => {
+    const faceAt = (x, y) => {
       const c = ecs.slice().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
-      const fc = G.norm(Math.round(bearing({ x, y }, c) / 15) * 15);
+      return G.norm(Math.round(bearing({ x, y }, c) / 15) * 15);
+    };
+    const ghost = (x, y, fc) => {
       const v = JSON.parse(JSON.stringify(u)); v.status = "table";
       let pose;
       if (u.order === "closed") { pose = { x, y, facing: fc }; Object.assign(v, pose); }
       else { pose = { x, y, facing: fc, models: U.layoutOpen(u, x, y, fc) }; v.models.forEach((m, i) => Object.assign(m, pose.models[i])); const cc = U.centre(v); v.x = cc.x; v.y = cc.y; v.facing = fc; }
-      return SYR_SETUP.deployProblems(s, v, mode).length ? null : { pose, v };
+      return { pose, v };
     };
+    const poseAt = (x, y, fc) => {
+      const t = ghost(x, y, fc == null ? faceAt(x, y) : fc);
+      return SYR_SETUP.deployProblems(s, t.v, mode).length ? null : t;
+    };
+    // Teutoburg: the Ambusher must touch the card's Dense Brush (setup.js), which a grid almost never
+    // hits exactly, so the game stalled in the Ambush step. Its spots are found around the brush
+    // instead: every 10°, the unit slid in toward the brush until it just touches it.
+    const tbBrush = mode === "ambush" && (u.grantFlags || []).includes("teutoburg") && s.terrain.features.find(f => f.owner === p && f.cardId === "teutoburg");
     const r = maxRange(u), pf = profile(s, u), foot = !["Cavalry", "Chariot", "Elephant"].includes(M.family(u.type)) && !u.isWarmachine;
     const score = v => {
       let th = 0, risk = 0, opp = 0;
@@ -758,20 +768,35 @@ window.SYR_AIPLAY = (function () {
     };
     // Every legal spot on a 2" grid, then the best one's neighbours on a 1" grid.
     const seen = new Map();
-    const at = (x, y) => {
-      const k = x + "," + y; if (seen.has(k)) return seen.get(k);
+    const at = (x, y, fc) => {
+      const k = x + "," + y + (fc == null ? "" : "," + fc); if (seen.has(k)) return seen.get(k);
       let out = null;
       if (x >= 0.5 && x <= W - 0.5 && y >= 0.5 && y <= H - 0.5) {
         const dc = Math.min(...ecs.map(c => Math.hypot(c.x - x, c.y - y)));
-        // Centre distances bound the gaps: a Scout must be over 12" from every enemy, an Ambusher within 12" of one.
-        if (!(mode === "scout" && dc < 12) && !(mode === "ambush" && dc > 22)) {
-          const t = poseAt(x, y);
+        // Centre distances bound the gaps: a Scout must be over 12" from every enemy, an Ambusher within 12" of one
+        // (a Teutoburg Ambusher goes by the brush instead).
+        if (!(mode === "scout" && dc < 12) && !(mode === "ambush" && dc > 22 && !tbBrush)) {
+          const t = poseAt(x, y, fc);
           if (t) out = Object.assign({ pose: t.pose }, score(t.v));
         }
       }
       seen.set(k, out); return out;
     };
     const pick = () => { let best = null; seen.forEach(c => { if (c && (!best || (c.th <= 1) - (best.th <= 1) > 0 || ((c.th <= 1) === (best.th <= 1) && (c.th <= 1 ? c.sc > best.sc : c.th < best.th || (c.th === best.th && c.sc > best.sc))))) best = c; }); return best; };
+    if (tbBrush) {
+      const bc = SYR_TERRAIN.corners(tbBrush), cx = bc.reduce((a, q) => a + q.x, 0) / bc.length, cy = bc.reduce((a, q) => a + q.y, 0) / bc.length;
+      const gapTo = v => Math.min(...U.footprints(v).map(fp => G.polyDistance(fp, bc)));
+      for (let a = 0; a < 360; a += 10) {
+        const dx = Math.sin(a * Math.PI / 180), dy = -Math.cos(a * Math.PI / 180), fc = faceAt(cx + dx * 8, cy + dy * 8);
+        let lo = 0, hi = 30;
+        if (gapTo(ghost(cx + dx * hi, cy + dy * hi, fc).v) <= 0.02) continue;
+        for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (gapTo(ghost(cx + dx * m, cy + dy * m, fc).v) > 0.02) hi = m; else lo = m; }
+        at(+(cx + dx * hi).toFixed(4), +(cy + dy * hi).toFixed(4), fc);
+      }
+      const best = pick();
+      if (debug && best) debug.push({ unit: u.name, mode: "ambush (Teutoburg)", at: [+best.pose.x.toFixed(1), +best.pose.y.toFixed(1)], th: best.th, sc: +best.sc.toFixed(2) });
+      return best ? best.pose : null;
+    }
     for (let x = 1; x <= W - 1; x += 2) for (let y = 1; y <= H - 1; y += 2) at(x, y);
     let best = pick();
     if (!best) return null;
