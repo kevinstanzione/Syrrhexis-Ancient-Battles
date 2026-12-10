@@ -209,7 +209,7 @@
       if (o.kind === "swap") {
         return `<div class="field"><label class="label" for="sw-${sel.uid}-${oi}">${esc(o.label)}</label>
           <select id="sw-${sel.uid}-${oi}" data-act="swap" data-i="${idx}" data-o="${oi}">${o.choices.map((c, ci) =>
-            `<option value="${ci}" ${ci === ((sel.swaps || {})[oi] || 0) ? "selected" : ""}>${esc(c.name)}${c.also ? ` (replaces ${esc(c.also)})` : ""}${c.c ? ` (+${c.c}/model)` : ""}</option>`).join("")}</select></div>`;
+            `<option value="${ci}" ${ci === ((sel.swaps || {})[oi] || 0) ? "selected" : ""}>${esc(c.name)}${c.also ? ` (replaces ${esc(c.also)})` : ""}${c.c ? ` (+${c.c}/model${o.part ? " in these ranks" : ""})` : ""}</option>`).join("")}</select></div>`;
       }
       if (o.kind === "count") {
         const n = NHB.models(u, sel), k = Math.min(n, (sel.counts || {})[oi] || 0);
@@ -492,9 +492,11 @@
   function loadoutText(x) {
     const bits = [];
     if (x.u.mixed) {
-      const kit = m => [...m.w, m.shield].filter(Boolean).join(", ") || "none";
-      bits.push(`${x.u.mixed.front.label}: ${kit(x.u.mixed.front)}`);
-      bits.push(`${x.u.mixed.rest.label}: ${kit(x.u.mixed.rest)}`);
+      // Weapons per part after any swap aimed at one part (lo.kit), e.g. the Nga Tsut's Paj in ranks 1 and 3.
+      const lk = x.lo.kit || {};
+      const kit = (m, part) => [...(lk[part] || m.w), m.shield].filter(Boolean).join(", ") || "none";
+      bits.push(`${x.u.mixed.front.label}: ${kit(x.u.mixed.front, "front")}`);
+      bits.push(`${x.u.mixed.rest.label}: ${kit(x.u.mixed.rest, "rest")}`);
       if (x.lo.body) bits.push(`All: ${x.lo.body}`);
       return bits.join(" · ");
     }

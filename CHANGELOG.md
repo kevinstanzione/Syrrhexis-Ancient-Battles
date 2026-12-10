@@ -6,6 +6,17 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.53.0 — 2026-12-10
+
+New Qin China unit: **Nga Tsut** (伍卒, "squad soldiers"), mixed polearm squads. Warrior, Mixed Unit, Move 6, Training 5, 10 pts per model, 4 ranks of 5 only.
+
+- Ranks 1 and 3 carry the Mu spear (8/5/5, Reach (1)), or the Paj sword-staff (10/5/5, Reach (1), Unwieldy (1)) for +1 pt per model in those ranks. Ranks 2 and 4 carry the Kwaj dagger-axe, or the Krak halberd for +1 pt per model in those ranks. No armor; Light Armor +1 pt per model.
+- Characters: Lead Captain (4), Musician (5), Standard Bearer (8). No Rear Captain.
+- Unit rule **Long and Short**: the front two ranks hold one of each weapon, each model strikes with its own weapon at that weapon's Length, and the Paj's Unwieldy (1) applies to the whole unit.
+- Builder: a weapon swap can now apply to one part of a rank-based Mixed Unit (`"part": "front"` or `"rest"`), costing per model in that part, and a Mixed Unit can alternate its two parts by rank (`"mixedLayout": "alternate"`). The list shows each part's weapons after the swap. The "most common save" note only shows when the parts' saves differ.
+- Table v0.11.101: alternating-rank weapons (ranks 1, 3 / ranks 2, 4) count their attacks by rank, and in a Melee a rank-based Mixed Unit's other part strikes alongside the chosen weapon. New scenario test; 178 pass.
+- Army Book rebuilt (126 pages).
+
 ## 0.52.5 — 2026-12-03
 
 Points: ten units repriced where the AI vs AI round robins (tools/balance, five runs at 1500 and 2000 points) and the points model (tools/points-model) agree. Per model, or per chariot for the Narkabāti.

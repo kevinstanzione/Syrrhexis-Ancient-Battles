@@ -1,8 +1,8 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.52.5",
-    "synced": "2026-11-28",
+    "version": "0.53.0",
+    "synced": "2026-12-10",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
       "Achaemenid Persia Army": "1hdxpY5jUEu8OthLoyHbMcwjkEKV4eRC4tXijL7JVfDo",
@@ -7356,6 +7356,153 @@ window.NHB_DATA = {
           }
         },
         {
+          "id": "nga-tsut",
+          "name": "Nga Tsut",
+          "type": "Warrior",
+          "desc": "mixed polearm squads",
+          "move": 6,
+          "training": 5,
+          "points": 10,
+          "comps": [
+            [
+              4,
+              5
+            ]
+          ],
+          "equip": [
+            "Mu",
+            "Kwaj"
+          ],
+          "gear": [],
+          "body": null,
+          "shield": null,
+          "mixed": {
+            "front": {
+              "label": "Ranks 1 and 3",
+              "w": [
+                "Mu"
+              ],
+              "shield": null
+            },
+            "rest": {
+              "label": "Ranks 2 and 4",
+              "w": [
+                "Kwaj"
+              ],
+              "shield": null
+            }
+          },
+          "mixedLayout": "alternate",
+          "opts": [
+            {
+              "label": "Ranks 1 and 3",
+              "kind": "swap",
+              "part": "front",
+              "choices": [
+                {
+                  "name": "Mu spear",
+                  "w": [
+                    "Mu"
+                  ],
+                  "c": 0
+                },
+                {
+                  "name": "Paj sword-staff",
+                  "w": [
+                    "Paj"
+                  ],
+                  "c": 1
+                }
+              ]
+            },
+            {
+              "label": "Ranks 2 and 4",
+              "kind": "swap",
+              "part": "rest",
+              "choices": [
+                {
+                  "name": "Kwaj dagger-axe",
+                  "w": [
+                    "Kwaj"
+                  ],
+                  "c": 0
+                },
+                {
+                  "name": "Krak halberd",
+                  "w": [
+                    "Krak"
+                  ],
+                  "c": 1
+                }
+              ]
+            },
+            {
+              "label": "Light Armor",
+              "kind": "add",
+              "body": "Light Armor",
+              "c": 1
+            }
+          ],
+          "chars": [
+            {
+              "one": [
+                [
+                  "Lead Captain",
+                  4
+                ]
+              ]
+            },
+            {
+              "one": [
+                [
+                  "Musician",
+                  5
+                ]
+              ]
+            },
+            {
+              "one": [
+                [
+                  "Standard Bearer",
+                  8
+                ]
+              ]
+            }
+          ],
+          "rules": [
+            "Mixed Unit"
+          ],
+          "custom": {
+            "Long and Short": "Ranks 1 and 3 carry the unit's thrusting weapon and ranks 2 and 4 its hooking weapon, so the front two ranks hold one of each. Each model strikes with its own weapon, at that weapon's Length. If ranks 1 and 3 take the Paj, its Unwieldy (1) applies to the whole unit."
+          },
+          "weapons": {
+            "Mu": [
+              "8",
+              "5",
+              "5",
+              "Reach (1)"
+            ],
+            "Kwaj": [
+              "7",
+              "5",
+              "5",
+              "Reach (1), Hooking"
+            ],
+            "Paj": [
+              "10",
+              "5",
+              "5",
+              "Reach (1), Unwieldy (1)"
+            ],
+            "Krak": [
+              "8",
+              "4",
+              "6",
+              "Reach (1), Hooking"
+            ]
+          }
+        },
+        {
           "id": "geng-da",
           "name": "Geng Da",
           "type": "Warrior",
@@ -12425,7 +12572,8 @@ window.NHB_DATA = {
     "Kwəng": "bow",
     "Truk Na": "bamboo crossbow",
     "Mu": "spear",
-    "Kəj": "KUHY"
+    "Kəj": "KUHY",
+    "Paj": "sword-staff"
   },
   "say": {
     "Eren": "EH-ren",
@@ -12716,7 +12864,9 @@ window.NHB_DATA = {
     "Truk Na": "TROOK NAH",
     "Mu": "MOO",
     "Kəj": "KUHY",
-    "Šmsw n Ḥm.f": "SHEM-soo en hem-EF"
+    "Šmsw n Ḥm.f": "SHEM-soo en hem-EF",
+    "Nga Tsut": "NGAH TSOOT",
+    "Paj": "PAI"
   },
   "mercs": {
     "id": "mercs",

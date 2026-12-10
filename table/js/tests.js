@@ -2881,6 +2881,31 @@
     return F;
   });
 
+  test("Nga Tsut: alternate ranks, both halves strike, the Paj makes the whole unit Unwieldy", ok => {
+    const list = { name: "t", armyId: "qin", size: 1000, commands: [], units: [
+      { unitId: "nga-tsut", comp: 0, swaps: {}, adds: {}, chars: {} },
+      { unitId: "nga-tsut", comp: 0, swaps: { 0: 1, 1: 1 }, adds: { 2: true }, chars: { 0: "Lead Captain" } }] };
+    const [a, b] = SYR_UNITS.buildArmy(list, "p1").units, wm = x => JSON.stringify(x.stats.weaponModels);
+    ok(a.stats.weaponModels.Mu.kind === "odd" && a.stats.weaponModels.Kwaj.kind === "even", "Mu in ranks 1 and 3, Kwaj in ranks 2 and 4", wm(a));
+    ok(b.stats.weaponModels.Paj.kind === "odd" && b.stats.weaponModels.Krak.kind === "even" && !b.stats.weaponModels.Mu && !b.stats.weaponModels.Kwaj, "each swap replaces only its own ranks' weapon", wm(b));
+    ok(a.stats.points === 200 && b.stats.points === 244, "10 per model, +1 per model in the swapped ranks, +1 per model Light Armor", `${a.stats.points}, ${b.stats.points}`);
+    ok(SYR_MOVE.unwieldy(a) === 0 && SYR_MOVE.unwieldy(b) === 1, "the Paj gives the whole unit Unwieldy (1), once", `${SYR_MOVE.unwieldy(a)}, ${SYR_MOVE.unwieldy(b)}`);
+    // On the table: give the Hittite infantry (4 ranks of 4) the second unit's kit and count its attacks.
+    const F = fight(242, F => { const k = F.u("p2-u2"); ["weapons", "weaponModels", "equip", "gear"].forEach(x => { k.stats[x] = b.stats[x]; }); headOn(F); }, { p1: "p1-u1", p2: "p2-u2" });
+    const s = F.st(), u = F.u("p2-u2");
+    const ws = SYR_MELEE.meleeWeapons(u), paj = ws.find(w => w.name === "Paj"), krak = ws.find(w => w.name === "Krak");
+    ok(SYR_MELEE.attackers(s, u, paj) === u.files && SYR_MELEE.attackers(s, u, krak) === u.files, "rank 1 strikes with the Paj and rank 2 with the Krak", `${SYR_MELEE.attackers(s, u, paj)}, ${SYR_MELEE.attackers(s, u, krak)} of ${u.files}`);
+    ok(SYR_MELEE.rankPartners(s, u, "Paj").map(w => w.name).join() === "Krak" && SYR_MELEE.rankPartners(s, u, "Krak").map(w => w.name).join() === "Paj", "whichever weapon is chosen, the other half strikes alongside it");
+    // The hoplites charge them head-on: in the Melee both halves strike, each at its own Length.
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
+    holdRest(F);
+    const ms = F.st().turn.combat.melees;
+    F.d("melee/resolve", { melee: ms[0].id, choices: {} });
+    const rec = F.st().combatLog.slice(-1)[0], mine = rec.strikes.filter(r => r.unit === "p2-u2").map(r => r.weapon);
+    ok(mine.includes("Paj") && mine.includes("Krak"), "the Paj and the Krak both strike", mine.join(", "));
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

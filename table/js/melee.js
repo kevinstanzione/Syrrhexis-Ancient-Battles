@@ -55,6 +55,15 @@ window.SYR_MELEE = (function () {
   function conjunctionWith(s, u, chosen) {
     return meleeWeapons(u).filter(w => w.name !== chosen && !weaponProblem(s, u, w) && (() => { const m = /in conjunction with (?:the )?([^.]+)/i.exec(w.ability || ""); return m && m[1].split(/\s+or\s+|,\s*/).map(x => x.trim()).includes(chosen); })());
   }
+  // Mixed Units by rank: each model uses its own weapon, so the other ranks' melee weapon strikes
+  // alongside the chosen one (Nga Tsut: ranks 1 and 3 and ranks 2 and 4). Ranged weapons (the
+  // Ṣāb Qašti's bows) and weapons every model carries are not included.
+  const RANK_KINDS = ["front", "rest", "odd", "even"];
+  function rankPartners(s, u, chosen) {
+    const wm = u.stats.weaponModels || {}, kind = (wm[chosen] || {}).kind;
+    if (!RANK_KINDS.includes(kind)) return [];
+    return meleeWeapons(u).filter(w => w.name !== chosen && !weaponProblem(s, u, w) && RANK_KINDS.includes((wm[w.name] || {}).kind) && wm[w.name].kind !== kind);
+  }
   // Default choice: the longest usable weapon.
   function defaultWeapon(s, u) { const ws = usable(s, u).filter(w => !w.problem).sort((a, b) => b.length - a.length); return ws.length ? ws[0].name : null; }
 
@@ -89,7 +98,11 @@ window.SYR_MELEE = (function () {
     // or the rear, a Closed Order unit loses Reach: only its front rank attacks (#86).
     const ranks = rankCounts(u), use = SYR_CARDS.setSpears(s, u) || engagedFlankOrRear(s, u) ? 1 : 1 + reachOf(w, s, u);
     let n = 0;
-    ranks.slice(0, use).forEach((c, k) => { if (spec.kind === "front" && k > 0) return; if (spec.kind === "rest" && k === 0) return; n += c; });
+    ranks.slice(0, use).forEach((c, k) => {
+      if (spec.kind === "front" && k > 0) return; if (spec.kind === "rest" && k === 0) return;
+      if (spec.kind === "odd" && k % 2) return; if (spec.kind === "even" && !(k % 2)) return;   // alternate ranks (Nga Tsut)
+      n += c;
+    });
     if (spec.kind === "count") n = Math.min(n, spec.n);
     return n;
   }
@@ -131,7 +144,7 @@ window.SYR_MELEE = (function () {
       const ws = usable(s, u);
       let w = ws.find(x => x.name === ch.weapon && !x.problem);
       if (!w) { const d = defaultWeapon(s, u); w = d ? ws.find(x => x.name === d) : null; }
-      const profiles = w ? [w].concat(conjunctionWith(s, u, w.name)) : [];
+      const profiles = w ? [w].concat(conjunctionWith(s, u, w.name), rankPartners(s, u, w.name)) : [];
       // Gain/Lose: only the highest-Accuracy group on hits, the highest-Strength group on wounds.
       const topAcc = Math.max(...profiles.map(p => +p.accuracy || 0)), topStr = Math.max(...profiles.map(p => +p.strength || 0));
       let gotHitGain = false, gotWoundGain = false;
@@ -503,5 +516,5 @@ window.SYR_MELEE = (function () {
     const w = usable(s, u).find(x => x.name === wname && !x.problem);
     return w ? attackers(s, u, w) * perModel(s, u, w) + u.stats.chars.filter(c => ["Lead Captain", "Tribal Leader"].includes(c)).length : 0;
   }
-  return { meleeAccMods, meleeStrMods, modelsInContact, trample, mainAttacks, findMelees, resolve, handlers, meleeWeapons, usable, defaultWeapon, attackers, perModel, collisionHits, conjunctionWith, chargeActive, engagedFlankOrRear, trainingNow };
+  return { meleeAccMods, meleeStrMods, modelsInContact, trample, mainAttacks, findMelees, resolve, handlers, meleeWeapons, usable, defaultWeapon, attackers, perModel, collisionHits, conjunctionWith, rankPartners, chargeActive, engagedFlankOrRear, trainingNow };
 })();

@@ -44,6 +44,11 @@ window.SYR_SHOOT = (function () {
     const files = u.files || alive;
     if (spec.kind === "front") return Math.min(alive, files);
     if (spec.kind === "rest") return Math.max(0, alive - files);
+    if (spec.kind === "odd" || spec.kind === "even") {   // alternate ranks (Nga Tsut), filled from the front
+      let n = 0;
+      for (let k = spec.kind === "odd" ? 0 : 1; k * files < alive; k += 2) n += Math.min(files, alive - k * files);
+      return n;
+    }
     if (spec.kind === "count") return Math.min(alive, spec.n);
     return alive;
   }

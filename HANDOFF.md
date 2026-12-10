@@ -2,6 +2,12 @@
 
 This is for a fresh Claude session picking up where the last one stopped. It was last updated on 2026-12-05 after round robin 8. **Start with "Latest state" just below**: the sections further down are older notes, kept for context.
 
+## Update 2026-12-10 (list builder session)
+- Builder 0.53.0 adds the Qin **Nga Tsut**, a Mixed Unit whose two weapon halves alternate by rank (`mixedLayout: "alternate"`, weaponModels kinds `odd`/`even`).
+- Table v0.11.101: `rankPartners` in melee.js makes a rank-based Mixed Unit's other part strike alongside the chosen weapon. That changes nothing for the existing front/rest units, whose second part shoots (Ṣāb Qašti, Sparabārā) or has no weapon (Eren's front rank).
+- Not changed: count-based Mixed Units (the Aztec Mācuahuitl/Tepoztōpīlli swaps, Đông Sơn Axemen) still strike with only the chosen weapon's models.
+- 178 scenarios pass. `?v=` is `0.11.101`; the table now loads armies.js, rules.js and calc.js with `?v=0.53.0`.
+
 ## Latest state (2026-12-05, after round robin 8)
 - **Since round robin 6:**
   - builder 0.52.5 points (`3423f00`) and the Army Book rebuilt (`aa1ce15`);

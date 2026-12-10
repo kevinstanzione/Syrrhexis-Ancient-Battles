@@ -210,7 +210,9 @@ def options(u):
         k = o['kind']
         if k == 'swap':
             ch = o['choices']
-            alts = [f"{ital(c['name'], u)} {per_model(c['c'], u)}" for c in ch[1:] if not c.get('also')]
+            # A swap aimed at one part of a Mixed Unit (e.g. the Nga Tsut's ranks 1 and 3) costs per model in those ranks.
+            pm = (lambda c: per_model(c, u).replace(' per model)', ' per model in these ranks)')) if o.get('part') else (lambda c: per_model(c, u))
+            alts = [f"{ital(c['name'], u)} {pm(c['c'])}" for c in ch[1:] if not c.get('also')]
             # A choice with "also" replaces more than the default (e.g. a two-handed weapon that also replaces
             # the Shield), so it gets its own sentence: "Replace X and Shield with Y (free)".
             extra = [f"Replace {ital(ch[0]['name'], u)} and {esc(c['also'])} with {ital(c['name'], u)} {per_model(c['c'], u)}"

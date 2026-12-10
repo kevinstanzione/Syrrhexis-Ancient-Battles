@@ -38,6 +38,14 @@ window.NHB = (function () {
     const c = u.comps[sel.comp || 0] || u.comps[0];
     return { ranks: c[0], files: c[1] };
   }
+  // Mixed Units by rank: models in the "front" and "rest" parts. Normally the 1st rank and the
+  // others; with mixedLayout "alternate" (Nga Tsut), ranks 1, 3, ... and ranks 2, 4, ...
+  function mixedSizes(u, sel) {
+    const rf = ranksFiles(u, sel);
+    if (!rf) return { front: 0, rest: 0 };
+    if (u.mixedLayout === "alternate") return { front: Math.ceil(rf.ranks / 2) * rf.files, rest: Math.floor(rf.ranks / 2) * rf.files };
+    return { front: rf.files, rest: rf.files * (rf.ranks - 1) };
+  }
 
   function chosenChars(u, sel) {
     const out = [];
@@ -58,9 +66,26 @@ window.NHB = (function () {
     const dropRules = [];   // special rules a choice takes away (e.g. Lbym lose Phalanx with the Roman kit)
     const addRules = [];    // special rules a choice grants (e.g. the Aga-ús Retinue's Heavy Shield gains Shieldwall)
     const opts = u.opts || [];
+    // Mixed Units by rank: each part's weapons, after any swap aimed at one part ("part": "front" or "rest").
+    // Such a swap replaces only that part's weapons and costs its "c" per model in that part.
+    const kit = u.mixed ? { front: (u.mixed.front.w || []).slice(), rest: (u.mixed.rest.w || []).slice() } : null;
+    const sizes = kit ? mixedSizes(u, sel) : null;
+    let partCost = 0;
     opts.forEach((o, i) => {
       if (o.kind !== "swap") return;
       const ch = o.choices[(sel.swaps && sel.swaps[i]) || 0];
+      if (o.part && kit) {
+        const old = kit[o.part];
+        if (ch.w) {
+          kit[o.part] = ch.w.slice();
+          weapons = weapons.filter(w => !old.includes(w));
+          kit[o.part].forEach(w => { if (!weapons.includes(w)) weapons.push(w); });
+        }
+        if (ch.dropRules) dropRules.push(...ch.dropRules);
+        if (ch.addRules) addRules.push(...ch.addRules);
+        partCost += (ch.c || 0) * sizes[o.part];
+        return;
+      }
       if (ch.w) weapons = ch.w.slice();
       if ("shield" in ch) shield = ch.shield;
       if ("body" in ch) body = ch.body;
@@ -86,7 +111,7 @@ window.NHB = (function () {
     // Mixed Units: some models take an option. Cost is per model taking it; the unit's
     // armor uses the most common save, so a shield counts only if most models carry it.
     const n = models(u, sel);
-    let countCost = 0; const mixed = []; const groupUse = {}; const groupCap = {};
+    let countCost = partCost; const mixed = []; const groupUse = {}; const groupCap = {};
     opts.forEach((o, i) => {
       if (o.kind !== "count") return;
       const k = Math.max(0, Math.min(n, (sel.counts && sel.counts[i]) || 0));
@@ -104,7 +129,7 @@ window.NHB = (function () {
       if (used >= n) weapons = weapons.filter(w => w !== o.replaces);
     });
     const gear = (gearOverride || u.gear || []).filter(g => !weapons.includes(g));
-    return { weapons, gear, shield, body, barding, crewPlus, perModel, disabled, countCost, mixed, groupUse, groupCap, dropRules, addRules };
+    return { weapons, gear, shield, body, barding, crewPlus, perModel, disabled, countCost, mixed, groupUse, groupCap, dropRules, addRules, kit };
   }
 
   function armorDef(u, name) {
@@ -137,10 +162,9 @@ window.NHB = (function () {
     lo = lo || loadout(u, sel);
     if (u.mixed) {
       // Mixed Unit: use the most common save, or the weaker if tied.
-      const rf = ranksFiles(u, sel);
       const front = armorCalc(u, lo.body, u.mixed.front.shield, lo.barding);
       const rest = armorCalc(u, lo.body, u.mixed.rest.shield, lo.barding);
-      const frontN = rf.files, restN = rf.files * (rf.ranks - 1);
+      const { front: frontN, rest: restN } = mixedSizes(u, sel);
       const useFront = frontN > restN || (frontN === restN && front.value < rest.value);
       if (u.frontArcArmor) {
         // Wall of Spara: the front arc uses the 1st Rank's armor; other arcs use the most common save.
@@ -149,7 +173,7 @@ window.NHB = (function () {
         return front;
       }
       const main = useFront ? front : rest;
-      main.mixedNote = `${u.mixed.front.label}: Armor ${front.value} (${front.save}); ${u.mixed.rest.label}: Armor ${rest.value} (${rest.save}). Unit uses the most common save.`;
+      if (front.value !== rest.value) main.mixedNote = `${u.mixed.front.label}: Armor ${front.value} (${front.save}); ${u.mixed.rest.label}: Armor ${rest.value} (${rest.save}). Unit uses the most common save.`;
       return main;
     }
     return armorCalc(u, lo.body, lo.shield, lo.barding);
@@ -380,6 +404,6 @@ window.NHB = (function () {
   }
 
   const charMorale = (name, t, parts) => parts ? parts.reduce((s, [n]) => s + charMorale(n, t), 0) : CHAR_MORALE[name] ? CHAR_MORALE[name](t) : 0;
-  return { mercSlots, armySlots, mercFit, charMorale, armorDef, models, ranksFiles, loadout, armor, health, unitStrength, points, morale, armyMorale, moveValue, activeRules, chosenChars, warnings, summarize, saveFor, isOpen, CLOSED_ONLY, RETINUE };
+  return { mercSlots, armySlots, mercFit, charMorale, armorDef, models, ranksFiles, mixedSizes, loadout, armor, health, unitStrength, points, morale, armyMorale, moveValue, activeRules, chosenChars, warnings, summarize, saveFor, isOpen, CLOSED_ONLY, RETINUE };
 })();
 if (typeof module !== "undefined") module.exports = window.NHB;

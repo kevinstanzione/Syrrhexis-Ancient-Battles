@@ -83,13 +83,15 @@ window.SYR_UNITS = (function () {
   }
 
   // Which models carry each weapon: all of them, only the 1st rank or only the other ranks
-  // (Mixed Units like the Ṣāb Qašti), or a counted number (per-model options).
+  // (Mixed Units like the Ṣāb Qašti), alternate ranks ("odd": ranks 1, 3...; "even": ranks 2, 4...,
+  // the Nga Tsut), or a counted number (per-model options).
   function weaponModels(u, x) {
     const out = {}, lo = x.lo, sel = x.sel;
     Object.keys(weaponsOf(u, lo)).forEach(n => { out[n] = { kind: "all" }; });
     if (u.mixed) {
-      (u.mixed.front.w || []).forEach(n => { out[n] = { kind: "front" }; });
-      (u.mixed.rest.w || []).forEach(n => { out[n] = { kind: "rest" }; });
+      const alt = u.mixedLayout === "alternate", kit = lo.kit || {};
+      (kit.front || u.mixed.front.w || []).forEach(n => { out[n] = { kind: alt ? "odd" : "front" }; });
+      (kit.rest || u.mixed.rest.w || []).forEach(n => { out[n] = { kind: alt ? "even" : "rest" }; });
     }
     (u.opts || []).forEach((o, i) => {
       if (o.kind !== "count") return;
