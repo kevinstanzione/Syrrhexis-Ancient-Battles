@@ -93,13 +93,17 @@ window.SYR_UNITS = (function () {
       (kit.front || u.mixed.front.w || []).forEach(n => { out[n] = { kind: alt ? "odd" : "front" }; });
       (kit.rest || u.mixed.rest.w || []).forEach(n => { out[n] = { kind: alt ? "even" : "rest" }; });
     }
+    // A weapon that several options replace (the Aztec Mācuahuitl, the Đông Sơn Rìu Xéo) keeps
+    // the models that took none of them.
+    const replaced = {};
     (u.opts || []).forEach((o, i) => {
       if (o.kind !== "count") return;
       const k = (sel.counts && sel.counts[i]) || 0;
       if (!k) return;
       (o.w || []).forEach(n => { out[n] = { kind: "count", n: k }; });
-      if (o.replaces && out[o.replaces]) out[o.replaces] = { kind: "count", n: Math.max(0, NHB.models(u, sel) - k) };
+      if (o.replaces && out[o.replaces]) replaced[o.replaces] = (replaced[o.replaces] || 0) + k;
     });
+    Object.entries(replaced).forEach(([n, k]) => { out[n] = { kind: "count", n: Math.max(0, NHB.models(u, sel) - k) }; });
     return out;
   }
 

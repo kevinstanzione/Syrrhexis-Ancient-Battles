@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.53.0",
+    "version": "0.53.1",
     "synced": "2026-12-10",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -7472,9 +7472,6 @@ window.NHB_DATA = {
           "rules": [
             "Mixed Unit"
           ],
-          "custom": {
-            "Long and Short": "Ranks 1 and 3 carry the unit's thrusting weapon and ranks 2 and 4 its hooking weapon, so the front two ranks hold one of each. Each model strikes with its own weapon, at that weapon's Length. If ranks 1 and 3 take the Paj, its Unwieldy (1) applies to the whole unit."
-          },
           "weapons": {
             "Mu": [
               "8",

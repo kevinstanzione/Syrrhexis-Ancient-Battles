@@ -6,6 +6,12 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.53.1 — 2026-12-10
+
+- Nga Tsut: the Long and Short rule is removed. The Equipment lines already say which ranks carry which weapon, Mixed Unit already has each model use its own weapon, and Unwieldy (X) already applies to a unit equipped with the weapon.
+- Table v0.11.102: in Mixed Units with per-model options (the Aztec Cuāuhocēlōmeh, Cuāchicqueh and Yāōnāmicqueh, Quimichtin, Yāōmotlatqueh, the Đông Sơn Axemen), every weapon group now strikes in a Melee, not only the chosen weapon's models. The attacking models go first to the chosen weapon, then to the other groups, longest weapon first; models with no melee weapon of their own (the Đông Sơn crossbowmen) use their sidearm. A weapon replaced by two options (the Mācuahuitl, the Rìu Xéo) now keeps the right number of models. New scenario test; 179 pass.
+- Army Book rebuilt.
+
 ## 0.53.0 — 2026-12-10
 
 New Qin China unit: **Nga Tsut** (伍卒, "squad soldiers"), mixed polearm squads. Warrior, Mixed Unit, Move 6, Training 5, 10 pts per model, 4 ranks of 5 only.

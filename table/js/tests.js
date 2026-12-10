@@ -2906,6 +2906,25 @@
     return F;
   });
 
+  test("Per-model Mixed Units: each weapon group strikes (Cuāuhocēlōmeh)", ok => {
+    const list = { name: "t", armyId: "aztec", size: 1000, commands: [], units: [
+      { unitId: "cuauhocelotl", comp: 0, swaps: {}, adds: {}, counts: { 0: 2, 1: 2 }, chars: {} }] };
+    const [a] = SYR_UNITS.buildArmy(list, "p1").units, wm = a.stats.weaponModels;
+    ok(wm["Tepoztōpīlli"].n === 2 && wm["Quauholōlli"].n === 2 && wm["Mācuahuitl"].n === 11, "the Mācuahuitl stays with the 11 models that took neither option", JSON.stringify(wm));
+    // On the table: give the Hittite infantry (ranks of 5) this kit; the hoplites charge them head-on.
+    const F = fight(243, F => { const k = F.u("p2-u2"); ["weapons", "weaponModels", "equip", "gear"].forEach(x => { k.stats[x] = a.stats[x]; }); headOn(F); }, { p1: "p1-u1", p2: "p2-u2" });
+    const s = F.st(), u = F.u("p2-u2"), tep = SYR_MELEE.meleeWeapons(u).find(w => w.name === "Tepoztōpīlli");
+    const al = SYR_MELEE.countAlloc(s, u, tep) || {};
+    ok(al["Tepoztōpīlli"] === 2 && al["Mācuahuitl"] === u.files - 2 && !al["Quauholōlli"] && !al["Tecpatl"], "the front rank: the 2 spears, then the Mācuahuitl (longer than the club) fill it", JSON.stringify(al));
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
+    holdRest(F);
+    const ms = F.st().turn.combat.melees;
+    F.d("melee/resolve", { melee: ms[0].id, choices: {} });
+    const rec = F.st().combatLog.slice(-1)[0], mine = rec.strikes.filter(r => r.unit === "p2-u2").map(r => r.weapon);
+    ok(mine.includes("Tepoztōpīlli") && mine.includes("Mācuahuitl"), "the spears and the Mācuahuitl both strike", mine.join(", "));
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;
