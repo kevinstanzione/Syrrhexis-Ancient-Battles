@@ -138,6 +138,20 @@ window.SYR_STATE = (function () {
       Object.assign(m, pose(p));
       hardGuard(s, u);
     },
+    // Mixed Units with per-model weapons: the owner sets which model stands where (Closed Order:
+    // front rank first, left to right), when the unit deploys; after that it is fixed (Kevin,
+    // 2026-12-10). order: every model's current index, in its new place.
+    "unit/arrange"(s, p) {
+      const u = getUnit(s, p.unit);
+      need(u.arrangeable, `${u.name} has no per-model weapons to arrange`);
+      if (!p.manual) need(u.status === "unplaced" || u.status === "reserve" || (s.phase === "setup" && s.setup.pending === u.id), `${u.name}'s ranks are set when it deploys, then fixed`);
+      const ms = u.models.filter(m => m.kind === "model"), ord = p.order;
+      need(Array.isArray(ord) && ord.length === ms.length && new Set(ord).size === ord.length && ord.every(i => Number.isInteger(i) && i >= 0 && i < ms.length), "Give every model exactly once");
+      const at = ms.map(m => ({ x: m.x, y: m.y, facing: m.facing }));   // places stay; the models move between them
+      const re = ord.map(i => ms[i]);
+      re.forEach((m, k) => Object.assign(m, at[k]));
+      u.models = u.models.filter(m => m.kind !== "model").concat(re);
+    },
     "unit/unplace"(s, p) {
       const u = getUnit(s, p.unit);
       need(u.status === "table", `${u.name} is not on the table`);

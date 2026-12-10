@@ -32,9 +32,15 @@ window.SYR_ROUNDUI = (function () {
       el.innerHTML = body; return true;
     }
     if (win && win.ctx.halfPick) {
-      const hu = s.units[win.ctx.halfPick], cur = new Set(hu.models.map(m => `${m.x},${m.y}`));
-      if (!halfSel || halfSel.unit !== hu.id) halfSel = { unit: hu.id, rm: win.ctx.before.map((m, i) => i).filter(i => win.ctx.before[i].kind !== "engine" && !cur.has(`${win.ctx.before[i].x},${win.ctx.before[i].y}`)) };
-      body += `<div class="who respond"><b>Half Strength</b>: ${esc(hu.name)} loses ${win.ctx.n} model${win.ctx.n === 1 ? "" : "s"}. <b>${name(win.player)}</b>: the rearmost are ticked; choose which to remove.<div class="choice">${win.ctx.before.map((m, i) => m.kind === "engine" ? "" : `<label class="tick"><input type="checkbox" data-half="${i}" ${halfSel.rm.includes(i) ? "checked" : ""}> Model ${i + 1}</label>`).join("")}</div><p><button class="primary" data-ro="halfgo" ${halfSel.rm.length === win.ctx.n ? "" : "disabled"}>Remove these (${halfSel.rm.length}/${win.ctx.n})</button> <button data-ro="halfkeep">Keep the rearmost</button></p></div>` + cardsPanel(s);
+      const hu = s.units[win.ctx.halfPick], cur = new Set(hu.models.map(m => `${m.x},${m.y}`)), cx = win.ctx;
+      const kitOf = m => (m.kit && m.kit.length ? ` (${esc(m.kit.join(", "))})` : "");
+      if (!halfSel || halfSel.unit !== hu.id) halfSel = { unit: hu.id, rm: cx.closed ? cx.defaultRm.slice() : cx.before.map((m, i) => i).filter(i => cx.before[i].kind !== "engine" && !cur.has(`${cx.before[i].x},${cx.before[i].y}`)) };
+      const pick = cx.closed ? cx.choices : cx.before.map((m, i) => i).filter(i => cx.before[i].kind !== "engine");
+      const rank = i => (hu.files ? `Rank ${Math.floor(i / hu.files) + 1}, file ${i % hu.files + 1}` : `Model ${i + 1}`);
+      const lead = cx.closed
+        ? `${esc(hu.name)} loses its rear ranks${cx.forced.length ? ` (${cx.forced.length} model${cx.forced.length === 1 ? "" : "s"})` : ""} and ${cx.n} model${cx.n === 1 ? "" : "s"} of the next rank. <b>${name(win.player)}</b>: the rightmost are ticked; choose which of that rank to remove.`
+        : `${esc(hu.name)} loses ${cx.n} model${cx.n === 1 ? "" : "s"}. <b>${name(win.player)}</b>: the rearmost are ticked; choose which to remove.`;
+      body += `<div class="who respond"><b>Half Strength</b>: ${lead}<div class="choice">${pick.map(i => `<label class="tick"><input type="checkbox" data-half="${i}" ${halfSel.rm.includes(i) ? "checked" : ""}> ${cx.closed ? rank(i) : `Model ${i + 1}`}${kitOf(cx.before[i])}</label>`).join("")}</div><p><button class="primary" data-ro="halfgo" ${halfSel.rm.length === cx.n ? "" : "disabled"}>Remove these (${halfSel.rm.length}/${cx.n})</button> <button data-ro="halfkeep">${cx.closed ? "Keep the table's choice" : "Keep the rearmost"}</button></p></div>` + cardsPanel(s);
       el.innerHTML = body; return true;
     }
     if (win && (win.ctx.fallBackAsk || win.ctx.bumpAsk)) {

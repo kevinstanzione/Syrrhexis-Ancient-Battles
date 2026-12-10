@@ -109,14 +109,45 @@ window.SYR_MELEE = (function () {
   // Models in each rank of a Closed Order unit (front rank first).
   function rankCounts(u) { const n = alive(u), out = []; for (let k = 0; k < u.ranks; k++) out.push(Math.max(0, Math.min(u.files, n - k * u.files))); return out; }
 
+  // Open Order models in base contact with an enemy (or with a wall linked to an enemy).
+  function contactModels(s, u) {
+    const enemies = CH.enemiesInContact(s, u);
+    const walls = (s.wallLinks || []).filter(l => (l.a === u.id || l.b === u.id) && enemies.some(e => e.id === (l.a === u.id ? l.b : l.a))).map(l => s.terrain.features.find(f => f.id === l.wall)).filter(Boolean);
+    return u.models.filter(m => { if (m.x == null) return false; const mp = G.rectCorners(m.x, m.y, m.w, m.d, m.facing); return enemies.some(e => U.footprints(e).some(p => G.polyDistance(p, mp) <= TOUCH)) || walls.some(f => G.polyDistance(SYR_TERRAIN.corners(f), mp) <= TOUCH); });
+  }
+
+  // Units whose models carry their own weapons (m.kit; Aztec units, Đông Sơn Axemen): each model
+  // strikes with the chosen weapon if it carries it, else with its own longest melee weapon, else
+  // with the longest weapon every model carries (a sidearm). A model attacks if it is in base
+  // contact (Open Order) or in a rank its weapon reaches (Closed Order).
+  // Returns { byWeapon: { name: models attacking }, ranks: Set of ranks with an attacking model }, or null.
+  const kitted = u => (u.models || []).some(m => m.kit);
+  function kitStrikes(s, u, w) {
+    if (!kitted(u)) return null;
+    const ws = usable(s, u).filter(x => !x.problem), kitW = u.stats.kitWeapons || [];
+    const longest = list => list.sort((a, b) => b.length - a.length)[0] || null;
+    const weaponFor = m => (w && U.carries(u, m, w.name) ? w : longest(ws.filter(x => (m.kit || []).includes(x.name))) || longest(ws.filter(x => !kitW.includes(x.name))));
+    const out = { byWeapon: {}, ranks: new Set() };
+    const add = (x, rank) => { out.byWeapon[x.name] = (out.byWeapon[x.name] || 0) + 1; if (rank != null) out.ranks.add(rank); };
+    const ms = u.models.filter(m => m.kind === "model").slice(0, alive(u));
+    if (u.order === "open") {
+      const touching = new Set(contactModels(s, u));
+      ms.forEach(m => { const x = touching.has(m) && weaponFor(m); if (x) add(x); });
+      return out;
+    }
+    const one = SYR_CARDS.setSpears(s, u) || engagedFlankOrRear(s, u);
+    ms.forEach((m, i) => { const x = weaponFor(m), rank = Math.floor(i / u.files); if (x && rank < (one ? 1 : 1 + reachOf(x, s, u))) add(x, rank); });
+    return out;
+  }
+
   // How many models attack with weapon w. nocap: ignore a per-model option's count (countAlloc
   // shares the attacking models out between the groups itself).
   function attackers(s, u, w, nocap) {
     const spec = (u.stats.weaponModels || {})[w.name] || { kind: "all" };
+    const ks = kitStrikes(s, u, w);
+    if (ks) return ks.byWeapon[w.name] || 0;
     if (u.order === "open") {
-      const enemies = CH.enemiesInContact(s, u);
-      const walls = (s.wallLinks || []).filter(l => (l.a === u.id || l.b === u.id) && enemies.some(e => e.id === (l.a === u.id ? l.b : l.a))).map(l => s.terrain.features.find(f => f.id === l.wall)).filter(Boolean);
-      const inContact = u.models.filter(m => { if (m.x == null) return false; const mp = G.rectCorners(m.x, m.y, m.w, m.d, m.facing); return enemies.some(e => U.footprints(e).some(p => G.polyDistance(p, mp) <= TOUCH)) || walls.some(f => G.polyDistance(SYR_TERRAIN.corners(f), mp) <= TOUCH); }).length;
+      const inContact = contactModels(s, u).length;
       return spec.kind === "count" && !nocap ? Math.min(inContact, spec.n) : inContact;
     }
     // Set the Spears: on Hold only the front rank strikes with the Reach weapon. Engaged on a flank
@@ -140,6 +171,8 @@ window.SYR_MELEE = (function () {
     if (engagedFlankOrRear(s, u)) return 0;
     if (u.chargeBroken && u.chargeBroken.round === s.round) return 0;
     if (M.negatedIn(s, u, "Collision")) return 0;
+    const ks = kitStrikes(s, u, w);
+    if (ks) return rankCounts(u).filter((c, k) => !ks.ranks.has(k) && c === u.files).length;   // Mixed Unit: ranks with no model attacking
     const ranks = rankCounts(u), contributing = w ? (SYR_CARDS.setSpears(s, u) ? 1 : 1 + reachOf(w, s, u)) : 0;
     const guruFront = u.stats.custom && u.stats.custom["Guru"] && !u.guruNoShields && contributing > 0 && ranks[0] === u.files ? 1 : 0;   // Guru: the front rank makes no Melee attacks
     return ranks.filter((c, k) => k >= contributing && c === u.files).length + guruFront;
@@ -169,7 +202,8 @@ window.SYR_MELEE = (function () {
       const ws = usable(s, u);
       let w = ws.find(x => x.name === ch.weapon && !x.problem);
       if (!w) { const d = defaultWeapon(s, u); w = d ? ws.find(x => x.name === d) : null; }
-      const alloc = w ? countAlloc(s, u, w) : null;
+      // Per-model weapons (kits) or, for older games without them, the count options' share-out.
+      const ks = w ? kitStrikes(s, u, w) : null, alloc = ks ? ks.byWeapon : w ? countAlloc(s, u, w) : null;
       const countPartners = alloc ? ws.filter(x => !x.problem && x.name !== w.name && alloc[x.name] > 0) : [];
       const profiles = w ? [w].concat(conjunctionWith(s, u, w.name), rankPartners(s, u, w.name), countPartners) : [];
       // Gain/Lose: only the highest-Accuracy group on hits, the highest-Strength group on wounds.
@@ -543,5 +577,5 @@ window.SYR_MELEE = (function () {
     const w = usable(s, u).find(x => x.name === wname && !x.problem);
     return w ? attackers(s, u, w) * perModel(s, u, w) + u.stats.chars.filter(c => ["Lead Captain", "Tribal Leader"].includes(c)).length : 0;
   }
-  return { meleeAccMods, meleeStrMods, modelsInContact, trample, mainAttacks, findMelees, resolve, handlers, meleeWeapons, usable, defaultWeapon, attackers, perModel, collisionHits, conjunctionWith, rankPartners, countAlloc, chargeActive, engagedFlankOrRear, trainingNow };
+  return { meleeAccMods, meleeStrMods, modelsInContact, trample, mainAttacks, findMelees, resolve, handlers, meleeWeapons, usable, defaultWeapon, attackers, perModel, collisionHits, conjunctionWith, rankPartners, countAlloc, kitStrikes, contactModels, chargeActive, engagedFlankOrRear, trainingNow };
 })();

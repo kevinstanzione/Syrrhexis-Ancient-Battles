@@ -153,8 +153,65 @@ window.SYR_UNITS = (function () {
       tokens: { order: null, action: null, break: 0, accPen: 0, strPen: 0, trnPen: 0, pass: 0 }
     };
     unit.models = openModels(unit);
+    assignKits(unit, u, x);
     return unit;
   }
+
+  // ---------- Per-model weapons (Mixed Units with per-model options) ----------
+  // Each model gets m.kit: the option weapons it carries (Tepoztōpīlli, Qua, Nỏ, Atlatl...). Weapons
+  // every model carries (a sidearm, or the base weapon nobody replaced) are not in any kit.
+  // stats.kitWeapons lists every weapon that is in some kit. Only units whose list entry took
+  // per-model ("count") options get kits; front/rest and alternate-rank Mixed Units keep their
+  // fixed rank layout (weaponModels kinds).
+  const lenOf = w => { const m = /^(\d+)(?:\s*\/|$)/.exec(String((w && w[0]) || "")); return m ? +m[1] : null; };   // melee Length, or null for ranged-only
+  const reachOfW = w => { const m = /Reach \((\d+)\)/.exec((w && w[3]) || ""); return m ? +m[1] : 0; };
+  function assignKits(unit, u, x) {
+    const sel = x.sel, n = unit.modelCount, opts = (u.opts || []).map((o, i) => ({ o, k: Math.min(n, (sel.counts && sel.counts[i]) || 0) })).filter(c => c.o.kind === "count" && c.k > 0 && (c.o.w || []).length);
+    if (!opts.length || unit.isWarmachine) return;
+    const ms = unit.models.filter(m => m.kind === "model");
+    const replaced = [...new Set(opts.map(c => c.o.replaces).filter(r => r && (x.lo.weapons || []).concat(u.equip || []).includes(r)))];
+    ms.forEach(m => { m.kit = replaced.slice(); });
+    let next = 0;
+    // Replacing options: each takes the next models still carrying the weapon it replaces.
+    opts.filter(c => c.o.replaces && replaced.includes(c.o.replaces)).forEach(c => {
+      for (let j = 0; j < c.k && next < ms.length; j++, next++) ms[next].kit = ms[next].kit.filter(w => w !== c.o.replaces).concat(c.o.w);
+    });
+    // Options that add a weapon (an Atlatl, a sword): the first models that don't have it yet.
+    opts.filter(c => !(c.o.replaces && replaced.includes(c.o.replaces))).forEach(c => {
+      let k = c.k; ms.forEach(m => { if (k > 0 && !c.o.w.every(w => m.kit.includes(w))) { m.kit = m.kit.concat(c.o.w.filter(w => !m.kit.includes(w))); k--; } });
+    });
+    unit.stats.kitWeapons = [...new Set(ms.flatMap(m => m.kit))];
+    // Default arrangement: the most models able to attack, i.e. short weapons in front and Reach
+    // weapons behind; among equal Reach, the longest weapon first (it strikes first).
+    const own = m => { const ws = m.kit.map(k => [k, (u.weapons || {})[k]]).filter(([, w]) => lenOf(w) != null).sort((a, b) => lenOf(b[1]) - lenOf(a[1])); return ws.length ? ws[0][1] : null; };
+    const key = m => { const w = own(m); return w ? [reachOfW(w), -lenOf(w)] : [99, 0]; };
+    const order = ms.map((m, i) => ({ m, i, k: key(m) })).sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.i - b.i).map(o => o.m);
+    unit.models = unit.models.filter(m => m.kind !== "model").concat(order);
+    unit.arrangeable = true;
+  }
+  // The weapons a model carries: its kit plus every weapon no model has in its kit.
+  function carries(u, m, name) {
+    if (!m || !m.kit) return true;
+    return m.kit.includes(name) || !((u.stats && u.stats.kitWeapons) || []).includes(name);
+  }
+  // Short labels for weapons in kits, unique within the unit (Te, Qua, Mā...), for the board and the panel.
+  function kitLabels(u) {
+    const names = (u.stats && u.stats.kitWeapons) || [], out = {};
+    names.forEach(nm => {
+      let k = 1;
+      while (k < nm.length && names.some(o => o !== nm && o.slice(0, k) === nm.slice(0, k))) k++;
+      out[nm] = nm.slice(0, Math.max(k, Math.min(2, nm.length)));
+    });
+    return out;
+  }
+  // A model's own weapon for labels: its longest melee weapon in the kit, else its first kit weapon.
+  function kitMain(u, m) {
+    if (!m || !m.kit || !m.kit.length) return null;
+    const mel = m.kit.filter(k => lenOf(weaponRow(u, k)) != null);
+    const pick = (mel.length ? mel : m.kit).slice().sort((a, b) => (lenOf(weaponRow(u, b)) || 0) - (lenOf(weaponRow(u, a)) || 0));
+    return pick[0];
+  }
+  const weaponRow = (u, k) => { const w = (u.stats.weapons || {})[k]; return w ? [w.length, w.accuracy, w.strength, w.ability] : null; };
 
   // Open Order pieces: one base per model. Warmachines add the war engine as its own piece.
   function openModels(unit) {
@@ -211,5 +268,5 @@ window.SYR_UNITS = (function () {
 
   // War engines (Warmachines): can't be Bumped, Pushed or moved through; only their Engineers can.
   function enginePolys(unit) { return unit.status === "table" && unit.isWarmachine ? unit.models.filter(m => m.kind === "engine" && m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing)) : []; }
-  return { enginePolys, buildArmy, layoutOpen, trayModelPoses, footprints, centre, baseMM, armyById };
+  return { enginePolys, buildArmy, layoutOpen, trayModelPoses, footprints, centre, baseMM, armyById, carries, kitLabels, kitMain };
 })();

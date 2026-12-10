@@ -38,8 +38,14 @@ window.SYR_SHOOT = (function () {
   }
 
   // Models carrying the weapon, given how many models are left.
-  function modelsWith(u, wname) {
+  // ranks: Closed Order only, count just the first that many ranks (Throwing Weapons).
+  function modelsWith(u, wname, ranks) {
     const alive = u.alive != null ? u.alive : u.modelCount;
+    // Per-model weapons (kits): the models that carry it, by where they stand.
+    if ((u.models || []).some(m => m.kit)) {
+      const ms = u.models.filter(m => m.kind === "model").slice(0, alive);
+      return ms.filter((m, i) => U.carries(u, m, wname) && !(ranks && u.order === "closed" && u.files && Math.floor(i / u.files) >= ranks)).length;
+    }
     const spec = (u.stats.weaponModels || {})[wname] || { kind: "all" };
     const files = u.files || alive;
     if (spec.kind === "front") return Math.min(alive, files);
@@ -306,7 +312,7 @@ window.SYR_SHOOT = (function () {
 
     // Attacks: each model with the weapon (Throwing Weapons: front two ranks only in Closed
     // Order), plus characters, then Heavy Cover halves them.
-    let models = modelsWith(u, w.name);
+    let models = modelsWith(u, w.name, throwing ? 2 : null);
     if (throwing && u.order === "closed") models = Math.min(models, 2 * (u.files || models));
     let attacks = models * perModel(u, w);
     const chars = u.stats.chars.filter(c => ["Lead Captain", "Bowmaster", "Volleymaster", "Tribal Leader"].includes(c));

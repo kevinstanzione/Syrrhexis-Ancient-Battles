@@ -663,6 +663,12 @@ window.SYR_CARDS = (function () {
     "unit/halfModels"(s, p) {
       const w = windowOpen(s); need(w && w.ctx.halfPick === p.unit && w.player === p.player, "No models to choose");
       const u = s.units[p.unit], before = w.ctx.before, rm = p.remove || [];
+      if (w.ctx.closed) {   // Closed Order: the rear ranks went; choose who goes from the rank that only partly goes
+        need(rm.length === w.ctx.n && new Set(rm).size === rm.length && rm.every(i => w.ctx.choices.includes(i)), `Choose exactly ${w.ctx.n} of the models in that rank`);
+        u.models = before.filter((m, i) => !rm.includes(i) && !w.ctx.forced.includes(i));
+        s.turn.windows.shift();
+        return;
+      }
       const pieces = before.map((m, i) => ({ m, i })).filter(o => o.m.kind !== "engine");
       need(rm.length === w.ctx.n && new Set(rm).size === rm.length && rm.every(i => pieces.some(o => o.i === i)), `Choose exactly ${w.ctx.n} models to remove`);
       u.models = before.filter((m, i) => !rm.includes(i));

@@ -297,6 +297,7 @@
       </div>
       <table class="wpn"><tr><th>Weapon</th><th>L/R</th><th>Acc</th><th>Str</th><th>Ability</th></tr>
         ${Object.entries(s.weapons).map(([n, w]) => `<tr><td>${esc(n)}</td><td>${esc(w.length)}</td><td>${esc(w.accuracy)}</td><td>${esc(w.strength)}</td><td title="${esc(abilityText(w.ability))}" class="${(RULES.weaponPatterns || []).some(([re]) => re.test(w.ability || "")) ? "hastip" : ""}">${esc(w.ability)}</td></tr>`).join("")}</table>
+      ${kitPanel(u)}
       <div class="tags">${tags.map(t => `<span title="${esc(custom[t] || ruleText(t) || "See the rulebook")}">${esc(t)}</span>`).join("")}</div>
       ${granted.length ? `<div class="kv">Granted: ${(u.grants || []).map((g, i) => `<b title="${esc(ruleText(g.rule) || "See the card")}">${esc(granted[i])}</b>`).join(", ")}</div>` : ""}
       <div class="kv">Armor: <b>${esc([s.body, s.shield, s.barding].filter(Boolean).join(", ") || "none")}</b></div>
@@ -309,6 +310,46 @@
       ${u.status === "table" ? `<div class="kv muted">Position ${u.x.toFixed(2)}″, ${u.y.toFixed(2)}″ · facing ${Math.round(u.facing)}°</div>` : ""}
       <div class="kv muted">Unit id ${esc(u.id)} · profile ${esc(u.profileId)}</div>`;
   }
+
+  // Mixed Units with per-model weapons: where each weapon stands (Closed Order, front rank first),
+  // or how many carry each (Open Order: the board shows which base is which). While the unit is
+  // deploying its owner can swap two models by clicking them; after that the ranks are fixed.
+  let arrSel = null;   // { unit, i }: the first model clicked
+  function canArrange(u) {
+    const s = st();
+    return !!u.arrangeable && u.order === "closed" && (manual || u.status === "unplaced" || u.status === "reserve" || (s.phase === "setup" && s.setup.pending === u.id));
+  }
+  function kitPanel(u) {
+    const ms = (u.models || []).filter(m => m.kind === "model");
+    if (!ms.some(m => m.kit)) return "";
+    const L = U.kitLabels(u), main = m => U.kitMain(u, m);
+    const lab = m => { const k = main(m); return k ? [k].concat((m.kit || []).filter(x => x !== k)).map(x => L[x]).join("/") : "–"; };   // e.g. "Te/At": spear and Atlatl
+    const legend = Object.entries(L).map(([n, a]) => `<b>${esc(a)}</b> ${esc(n)}`).join(" · ");
+    if (u.order !== "closed" || !u.files) {
+      const count = {}; ms.forEach(m => { const k = (m.kit || []).join(", ") || "sidearm only"; count[k] = (count[k] || 0) + 1; });
+      return `<div class="kv">Models: ${Object.entries(count).map(([k, n]) => `<b>${n}</b> ${esc(k)}`).join(", ")}</div><div class="kv muted">${legend}</div>`;
+    }
+    const can = canArrange(u), rows = [];
+    for (let r = 0; r * u.files < ms.length; r++) {
+      rows.push(`<div class="kitrow"><span class="muted">${r === 0 ? "Front" : `Rank ${r + 1}`}</span>${ms.slice(r * u.files, (r + 1) * u.files).map((m, f) => {
+        const i = r * u.files + f, on = arrSel && arrSel.unit === u.id && arrSel.i === i;
+        return `<button class="kit${on ? " on" : ""}" ${can ? `data-arr="${i}" data-unit="${esc(u.id)}"` : "disabled"} title="${esc((m.kit || []).join(", ") || "sidearm only")}">${esc(lab(m))}</button>`;
+      }).join("")}</div>`);
+    }
+    return `<div class="kits">${rows.join("")}<div class="kv muted">${legend}</div>${can ? `<div class="kv muted">Click two models to swap them. The ranks are fixed once the unit is deployed.</div>` : ""}</div>`;
+  }
+  $("#info").addEventListener("click", guard("info.click", e => {
+    const b = e.target.closest("[data-arr]"); if (!b) return;
+    const u = unitById(b.dataset.unit), i = +b.dataset.arr;
+    if (!u || !canArrange(u)) return;
+    if (!arrSel || arrSel.unit !== u.id) { arrSel = { unit: u.id, i }; render(); return; }
+    if (arrSel.i === i) { arrSel = null; render(); return; }
+    const n = u.models.filter(m => m.kind === "model").length, order = Array.from({ length: n }, (_, k) => k);
+    [order[arrSel.i], order[i]] = [order[i], order[arrSel.i]];
+    arrSel = null;
+    store.crumb("click", { arrange: u.id });
+    act("unit/arrange", withManual({ unit: u.id, order }));
+  }));
 
   // Log lines never reveal secret cards: hand picks only say that a hand was chosen.
   function describe(ev) {
@@ -326,6 +367,7 @@
       case "unit/halfModels": return `${pn(p.player)} chose which models of ${n} are removed`;
       case "model/setPose": return `Moved a model of ${n}${m}`;
       case "unit/unplace": return `Took back ${n}${m}`;
+      case "unit/arrange": return `Arranged the ranks of ${n}${m}`;
       case "unit/setOrder": return `${n} to ${p.order === "open" ? "Open" : "Closed"} Order${m}`;
       case "game/note": return `Note: ${p.text}`;
       case "setup/begin": return `Setup began; ${pn(s.firstPlayer)} is the First Player`;

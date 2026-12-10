@@ -2906,22 +2906,66 @@
     return F;
   });
 
-  test("Per-model Mixed Units: each weapon group strikes (Cuāuhocēlōmeh)", ok => {
-    const list = { name: "t", armyId: "aztec", size: 1000, commands: [], units: [
-      { unitId: "cuauhocelotl", comp: 0, swaps: {}, adds: {}, counts: { 0: 2, 1: 2 }, chars: {} }] };
-    const [a] = SYR_UNITS.buildArmy(list, "p1").units, wm = a.stats.weaponModels;
-    ok(wm["Tepoztōpīlli"].n === 2 && wm["Quauholōlli"].n === 2 && wm["Mācuahuitl"].n === 11, "the Mācuahuitl stays with the 11 models that took neither option", JSON.stringify(wm));
-    // On the table: give the Hittite infantry (ranks of 5) this kit; the hoplites charge them head-on.
-    const F = fight(243, F => { const k = F.u("p2-u2"); ["weapons", "weaponModels", "equip", "gear"].forEach(x => { k.stats[x] = a.stats[x]; }); headOn(F); }, { p1: "p1-u1", p2: "p2-u2" });
+  // Per-model weapons (Kevin, 2026-12-10): each model of a Mixed Unit with per-model options
+  // carries its own weapons, set out at deployment and then fixed.
+  const aztecKit = counts => SYR_UNITS.buildArmy({ name: "t", armyId: "aztec", size: 1000, commands: [], units: [{ unitId: "cuauhocelotl", comp: 0, swaps: {}, adds: {}, counts, chars: {} }] }, "p1").units[0];
+  // Give the Hittite infantry (p2-u2, 4 ranks of 5) per-model weapons: kits[i] for model i.
+  const giveKits = (F, id, a, kits) => { const k = F.u(id); ["weapons", "weaponModels", "equip", "gear", "kitWeapons"].forEach(x => { k.stats[x] = a.stats[x]; }); k.arrangeable = true; k.models.forEach((m, i) => { m.kit = kits[i].slice(); }); };
+
+  test("Per-model weapons: each model strikes with its own weapon from where it stands", ok => {
+    const a = aztecKit({ 0: 2, 1: 2, 2: 3 }), kits = a.models.map(m => m.kit.join("+"));
+    ok(a.arrangeable && kits.filter(k => /Tepoztōpīlli/.test(k)).length === 2 && kits.filter(k => /Quauholōlli/.test(k)).length === 2 && kits.filter(k => /Mācuahuitl/.test(k)).length === 11, "15 models: 2 spears, 2 clubs, 11 Mācuahuitl", kits.join(" "));
+    ok(kits.filter(k => /Atlatl/.test(k)).length === 3, "3 models also carry an Atlatl", kits.join(" "));
+    ok(/^Tepoztōpīlli/.test(kits[0]) && /^Tepoztōpīlli/.test(kits[1]) && /^Mācuahuitl/.test(kits[2]) && /Quauholōlli/.test(kits[14]), "by default the spears stand in front, then the Mācuahuitl, the clubs last", kits.join(" "));
+    const kitList = a.models.map(m => m.kit).concat([["Mācuahuitl"], ["Mācuahuitl"], ["Mācuahuitl"], ["Mācuahuitl"], ["Mācuahuitl"]]);
+    const F = fight(243, F => { giveKits(F, "p2-u2", a, kitList); headOn(F); }, { p1: "p1-u1", p2: "p2-u2" });
     const s = F.st(), u = F.u("p2-u2"), tep = SYR_MELEE.meleeWeapons(u).find(w => w.name === "Tepoztōpīlli");
-    const al = SYR_MELEE.countAlloc(s, u, tep) || {};
-    ok(al["Tepoztōpīlli"] === 2 && al["Mācuahuitl"] === u.files - 2 && !al["Quauholōlli"] && !al["Tecpatl"], "the front rank: the 2 spears, then the Mācuahuitl (longer than the club) fill it", JSON.stringify(al));
+    const ks = SYR_MELEE.kitStrikes(s, u, tep).byWeapon;
+    ok(ks["Tepoztōpīlli"] === 2 && ks["Mācuahuitl"] === 3 && !ks["Quauholōlli"], "the front rank: 2 spears and 3 Mācuahuitl attack", JSON.stringify(ks));
+    ok(SYR_SHOOT.modelsWith(u, "Atlatl") === 3 && SYR_SHOOT.modelsWith(u, "Tecpatl") === 20, "3 models carry an Atlatl; all carry the Tecpatl", `${SYR_SHOOT.modelsWith(u, "Atlatl")}, ${SYR_SHOOT.modelsWith(u, "Tecpatl")}`);
+    ok(!F.d("unit/arrange", { unit: "p2-u2", order: [19, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 0] }).ok, "in battle the ranks can't be rearranged");
+    const r = F.d("unit/arrange", { unit: "p2-u2", manual: true, order: [19, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 0] });
+    const ks2 = SYR_MELEE.kitStrikes(F.st(), F.u("p2-u2"), tep).byWeapon;
+    ok(r.ok && ks2["Tepoztōpīlli"] === 1 && ks2["Mācuahuitl"] === 4, "after swapping the front spear to the back (Manual adjust): 1 spear and 4 Mācuahuitl attack", JSON.stringify(ks2));
     turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
     holdRest(F);
     const ms = F.st().turn.combat.melees;
     F.d("melee/resolve", { melee: ms[0].id, choices: {} });
-    const rec = F.st().combatLog.slice(-1)[0], mine = rec.strikes.filter(r => r.unit === "p2-u2").map(r => r.weapon);
-    ok(mine.includes("Tepoztōpīlli") && mine.includes("Mācuahuitl"), "the spears and the Mācuahuitl both strike", mine.join(", "));
+    const rec = F.st().combatLog.slice(-1)[0], mine = rec.strikes.filter(x => x.unit === "p2-u2").map(x => x.weapon);
+    ok(mine.includes("Tepoztōpīlli") && mine.includes("Mācuahuitl"), "in the Melee the spear and the Mācuahuitl both strike", mine.join(", "));
+    return F;
+  });
+
+  test("Per-model weapons: arranged while deploying, then fixed", ok => {
+    const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: 244 });
+    const d = (t, p) => S.dispatch(t, p);
+    const A = { name: "A", armyId: "aztec", size: 1000, commands: [], units: [{ unitId: "cuauhocelotl", comp: 0, swaps: {}, adds: {}, counts: { 0: 2, 1: 2 }, chars: {} }] };
+    const B = { name: "B", armyId: "greek", size: 1000, commands: [], units: [{ unitId: "hoplitai", comp: 0, chars: {} }] };
+    d("player/setArmy", { player: "p1", list: A, army: SYR_UNITS.buildArmy(A, "p1") });
+    d("player/setArmy", { player: "p2", list: B, army: SYR_UNITS.buildArmy(B, "p2") });
+    const id = Object.values(S.state.units).find(u => u.profileId === "cuauhocelotl").id;
+    const order = Array.from({ length: 15 }, (_, k) => k); [order[0], order[14]] = [order[14], order[0]];
+    const r = d("unit/arrange", { unit: id, order });
+    const u = S.state.units[id];
+    ok(r.ok && /Quauholōlli/.test(u.models[0].kit.join()) && /Tepoztōpīlli/.test(u.models[14].kit.join()), "before deployment the owner swaps a club to the front", r.error || u.models.map(m => m.kit.join("+")).join(" "));
+    ok(!d("unit/arrange", { unit: id, order: [1, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] }).ok, "every model must be given exactly once");
+    return null;
+  });
+
+  test("Per-model weapons: Half Strength in Closed Order, the owner picks from a mixed rear rank", ok => {
+    const a = aztecKit({ 0: 2, 1: 2 }), M = "Mācuahuitl", T = "Tepoztōpīlli", Q = "Quauholōlli";
+    const kits = [T, T, M, M, M, M, M, Q, M, T, M, M, M, M, M, M, M, M, M, M].map(k => [k]);
+    const F = fight(245, F => { giveKits(F, "p2-u2", a, kits); const k = F.u("p2-u2"); k.alive = 15; k.models = k.models.slice(0, 15); });
+    holdRest(F);
+    const u = F.u("p2-u2");
+    SYR_COMBAT.applyDamage(F.st(), u, u.stats.health.hp - u.stats.health.half, "test");
+    const w = SYR_CARDS.windowOpen(F.st());
+    ok(w && w.ctx.halfPick === "p2-u2" && w.ctx.closed && w.ctx.n === 2 && w.ctx.choices.join() === "5,6,7,8,9" && w.ctx.forced.join() === "10,11,12,13,14", "15 models lose 7: rank 3 goes, and the owner picks 2 of rank 2", w ? JSON.stringify({ n: w.ctx.n, choices: w.ctx.choices, forced: w.ctx.forced }) : "no window");
+    if (!w) return F;
+    ok(w.ctx.defaultRm.join() === "8,9", "the table's choice: the 2 rightmost", w.ctx.defaultRm.join());
+    const r = F.d("unit/halfModels", { unit: "p2-u2", player: "p2", remove: [5, 6] });
+    const left = F.u("p2-u2").models.map(m => m.kit[0]);
+    ok(r.ok && left.length === 8 && left.slice(5).join() === [Q, M, T].join(), "the owner keeps the club and the spear in rank 2", r.error || left.join(", "));
     return F;
   });
 

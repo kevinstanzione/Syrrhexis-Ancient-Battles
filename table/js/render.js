@@ -207,6 +207,7 @@ window.SYR_RENDER = (function () {
       poly(ctx, c); ctx.strokeStyle = outline; ctx.lineWidth = lw; ctx.stroke();
       // Front edge
       ctx.strokeStyle = "#f6efe0"; ctx.lineWidth = 3 * px; ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); ctx.lineTo(c[1].x, c[1].y); ctx.stroke();
+      kitMarks(ctx, u, px, U.trayModelPoses(u));
       label(ctx, u, G.bounds(c), px, u.tray.w, o.selected || o.hover);
     } else {
       u.models.forEach(m => {
@@ -216,11 +217,24 @@ window.SYR_RENDER = (function () {
         ctx.strokeStyle = outline; ctx.lineWidth = lw * 0.8; ctx.stroke();
         ctx.strokeStyle = "#f6efe0"; ctx.lineWidth = 2 * px; ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); ctx.lineTo(c[1].x, c[1].y); ctx.stroke();
       });
+      kitMarks(ctx, u, px, u.models);
       const ce = U.centre(u);
       if (ce) { const bb = G.bounds(U.footprints(u).flat()); label(ctx, u, bb, px, Math.max(1.5, bb.x1 - bb.x0), o.selected || o.hover); }
     }
     if (!o.ghost) tokens(ctx, u, px);
     ctx.restore();
+  }
+
+  // Mixed Units with per-model weapons: a short label on each base (Te, Mā, Qua...) once the
+  // bases are big enough on screen. poses: where each model stands, in the order of u.models.
+  function kitMarks(ctx, u, px, poses) {
+    if (!(u.models || []).some(m => m.kit) || !u.base || u.base.w / px < 16) return;
+    const L = U.kitLabels(u);
+    u.models.forEach((m, i) => {
+      const p = poses[i], k = U.kitMain(u, m);
+      if (!p || p.x == null || m.kind !== "model") return;
+      text(ctx, k ? L[k] : "·", p.x, p.y, px, 9, { weight: 700, color: "#fff" });
+    });
   }
 
   // Action Token (R / C / H / F) and Break Tokens, as small badges by the unit's front-right.

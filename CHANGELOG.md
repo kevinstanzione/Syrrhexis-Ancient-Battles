@@ -9,7 +9,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 ## 0.53.1 — 2026-12-10
 
 - Nga Tsut: the Long and Short rule is removed. The Equipment lines already say which ranks carry which weapon, Mixed Unit already has each model use its own weapon, and Unwieldy (X) already applies to a unit equipped with the weapon.
-- Table v0.11.102: in Mixed Units with per-model options (the Aztec Cuāuhocēlōmeh, Cuāchicqueh and Yāōnāmicqueh, Quimichtin, Yāōmotlatqueh, the Đông Sơn Axemen), every weapon group now strikes in a Melee, not only the chosen weapon's models. The attacking models go first to the chosen weapon, then to the other groups, longest weapon first; models with no melee weapon of their own (the Đông Sơn crossbowmen) use their sidearm. A weapon replaced by two options (the Mācuahuitl, the Rìu Xéo) now keeps the right number of models. New scenario test; 179 pass.
+- Table v0.11.103: Mixed Units with per-model options (the Aztec Cuāuhocēlōmeh, Cuāchicqueh, Yāōnāmicqueh, Quimichtin and Yāōmotlatqueh, the Đông Sơn Axemen) now track which model carries which weapon. The player sets out where they stand when the unit deploys (click two models in the unit panel to swap them); after that it is fixed. By default the table uses the arrangement with the most attacks. In a Melee each model strikes with its own weapon from where it stands, and each base on the board shows its weapon. At Half Strength, if a Closed Order rank only partly goes and its models carry different weapons, the owner picks which go. Ruling #97 in table/RULINGS.md. 181 scenario tests pass.
 - Army Book rebuilt.
 
 ## 0.53.0 — 2026-12-10

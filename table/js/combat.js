@@ -112,6 +112,7 @@ window.SYR_COMBAT = (function () {
         out.removedModels = removeHalf(u);
         // Open Order: the rearmost models went; the owner may choose others instead (a window).
         if (u.order === "open" && s.turn && out.removedModels > 0) { s.turn.windows = s.turn.windows || []; s.turn.windows.push({ player: u.owner, cards: [], ctx: { halfPick: u.id, before: undo.models, n: out.removedModels }, round: s.round }); }
+        else if (u.order === "closed" && s.turn && out.removedModels > 0) { const pk = halfPickClosed(u, undo.models); if (pk) { s.turn.windows = s.turn.windows || []; s.turn.windows.push({ player: u.owner, cards: [], ctx: Object.assign({ halfPick: u.id, before: undo.models, closed: true }, pk), round: s.round }); } }
         // Golden Spearmen: a Mešedi unit entering Half Strength (response window).
         if (/Me[sš]edi/i.test(u.name)) SYR_CARDS.trigger(s, u.owner, ["golden-spearmen"], { unit: u.id, undo });
       }
@@ -158,9 +159,22 @@ window.SYR_COMBAT = (function () {
       // The tray keeps its size; models leave from the back of the models list (rear ranks), or from
       // the front rank first with Guru (which then has no shields left: it loses Shieldwall).
       if (u.stats.custom && u.stats.custom["Guru"]) { u.models = u.models.slice(n); if (n >= (u.files || n)) { u.guruNoShields = true; u.stats.rules = u.stats.rules.filter(r => r !== "Shieldwall"); } }
-      else u.models = u.models.slice(0, Math.max(0, u.models.length - n));
+      else u.models = u.models.slice(0, Math.max(0, u.models.length - n));   // a rank that only partly goes loses its rightmost models (the owner may choose: halfPickClosed)
     }
     return n;
+  }
+
+  // Closed Order with per-model weapons (kits): Half Strength removes the rear ranks first. If a
+  // rank only partly goes and its models carry different weapons, the owner chooses which of them
+  // go (Kevin, 2026-12-10). Returns the window's choices, or null when there is nothing to choose.
+  function halfPickClosed(u, before) {
+    if (!u.files || !before.some(m => m.kit)) return null;
+    const keep = u.models.length, start = Math.floor(keep / u.files) * u.files, end = Math.min(before.length, start + u.files);
+    if (keep === start || end <= keep) return null;
+    const choices = []; for (let i = start; i < end; i++) choices.push(i);
+    if (new Set(choices.map(i => JSON.stringify(before[i].kit || []))).size < 2) return null;
+    const forced = []; for (let i = end; i < before.length; i++) forced.push(i);
+    return { n: end - keep, choices, forced, defaultRm: choices.slice(keep - start) };
   }
 
   // Unit Strength now: the profile's Unit Strength scaled by models left.
