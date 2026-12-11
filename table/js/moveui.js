@@ -80,26 +80,35 @@ window.SYR_MOVEUI = (function () {
   }
 
   // ---------- Board input (called by app.js) ----------
-  function pointerDown(bp, e, hit) {
+  // tol (inches): touch slack, so a finger next to a model still picks it.
+  function pointerDown(bp, e, hit, tol) {
     if (!plan) return false;
     const u = unit();
     if (plan.action === "hold" && u.order === "closed") return false;
     const sim = simulate(), v = sim && sim.unit;
     if (!v) return true;
     if (v.order === "closed") {
-      if (!G.pointInPoly(bp, U.footprints(v)[0])) return false;     // empty board: let the app pan
+      if (!near(bp, U.footprints(v)[0], tol)) return false;     // empty board: let the app pan
       if (specialMade()) { ctx.toast(AFTER_SPECIAL); return true; }
       drag = { kind: "fwd", start: bp, facing: v.facing, preview: null };
       return true;
     }
     // Open Order: grab the model under the pointer (in its planned position).
-    const i = v.models.findIndex(m => m.x != null && G.pointInPoly(bp, G.rectCorners(m.x, m.y, m.w, m.d, m.facing)));
+    let i = v.models.findIndex(m => m.x != null && G.pointInPoly(bp, G.rectCorners(m.x, m.y, m.w, m.d, m.facing)));
+    if (i < 0 && tol) i = v.models.findIndex(m => m.x != null && near(bp, G.rectCorners(m.x, m.y, m.w, m.d, m.facing), tol));
     if (i < 0) { if (selModel != null) { selModel = null; ctx.render(); } return false; }
     if (plan.action === "hold") { selModel = selModel === i ? null : i; ctx.render(); return true; }
     if (specialMade()) { ctx.toast(AFTER_SPECIAL); return true; }
     drag = e.shiftKey ? { kind: "group", start: bp, preview: null } : { kind: "model", i, start: bp, from: { x: v.models[i].x, y: v.models[i].y }, preview: null };
     return true;
   }
+  function near(bp, poly, tol) {
+    if (G.pointInPoly(bp, poly)) return true;
+    for (let a = 0; tol && a < 360; a += 45) { const r = G.rad(a); if (G.pointInPoly({ x: bp.x + Math.cos(r) * tol, y: bp.y + Math.sin(r) * tol }, poly)) return true; }
+    return false;
+  }
+  // A second finger landed: forget the drag in progress without adding a step.
+  function dropDrag() { if (drag) { drag = null; if (ctx) ctx.render(); } }
   function pointerMove(bp) {
     if (!plan || !drag) return false;
     const dx = bp.x - drag.start.x, dy = bp.y - drag.start.y;
@@ -320,5 +329,5 @@ window.SYR_MOVEUI = (function () {
     $("#setup").addEventListener("click", e => { if (!plan) return; try { onClick(e); } catch (err) { ctx.fail(err, "move.click"); } });
   }
 
-  return { init, render, active, begin, pointerDown, pointerMove, pointerUp, key, view, cancel, planUnit: () => plan && plan.unitId, debug: () => plan && JSON.parse(JSON.stringify(plan)) };
+  return { init, render, active, begin, dropDrag, pointerDown, pointerMove, pointerUp, key, view, cancel, planUnit: () => plan && plan.unitId, debug: () => plan && JSON.parse(JSON.stringify(plan)) };
 })();

@@ -28,6 +28,11 @@
   let importFor = null;
   let hover = null;              // unit id under the pointer
   let manual = false;            // Manual adjust: free moves, flagged in the log
+  let lastTouch = null;          // was the last pointer on the board a finger? (null: none yet)
+  // Action bar toggles standing in for held keys: Fine (Shift: smaller turns and steps),
+  // Single model (Alt+drag) and Move group (Shift+drag in an Open Order move).
+  const tools = { fine: false, single: false, group: false };
+  const moveEvent = e => ({ shiftKey: e.shiftKey || tools.group, altKey: e.altKey });
 
   const st = () => store.state;
   const unitById = id => st().units[id];
@@ -42,14 +47,17 @@
     const t = $("#toast"); t.textContent = msg; t.hidden = false; t.classList.toggle("bad", !!bad);
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, bad ? 5000 : 2500);
   }
+  // Touch: the last pointer on the board was a finger (or, before any, the device is touch-first).
+  const coarse = window.matchMedia("(pointer: coarse)");
+  const touchy = () => (lastTouch == null ? coarse.matches : lastTouch);
   function hint() {
     let h = "";
-    const pf = pendingFeature();
-    if (pf) h = `Place ${T.FEATURES[pf.cardId].name}: click the board. Q / E turn (Shift: 15°)${T.FEATURES[pf.cardId].adjustLength ? ", [ ] length" : ""}.`;
-    else if (placing) h = `Click to place. Q / E turn 45°, R about face. Esc cancels.`;
-    else if (selection && unitById(selection) && unitById(selection).status === "table" && canDrag(unitById(selection))) h = "Drag to move. Q / E turn 45°, R about face. Alt-drag moves one Open Order model. Delete takes it back.";
-    else h = "Drag the board to pan, scroll to zoom.";
-    if (SYR_MOVEUI.active()) h = "Planning a move: see the panel on the left. Enter finishes, Esc cancels.";
+    const pf = pendingFeature(), t = touchy();
+    if (pf) h = t ? `Place ${T.FEATURES[pf.cardId].name}: tap the board. Turn and length with the buttons above.` : `Place ${T.FEATURES[pf.cardId].name}: click the board. Q / E turn (Shift: 15°)${T.FEATURES[pf.cardId].adjustLength ? ", [ ] length" : ""}.`;
+    else if (placing) h = t ? "Tap to place. Turn with the buttons above." : `Click to place. Q / E turn 45°, R about face. Esc cancels.`;
+    else if (selection && unitById(selection) && unitById(selection).status === "table" && canDrag(unitById(selection))) h = t ? "Drag to move. Turn with the buttons above." : "Drag to move. Q / E turn 45°, R about face. Alt-drag moves one Open Order model. Delete takes it back.";
+    else h = t ? "Pinch to zoom, drag to pan." : "Drag the board to pan, scroll to zoom.";
+    if (SYR_MOVEUI.active()) h = t ? "Planning a move: see the Battle panel. Finish with the button above." : "Planning a move: see the panel on the left. Enter finishes, Esc cancels.";
     if (manual) h = "MANUAL ADJUST: moves are free and flagged in the log. " + h;
     if (mouse && mouse.x >= 0 && mouse.y >= 0 && mouse.x <= st().board.w && mouse.y <= st().board.h) h += `   ·   ${mouse.x.toFixed(1)}″, ${mouse.y.toFixed(1)}″`;
     $("#hint").textContent = h;
@@ -148,7 +156,15 @@
     return bad;
   }
 
-  function hitTest(pt) {
+  // tol (inches): with a finger, also accept the nearest unit within that distance when nothing is
+  // directly under it (tested at 8 points round the touch).
+  function hitTest(pt, tol) {
+    const h = hitAt(pt);
+    if (h || !tol) return h;
+    for (let a = 0; a < 360; a += 45) { const r = G.rad(a), h2 = hitAt({ x: pt.x + Math.cos(r) * tol, y: pt.y + Math.sin(r) * tol }); if (h2) return h2; }
+    return null;
+  }
+  function hitAt(pt) {
     const order = st().unitOrder.slice().reverse();
     for (const id of order) {
       const u = unitById(id);
@@ -212,8 +228,78 @@
   function render() {
     if (placing && unitById(placing.unitId) && unitById(placing.unitId).status === "table") placing = null;
     if (!SYR_MOVEUI.render() && !SYR_ROUNDUI.render()) SYR_SETUPUI.render();
-    renderPlayers(); renderInfo(); renderLog(); renderBar(); drawBoard();
+    renderPlayers(); renderInfo(); renderLog(); renderBar(); renderActionBar(); drawBoard();
   }
+
+  // ---------- Action bar (over the board) ----------
+  // Buttons for what the keyboard does in the current situation, so a touch screen needs no keys.
+  // Each button calls the same function as its key.
+  function actionBarItems() {
+    const B = (ab, label, title, on) => ({ ab, label, title, on });
+    const fine = B("fine", "Fine", "Smaller steps: the same as holding Shift", tools.fine);
+    const pf = pendingFeature();
+    if (pf) {
+      const def = T.FEATURES[pf.cardId], out = [];
+      if (def.rotate) out.push(B("turnL", "⟲", `Turn left ${tools.fine ? 15 : 45}° (Q)`), B("turnR", "⟳", `Turn right ${tools.fine ? 15 : 45}° (E)`), fine);
+      if (def.adjustLength) out.push(B("lenMinus", "Length −", "Shorter by 1″ ([)"), B("lenPlus", "Length +", "Longer by 1″ (])"));
+      return out;
+    }
+    if (SYR_MOVEUI.active() && !manual) {
+      const id = SYR_MOVEUI.planUnit(), mv = SYR_MOVEUI.view(st()), v = mv && mv.state.units[id];
+      if (!v) return [];
+      const open = v.order === "open", deg = tools.fine ? 5 : 45;
+      return [B("mq", "⟲", `Turn left ${deg}° (Q)`), B("me", "⟳", `Turn right ${deg}° (E)`)]
+        .concat(open ? [] : [B("mr", "About Face", "R")])
+        .concat([B("mw", tools.fine ? "+½″" : "Forward", tools.fine ? "½″ more forward (Shift+W)" : "Forward the full amount (W)"), fine])
+        .concat(open ? [B("group", "Move group", "Dragging a model moves them all (Shift+drag)", tools.group)] : [])
+        .concat([B("mundo", "Undo step", "Backspace"), B("mfinish", "Finish", "Enter")]);
+    }
+    if (placing) return [B("turnL", "⟲", `Turn left ${tools.fine ? 15 : 45}° (Q)`), B("turnR", "⟳", `Turn right ${tools.fine ? 15 : 45}° (E)`), B("about", "About Face", "R"), fine, B("cancel", "Cancel", "Esc")];
+    const u = selection && unitById(selection);
+    if (u && u.status === "table" && canDrag(u)) {
+      const out = [B("turnL", "⟲", `Turn left ${tools.fine ? 15 : 45}° (Q)`), B("turnR", "⟳", `Turn right ${tools.fine ? 15 : 45}° (E)`), B("about", "About Face", "R"), fine];
+      if (u.order === "open") out.push(B("single", "Single model", "Dragging moves one model only (Alt+drag)", tools.single));
+      if (inDeploy() || manual) out.push(B("remove", "Remove", "Take the unit back off the table (Delete)"));
+      return out;
+    }
+    return [];
+  }
+  let toolsFor = null;
+  function renderActionBar() {
+    // Single model and Move group last for one unit or one move, not for the rest of the game.
+    const key = `${selection}|${SYR_MOVEUI.planUnit() || ""}`;
+    if (key !== toolsFor) { toolsFor = key; tools.single = tools.group = false; }
+    const el = $("#actionbar"), items = ui.actionBar ? actionBarItems() : [];
+    el.hidden = !items.length;
+    const html = items.map(i => `<button class="small${i.on ? " on" : ""}" data-ab="${i.ab}" title="${esc(i.title)}"${i.on != null ? ` aria-pressed="${!!i.on}"` : ""}>${esc(i.label)}</button>`).join("");
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+  const moveKey = (key, shiftKey) => SYR_MOVEUI.key({ key, shiftKey: !!shiftKey, preventDefault() {} });
+  $("#actionbar").addEventListener("click", guard("actionbar", e => {
+    const b = e.target.closest("[data-ab]"); if (!b) return;
+    const a = b.dataset.ab, step = tools.fine ? 15 : 45;
+    store.crumb("click", { actionbar: a });
+    switch (a) {
+      case "fine": tools.fine = !tools.fine; render(); break;
+      case "single": tools.single = !tools.single; render(); break;
+      case "group": tools.group = !tools.group; render(); break;
+      case "turnL": turnSelected(-step); break;
+      case "turnR": turnSelected(step); break;
+      case "about": turnSelected(180); break;
+      case "lenMinus": changeLength(-1); break;
+      case "lenPlus": changeLength(1); break;
+      case "cancel": placing = null; render(); break;
+      case "remove": if (selection && unitById(selection).status === "table") act("unit/unplace", withManual({ unit: selection })); break;
+      case "mq": moveKey("q", tools.fine); break;
+      case "me": moveKey("e", tools.fine); break;
+      case "mr": moveKey("r"); break;
+      case "mw": moveKey("w", tools.fine); break;
+      case "mundo": moveKey("backspace"); break;
+      case "mfinish": moveKey("enter"); break;
+      default: break;
+    }
+    renderActionBar();
+  }));
 
   function renderBar() {
     $("#btn-undo").disabled = !store.canUndo();
@@ -512,12 +598,41 @@
   // ---------- Pointer input on the board ----------
   const evPt = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 
+  // Fingers on the board: one finger works like the mouse; two pinch-zoom and pan. A second finger
+  // landing drops any one-finger drag without committing it. After a pinch, the board ignores the
+  // fingers until all are lifted.
+  const pointers = new Map();
+  let gesture = null;
+  const touchTol = () => (lastTouch ? 10 / cam.zoom : 0);   // ~10 screen px of slack for a finger
+  function startGesture() {
+    const [a, b] = [...pointers.values()];
+    if (drag && drag.kind !== "pan") store.crumb("gesture", "drag dropped");
+    drag = null; SYR_MOVEUI.dropDrag(); canvas.classList.remove("panning");
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    gesture = { d0: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), zoom0: cam.zoom, anchor: R.toBoard(cam, mid), done: false };
+    drawBoard();
+  }
+  function moveGesture() {
+    const [a, b] = [...pointers.values()];
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, d = Math.hypot(a.x - b.x, a.y - b.y);
+    cam.touched = true;
+    cam.zoom = Math.max(4, Math.min(200, gesture.zoom0 * d / gesture.d0));
+    cam.x = gesture.anchor.x - mid.x / cam.zoom; cam.y = gesture.anchor.y - mid.y / cam.zoom;
+    drawBoard();
+  }
+
   canvas.addEventListener("pointerdown", guard("pointerdown", e => {
     try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* synthetic events */ }
-    const sp = evPt(e), bp = R.toBoard(cam, sp);
+    lastTouch = e.pointerType === "touch";
+    const sp = evPt(e);
+    pointers.set(e.pointerId, sp);
+    if (gesture) return;
+    if (pointers.size === 2) { startGesture(); return; }
+    if (pointers.size > 2) return;
+    const bp = R.toBoard(cam, sp);
     if (e.button === 1 || e.button === 2) { drag = { kind: "pan", sx: sp.x, sy: sp.y, cx: cam.x, cy: cam.y }; canvas.classList.add("panning"); return; }
     if (SYR_MOVEUI.active() && !manual) {
-      if (SYR_MOVEUI.pointerDown(bp, e, hitTest(bp))) { drawBoard(); return; }
+      if (SYR_MOVEUI.pointerDown(bp, moveEvent(e), hitTest(bp, touchTol()), touchTol())) { drawBoard(); return; }
       drag = { kind: "pan", sx: sp.x, sy: sp.y, cx: cam.x, cy: cam.y }; canvas.classList.add("panning"); return;
     }
     const pf = pendingFeature();
@@ -538,7 +653,7 @@
       if (r.ok) { placing = null; selection = u.id; render(); }
       return;
     }
-    const hit = hitTest(bp);
+    const hit = hitTest(bp, touchTol());
     if (hit) {
       selection = hit.unit;
       const u = unitById(hit.unit);
@@ -547,7 +662,7 @@
         const dr = SYR_ROUNDUI.bumpDraft(st()), base = poseOf(u); base.models = dr.models.map(m => Object.assign({}, m));
         drag = { kind: "model", bump: true, unitId: u.id, model: hit.model, start: bp, base, preview: null, moved: false };
       } else if (canDrag(u) && !bw) {
-        const single = e.altKey && u.order === "open";
+        const single = (e.altKey || tools.single) && u.order === "open";
         drag = { kind: single ? "model" : "unit", unitId: u.id, model: hit.model, start: bp, base: poseOf(u), preview: null, moved: false };
       }
       store.crumb("pick", { unit: u.id, model: hit.model });
@@ -560,9 +675,12 @@
   }));
 
   canvas.addEventListener("pointermove", guard("pointermove", e => {
-    const sp = evPt(e), bp = R.toBoard(cam, sp);
+    const sp = evPt(e);
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, sp);
+    if (gesture) { if (!gesture.done && pointers.size >= 2) moveGesture(); return; }
+    const bp = R.toBoard(cam, sp);
     mouse = bp;
-    if (!drag) { const h = hitTest(bp); hover = h ? h.unit : null; }
+    if (!drag && e.pointerType !== "touch") { const h = hitTest(bp); hover = h ? h.unit : null; }
     if (SYR_MOVEUI.pointerMove(bp)) { render(); return; }
     if (drag && drag.kind === "pan") {
       cam.touched = true;
@@ -579,7 +697,20 @@
     drawBoard();
   }));
 
-  canvas.addEventListener("pointerup", guard("pointerup", () => {
+  function pointerEnd(e) {
+    pointers.delete(e.pointerId);
+    if (!gesture) return false;
+    gesture.done = true;                       // one finger left: wait for it to lift too
+    if (!pointers.size) gesture = null;
+    return true;
+  }
+  canvas.addEventListener("pointercancel", guard("pointercancel", e => {
+    if (pointerEnd(e)) return;
+    drag = null; SYR_MOVEUI.dropDrag(); canvas.classList.remove("panning"); drawBoard();
+  }));
+  canvas.addEventListener("pointerup", guard("pointerup", e => {
+    if (pointerEnd(e)) return;
+    if (e.pointerType === "touch") mouse = null;   // no hover position once the finger lifts
     canvas.classList.remove("panning");
     if (SYR_MOVEUI.pointerUp()) return;
     const d = drag; drag = null;
@@ -603,6 +734,7 @@
   // ---------- Keyboard ----------
   function turnSelected(deg) {
     const pf = pendingFeature();
+    if (pf && !T.FEATURES[pf.cardId].rotate) return;
     if (pf) { if (T.FEATURES[pf.cardId].rotate) featurePose.facing = G.norm(featurePose.facing + deg); drawBoard(); return; }
     if (placing) { placing.facing = G.norm(placing.facing + deg); drawBoard(); return; }
     const u = selection && unitById(selection);
@@ -685,6 +817,27 @@
     e.target.value = "";
   }));
 
+  // ---------- Hover text on touch screens ----------
+  // On a touch screen there is no hover, so tapping anything with hover text (rule tags, weapon
+  // abilities, deck cards...) in the side panels shows the same text in a small popover.
+  const pop = document.createElement("div");
+  pop.className = "tip-pop"; pop.hidden = true; document.body.appendChild(pop);
+  let popFor = null;
+  function hidePop() { pop.hidden = true; popFor = null; }
+  document.addEventListener("click", e => {
+    if (!coarse.matches && !lastTouch) return;
+    const el = e.target.closest && e.target.closest("#info [title], #setup [title], #players [title], #screen [title]");
+    // Buttons and inputs do their own job; only plain text with hover text gets a popover.
+    if (!el || el.closest("button, input, select, a, summary, li[data-unit]") || !el.title.trim()) { if (!pop.hidden && !pop.contains(e.target)) hidePop(); return; }
+    if (popFor === el) { hidePop(); return; }
+    popFor = el; pop.textContent = el.title; pop.hidden = false;
+    const r = el.getBoundingClientRect(), W = window.innerWidth;
+    pop.style.left = Math.max(8, Math.min(W - pop.offsetWidth - 8, r.left)) + "px";
+    const below = r.bottom + 6, h = pop.offsetHeight;
+    pop.style.top = (below + h < window.innerHeight - 8 ? below : Math.max(8, r.top - h - 6)) + "px";
+  }, true);
+  document.addEventListener("scroll", () => { if (!pop.hidden) hidePop(); }, true);
+
   // ---------- Screen layout (table/LAYOUT-PLAN.md) ----------
   // Per-browser settings, not part of the game: text size, which side panels are open, the action bar.
   const UI_KEY = "syr-table-ui";
@@ -718,12 +871,20 @@
   }
   document.querySelectorAll(".collapse-h").forEach(b => b.addEventListener("click", () => togglePanel(b.dataset.side)));
 
-  // The top bar never clips: the less used buttons (#bar-more) sit in the bar when there is room,
-  // otherwise in the Menu. Measured, so it follows the text size and the button labels.
-  const bar = $("#bar"), more = $("#bar-more");
+  // The top bar never clips: when it doesn't fit, groups move into the Menu one at a time: first
+  // the less used buttons (#bar-more), then Undo / Redo / Fit / Manual adjust, then Play vs AI.
+  // Measured, so it follows the text size and the button labels.
+  const bar = $("#bar");
+  const FOLD = [["#bar-more", "#bar-right", "#btn-ai"], ["#bar-main", "#bar", "#phase"], ["#btn-ai", "#bar-right", "#menu"]];
   function fitBar() {
-    if (more.parentElement !== $("#bar-right")) $("#bar-right").insertBefore(more, $("#btn-ai"));
-    if (bar.scrollWidth > bar.clientWidth + 1) $("#menu-slot").appendChild(more);
+    // Everything back in the bar, in order, then fold until it fits.
+    FOLD.slice().reverse().forEach(([el, home, before]) => { const n = $(el); if (n.parentElement !== $(home)) $(home).insertBefore(n, $(before)); });
+    const slot = $("#menu-slot");
+    for (const [el] of FOLD) {
+      if (bar.scrollWidth <= bar.clientWidth + 1) break;
+      slot.appendChild($(el));
+    }
+    bar.classList.toggle("folded", slot.children.length > 1);
     document.documentElement.style.setProperty("--bar-h", bar.offsetHeight + "px");
     renderBar();
   }

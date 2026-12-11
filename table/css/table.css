@@ -185,8 +185,12 @@ label.tick { display: block; font-size: 0.8125rem; margin: 0.1875rem 0; }
   background: var(--panel); border: 1px solid var(--line); border-radius: 0.5rem; box-shadow: 0 0.375rem 1.5rem rgba(0,0,0,0.18); padding: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .menu-list[hidden] { display: none; }
 #menu-slot:empty { display: none; }
-#menu-slot #bar-more { flex-direction: column; align-items: stretch; gap: 0.25rem; }
-#menu-slot #bar-more > button, #menu-slot #bar-more > .btn, #menu-slot .refmenu summary { display: block; width: 100%; text-align: left; }
+#menu-slot { display: flex; flex-direction: column; gap: 0.25rem; }
+#menu-slot .bar-group { flex-direction: column; align-items: stretch; gap: 0.25rem; }
+#menu-slot button, #menu-slot .btn, #menu-slot .refmenu summary { display: block; width: 100%; text-align: left; }
+#menu-slot #bar-main { order: -1; border-bottom: 1px solid var(--line); padding-bottom: 0.375rem; }
+.bar.folded { gap: 0.5rem; }
+.bar.folded h1 span { display: none; }
 #menu-slot .refmenu-list { position: static; box-shadow: none; margin-top: 0.25rem; min-width: 0; }
 .menu-settings { border-top: 1px solid var(--line); padding-top: 0.5rem; font-size: 0.8125rem; }
 #menu-slot:empty + .menu-settings { border-top: none; padding-top: 0; }
@@ -214,4 +218,28 @@ label.tick { display: block; font-size: 0.8125rem; margin: 0.1875rem 0; }
   .board-wrap { margin-right: var(--strip); }
   .side.right { position: absolute; top: 0; right: 0; bottom: 0; z-index: 20; width: min(22rem, calc(100% - 3rem)); box-shadow: -0.375rem 0 1.5rem rgba(0,0,0,0.15); }
   .layout.right-off .side.right { width: var(--strip); box-shadow: none; }
+}
+
+/* Action bar over the board: the keyboard's turn / length / fine controls as buttons (app.js). */
+.actionbar { position: absolute; left: 50%; bottom: 2.75rem; transform: translateX(-50%); z-index: 10; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem;
+  max-width: calc(100% - 1.5rem); background: rgba(251,248,241,.94); border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.3125rem; box-shadow: 0 0.25rem 1rem rgba(0,0,0,0.15); }
+.actionbar[hidden] { display: none; }
+.actionbar button { min-width: 2.25rem; }
+.actionbar button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Hover text shown on tap (touch screens). */
+.tip-pop { position: fixed; z-index: 80; max-width: min(22rem, calc(100vw - 1rem)); background: var(--ink); color: #fff; font-size: 0.75rem; line-height: 1.4; white-space: pre-line;
+  padding: 0.5rem 0.625rem; border-radius: 0.375rem; box-shadow: 0 0.25rem 1rem rgba(0,0,0,0.25); }
+.tip-pop[hidden] { display: none; }
+
+/* Fingers need bigger targets. */
+@media (pointer: coarse) {
+  button, .btn, .refmenu summary { min-height: 2.5rem; }
+  button.small { min-height: 2.125rem; }
+  button.kit { min-height: 2.125rem; min-width: 2.25rem; }
+  #setup .choice { gap: 0.375rem; margin: 0.5rem 0; }
+  .roster li { padding: 0.5rem 0.375rem; }
+  .roster { gap: 0.25rem; }
+  .collapse-h { padding: 0.375rem 0.75rem; font-size: 1.125rem; }
+  .menu-settings select, .roster select.mode { min-height: 2.125rem; }
 }
