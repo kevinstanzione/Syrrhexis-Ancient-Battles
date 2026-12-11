@@ -30,7 +30,8 @@ VIEWPORTS = [
     ("desktop-2560", 2560, 1440, False, 0.55),
     ("ipad-1180", 1180, 820, True, 0.55),
     ("phone-390", 390, 844, True, 0.90),
-    ("phone-844", 844, 390, True, 0.45),
+    # Landscape phone: the board is square, so it can't be wider than the screen is tall (~40%).
+    ("phone-844", 844, 390, True, 0.38),
 ]
 
 MEASURE = """() => {
@@ -45,9 +46,13 @@ MEASURE = """() => {
 }"""
 
 
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
 def serve():
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))
-    handler.log_message = lambda *a: None
+    handler = functools.partial(QuietHandler, directory=str(ROOT))
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd

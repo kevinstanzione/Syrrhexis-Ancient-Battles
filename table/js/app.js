@@ -947,7 +947,7 @@
     FOLD.slice().reverse().forEach(([el, home, before]) => { const n = $(el); if (n.parentElement !== $(home)) $(home).insertBefore(n, $(before)); });
     const slot = $("#menu-slot");
     for (const [el] of FOLD) {
-      if (bar.scrollWidth <= bar.clientWidth + 1) break;
+      if (bar.scrollWidth <= bar.clientWidth) break;
       slot.appendChild($(el));
     }
     bar.classList.toggle("folded", slot.children.length > 1);
