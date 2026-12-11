@@ -22,8 +22,10 @@ window.SYR_RENDER = (function () {
 
   // Text at a fixed screen size. Drawing a tiny font in board units and letting the transform
   // scale it up makes browsers drop it at some zoom levels, so draw at the real pixel size instead.
+  // Text and token sizes follow the table's Text size setting (view.uiScale), set in draw().
+  let SC = 1;
   function text(ctx, str, x, y, px, size, o) {
-    o = o || {};
+    o = o || {}; size *= SC;
     ctx.save(); ctx.translate(x, y); if (o.rotate) ctx.rotate(o.rotate); ctx.scale(px, px);
     ctx.font = `${o.weight || 600} ${size}px ${o.family || '"IBM Plex Sans", sans-serif'}`;
     ctx.textAlign = o.align || "center"; ctx.textBaseline = o.baseline || "middle";
@@ -32,7 +34,7 @@ window.SYR_RENDER = (function () {
     ctx.restore();
   }
   // Width of a string at a screen size, in board inches.
-  function textWidth(ctx, str, px, size, weight) { ctx.save(); ctx.font = `${weight || 600} ${size}px "IBM Plex Sans", sans-serif`; const w = ctx.measureText(str).width * px; ctx.restore(); return w; }
+  function textWidth(ctx, str, px, size, weight) { size *= SC; ctx.save(); ctx.font = `${weight || 600} ${size}px "IBM Plex Sans", sans-serif`; const w = ctx.measureText(str).width * px; ctx.restore(); return w; }
 
   const COLORS = {
     bg: "#d9d2c2", felt: "#c8c09a", feltEdge: "#8b8160", grid: "rgba(60,50,30,0.10)", grid6: "rgba(60,50,30,0.22)",
@@ -42,6 +44,7 @@ window.SYR_RENDER = (function () {
 
   function draw(ctx, view) {
     const { state, cam, selection, ghost, hover, dpr } = view;
+    SC = view.uiScale || 1;
     const W = ctx.canvas.width / dpr, H = ctx.canvas.height / dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = COLORS.bg; ctx.fillRect(0, 0, W, H);
@@ -228,7 +231,7 @@ window.SYR_RENDER = (function () {
   // Mixed Units with per-model weapons: a short label on each base (Te, Mā, Qua...) once the
   // bases are big enough on screen. poses: where each model stands, in the order of u.models.
   function kitMarks(ctx, u, px, poses) {
-    if (!(u.models || []).some(m => m.kit) || !u.base || u.base.w / px < 16) return;
+    if (!(u.models || []).some(m => m.kit) || !u.base || u.base.w / px < 16 * SC) return;
     const L = U.kitLabels(u);
     u.models.forEach((m, i) => {
       const p = poses[i], k = U.kitMain(u, m);
@@ -248,7 +251,7 @@ window.SYR_RENDER = (function () {
     if (!list.length) return;
     const fp = U.footprints(u); if (!fp.length) return;
     const bb = G.bounds(fp.flat());
-    const r = 7 * px;
+    const r = 7 * px * SC;
     list.forEach(([txt, col, kind], i) => {
       const x = bb.x1 + r * 0.6, y = bb.y0 + r + i * r * 2.3;
       ctx.beginPath();
@@ -275,7 +278,7 @@ window.SYR_RENDER = (function () {
       if (s !== u.name) s = s.length > 2 ? s.slice(0, -1) + "…" : "";
       if (!s) return;
     }
-    text(ctx, s, (bb.x0 + bb.x1) / 2, bb.y1 + 9 * px, px, size, { bg: full ? "rgba(250,246,236,0.92)" : "rgba(250,246,236,0.6)" });
+    text(ctx, s, (bb.x0 + bb.x1) / 2, bb.y1 + 9 * px * SC, px, size, { bg: full ? "rgba(250,246,236,0.92)" : "rgba(250,246,236,0.6)" });
   }
 
   return { createCamera, toScreen, toBoard, fit, zoomAt, draw };

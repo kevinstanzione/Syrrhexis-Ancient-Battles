@@ -204,7 +204,7 @@
       } else if (su.step === "deploy" && su.turn) activeZone = SU.zone(st(), su.turn);
       const lastRec = (st().combatLog || []).slice(-1)[0];
       const shotLine = lastRec && lastRec.round === st().round && lastRec.plan && lastRec.plan.lof ? { from: lastRec.plan.lof.from, to: lastRec.plan.lof.to, failed: !!lastRec.failed } : null;
-      R.draw(ctx, { state: view, cam, selection, hover, ghost, featureGhost, activeZone, overlaps, dpr, plan: mv, shotLine });
+      R.draw(ctx, { state: view, cam, selection, hover, ghost, featureGhost, activeZone, overlaps, dpr, plan: mv, shotLine, uiScale: uiScale() });
       hint();
     }));
   }
@@ -220,8 +220,10 @@
     $("#btn-redo").disabled = !store.canRedo();
     const s = st();
     $("#phase").textContent = s.phase === "setup" ? `Setup · ${SU.STEP_TITLES[s.setup.step]}` : s.phase === "over" ? "Game over" : s.round ? `Round ${s.round} · ${s.phase}` : "Ready for Round 1";
-    const n = store.errors.length, b = $("#err-count");
+    const n = store.errors.length, b = $("#err-count"), mb = $("#menu-err");
     b.hidden = !n; b.textContent = n;
+    // Debug report in the Menu: show the error count on the Menu button too.
+    mb.hidden = !n || !$("#menu-slot").contains(b); mb.textContent = n;
     $("#btn-manual").classList.toggle("on", manual);
   }
 
@@ -622,6 +624,7 @@
     if ((e.target.matches && e.target.matches("input, textarea, select")) || SYR_SETUPUI.isOpen() || SYR_ROUNDUI.isOpen()) return;
     const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
     if (mod && e.shiftKey && k === "d") { e.preventDefault(); downloadDebug(); return; }
+    if (!mod && !e.altKey && (k === "1" || k === "2")) { togglePanel(k === "1" ? "left" : "right"); return; }
     if (!mod && SYR_MOVEUI.active() && SYR_MOVEUI.key(e)) { e.preventDefault(); return; }
     if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); store.crumb("key", "undo"); store.undo(); return; }
     if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); store.crumb("key", "redo"); store.redo(); return; }
@@ -682,7 +685,73 @@
     e.target.value = "";
   }));
 
+  // ---------- Screen layout (table/LAYOUT-PLAN.md) ----------
+  // Per-browser settings, not part of the game: text size, which side panels are open, the action bar.
+  const UI_KEY = "syr-table-ui";
+  const ui = (() => { let v = null; try { v = JSON.parse(localStorage.getItem(UI_KEY) || "null"); } catch (e) { /* private mode */ } return Object.assign({ scale: "auto", left: true, right: true, drawer: false, actionBar: true }, v || {}); })();
+  const saveUi = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (e) { /* private mode */ } };
+  const SCALES = { small: 0.875, normal: 1, large: 1.15 };
+  // The right column becomes a drawer over the board below this width (same as the CSS @media).
+  const narrowMq = window.matchMedia("(max-width: 1150px)");
+  const uiScale = () => SCALES[ui.scale] || (window.innerWidth >= 2000 ? SCALES.large : SCALES.normal);
+  function applyScale() {
+    const v = String(uiScale());
+    if (document.documentElement.style.getPropertyValue("--ui-scale") !== v) document.documentElement.style.setProperty("--ui-scale", v);
+    $("#ui-scale").value = ui.scale;
+  }
+  // Open or closed side panels. In a narrow window the right panel is a drawer, closed by default.
+  function applyPanels() {
+    const L = $("#layout"), narrow = narrowMq.matches;
+    L.classList.toggle("left-off", !ui.left);
+    L.classList.toggle("right-off", narrow ? !ui.drawer : !ui.right);
+    document.querySelectorAll(".collapse-h").forEach(b => {
+      const left = b.dataset.side === "left", open = left ? ui.left : narrow ? ui.drawer : ui.right;
+      b.title = `${open ? "Hide" : "Show"} ${left ? "the Battle panel and rosters" : "Unit info and the Game log"} (${left ? 1 : 2})`;
+    });
+  }
+  function togglePanel(side) {
+    if (side === "left") ui.left = !ui.left;
+    else if (narrowMq.matches) ui.drawer = !ui.drawer;
+    else ui.right = !ui.right;
+    store.crumb("click", { panel: side });
+    saveUi(); applyPanels();
+  }
+  document.querySelectorAll(".collapse-h").forEach(b => b.addEventListener("click", () => togglePanel(b.dataset.side)));
+
+  // The top bar never clips: the less used buttons (#bar-more) sit in the bar when there is room,
+  // otherwise in the Menu. Measured, so it follows the text size and the button labels.
+  const bar = $("#bar"), more = $("#bar-more");
+  function fitBar() {
+    if (more.parentElement !== $("#bar-right")) $("#bar-right").insertBefore(more, $("#btn-ai"));
+    if (bar.scrollWidth > bar.clientWidth + 1) $("#menu-slot").appendChild(more);
+    document.documentElement.style.setProperty("--bar-h", bar.offsetHeight + "px");
+    renderBar();
+  }
+  const menuList = $("#menu-list");
+  function setMenu(open) { menuList.hidden = !open; $("#btn-menu").setAttribute("aria-expanded", String(open)); }
+  $("#btn-menu").addEventListener("click", e => { e.stopPropagation(); setMenu(menuList.hidden); });
+  document.addEventListener("click", e => {
+    if (menuList.hidden || $("#btn-menu").contains(e.target)) return;
+    // Clicking a button or link in the menu closes it; the settings and the Reference list keep it open.
+    if (!$("#menu").contains(e.target) || e.target.closest("#menu-slot button, #menu-slot .refmenu-list a")) setMenu(false);
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !menuList.hidden) setMenu(false); });
+  $("#ui-scale").addEventListener("change", e => { ui.scale = e.target.value; saveUi(); applyScale(); fitBar(); drawBoard(); });
+  $("#ui-actionbar").checked = ui.actionBar;
+  $("#ui-actionbar").addEventListener("change", e => { ui.actionBar = e.target.checked; saveUi(); render(); });
+  // Watch the page's own size (window resize events don't always fire, e.g. under device emulation).
+  // onLayout is cheap and changes nothing when nothing changed, so it is safe to call often.
+  // It runs again shortly after, because the window's reported width can lag its layout by a frame.
+  let layoutTimer = null;
+  function layoutNow() { if (ui.scale === "auto") applyScale(); applyPanels(); fitBar(); }
+  function onLayout() { layoutNow(); clearTimeout(layoutTimer); layoutTimer = setTimeout(guard("layout", layoutNow), 150); }
+  new ResizeObserver(guard("layout", onLayout)).observe(document.body);
+  window.addEventListener("resize", guard("layout", onLayout));
+  window.SYR_TABLE.ui = ui;
+
   // ---------- Start ----------
+  applyScale(); applyPanels();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitBar());
   SYR_SETUPUI.init({ store, act, toast, render, fail, st });
   if (window.SYR_NET) SYR_NET.init({ store, toast, render });
   if (window.SYR_AI) SYR_AI.init({ store, toast, render });
@@ -698,8 +767,8 @@
   });
   // Keep the board fitted to the window until the player pans or zooms by hand.
   const refit = () => R.fit(cam, st().board, canvas.width / dpr, canvas.height / dpr);
-  new ResizeObserver(guard("resize", () => { resize(); if (!cam.touched) refit(); drawBoard(); })).observe(canvas.parentElement);
-  resize(); refit();
+  new ResizeObserver(guard("resize", () => { onLayout(); resize(); if (!cam.touched) refit(); drawBoard(); })).observe(canvas.parentElement);
+  resize(); refit(); fitBar();
   const auto = store.readAutosave();
   if (auto && auto.events && auto.events.length) {
     try { store.loadFile(auto); toast(`Resumed your last game (${auto.events.length} events)`); }

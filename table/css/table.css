@@ -4,165 +4,214 @@
   font-family: "IBM Plex Sans", system-ui, sans-serif; color: var(--ink);
 }
 * { box-sizing: border-box; }
+html { font-size: calc(16px * var(--ui-scale, 1)); }
 html, body { margin: 0; height: 100%; background: var(--paper); }
-body { display: flex; flex-direction: column; overflow: hidden; font-size: 14px; }
+body { display: flex; flex-direction: column; overflow: hidden; font-size: 0.875rem; }
 button, .btn {
-  font: inherit; font-size: 13px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px;
+  font: inherit; font-size: 0.8125rem; padding: 0.3125rem 0.625rem; border: 1px solid var(--line); border-radius: 0.375rem;
   background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap;
 }
 button:hover, .btn:hover { border-color: var(--accent); }
 button:disabled { opacity: .45; cursor: default; border-color: var(--line); }
 button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-button.small { font-size: 12px; padding: 2px 7px; }
+button.small { font-size: 0.75rem; padding: 0.125rem 0.4375rem; }
 
-.bar { display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
-.bar h1 { font-family: Marcellus, serif; font-weight: 400; font-size: 20px; margin: 0 8px 0 0; }
+.bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.875rem; padding: 0.5rem 0.875rem; border-bottom: 1px solid var(--line); background: var(--panel); position: relative; z-index: 30; }
+.bar > *, .bar-group > * { flex-shrink: 0; }
+.bar h1 { font-family: Marcellus, serif; font-weight: 400; font-size: 1.25rem; margin: 0 0.5rem 0 0; white-space: nowrap; }
 .bar h1 span { color: var(--muted); }
-.bar-group { display: flex; gap: 6px; align-items: center; }
+.bar-group { display: flex; gap: 0.375rem; align-items: center; }
 .bar-group.right { margin-left: auto; }
-.pill { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px; background: #fff; }
-#err-count { background: var(--danger); color: #fff; border-radius: 99px; padding: 0 6px; margin-left: 4px; font-size: 11px; }
+.pill { white-space: nowrap; font-size: 0.75rem; color: var(--muted); border: 1px solid var(--line); border-radius: 6.1875rem; padding: 0.1875rem 0.625rem; background: #fff; }
+.badge { background: var(--danger); color: #fff; border-radius: 6.1875rem; padding: 0 0.375rem; margin-left: 0.25rem; font-size: 0.6875rem; }
 
-.layout { flex: 1; display: grid; grid-template-columns: 290px 1fr 320px; min-height: 0; }
-.side { overflow-y: auto; background: var(--panel); padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+/* Side columns grow with the window between a minimum and a maximum; each can be hidden to a
+   thin strip (its handle) so the board takes the room. app.js keeps the classes in step. */
+.layout { --strip: 1.75rem; --lw: clamp(15rem, 18vw, 21.25rem); --rw: clamp(16.25rem, 20vw, 23.75rem);
+  flex: 1; display: grid; grid-template-columns: var(--lw) minmax(0, 1fr) var(--rw); min-height: 0; position: relative; }
+.layout.left-off { --lw: var(--strip); }
+.layout.right-off { --rw: var(--strip); }
+.side { overflow-y: auto; background: var(--panel); padding: 0.625rem; display: flex; flex-direction: column; gap: 0.625rem; }
 .side.left { border-right: 1px solid var(--line); }
 .side.right { border-left: 1px solid var(--line); }
-.panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
-.panel h2 { font-family: Marcellus, serif; font-weight: 400; font-size: 16px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
-.panel h2 small { color: var(--muted); font-family: "IBM Plex Sans"; font-size: 12px; margin-left: auto; }
-.muted { color: var(--muted); font-size: 12px; }
+.panel { background: #fff; border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.625rem; }
+.panel h2 { font-family: Marcellus, serif; font-weight: 400; font-size: 1rem; margin: 0 0 0.375rem; display: flex; align-items: center; gap: 0.375rem; }
+.panel h2 small { color: var(--muted); font-family: "IBM Plex Sans"; font-size: 0.75rem; margin-left: auto; }
+.muted { color: var(--muted); font-size: 0.75rem; }
 
 .board-wrap { position: relative; min-width: 0; min-height: 0; }
 #board { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: default; touch-action: none; }
 #board.panning { cursor: grabbing; }
 #board.placing { cursor: crosshair; }
-.hint { position: absolute; left: 10px; bottom: 10px; font-size: 12px; background: rgba(251,248,241,.92); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; pointer-events: none; max-width: 70%; }
+.hint { position: absolute; left: 0.625rem; bottom: 0.625rem; font-size: 0.75rem; background: rgba(251,248,241,.92); border: 1px solid var(--line); border-radius: 0.375rem; padding: 0.3125rem 0.5625rem; pointer-events: none; max-width: 70%; }
 .hint:empty { display: none; }
-.toast { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 7px 14px; border-radius: 6px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+.toast { position: absolute; top: 0.75rem; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 0.4375rem 0.875rem; border-radius: 0.375rem; font-size: 0.8125rem; box-shadow: 0 0.25rem 0.875rem rgba(0,0,0,.2); }
 .toast.bad { background: var(--danger); }
 
 /* Player panels */
-.player h2 .chip { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
-.player input.name { font: inherit; font-family: Marcellus, serif; font-size: 16px; border: none; border-bottom: 1px dashed transparent; background: none; width: 100%; padding: 0; }
+.player h2 .chip { width: 0.75rem; height: 0.75rem; border-radius: 0.1875rem; display: inline-block; }
+.player input.name { font: inherit; font-family: Marcellus, serif; font-size: 1rem; border: none; border-bottom: 1px dashed transparent; background: none; width: 100%; padding: 0; }
 .player input.name:focus { outline: none; border-bottom-color: var(--line); }
-.army-sum { font-size: 12px; color: var(--muted); margin: 2px 0 8px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.army-sum { font-size: 0.75rem; color: var(--muted); margin: 0.125rem 0 0.5rem; display: flex; flex-wrap: wrap; gap: 0.25rem 0.625rem; }
 .army-sum b { color: var(--ink); font-weight: 600; }
-.warn { font-size: 12px; color: var(--danger); margin: 4px 0; }
-.roster { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-.roster li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 6px; border: 1px solid transparent; cursor: pointer; font-size: 13px; }
+.warn { font-size: 0.75rem; color: var(--danger); margin: 0.25rem 0; }
+.roster { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.1875rem; }
+.roster li { display: flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.375rem; border-radius: 0.375rem; border: 1px solid transparent; cursor: pointer; font-size: 0.8125rem; }
 .roster li:hover { background: var(--paper); }
 .roster li.sel { border-color: var(--accent); background: #fff8e8; }
 .roster li.placing { border-color: var(--accent); border-style: dashed; }
 .roster .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.roster .st { font-size: 11px; color: var(--muted); }
+.roster .st { font-size: 0.6875rem; color: var(--muted); }
 .roster li.table .st { color: #3a7a3a; }
-.roster .ord { font-size: 11px; padding: 0 5px; }
+.roster .ord { font-size: 0.6875rem; padding: 0 0.3125rem; }
 
 /* Unit info */
-#info .sub { color: var(--muted); font-size: 12px; margin: -2px 0 8px; }
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 8px; }
-.stats div { background: var(--paper); border-radius: 5px; padding: 4px; text-align: center; }
-.stats b { display: block; font-size: 15px; }
-.stats span { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-table.wpn { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 8px; }
-table.wpn th, table.wpn td { text-align: left; padding: 2px 4px; border-bottom: 1px solid var(--paper); vertical-align: top; }
+#info .sub { color: var(--muted); font-size: 0.75rem; margin: -2px 0 0.5rem; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; margin-bottom: 0.5rem; }
+.stats div { background: var(--paper); border-radius: 0.3125rem; padding: 0.25rem; text-align: center; }
+.stats b { display: block; font-size: 0.9375rem; }
+.stats span { font-size: 0.625rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+table.wpn { width: 100%; border-collapse: collapse; font-size: 0.75rem; margin-bottom: 0.5rem; }
+table.wpn th, table.wpn td { text-align: left; padding: 0.125rem 0.25rem; border-bottom: 1px solid var(--paper); vertical-align: top; }
 table.wpn th { color: var(--muted); font-weight: 500; }
-.tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
-.tags span { font-size: 11px; background: var(--paper); border: 1px solid var(--line); border-radius: 99px; padding: 1px 7px; cursor: help; }
-.kv { font-size: 12px; margin: 2px 0; }
+.tags { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.375rem; }
+.tags span { font-size: 0.6875rem; background: var(--paper); border: 1px solid var(--line); border-radius: 6.1875rem; padding: 1px 0.4375rem; cursor: help; }
+.kv { font-size: 0.75rem; margin: 0.125rem 0; }
 .kv b { font-weight: 600; }
 /* Mixed Units: each model's weapon, rank by rank (click two to swap while deploying) */
-.kits { margin: 4px 0 8px; }
-.kitrow { display: flex; align-items: center; gap: 3px; margin: 2px 0; }
-.kitrow > span { width: 52px; font-size: 11px; }
-button.kit { min-width: 30px; padding: 2px 4px; font-size: 11px; font-weight: 600; }
+.kits { margin: 0.25rem 0 0.5rem; }
+.kitrow { display: flex; align-items: center; gap: 0.1875rem; margin: 0.125rem 0; }
+.kitrow > span { width: 3.25rem; font-size: 0.6875rem; }
+button.kit { min-width: 1.875rem; padding: 0.125rem 0.25rem; font-size: 0.6875rem; font-weight: 600; }
 button.kit:disabled { cursor: default; color: var(--ink); background: var(--paper); border-color: var(--line); }
 button.kit.on { background: var(--accent); color: #fff; border-color: var(--accent); }
 
 /* Log */
-.log { flex: 1; min-height: 160px; display: flex; flex-direction: column; }
-#log { margin: 0; padding-left: 26px; font-size: 12px; font-family: "IBM Plex Mono", monospace; overflow-y: auto; flex: 1; }
+.log { flex: 1; min-height: 10rem; display: flex; flex-direction: column; }
+#log { margin: 0; padding-left: 1.625rem; font-size: 0.75rem; font-family: "IBM Plex Mono", monospace; overflow-y: auto; flex: 1; }
 #log li { padding: 1px 0; color: var(--ink); }
 #log li .t { color: var(--muted); }
 
-dialog { border: 1px solid var(--line); border-radius: 10px; padding: 16px; width: min(520px, 92vw); background: var(--panel); }
-dialog h2 { font-family: Marcellus, serif; font-weight: 400; margin: 0 0 4px; }
-dialog label { display: block; margin: 10px 0; font-size: 13px; }
-dialog select, dialog textarea { display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 13px; padding: 5px; border: 1px solid var(--line); border-radius: 6px; }
-dialog textarea { font-family: "IBM Plex Mono", monospace; font-size: 12px; }
-dialog menu { display: flex; justify-content: flex-end; gap: 6px; padding: 0; margin: 12px 0 0; }
-.err { color: var(--danger); font-size: 12px; min-height: 1em; margin: 0; }
+dialog { border: 1px solid var(--line); border-radius: 0.625rem; padding: 1rem; width: min(32.5rem, 92vw); background: var(--panel); }
+dialog h2 { font-family: Marcellus, serif; font-weight: 400; margin: 0 0 0.25rem; }
+dialog label { display: block; margin: 0.625rem 0; font-size: 0.8125rem; }
+dialog select, dialog textarea { display: block; width: 100%; margin-top: 0.25rem; font: inherit; font-size: 0.8125rem; padding: 0.3125rem; border: 1px solid var(--line); border-radius: 0.375rem; }
+dialog textarea { font-family: "IBM Plex Mono", monospace; font-size: 0.75rem; }
+dialog menu { display: flex; justify-content: flex-end; gap: 0.375rem; padding: 0; margin: 0.75rem 0 0; }
+.err { color: var(--danger); font-size: 0.75rem; min-height: 1em; margin: 0; }
 
 /* ---------- Setup (Milestone 1) ---------- */
-#players { display: flex; flex-direction: column; gap: 10px; }
+#players { display: flex; flex-direction: column; gap: 0.625rem; }
 #setup { border-color: var(--accent); }
-#setup p { margin: 6px 0; font-size: 13px; }
-#setup .choice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 5px 0; }
-#setup .choice > span { width: 100%; font-size: 12px; color: var(--muted); }
-#setup .who { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px; font-size: 13px; }
-#setup .probs { margin: 4px 0; padding-left: 18px; color: var(--danger); font-size: 12px; }
+#setup p { margin: 0.375rem 0; font-size: 0.8125rem; }
+#setup .choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin: 0.3125rem 0; }
+#setup .choice > span { width: 100%; font-size: 0.75rem; color: var(--muted); }
+#setup .who { border-top: 1px solid var(--line); padding-top: 0.375rem; margin-top: 0.375rem; font-size: 0.8125rem; }
+#setup .probs { margin: 0.25rem 0; padding-left: 1.125rem; color: var(--danger); font-size: 0.75rem; }
 .good { color: #2f7a35; }
 .bad { color: var(--danger); }
 .roster li.pending { border-color: #2f7a35; border-style: dashed; }
-.roster select.mode { font: inherit; font-size: 11px; padding: 1px 2px; border: 1px solid var(--line); border-radius: 4px; }
+.roster select.mode { font: inherit; font-size: 0.6875rem; padding: 1px 0.125rem; border: 1px solid var(--line); border-radius: 0.25rem; }
 .player h2 small { color: var(--accent); }
-details.deck { font-size: 12px; margin: 0 0 6px; }
+details.deck { font-size: 0.75rem; margin: 0 0 0.375rem; }
 details.deck summary { cursor: pointer; color: var(--muted); }
-details.deck div { padding: 1px 0 1px 12px; cursor: help; }
+details.deck div { padding: 1px 0 1px 0.75rem; cursor: help; }
 #btn-manual.on { background: #f4c20d; border-color: #b38f00; }
 #log li.manual { color: #8a6a00; }
 
 /* Hot-seat screen for secret cards */
-#screen { position: fixed; inset: 0; z-index: 50; background: rgba(30, 24, 16, 0.92); display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 30px 12px; }
+#screen { position: fixed; inset: 0; z-index: 50; background: rgba(30, 24, 16, 0.92); display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 1.875rem 0.75rem; }
 #screen[hidden] { display: none; }
-#screen .cover { text-align: center; color: #f6f1e5; max-width: 460px; }
-#screen .cover h2 { font-family: Marcellus, serif; font-weight: 400; font-size: 28px; margin: 0 0 8px; }
-#screen .sheet { background: var(--panel); border-radius: 10px; padding: 16px 18px; width: min(640px, 96vw); max-height: 100%; overflow-y: auto; }
-#screen .sheet h2 { font-family: Marcellus, serif; font-weight: 400; margin: 0 0 8px; }
-#screen .sheet h3 { font-size: 13px; color: var(--muted); margin: 14px 0 6px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-.card { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 8px 10px; margin: 6px 0; }
-.card.picked { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(138,90,28,.25); }
+#screen .cover { text-align: center; color: #f6f1e5; max-width: 28.75rem; }
+#screen .cover h2 { font-family: Marcellus, serif; font-weight: 400; font-size: 1.75rem; margin: 0 0 0.5rem; }
+#screen .sheet { background: var(--panel); border-radius: 0.625rem; padding: 1rem 1.125rem; width: min(40rem, 96vw); max-height: 100%; overflow-y: auto; }
+#screen .sheet h2 { font-family: Marcellus, serif; font-weight: 400; margin: 0 0 0.5rem; }
+#screen .sheet h3 { font-size: 0.8125rem; color: var(--muted); margin: 0.875rem 0 0.375rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.card { border: 1px solid var(--line); border-radius: 0.5rem; background: #fff; padding: 0.5rem 0.625rem; margin: 0.375rem 0; }
+.card.picked { border-color: var(--accent); box-shadow: 0 0 0 0.125rem rgba(138,90,28,.25); }
 .card.played { opacity: .6; }
 .card.down { background: var(--paper); }
-.card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.card-top .tag { font-size: 11px; color: var(--muted); }
-.card-text { font-size: 12.5px; margin-top: 3px; line-height: 1.4; }
-.card-act { margin-top: 6px; font-size: 12px; }
-.respond { background: #fff8e8; border: 1px solid var(--accent); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
-label.tick { display: block; font-size: 13px; margin: 3px 0; }
+.card-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.card-top .tag { font-size: 0.6875rem; color: var(--muted); }
+.card-text { font-size: 0.7812rem; margin-top: 0.1875rem; line-height: 1.4; }
+.card-act { margin-top: 0.375rem; font-size: 0.75rem; }
+.respond { background: #fff8e8; border: 1px solid var(--accent); border-radius: 0.5rem; padding: 0.5rem 0.625rem; margin: 0.5rem 0; }
+label.tick { display: block; font-size: 0.8125rem; margin: 0.1875rem 0; }
 
 /* ---------- Movement (Milestone 2) ---------- */
-.meter-row { display: flex; gap: 10px; font-size: 12px; margin: 4px 0 6px; flex-wrap: wrap; }
-.meter-row b { font-size: 14px; }
+.meter-row { display: flex; gap: 0.625rem; font-size: 0.75rem; margin: 0.25rem 0 0.375rem; flex-wrap: wrap; }
+.meter-row b { font-size: 0.875rem; }
 
-.pending { background: #fdf6e3; border: 1px solid #e6cf8a; border-radius: 6px; padding: 5px 8px; margin: 6px 0; font-size: 12px; }
-.pending ul { margin: 3px 0 0; padding-left: 18px; color: #7a5a00; }
+.pending { background: #fdf6e3; border: 1px solid #e6cf8a; border-radius: 0.375rem; padding: 0.3125rem 0.5rem; margin: 0.375rem 0; font-size: 0.75rem; }
+.pending ul { margin: 0.1875rem 0 0; padding-left: 1.125rem; color: #7a5a00; }
 
 /* ---------- Rounds (Milestone 3) ---------- */
-.ord-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; margin: 4px 0; background: #fff; }
-.ord-row .ord-n { width: 22px; height: 22px; border-radius: 4px; background: var(--ink); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+.ord-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.3125rem 0.375rem; border: 1px solid var(--line); border-radius: 0.375rem; margin: 0.25rem 0; background: #fff; }
+.ord-row .ord-n { width: 1.375rem; height: 1.375rem; border-radius: 0.25rem; background: var(--ink); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; }
 .ord-row .nm { flex: 1; }
 
 /* ---------- Shooting and dice (Milestone 4) ---------- */
-.atk { border-top: 1px dashed var(--line); padding: 5px 0; font-size: 12px; }
+.atk { border-top: 1px dashed var(--line); padding: 0.3125rem 0; font-size: 0.75rem; }
 .atk:first-of-type { border-top: none; }
-.die { display: inline-block; min-width: 15px; text-align: center; border: 1px solid var(--line); border-radius: 3px; margin: 0 1px; font-family: "IBM Plex Mono", monospace; font-size: 11px; background: #fff; color: var(--muted); }
+.die { display: inline-block; min-width: 0.9375rem; text-align: center; border: 1px solid var(--line); border-radius: 0.1875rem; margin: 0 1px; font-family: "IBM Plex Mono", monospace; font-size: 0.6875rem; background: #fff; color: var(--muted); }
 .die.hit { background: var(--ink); color: #fff; border-color: var(--ink); }
-#setup select { font: inherit; font-size: 13px; padding: 3px; margin-left: 4px; }
+#setup select { font: inherit; font-size: 0.8125rem; padding: 0.1875rem; margin-left: 0.25rem; }
 .wpn td.hastip { cursor: help; text-decoration: underline dotted; }
 
 /* Online play panel */
-.net-panel { position: absolute; right: 14px; top: 52px; z-index: 50; width: 360px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.18); }
-.net-panel h3 { margin: 0 0 6px; font-family: Marcellus, serif; font-weight: 400; }
-.net-panel .code { font-size: 20px; letter-spacing: 3px; }
+.net-panel { position: absolute; right: 0.875rem; top: calc(var(--bar-h, 3.25rem) + 0.25rem); z-index: 50; width: min(22.5rem, calc(100vw - 1rem)); background: var(--panel); border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.625rem 0.875rem; box-shadow: 0 0.375rem 1.5rem rgba(0,0,0,0.18); }
+.net-panel h3 { margin: 0 0 0.375rem; font-family: Marcellus, serif; font-weight: 400; }
+.net-panel .code { font-size: 1.25rem; letter-spacing: 0.1875rem; }
 .net-panel input { font: inherit; text-transform: uppercase; }
 
 /* Reference menu (top bar) */
 .refmenu { position: relative; }
-.refmenu summary { list-style: none; cursor: pointer; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); font-size: 13px; }
+.refmenu summary { list-style: none; cursor: pointer; padding: 0.3125rem 0.625rem; border: 1px solid var(--line); border-radius: 0.375rem; background: var(--paper); font-size: 0.8125rem; }
 .refmenu summary::-webkit-details-marker { display: none; }
 .refmenu[open] summary { background: var(--panel); }
-.refmenu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; min-width: 230px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.18); padding: 6px; display: flex; flex-direction: column; }
-.refmenu-list a { padding: 6px 8px; border-radius: 5px; color: inherit; text-decoration: none; }
+.refmenu-list { position: absolute; right: 0; top: calc(100% + 0.25rem); z-index: 60; min-width: 14.375rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.5rem; box-shadow: 0 0.375rem 1.5rem rgba(0,0,0,0.18); padding: 0.375rem; display: flex; flex-direction: column; }
+.refmenu-list a { padding: 0.375rem 0.5rem; border-radius: 0.3125rem; color: inherit; text-decoration: none; }
 .refmenu-list a:hover { background: var(--paper); }
-.refmenu-list small { display: block; color: var(--muted); font-size: 11px; }
+.refmenu-list small { display: block; color: var(--muted); font-size: 0.6875rem; }
+
+
+/* ---------- Screen sizes (table/LAYOUT-PLAN.md) ---------- */
+/* Phase pill: one line, cut short with … rather than wrapping into a bubble. */
+#phase { flex: 0 1 auto; min-width: 6rem; max-width: 24rem; overflow: hidden; text-overflow: ellipsis; }
+
+/* Menu: settings, plus the bar buttons that don't fit (app.js fitBar moves #bar-more in here). */
+.menu { position: relative; }
+.menu-list { position: absolute; right: 0; top: calc(100% + 0.25rem); z-index: 60; min-width: 15rem; max-height: calc(100vh - var(--bar-h, 3.25rem) - 0.5rem); overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 0.5rem; box-shadow: 0 0.375rem 1.5rem rgba(0,0,0,0.18); padding: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.menu-list[hidden] { display: none; }
+#menu-slot:empty { display: none; }
+#menu-slot #bar-more { flex-direction: column; align-items: stretch; gap: 0.25rem; }
+#menu-slot #bar-more > button, #menu-slot #bar-more > .btn, #menu-slot .refmenu summary { display: block; width: 100%; text-align: left; }
+#menu-slot .refmenu-list { position: static; box-shadow: none; margin-top: 0.25rem; min-width: 0; }
+.menu-settings { border-top: 1px solid var(--line); padding-top: 0.5rem; font-size: 0.8125rem; }
+#menu-slot:empty + .menu-settings { border-top: none; padding-top: 0; }
+.menu-settings label { display: block; margin: 0.25rem 0; }
+.menu-settings select { font: inherit; padding: 0.125rem; margin-left: 0.25rem; }
+.menu-settings p { margin: 0.375rem 0 0; }
+
+/* Side panel handles: a small tab at the top of each column; a hidden column is just the handle. */
+.side { position: relative; }
+.collapse-h { position: sticky; top: 0; z-index: 2; align-self: flex-end; flex-shrink: 0; margin: -0.375rem -0.375rem -0.25rem; padding: 0.125rem 0.5rem; font-size: 0.875rem; line-height: 1; color: var(--muted); background: var(--panel); }
+.side.right .collapse-h { align-self: flex-start; }
+.side.left .collapse-h::before { content: "‹"; }
+.side.right .collapse-h::before { content: "›"; }
+.layout.left-off .side.left, .layout.right-off .side.right { padding: 0; overflow: hidden; }
+.layout.left-off .side.left > :not(.collapse-h), .layout.right-off .side.right > :not(.collapse-h) { display: none; }
+.layout.left-off .side.left .collapse-h, .layout.right-off .side.right .collapse-h { margin: 0; width: 100%; flex: 1; border: none; border-radius: 0; background: var(--panel); padding: 0.75rem 0 0; display: flex; justify-content: center; align-items: flex-start; }
+.layout.left-off .side.left .collapse-h::before { content: "›"; }
+.layout.right-off .side.right .collapse-h::before { content: "‹"; }
+.layout.left-off .side.left .collapse-h:hover, .layout.right-off .side.right .collapse-h:hover { background: var(--paper); }
+
+/* Smaller desktop windows: the right column (Unit + Game log) is a drawer over the board's right
+   side. Closed, it is a strip at the edge; the board keeps that strip free so nothing hides under it. */
+@media (max-width: 1150px) {
+  .layout { grid-template-columns: var(--lw) minmax(0, 1fr); }
+  .board-wrap { margin-right: var(--strip); }
+  .side.right { position: absolute; top: 0; right: 0; bottom: 0; z-index: 20; width: min(22rem, calc(100% - 3rem)); box-shadow: -0.375rem 0 1.5rem rgba(0,0,0,0.15); }
+  .layout.right-off .side.right { width: var(--strip); box-shadow: none; }
+}

@@ -79,6 +79,7 @@ The current version is in `data/armies.js` under `meta.version`, and changes are
 
 - Saved lists are stored in each player's own browser. They are not shared between people or devices.
 - Rules text in `js/rules.js` is condensed from the Syrrhēxis: Ancient Battles rulebook. Update it when the rulebook changes.
+- After changing the digital table's layout or CSS (`table/`), run `python tools/layout-check.py`: it opens the table at desktop, tablet and phone sizes and fails if the page scrolls sideways, a top-bar control is off screen or the board is too small. It needs Playwright (`pip install playwright`, then `python -m playwright install chromium`). Screenshots go to `tools/layout-check-out/`. See `table/LAYOUT-PLAN.md`.
 - The rulebook source is `rulebook/src` (one HTML file per chapter); build the PDF with `python3 tools/rulebook-pdf/build.py`. The Google Doc is retired. See `tools/rulebook-pdf/README.md`.
 - Design convention: no weapon goes below Accuracy 3, even with a penalty for a clumsy or specialised weapon.
 - Design convention: Training is morale, preparation and resistance to fear (Army Morale, Break, Fear and Rally tests). It does not set weapon Accuracy; the two can differ.
