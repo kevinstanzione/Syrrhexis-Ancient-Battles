@@ -6,7 +6,7 @@
 <title>Syrrhēxis Table</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/table.css?v=0.7.0">
+<link rel="stylesheet" href="css/table.css?v=0.8.0">
 </head>
 <body>
 <header class="bar" id="bar">
@@ -60,8 +60,8 @@
 <main class="layout" id="layout">
   <aside class="side left" id="side-left">
     <button class="collapse-h" data-side="left" title="Hide this panel (1)" aria-label="Hide or show the left panel"></button>
-    <section id="setup" class="panel"></section>
-    <div id="players"></div>
+    <section id="setup" class="panel" data-tab="battle"></section>
+    <div id="players" data-tab="rosters"></div>
   </aside>
   <section class="board-wrap">
     <canvas id="board"></canvas>
@@ -71,12 +71,14 @@
   </section>
   <aside class="side right" id="side-right">
     <button class="collapse-h" data-side="right" title="Hide this panel (2)" aria-label="Hide or show the right panel"></button>
-    <section id="info" class="panel"></section>
-    <section class="panel log">
+    <section id="info" class="panel" data-tab="unit"></section>
+    <section class="panel log" id="logpanel" data-tab="log">
       <h2>Game log <small id="log-count"></small></h2>
       <ol id="log" reversed></ol>
     </section>
   </aside>
+  <!-- Phone layout: the panels as tabs under (or beside) the board (app.js placePanels). -->
+  <section class="sheet" id="sheet"></section>
 </main>
 
 <div id="screen" hidden></div>
@@ -121,6 +123,6 @@
 <script src="js/net.js?v=0.11.105"></script>
 <script src="js/ai.js?v=0.11.105"></script>
 <script src="js/aiplay.js?v=0.11.105"></script>
-<script src="js/app.js?v=0.11.107"></script>
+<script src="js/app.js?v=0.11.108"></script>
 </body>
 </html>

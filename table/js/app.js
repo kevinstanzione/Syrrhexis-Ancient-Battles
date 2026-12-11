@@ -228,7 +228,7 @@
   function render() {
     if (placing && unitById(placing.unitId) && unitById(placing.unitId).status === "table") placing = null;
     if (!SYR_MOVEUI.render() && !SYR_ROUNDUI.render()) SYR_SETUPUI.render();
-    renderPlayers(); renderInfo(); renderLog(); renderBar(); renderActionBar(); drawBoard();
+    renderPlayers(); renderInfo(); renderLog(); renderBar(); renderActionBar(); followSelection(); drawBoard();
   }
 
   // ---------- Action bar (over the board) ----------
@@ -668,6 +668,7 @@
       store.crumb("pick", { unit: u.id, model: hit.model });
       render();
     } else {
+      boardTapped();
       if (selection) { selection = null; render(); }
       drag = { kind: "pan", sx: sp.x, sy: sp.y, cx: cam.x, cy: cam.y };
       canvas.classList.add("panning");
@@ -841,34 +842,99 @@
   // ---------- Screen layout (table/LAYOUT-PLAN.md) ----------
   // Per-browser settings, not part of the game: text size, which side panels are open, the action bar.
   const UI_KEY = "syr-table-ui";
-  const ui = (() => { let v = null; try { v = JSON.parse(localStorage.getItem(UI_KEY) || "null"); } catch (e) { /* private mode */ } return Object.assign({ scale: "auto", left: true, right: true, drawer: false, actionBar: true }, v || {}); })();
+  const ui = (() => { let v = null; try { v = JSON.parse(localStorage.getItem(UI_KEY) || "null"); } catch (e) { /* private mode */ } return Object.assign({ scale: "auto", left: true, right: true, drawer: false, actionBar: true, tab: "battle" }, v || {}); })();
   const saveUi = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (e) { /* private mode */ } };
   const SCALES = { small: 0.875, normal: 1, large: 1.15 };
-  // The right column becomes a drawer over the board below this width (same as the CSS @media).
-  const narrowMq = window.matchMedia("(max-width: 1150px)");
   const uiScale = () => SCALES[ui.scale] || (window.innerWidth >= 2000 ? SCALES.large : SCALES.normal);
   function applyScale() {
     const v = String(uiScale());
     if (document.documentElement.style.getPropertyValue("--ui-scale") !== v) document.documentElement.style.setProperty("--ui-scale", v);
     $("#ui-scale").value = ui.scale;
   }
-  // Open or closed side panels. In a narrow window the right panel is a drawer, closed by default.
+  // Layout modes (table/LAYOUT-PLAN.md):
+  //   wide   - both side columns beside the board;
+  //   narrow - up to 1150px, mouse: the right column is a drawer over the board;
+  //   tablet - up to 1150px, touch: the Battle panel on the left, Unit / Rosters / Log as tabs in the drawer;
+  //   phone  - under 700px wide or 500px tall: the board, and every panel as a tab in a sheet below
+  //            it (beside it in landscape). Experimental.
+  const coarseMq = window.matchMedia("(pointer: coarse)");
+  function layoutMode() {
+    const W = window.innerWidth, H = window.innerHeight;
+    if (W < 700 || H < 500) return "phone";
+    if (W <= 1150) return coarseMq.matches ? "tablet" : "narrow";
+    return "wide";
+  }
+  const isDrawer = m => m === "narrow" || m === "tablet";
+  const TAB_NAMES = { battle: "Battle", unit: "Unit", rosters: "Rosters", log: "Log" };
+  const tabsFor = m => (m === "phone" ? ["battle", "unit", "rosters", "log"] : m === "tablet" ? ["unit", "rosters", "log"] : []);
+  const tabStrip = document.createElement("nav");
+  tabStrip.className = "tabs"; tabStrip.setAttribute("role", "tablist");
+  let curMode = null;
+  // Put each panel where the mode wants it. Only moves nodes when the mode changes.
+  function placePanels(m) {
+    if (m === curMode) return;
+    curMode = m;
+    const L = $("#side-left"), Rt = $("#side-right"), sheet = $("#sheet");
+    const setup = $("#setup"), players = $("#players"), info = $("#info"), log = $("#logpanel");
+    if (m === "phone") [tabStrip, setup, info, players, log].forEach(n => sheet.appendChild(n));
+    else {
+      [setup, players].forEach(n => L.appendChild(n));
+      [info, log].forEach(n => Rt.appendChild(n));
+      if (m === "tablet") { Rt.insertBefore(tabStrip, info); Rt.appendChild(players); }
+      else tabStrip.remove();
+    }
+    ["wide", "narrow", "tablet", "phone"].forEach(k => $("#layout").classList.toggle(k, k === m));
+    $("#layout").classList.toggle("tabbed", !!tabsFor(m).length);
+    applyTabs();
+  }
+  function applyTabs() {
+    const list = tabsFor(curMode);
+    if (!list.includes(ui.tab)) ui.tab = list[0];
+    tabStrip.innerHTML = list.map(t => `<button role="tab" data-tab-btn="${t}" aria-selected="${t === ui.tab}" class="${t === ui.tab ? "on" : ""}">${TAB_NAMES[t]}</button>`).join("");
+    document.querySelectorAll("[data-tab]").forEach(p => p.classList.toggle("tab-on", p.dataset.tab === ui.tab));
+  }
+  function showTab(t) { if (ui.tab === t) return; ui.tab = t; applyTabs(); }
+  tabStrip.addEventListener("click", e => {
+    const b = e.target.closest("[data-tab-btn]"); if (!b) return;
+    store.crumb("click", { tab: b.dataset.tabBtn });
+    showTab(b.dataset.tabBtn);
+    if (curMode === "tablet" && !ui.drawer) { ui.drawer = true; applyPanels(); }
+  });
+
+  // Open or closed side panels. In a drawer mode the right panel is a drawer, closed by default.
   function applyPanels() {
-    const L = $("#layout"), narrow = narrowMq.matches;
+    const L = $("#layout"), m = layoutMode();
+    placePanels(m);
     L.classList.toggle("left-off", !ui.left);
-    L.classList.toggle("right-off", narrow ? !ui.drawer : !ui.right);
+    L.classList.toggle("right-off", isDrawer(m) ? !ui.drawer : !ui.right);
     document.querySelectorAll(".collapse-h").forEach(b => {
-      const left = b.dataset.side === "left", open = left ? ui.left : narrow ? ui.drawer : ui.right;
-      b.title = `${open ? "Hide" : "Show"} ${left ? "the Battle panel and rosters" : "Unit info and the Game log"} (${left ? 1 : 2})`;
+      const left = b.dataset.side === "left", open = left ? ui.left : isDrawer(m) ? ui.drawer : ui.right;
+      const what = left ? (m === "tablet" ? "the Battle panel" : "the Battle panel and rosters") : m === "tablet" ? "Unit, Rosters and Log" : "Unit info and the Game log";
+      b.title = `${open ? "Hide" : "Show"} ${what} (${left ? 1 : 2})`;
     });
   }
   function togglePanel(side) {
+    const m = layoutMode();
+    if (m === "phone") return;
     if (side === "left") ui.left = !ui.left;
-    else if (narrowMq.matches) ui.drawer = !ui.drawer;
+    else if (isDrawer(m)) ui.drawer = !ui.drawer;
     else ui.right = !ui.right;
     store.crumb("click", { panel: side });
     saveUi(); applyPanels();
   }
+  // Selecting a unit shows it: the Unit tab on a phone, the drawer's Unit tab on a tablet.
+  let lastSelShown = null;
+  function followSelection() {
+    if (selection === lastSelShown) return;
+    lastSelShown = selection;
+    if (!selection) return;
+    if (curMode === "phone") showTab("unit");
+    else if (curMode === "tablet") { showTab("unit"); if (!ui.drawer) { ui.drawer = true; applyPanels(); } }
+  }
+  // On a phone, anything that happens in the game brings the Battle tab back (it holds the choices).
+  function followGame() { if (curMode === "phone") showTab("battle"); }
+  // On a tablet, tapping empty board closes the drawer.
+  function boardTapped() { if (curMode === "tablet" && ui.drawer) { ui.drawer = false; applyPanels(); } }
   document.querySelectorAll(".collapse-h").forEach(b => b.addEventListener("click", () => togglePanel(b.dataset.side)));
 
   // The top bar never clips: when it doesn't fit, groups move into the Menu one at a time: first
@@ -924,6 +990,7 @@
     // A new terrain card to place starts with default settings.
     const pf = pendingFeature(), key = pf ? `${pf.cardId}:${pf.slot}` : null;
     if (key !== featurePose.key) featurePose = { key, facing: pf ? defaultFacing(pf.player) : 0, length: null };
+    followGame();
     render();
   });
   // Keep the board fitted to the window until the player pans or zooms by hand.
