@@ -460,6 +460,25 @@ window.SYR_SPECIAL = (function () {
   // Obstacle that only fire destroys. At least 2 Engineers of a unit without an engine of its own
   // that end their movement in base contact with it recover it (it joins their unit).
   // Run after every event; recovery only after a unit's activation (the end of its movement).
+  // Leave a unit's war engine where it stands as an abandoned engine. Returns the new feature.
+  // Also used by a Push (#100): the Engineers are Pushed and the engine stays behind, abandoned.
+  function abandonEngine(s, u) {
+    const eng = (u.models || []).find(m => m.kind === "engine" && m.x != null);
+    if (!eng) return null;
+    s.terrain.seq = (s.terrain.seq || 0) + 1;
+    const f = { id: `engine-${s.terrain.seq}`, cardId: "abandoned-engine", name: `Abandoned war engine (${u.name})`, kind: "impass", owner: u.owner, fromUnit: u.id,
+      x: eng.x, y: eng.y, facing: eng.facing || 0, w: eng.w, d: eng.d, obstacle: true, flammable: true, los: "light", cover: "light", abandoned: true };
+    s.terrain.features.push(f);
+    eng.x = null; eng.y = null; u.engineAbandoned = true;
+    return f;
+  }
+  // Undo abandonEngine (a Push that couldn't move the Engineers at all).
+  function restoreEngine(s, u, f) {
+    const eng = u.models.find(m => m.kind === "engine");
+    Object.assign(eng, { x: f.x, y: f.y, facing: f.facing });
+    s.terrain.features = s.terrain.features.filter(x => x !== f);
+    u.engineAbandoned = false;
+  }
   function abandonCheck(s, evType) {
     const feats = s.terrain && s.terrain.features;
     if (!feats) return;
@@ -469,10 +488,7 @@ window.SYR_SPECIAL = (function () {
       if (!eng) return;
       const engineers = u.models.filter(m => m.kind !== "engine" && m.x != null);
       if (!(u.status !== "table" || !engineers.length || u.tokens.action === "flee")) return;
-      s.terrain.seq = (s.terrain.seq || 0) + 1;
-      feats.push({ id: `engine-${s.terrain.seq}`, cardId: "abandoned-engine", name: `Abandoned war engine (${u.name})`, kind: "impass", owner: u.owner, fromUnit: u.id,
-        x: eng.x, y: eng.y, facing: eng.facing || 0, w: eng.w, d: eng.d, obstacle: true, flammable: true, los: "light", cover: "light", abandoned: true });
-      eng.x = null; eng.y = null; u.engineAbandoned = true;
+      abandonEngine(s, u);
     });
     if (evType !== "unit/activate") return;
     feats.filter(f => f.abandoned).forEach(f => {
@@ -488,5 +504,5 @@ window.SYR_SPECIAL = (function () {
     });
   }
 
-  return { abandonCheck, raidCheck, rtd, markRunThemDown, splitRunThemDown, rtdTarget, rtdActivate, handlers, feignAway, goad, goadMove, fallBack, firstInPath, characterLoss, suicidal, removeDoomed, guardTargets, musicianQueue, furthest, GIVES_MORALE };
+  return { abandonCheck, abandonEngine, restoreEngine, raidCheck, rtd, markRunThemDown, splitRunThemDown, rtdTarget, rtdActivate, handlers, feignAway, goad, goadMove, fallBack, firstInPath, characterLoss, suicidal, removeDoomed, guardTargets, musicianQueue, furthest, GIVES_MORALE };
 })();

@@ -2184,7 +2184,7 @@
     return F;
   });
 
-  test("War engines can't be Bumped, Pushed or moved through", ok => {
+  test("#100 Warmachines: no Bump; a Push leaves the war engine behind, abandoned", ok => {
     // A Roman Scorpiō (war engine + Engineers) for Player 2, set down between a charger and its target.
     const addEngine = (F, x, y, facing) => {
       const s = F.S.state, l = { armyId: "rome", size: 2000, commands: [], units: [{ unitId: "scorpio", count: 3, chars: {} }] };
@@ -2196,7 +2196,12 @@
     turnOf(F, "p1");
     const pl = SYR_CHARGE.plan(F.st(), "p1-u3", "p2-u1", {});
     ok(!pl.ok && /war engine/.test(pl.fail || ""), "a Charge whose path crosses the war engine fails", pl.fail);
-    // Locked with the Hoplîtai Retinue, the Scorpiō's unit can't be Pushed.
+    // Only the Engineers in the path (their engine set off to one side): still no Bump (#100).
+    const F1 = fight(92, F => { pose(F, "p2-u1", 40, 10, 180); pose(F, "p1-u3", 40, 22, 0); const w = addEngine(F, 40, 15, 180), e = w.models.find(m => m.kind === "engine"); e.x = 30; });
+    turnOf(F1, "p1");
+    const pl1 = SYR_CHARGE.plan(F1.st(), "p1-u3", "p2-u1", {});
+    ok(!pl1.ok && /Warmachine and cannot be Bumped/.test(pl1.fail || ""), "a Charge whose path crosses only the Engineers fails: a Warmachine can't be Bumped", pl1.fail);
+    // Locked with the Hoplîtai Retinue, the Scorpiō's Engineers can be Pushed; the engine stays.
     const F2 = fight(93, F => {
       const w = addEngine(F, 40, 18, 180), h = F.u("p1-u2");
       const low = Math.max(...U.footprints(w).flat().map(q => q.y));
@@ -2206,8 +2211,19 @@
     const m = F2.st().turn.combat && F2.st().turn.combat.melees.find(x => x.units.includes("p2-wm"));
     if (ok(m, "(the Scorpiō is in a Melee with the Hoplîtai Retinue)")) {
       F2.st().turn.combat.pending = { melee: m.id, winner: "p1" };
+      const e0 = Object.assign({}, F2.u("p2-wm").models.find(x => x.kind === "engine"));
+      const ys0 = F2.u("p2-wm").models.filter(x => x.kind !== "engine").map(x => x.y);
       const r = F2.S.dispatch("melee/move", { melee: m.id, kind: "push", unit: "p1-u2", target: "p2-wm", dist: 2 });
-      ok(!r.ok && /war engine/.test(r.error || ""), "the Push is refused: its war engine can't be Pushed", r.error);
+      ok(r.ok, "the Push is allowed (#100)", r.error);
+      const w = F2.u("p2-wm"), f = F2.st().terrain.features.find(x => x.abandoned && x.fromUnit === "p2-wm");
+      ok(f && Math.abs(f.x - e0.x) < 1e-6 && Math.abs(f.y - e0.y) < 1e-6 && !w.models.some(x => x.kind === "engine" && x.x != null), "the engine stays where it stood, abandoned (an obstacle)");
+      ok(w.models.filter(x => x.kind !== "engine").every((x, k) => x.y < ys0[k] - 0.5), "the Engineers are Pushed back");
+      ok(w.tokens.action !== "flee", "the Engineers don't Flee for it");
+      // Two Engineers end a move in base contact with it: they take it back.
+      const poly = SYR_TERRAIN.corners(f), es = w.models.filter(x => x.kind !== "engine").slice(0, 2);
+      es.forEach((x, k) => Object.assign(x, { x: f.x - 0.5 + k * 1, y: f.y - f.d / 2 - x.d / 2, facing: 0 }));
+      SYR_SPECIAL.abandonCheck(F2.st(), "unit/activate");
+      ok(!F2.st().terrain.features.some(x => x.abandoned) && w.models.some(x => x.kind === "engine" && x.x != null), "2 Engineers in base contact recover it", poly.length);
     }
     return F;
   });

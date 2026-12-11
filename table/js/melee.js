@@ -481,7 +481,10 @@ window.SYR_MELEE = (function () {
           const otherContact = () => CH.enemiesInContact(s, u).some(e => e.id !== t.id);
           if (p.kind === "push") {
             need(!CH.disciplined(t), `${t.name} is Disciplined and cannot be Pushed`);
-            need(!U.enginePolys(t).length, `${t.name}'s war engine cannot be Pushed`);
+            // #100: the war engine can't be Pushed, but its Engineers can: they move back and the
+            // engine stays where it is, abandoned (an obstacle they can't be pushed through). Their
+            // own unit can recover it as usual (2 Engineers ending a move in base contact).
+            const engF = U.enginePolys(t).length ? SYR_SPECIAL.abandonEngine(s, t) : null;
             const tv = t.order === "closed" ? { x: -G.forward(t.facing).x, y: -G.forward(t.facing).y } : (() => { const a = U.centre(u), b = U.centre(t), dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; })();
             // The 2 Break Tokens are for a unit that CAN'T move 1", not one pushed a short way by choice.
             // #81: "directly back", stopping if it would move into a unit. Pushed from its rear, moving
@@ -499,6 +502,7 @@ window.SYR_MELEE = (function () {
             }
             const d = Math.min(want, room); moveBy(t, tv, d);
             cb.lastMove = { kind: "push", unit: u.id, target: t.id, dist: d, chose: want };
+            if (engF) { if (d > EPS) cb.lastMove.engineLeft = true; else SYR_SPECIAL.restoreEngine(s, t, engF); }
             if (room < 1 - EPS) { t.tokens.break += 2; cb.lastMove.breakTokens = 2; }
             // Following up is optional ("may follow up"); the default is to follow.
             if (t.order === "closed" && frontArc && !otherContact() && p.followUp !== false) {

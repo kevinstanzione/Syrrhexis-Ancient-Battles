@@ -25,9 +25,7 @@ This is for a fresh Claude session picking up where the last one stopped. It was
   - pricing, and Mauryan and Alexander;
   - the rulebook, builder and Army Book text for #87–#96 (RULINGS.md section 4);
   - a points recheck for the Mugerri Šarri Retinue, Centeni and the Kāmboja units;
-  - the Reserve shooting reading;
-  - Charge arc ties;
-  - #90.
+  - (decided 2026-12-10: the Reserve shooting reading #99, Charge arc ties #98, #90 confirmed; Warmachine Bump/Push #100.)
 - **AI v0.11.99 (after round robin 7):** probe games found Ambushers Charging enemy flanks and rears at any odds and losing; a flank or rear Charge now needs 0.9 odds (every unit), Ambush placement only values flanks it could win, and backing off aims a full move away. See the twelfth playtest in `table/AI-MODE.md`.
 - **Round robin 8** (v0.11.99; `tools/balance/bal8-1500.json`, write-up `tools/balance/report-bal8-1500.md`): Ambushers removed 71% → 57% and cause 31.2 per 100 points instead of 18.0; 19% fewer Charges overall; Mauryan 69%, Alexander 38%; Kush (27%) and Sumer (31%) fell.
 - **AI v0.11.100:** an Open Order unit out of 1" Cohesion no longer tries to Hold (round robin 8's 8 refused moves). 177 scenarios pass; `?v=` is `0.11.100`.
@@ -116,7 +114,7 @@ This is for a fresh Claude session picking up where the last one stopped. It was
 - A Commander once-per-round limit was built and then fully removed: the user said to match the rulebook.
 
 ## Waiting on the user
-- The Charge arc-tie reading in `table/RULINGS.md` section 2 is marked "Kevin to confirm".
+- Nothing from RULINGS.md: on 2026-12-10 Kevin decided the Charge arc ties (#98), Reserve shooting (#99) and Warmachine Bump/Push (#100), and confirmed #90 (left or right only).
 
 ## Balance findings so far
 

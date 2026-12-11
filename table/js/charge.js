@@ -369,6 +369,7 @@ window.SYR_CHARGE = (function () {
     if (inPath.length > 1) return `more than one unit in the way (${inPath.map(o => o.name).join(", ")})`;
     const b = inPath[0], friendly = b.owner === u.owner;
     if (disciplined(b)) return `${b.name} is Disciplined and cannot be Bumped`;
+    if (b.isWarmachine) return `${b.name} is a Warmachine and cannot be Bumped`;   // #100
     if (locked(s, b)) return `${b.name} is Locked in Combat and cannot be Bumped`;
     let can;
     const usU = US(u) * SYR_CARDS.usMult(s, u);   // Embolon: double for Bumping
