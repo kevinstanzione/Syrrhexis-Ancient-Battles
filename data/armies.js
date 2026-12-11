@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.54.0",
+    "version": "0.54.1",
     "synced": "2026-12-10",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -14723,15 +14723,15 @@ window.NHB_DATA = {
     },
     {
       "id": "bruising-stones",
-      "name": "Bruising Stones",
+      "name": "Helm-Splitters",
       "short": "2 Wide Attack units: Sunder (2) at Close Range",
       "limit": 2,
       "text": "Play during the Activation Phase. Choose 2 friendly units within 3” of each other that use a Wide Attack weapon. Until the end of the round, their Shooting attacks with Wide Attack weapons gain Sunder (2) against targets at Close Range.",
-      "flavor": "A sling stone does not need to pierce bronze to break the bone beneath it."
+      "flavor": "Close enough to see the crest, close enough to split it."
     },
     {
       "id": "set-the-spears",
-      "name": "Set the Spears",
+      "name": "Impenetrable Formation",
       "short": "2 Reach units on Hold: +1 Armor in Melee, rear ranks push",
       "limit": 2,
       "text": "Play at the start of the Combat Phase. Choose 2 friendly units within 3” of each other that use a Reach weapon. Until the end of the round, while a chosen unit has a Hold Action Token, it gains +1 Armor against Melee attacks, but only its front rank attacks with its Reach weapon; its other full ranks add Collision Hits as normal.",
@@ -14739,7 +14739,7 @@ window.NHB_DATA = {
     },
     {
       "id": "storm-of-javelins",
-      "name": "Storm of Javelins",
+      "name": "Thundering Barrage",
       "short": "2 Throwing Weapon units on Hold: Volley and +1 Suppression",
       "limit": 2,
       "text": "Play during the Activation Phase. Choose 2 friendly units within 3” of each other that use a Throwing Weapon. Until the end of the round, if a chosen unit takes the Hold action, it may use Volley with its Throwing Weapon, and each Hit from its Throwing Weapon Shooting attacks causes +1 Suppression.",

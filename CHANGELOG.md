@@ -6,6 +6,15 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.54.1 — 2026-12-10
+
+Final names for the weapon-ability Command cards (their ids and effects are unchanged):
+
+- Storm of Javelins is now **Thundering Barrage**.
+- Bruising Stones is now **Helm-Splitters**, with new flavour text: "Close enough to see the crest, close enough to split it."
+- Set the Spears is now **Impenetrable Formation**.
+- Cut Them Down, Riposte, Close the Distance and Mark the Officers keep their names and flavour.
+
 ## Table v0.11.105 — 2026-12-10
 
 Sample army lists in the table, for quick games and playtesting. The builder and its data are unchanged (0.54.0).

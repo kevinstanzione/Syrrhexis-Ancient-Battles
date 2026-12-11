@@ -40,7 +40,7 @@ Ranks of Merit, Heads for Rank, Changping (Qin), The Crescent (Hannibal).
 
 Each needs a judgment call or planning the AI doesn't make yet.
 
-**Paired weapon cards** (two units within 3" using the same weapon, a timing that matters): Cut Them Down, Riposte, Close the Distance, Mark the Officers, Bruising Stones, Set the Spears, Storm of Javelins.
+**Paired weapon cards** (two units within 3" using the same weapon, a timing that matters): Cut Them Down, Riposte, Close the Distance, Mark the Officers, Helm-Splitters, Impenetrable Formation, Thundering Barrage.
 
 **Need planning ahead or a read of the enemy:**
 - Moves and positioning: Feigned Flight, Hammer and Anvil, Bodyguard, Local Guides, Change of Orders, Ipsus, Synaspismós (stops its units Charging), Shields of Lagash, Trumpets of the Divisions, Essedon (Reserves).

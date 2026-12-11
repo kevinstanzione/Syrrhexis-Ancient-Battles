@@ -150,7 +150,7 @@ window.SYR_MELEE = (function () {
       const inContact = contactModels(s, u).length;
       return spec.kind === "count" && !nocap ? Math.min(inContact, spec.n) : inContact;
     }
-    // Set the Spears: on Hold only the front rank strikes with the Reach weapon. Engaged on a flank
+    // Impenetrable Formation (set-the-spears): on Hold only the front rank strikes with the Reach weapon. Engaged on a flank
     // or the rear, a Closed Order unit loses Reach: only its front rank attacks (#86).
     const ranks = rankCounts(u), use = SYR_CARDS.setSpears(s, u) || engagedFlankOrRear(s, u) ? 1 : 1 + reachOf(w, s, u);
     let n = 0;

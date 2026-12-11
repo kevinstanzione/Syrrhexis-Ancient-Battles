@@ -858,7 +858,7 @@ window.SYR_CARDS = (function () {
   const armorBonus = (s, t) => (synaspismos(s, t) && t.tokens.action === "hold" ? 1 : 0) - (crimisus(s, t) ? 1 : 0);   // Crimisus: -1 Armor in Difficult Terrain
   // Sweeping Flood: the Mugerri Šarri Retinue's Spearhead reaches 24".
   const spearheadRange = (s, o) => (eff(s, "sweeping-flood", o.owner) && /Mugerri/i.test(o.baseName || o.name) ? 24 : 12);
-  // Storm of Javelins: Volley with a Throwing Weapon after the Hold action.
+  // Thundering Barrage (storm-of-javelins): Volley with a Throwing Weapon after the Hold action.
   const volleyThrow = (s, u) => chose(s, "storm-of-javelins", u);
   // Melee: modifiers for u attacking t with weapon w.
   function meleeMods(s, u, t, w) {
@@ -881,7 +881,7 @@ window.SYR_CARDS = (function () {
   }
   // Close the Distance: +2 Length for a Thrusting Blade while charging.
   const lengthBonus = (s, u, w) => (chose(s, "close-the-distance", u) && u.tokens.action === "charge" && /Thrusting Blade/.test((w && w.ability) || "") ? 2 : 0);
-  // Set the Spears: on Hold, +1 Armor in Melee and only the front rank strikes with its Reach weapon.
+  // Impenetrable Formation: on Hold, +1 Armor in Melee and only the front rank strikes with its Reach weapon.
   const setSpears = (s, u) => chose(s, "set-the-spears", u) && u.tokens.action === "hold";
   // Break tests and Fear tests.
   function breakMods(s, u) {

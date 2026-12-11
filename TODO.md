@@ -95,7 +95,7 @@ Done 2026-11-05: First Blood row, Strength table order, matching Armor Save tabl
 ## Playtest watch (Unwieldy)
 - 0.33.0: Open Order Unwieldy now also gives -X Accuracy when the unit moved or turned that activation. No compensation for anyone (Carduchian bow stays Accuracy 5). Watch the Kush Pḏtyw and Šmsw Retinue, the Pródromoi and the Carduchians.
 
-## Weapon-ability Command cards (built in 0.41.0 with working names: Cut Them Down, Riposte, Close the Distance, Mark the Officers, Bruising Stones, Set the Spears, Storm of Javelins; final names and flavor still to review)
+## Weapon-ability Command cards (built in 0.41.0; names final in 0.54.1: Cut Them Down, Riposte, Close the Distance, Mark the Officers, Helm-Splitters, Impenetrable Formation, Thundering Barrage)
 Generic, Limit 2 each. Each targets 2 friendly units within 3” of each other that use the keyword weapon; proximity is checked only when the card is played. Two units of the same profile are a valid pair. A weapon's ability only works while it is the selected weapon (existing rule). Shooting cards are played in the Activation Phase, Melee cards at the start of the Combat Phase; effects last until the end of the round.
 
 - **Cleaving Blade** (Combat Phase): while a chosen unit has a Charge token, its Cleaving Blade attacks gain +1 Accuracy against enemies with Armor 1 or less.
