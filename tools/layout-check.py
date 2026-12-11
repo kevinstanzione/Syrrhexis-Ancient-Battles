@@ -74,7 +74,9 @@ def main():
             page.wait_for_load_state("networkidle")
             # Quick battle may sit in the Menu: click it through JS so the menu state doesn't matter.
             page.evaluate("() => document.getElementById('btn-quick').click()")
-            page.wait_for_timeout(600)
+            # Quick battle sets two random armies up with the AI: wait until it is ready.
+            page.wait_for_function("() => /Ready for Round 1/.test(document.getElementById('phase').textContent)", timeout=60000)
+            page.wait_for_timeout(300)
             m = page.evaluate(MEASURE)
             problems = []
             if m["scrollW"] > m["W"]:

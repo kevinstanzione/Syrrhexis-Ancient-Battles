@@ -482,3 +482,28 @@ window.SYR_SAMPLES.quickBattle = function (store, opts) {
   d("setup/ready", { player: "p1" }); d("setup/ready", { player: "p2" });
   return refused;
 };
+
+// Quick battle button: two sample lists picked at random (from different armies), then every
+// setup step done by the AI's own setup choices: Major Terrain type and location (left or right,
+// #90), hands, terrain cards, Scout / Ambush / Reserve declarations and deployment. Ends ready for
+// Round 1, like quickBattle above (which stays as it is: the scenario tests and the AI vs AI runs
+// are built on its fixed board). Returns { refused, lists, stuck }.
+window.SYR_SAMPLES.randomBattle = function (store, rand) {
+  rand = rand || Math.random;
+  const pick = a => a[Math.floor(rand() * a.length)];
+  const all = SYR_SAMPLES.lists, a = pick(all), b = pick(all.filter(l => l.armyId !== a.armyId));
+  const refused = [];
+  const d = (t, p) => { const r = store.dispatch(t, p); if (!r.ok) refused.push(`${t}: ${r.error}`); return r; };
+  [[a, "p1"], [b, "p2"]].forEach(([l, p]) => { const list = JSON.parse(JSON.stringify(l)); d("player/setArmy", { player: p, list, army: SYR_UNITS.buildArmy(list, p) }); });
+  SYR_AIPLAY.seed(Math.floor(rand() * 1e9));
+  let stuck = null;
+  for (let i = 0; i < 600 && store.state.phase === "setup"; i++) {
+    const cands = SYR_AIPLAY.next(store.state, "both", true);
+    if (!cands || !cands.length) { stuck = `nothing to do at the ${store.state.setup.step} step`; break; }
+    let done = false;
+    for (const c of cands) { const r = store.dispatch(c.type, c.payload); if (r.ok) { done = true; break; } refused.push(`${c.type}: ${r.error}`); }
+    if (!done) { stuck = `every choice refused at the ${store.state.setup.step} step`; break; }
+  }
+  if (store.state.phase === "setup" && !stuck) stuck = "setup did not finish";
+  return { refused, lists: [a, b], stuck };
+};

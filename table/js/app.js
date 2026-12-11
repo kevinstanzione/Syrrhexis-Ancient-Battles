@@ -803,9 +803,17 @@
   }));
   $("#btn-quick").addEventListener("click", guard("quick", () => {
     if (store.events.length && !confirm("Replace the current game with a quick battle?")) return;
-    store.crumb("click", "quick battle"); selection = placing = null; SYR_MOVEUI.cancel(); store.newGame();
-    const refused = SYR_SAMPLES.quickBattle(store);
-    toast(refused.length ? `Quick battle had ${refused.length} problems (see Debug report)` : "Quick battle ready: select a unit to move it", !!refused.length);
+    store.crumb("click", "quick battle"); selection = placing = null; SYR_MOVEUI.cancel();
+    // Two random sample lists, set up and deployed by the AI (samples.js randomBattle). It takes a
+    // few seconds, so say so first and start once the message is on screen.
+    toast("Setting up a quick battle…");
+    setTimeout(guard("quick.setup", () => {
+      store.newGame();
+      const r = SYR_SAMPLES.randomBattle(store);
+      r.refused.forEach(x => store.crumb("quick battle refused", x));
+      if (r.stuck) { store.recordError(new Error(`Quick battle setup stopped: ${r.stuck}`), { where: "quick battle", refused: r.refused.slice(-5) }); toast(`Quick battle setup stopped (${r.stuck}). Use Debug report to send the details.`, true); }
+      else toast(`Quick battle: ${r.lists[0].name} against ${r.lists[1].name}. Ready for Round 1.`);
+    }), 50);
   }));
   $("#file-load").addEventListener("change", guard("load", e => {
     const f = e.target.files[0]; if (!f) return;
