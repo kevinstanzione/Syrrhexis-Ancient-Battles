@@ -1,8 +1,8 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.54.1",
-    "synced": "2026-12-10",
+    "version": "0.54.2",
+    "synced": "2026-12-28",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
       "Achaemenid Persia Army": "1hdxpY5jUEu8OthLoyHbMcwjkEKV4eRC4tXijL7JVfDo",
@@ -8174,7 +8174,7 @@ window.NHB_DATA = {
           "desc": "shield-bearing javelinmen",
           "move": 6,
           "training": 5,
-          "points": 12,
+          "points": 11,
           "comps": [
             [
               4,
@@ -8254,8 +8254,8 @@ window.NHB_DATA = {
             "Carman": {
               "v": 1,
               "shoot": 1,
-              "hold": 1,
-              "text": "+1 Armor against Shooting attacks. +1 Armor while the unit has a Hold Action Token"
+              "holdShoot": 1,
+              "text": "+1 Armor against Shooting attacks, or +2 while the unit has a Hold Action Token"
             }
           },
           "weapons": {
@@ -8358,8 +8358,8 @@ window.NHB_DATA = {
             "Carman": {
               "v": 1,
               "shoot": 1,
-              "hold": 1,
-              "text": "+1 Armor against Shooting attacks. +1 Armor while the unit has a Hold Action Token"
+              "holdShoot": 1,
+              "text": "+1 Armor against Shooting attacks, or +2 while the unit has a Hold Action Token"
             }
           },
           "weapons": {
@@ -8674,8 +8674,8 @@ window.NHB_DATA = {
             "Carman": {
               "v": 1,
               "shoot": 1,
-              "hold": 1,
-              "text": "+1 Armor against Shooting attacks. +1 Armor while the unit has a Hold Action Token"
+              "holdShoot": 1,
+              "text": "+1 Armor against Shooting attacks, or +2 while the unit has a Hold Action Token"
             }
           },
           "weapons": {

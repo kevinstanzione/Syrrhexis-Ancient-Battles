@@ -6,6 +6,12 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.54.2 — 2026-12-28
+
+- **Carman** (Mauryan hide shield): the Hold bonus now counts only against Shooting attacks. Armor 1, +1 against Shooting attacks, or +2 while the unit has a Hold Action Token; no Hold bonus in Melee. It was better than or equal to a normal Shield in every case. Affects the Carmin, the Maula Retinue's Kunta and Carman option, and the Ratha.
+- **Carmin**: 12 → 11 pts. The Maula Retinue and Ratha points are unchanged.
+- Table sample lists: "The Four Arms" and "Kautilya's Army" spend the points this frees up (extra characters, and two more models in each Āṭavika unit).
+
 ## 0.54.1 — 2026-12-10
 
 Final names for the weapon-ability Command cards (their ids and effects are unchanged):
