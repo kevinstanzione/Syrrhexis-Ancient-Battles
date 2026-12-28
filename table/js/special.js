@@ -359,9 +359,10 @@ window.SYR_SPECIAL = (function () {
   // ---------- Guard ----------
   // A unit with Guard that would begin its activation with a Hold token may instead swap its Order
   // Token with a friendly unit within 12" that hasn't activated this round, and loses the Hold token.
+  // 2v2: only with a unit of the same teammate until question 2 in 2V2-PLAN.md is answered.
   function guardTargets(s, u) {
     if (!u.stats.rules.includes("Guard") || u.tokens.action !== "hold") return [];
-    return onTable(s).filter(o => o.owner === u.owner && o.id !== u.id && !o.tokens.orderUp && o.tokens.order != null && minDist(U.footprints(o), U.footprints(u)) <= 12 + EPS);
+    return onTable(s).filter(o => o.owner === u.owner && o.mate === u.mate && o.id !== u.id && !o.tokens.orderUp && o.tokens.order != null && minDist(U.footprints(o), U.footprints(u)) <= 12 + EPS);
   }
 
   // ---------- Army Musician ----------

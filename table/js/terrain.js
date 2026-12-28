@@ -6,9 +6,10 @@ window.SYR_TERRAIN = (function () {
   const MAJOR_TYPES = ["Sand", "Stony Plain", "Marsh", "Woodland"];
   const MAJOR_LOCATIONS = ["Left", "Center", "Right"];
 
-  // The Major Terrain is a 1' x 4' strip running between the two players' board edges.
+  // The Major Terrain is a 1' x 4' strip running between the two players' board edges (2' x 4' on
+  // the 4' x 6' board of a 2v2 game: board.majorW).
   function majorRect(board, location) {
-    const w = 12, x = location === "Left" ? 0 : location === "Right" ? board.w - w : (board.w - w) / 2;
+    const w = board.majorW || 12, x = location === "Left" ? 0 : location === "Right" ? board.w - w : (board.w - w) / 2;
     return { x0: x, y0: 0, x1: x + w, y1: board.h };
   }
 

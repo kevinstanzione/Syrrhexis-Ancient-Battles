@@ -10,13 +10,14 @@ window.SYR_ROUNDUI = (function () {
   const online = () => !!(window.SYR_NET && SYR_NET.online()), mySeat = () => (window.SYR_NET ? SYR_NET.seat() : null);
 
   const st = () => ctx.st();
-  const name = p => esc(st().players[p].name);
+  const name = (p, mate) => esc(SYR_SETUP.whoName(st(), p, mate));   // the side's name, or a teammate's (2v2)
   const PHASES = { ready: "Ready", reserves: "Reserves Phase", orders: "Orders Phase", activation: "Activation Phase", combat: "Combat Phase", morale: "Morale Phase", end: "End of the Round", over: "Game over" };
 
   function render() {
     const s = st(), el = $("#setup");
     if (!el || s.phase === "setup") return false;
     const t = s.turn || {};
+    const mates = SYR_SETUP.mates(s), T2 = !!s.teams;
     const btn = (label, act, data, cls) => `<button class="${cls || ""}" data-ro="${act}" ${Object.entries(data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ")}>${label}</button>`;
     let body = `<h2>${s.round ? `Round ${s.round} of ${R.LAST_ROUND}` : "Battle"} <small>${PHASES[s.phase] || s.phase}</small></h2>`;
     // A response window holds the game: the player may answer with a card from their hand.
@@ -76,7 +77,12 @@ window.SYR_ROUNDUI = (function () {
     }
     if (win) {
       const names = win.cards.map(id => esc((SYR_SETUP.card(id) || { name: id }).name)).join(" or ");
-      body += `<div class="who respond"><b>${name(win.player)}</b> may respond: their deck has ${names}, which can be played now. ${online() ? (win.player === mySeat() ? "Check your hand: play it or pass" : `Waiting for ${name(win.player)} to check their hand`) : "Pass the device so they can check their hand"} (the pause doesn’t show whether it is in their hand).${online() && win.player !== mySeat() ? "" : `<p><button class="primary" data-su="hand" data-player="${win.player}">${online() ? "Open your hand" : `${name(win.player)}: open your hand`}</button></p>`}</div>`;
+      // 2v2: a button for each teammate whose deck still has one, and one to decline for the team.
+      const wc = s.players[win.player].cards, has = m => SYR_SETUP.mateSlots(s, win.player, m).some(i => win.cards.includes(wc.deck[i]) && !wc.played.some(x => x.slot === i));
+      const openBtns = T2
+        ? mates.filter(has).map(m => `<button class="primary" data-su="hand" data-player="${win.player}" data-mate="${m}">${name(win.player, m)}: open your hand</button>`).join(" ") + ` <button data-su="nowindow" data-player="${win.player}">${name(win.player)} doesn’t respond</button>`
+        : `<button class="primary" data-su="hand" data-player="${win.player}">${online() ? "Open your hand" : `${name(win.player)}: open your hand`}</button>`;
+      body += `<div class="who respond"><b>${name(win.player)}</b> may respond: their deck has ${names}, which can be played now. ${online() ? (win.player === mySeat() ? "Check your hand: play it or pass" : `Waiting for ${name(win.player)} to check their hand`) : "Pass the device so they can check their hand"} (the pause doesn’t show whether it is in their hand).${online() && win.player !== mySeat() ? "" : `<p>${openBtns}</p>`}</div>`;
       body += cardsPanel(s);
       el.innerHTML = body;
       return true;
@@ -97,6 +103,10 @@ window.SYR_ROUNDUI = (function () {
       body += `<p>Each player secretly gives every unit on the table an Order Token: 1 activates first, 2 second, and so on.</p>`;
       ["p1", "p2"].forEach(p => {
         const o = t.orders[p];
+        if (T2) {
+          body += `<div class="who"><b>${name(p)}</b>: ${o.count} turn${o.count === 1 ? "" : "s"}${o.passes ? `, ${o.passes} Pass Token${o.passes > 1 ? "s" : ""}` : ""}${mates.map(m => { const mt = o.mates[m]; return `<div class="kv">${name(p, m)}: ${mt.count} unit${mt.count === 1 ? "" : "s"} ${mt.assign ? `<span class="muted">Order Tokens placed.</span>` : btn(`Place ${name(p, m)}’s Order Tokens`, "orders", { player: p, mate: m }, "primary")}</div>`; }).join("")}</div>`;
+          return;
+        }
         body += `<div class="who"><b>${name(p)}</b>: ${o.count} unit${o.count === 1 ? "" : "s"}${o.passes ? `, ${o.passes} Pass Token${o.passes > 1 ? "s" : ""}` : ""}<br>${o.assign ? `<span class="muted">Order Tokens placed.</span>` : online() && p !== mySeat() ? `<span class="muted">Waiting for ${name(p)} to place their Order Tokens.</span>` : btn(online() ? "Place your Order Tokens" : `Place ${name(p)}’s Order Tokens`, "orders", { player: p }, "primary")}</div>`;
       });
     }
@@ -109,7 +119,8 @@ window.SYR_ROUNDUI = (function () {
       else if (t.goad) body += goadPanel(s, t.goad);
       else if (t.activating) {
         const u = s.units[t.activating];
-        body += `<p><b>${name(a)}</b> flipped Order Token ${u.tokens.order}: <b>${esc(u.name)}</b> activates.</p>`;
+        body += `<p><b>${name(a, u.mate)}</b> flipped Order Token ${u.tokens.order}: <b>${esc(u.name)}</b> activates.</p>`;
+        if (t.pair && t.pair.queue.length) body += `<p class="muted">Then ${t.pair.queue.map(id => `${esc(s.units[id].name)} (${name(a, s.units[id].mate)})`).join(", ")}.</p>`;
         if (chg.unit === u.id) body += chargePanel(s, u);
         else {
           const why = u.arrivedRound === s.round ? "can't Charge the round it arrives from Reserve" : u.isWarmachine ? "Warmachines can't Charge" : null;
@@ -119,11 +130,16 @@ window.SYR_ROUNDUI = (function () {
         }
       } else if (t.shooting) {
         body += shootingPanel(s, s.units[t.shooting]);
+      } else if (t.pair) {
+        // 2v2: both teammates' units are flipped; the team picks the order.
+        const pr = t.pair;
+        body += `<p><b>${name(a)}</b> flipped Order Token${pr.queue.length > 1 ? "s" : ""} ${pr.token}. ${pr.queue.length > 1 ? "Choose which unit activates first; the other follows." : "Now the other unit activates."}</p>`;
+        body += `<div class="choice">${pr.queue.map(id => btn(`Activate ${esc(s.units[id].name)} (${name(a, s.units[id].mate)})`, "begin", { player: a, unit: id }, "primary")).join("")}</div>`;
       } else {
-        body += `<p><b>${name(a)}</b>’s turn: flip your next Order Token${o.passes - o.passesUsed > 0 ? " or use a Pass" : ""}.</p>`;
-        body += `<p>${o.next <= o.count ? btn(`Flip Order Token ${o.next}`, "flip", { player: a }, "primary") : ""} ${o.passes - o.passesUsed > 0 ? btn(`Pass (${o.passes - o.passesUsed} left)`, "pass", { player: a }) : ""}</p>`;
+        body += `<p><b>${name(a)}</b>’s turn: ${T2 ? "each teammate flips their next Order Token" : "flip your next Order Token"}${o.passes - o.passesUsed > 0 ? (T2 ? ", or the team uses a Pass" : " or use a Pass") : ""}.</p>`;
+        body += `<p>${o.next <= o.count ? btn(`Flip Order Token${T2 && mates.every(m => o.next <= o.mates[m].count) ? "s" : ""} ${o.next}`, "flip", { player: a }, "primary") : ""} ${o.passes - o.passesUsed > 0 ? btn(`Pass (${o.passes - o.passesUsed} left)`, "pass", { player: a }) : ""}</p>`;
       }
-      body += `<p class="muted">${["p1", "p2"].map(p => { const x = t.orders[p]; return `${name(p)}: ${Math.max(0, x.count - x.next + 1)} token${x.count - x.next + 1 === 1 ? "" : "s"}${x.passes ? `, ${x.passes - x.passesUsed} pass${x.passes - x.passesUsed === 1 ? "" : "es"}` : ""} left`; }).join(" · ")}</p>`;
+      body += `<p class="muted">${["p1", "p2"].map(p => { const x = t.orders[p]; return `${name(p)}: ${Math.max(0, x.count - x.next + 1)} ${T2 ? "turn" : "token"}${x.count - x.next + 1 === 1 ? "" : "s"}${x.passes ? `, ${x.passes - x.passesUsed} pass${x.passes - x.passesUsed === 1 ? "" : "es"}` : ""} left`; }).join(" · ")}</p>`;
       (t.log || []).filter(l => l.skipped).slice(-3).forEach(l => { body += `<div class="kv muted">${name(l.player)}’s token ${l.token}${l.unit && s.units[l.unit] ? ` (${esc(s.units[l.unit].name)})` : ""}: ${esc(l.skipped)}</div>${l.rally ? testHtml(s, l.rally) : ""}`; });
       const rl = (s.rallyLog || []).filter(r => r.round === s.round && !r.self).slice(-2);
       if (rl.length && !t.shooting) body += `<div class="who"><b>Rally attempts</b>${rl.map(r => testHtml(s, r)).join("")}</div>`;
@@ -162,7 +178,7 @@ window.SYR_ROUNDUI = (function () {
   function cardsPanel(s) {
     const cn = id => esc((SYR_SETUP.card(id) || { name: id }).name);
     let h = online() && mySeat() ? `<div class="who"><b>Command cards</b> <button class="small" data-su="hand" data-player="${mySeat()}">Your hand</button>`
-      : `<div class="who"><b>Command cards</b> <button class="small" data-su="hand" data-player="p1">${name("p1")}’s hand</button> <button class="small" data-su="hand" data-player="p2">${name("p2")}’s hand</button>`;
+      : `<div class="who"><b>Command cards</b> ${["p1", "p2"].flatMap(p => SYR_SETUP.mates(s).map(m => `<button class="small" data-su="hand" data-player="${p}"${m ? ` data-mate="${m}"` : ""}>${name(p, m)}’s hand</button>`)).join(" ")}`;
     const inPlay = [];
     if (s.weather) inPlay.push(`${cn(s.weather.cardId)} <small class="muted">(Weather, ${name(s.weather.owner)}, round ${s.weather.round})</small>`);
     (s.ongoing || []).filter(o => s.players[o.owner]).forEach(o => inPlay.push(`${cn(o.cardId)} <small class="muted">(Ongoing, ${name(o.owner)})</small> <button class="small" data-ro="discard" data-card="${esc(o.cardId)}" data-player="${o.owner}">Discard</button>`));
@@ -448,7 +464,8 @@ window.SYR_ROUNDUI = (function () {
       case "start": ctx.act("round/start", {}); break;
       case "advance": ctx.act("round/advance", {}); break;
       case "resdone": ctx.act("reserve/done", { player: d.player }); break;
-      case "orders": openScreen(d.player); break;
+      case "orders": openScreen(d.player, d.mate); break;
+      case "begin": { const r = ctx.act("activation/begin", { player: d.player, unit: d.unit }); if (r.ok && st().turn && st().turn.activating) ctx.select(st().turn.activating); break; }
       case "flip": { const r = ctx.act("activation/flip", { player: d.player }); if (r.ok && st().turn.activating) ctx.select(st().turn.activating); break; }
       case "pass": ctx.act("activation/pass", { player: d.player }); break;
       case "act": SYR_MOVEUI.begin(s.turn.activating, d.action); break;
@@ -498,11 +515,11 @@ window.SYR_ROUNDUI = (function () {
   }
 
   // ---------- Secret Order Token screen ----------
-  function openScreen(player) {
+  function openScreen(player, mate) {
     const s = st();
     // Online each player places their own tokens on their own screen: no hand-over screen.
     if (online() && player !== mySeat()) { ctx.toast(`${name(player)} places their Order Tokens on their screen`, true); return; }
-    screen = { player, stage: online() ? "open" : "cover", order: R.onTable(s, player).map(u => u.id) };
+    screen = { player, mate: mate || null, stage: online() ? "open" : "cover", order: R.onTable(s, player).filter(u => !mate || u.mate === mate).map(u => u.id) };
     renderScreen();
   }
   function closeScreen() { screen = null; renderScreen(); ctx.render(); }
@@ -510,13 +527,13 @@ window.SYR_ROUNDUI = (function () {
     const el = $("#screen");
     if (!screen) { if (!SYR_SETUPUI.isOpen()) { el.hidden = true; el.innerHTML = ""; } return; }
     el.hidden = false;
-    const p = screen.player, s = st();
+    const p = screen.player, s = st(), me = name(p, screen.mate);
     if (screen.stage === "cover") {
-      el.innerHTML = `<div class="cover"><h2>Pass the device to ${name(p)}</h2><p>${name(R.other(p))}, look away. This screen shows secret Order Tokens.</p><button class="primary" data-ro2="reveal">I’m ${name(p)}: show my units</button> <button data-ro2="close">Cancel</button></div>`;
+      el.innerHTML = `<div class="cover"><h2>Pass the device to ${me}</h2><p>${name(R.other(p))}, look away. This screen shows secret Order Tokens.</p><button class="primary" data-ro2="reveal">I’m ${me}: show my units</button> <button data-ro2="close">Cancel</button></div>`;
       return;
     }
     const rows = screen.order.map((id, i) => { const u = s.units[id]; return `<div class="ord-row"><b class="ord-n">${i + 1}</b><span class="nm">${esc(u.name)}</span><small class="muted">${esc(u.type)}</small><button class="small" data-ro2="up" data-i="${i}" ${i ? "" : "disabled"}>▲</button><button class="small" data-ro2="down" data-i="${i}" ${i < screen.order.length - 1 ? "" : "disabled"}>▼</button></div>`; }).join("");
-    el.innerHTML = `<div class="sheet"><h2>${name(p)}’s Order Tokens</h2><p class="muted">Put your units in the order they will activate. Token 1 goes first. Your opponent only sees face-down tokens until each one is flipped.</p>${rows}<p><button class="primary" data-ro2="confirm">Place Order Tokens</button> <button data-ro2="close">Cancel</button></p></div>`;
+    el.innerHTML = `<div class="sheet"><h2>${me}’s Order Tokens</h2><p class="muted">Put your units in the order they will activate. Token 1 goes first. Your opponent only sees face-down tokens until each one is flipped.</p>${rows}<p><button class="primary" data-ro2="confirm">Place Order Tokens</button> <button data-ro2="close">Cancel</button></p></div>`;
   }
   function onScreenClick(e) {
     const b = e.target.closest("[data-ro2]"); if (!b || !screen) return;
@@ -528,7 +545,7 @@ window.SYR_ROUNDUI = (function () {
     else if (d.ro2 === "down" && i < o.length - 1) [o[i + 1], o[i]] = [o[i], o[i + 1]];
     else if (d.ro2 === "confirm") {
       const assign = {}; o.forEach((id, k) => { assign[id] = k + 1; });
-      if (ctx.act("orders/assign", { player: screen.player, assign }).ok) { closeScreen(); return; }
+      if (ctx.act("orders/assign", screen.mate ? { player: screen.player, mate: screen.mate, assign } : { player: screen.player, assign }).ok) { closeScreen(); return; }
     }
     renderScreen();
   }

@@ -10,6 +10,8 @@
 // divergence (a rules change, a reducer bug) points at the first event that went wrong.
 window.SYR_STATE = (function () {
   const SCHEMA = "syrrhexis-table/10";
+  // 2v2 games (2V2-PLAN.md) have their own schema, so an older copy of the table refuses them.
+  const SCHEMA_TEAMS = "syrrhexis-table/10-2v2";
   const APP_VERSION = "0.10.0-m9";
   const AUTOSAVE_KEY = "syr-table-autosave";
   const MAX_ERRORS = 100, MAX_CRUMBS = 300;
@@ -24,13 +26,26 @@ window.SYR_STATE = (function () {
     return (h >>> 0).toString(16).padStart(8, "0");
   }
 
-  function versions() {
+  function versions(schema) {
     const meta = (window.NHB_DATA || {}).meta || {};
-    return { app: APP_VERSION, schema: SCHEMA, data: meta.version || null, dataSynced: meta.synced || null };
+    return { app: APP_VERSION, schema: schema || SCHEMA, data: meta.version || null, dataSynced: meta.synced || null };
   }
 
+  // opts.teams: a 2v2 game. p1 and p2 are then the two teams, and each has members a and b, the
+  // players, with their own army and Command deck. players.p1.army is the team's combined army.
   function createInitial(opts) {
     opts = opts || {};
+    const st = initial1v1(opts);
+    if (!opts.teams) return st;
+    st.schema = SCHEMA_TEAMS; st.versions = versions(SCHEMA_TEAMS); st.teams = true;
+    st.board = { w: 72, h: 48, deployDepth: 12, majorW: 24 };
+    const member = (id, name, color) => ({ id, name, color, army: null });
+    st.players.p1.name = "Team 1"; st.players.p2.name = "Team 2";
+    st.players.p1.members = { a: member("a", "Player 1", "#9b3b2a"), b: member("b", "Player 2", "#b8752a") };
+    st.players.p2.members = { a: member("a", "Player 3", "#2d5a7b"), b: member("b", "Player 4", "#3f7f78") };
+    return st;
+  }
+  function initial1v1(opts) {
     return {
       schema: SCHEMA,
       gameId: opts.gameId || ("g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
@@ -79,16 +94,34 @@ window.SYR_STATE = (function () {
   const getUnit = (s, id) => { const u = s.units[id]; need(u, `No unit "${id}"`); return u; };
   const num = v => typeof v === "number" && isFinite(v);
 
+  const armySummary = (a, list) => ({ armyId: a.armyId, armyName: a.armyName, listName: a.listName, size: a.size, points: a.points, bid: a.bid, startMorale: a.startMorale, morale: a.startMorale, deck: a.deck, warnings: a.warnings, skipped: a.skipped, sourceList: list });
+  // 2v2: the team's army, once both teammates have one. Points, Starting Army Morale and Command
+  // decks are added together (deck slots: teammate a's cards first, then b's).
+  function teamArmy(pl) {
+    const a = pl.members.a.army, b = pl.members.b.army;
+    if (!a || !b) return null;
+    const morale = a.startMorale + b.startMorale;
+    return { armyId: null, armyName: `${a.armyName} and ${b.armyName}`, listName: "", size: a.size + b.size, points: a.points + b.points, bid: null, startMorale: morale, morale, deck: a.deck.concat(b.deck), warnings: [], skipped: [] };
+  }
+
   const handlers = {
     "player/setArmy"(s, p) {
       const pl = s.players[p.player]; need(pl, `No player "${p.player}"`);
       need(s.phase === "setup" && s.setup.step === "armies", "Armies can only be changed before setup begins");
+      if (s.teams) {
+        const mb = pl.members[p.mate]; need(mb, "Choose which teammate this army is for");
+        s.unitOrder = s.unitOrder.filter(id => { const u = s.units[id]; if (u.owner === p.player && u.mate === p.mate) { delete s.units[id]; return false; } return true; });
+        mb.army = armySummary(p.army, p.list);
+        p.army.units.forEach(u => { need(u.owner === p.player && u.mate === p.mate, "Unit owner mismatch"); s.units[u.id] = clone(u); s.unitOrder.push(u.id); });
+        pl.army = teamArmy(pl);
+        return;
+      }
       // Remove that player's old units.
       s.unitOrder = s.unitOrder.filter(id => { if (s.units[id].owner === p.player) { delete s.units[id]; return false; } return true; });
-      pl.army = { armyId: p.army.armyId, armyName: p.army.armyName, listName: p.army.listName, size: p.army.size, points: p.army.points, bid: p.army.bid, startMorale: p.army.startMorale, morale: p.army.startMorale, deck: p.army.deck, warnings: p.army.warnings, skipped: p.army.skipped, sourceList: p.list };
+      pl.army = armySummary(p.army, p.list);
       p.army.units.forEach(u => { need(u.owner === p.player, "Unit owner mismatch"); s.units[u.id] = clone(u); s.unitOrder.push(u.id); });
     },
-    "player/rename"(s, p) { const pl = s.players[p.player]; need(pl, `No player "${p.player}"`); pl.name = String(p.name).slice(0, 40); },
+    "player/rename"(s, p) { const pl = s.players[p.player]; need(pl, `No player "${p.player}"`); const who = p.mate && pl.members ? pl.members[p.mate] : pl; need(who, "No such teammate"); who.name = String(p.name).slice(0, 40); },
     // Light units pick Closed or Open Order when they deploy. A unit already on its tray can only
     // go from Closed to Open (in battle that costs half its Move, which comes with Milestone 2).
     "unit/setOrder"(s, p) {
@@ -314,13 +347,13 @@ window.SYR_STATE = (function () {
     const newGame = opts => reset(createInitial(opts), []);
 
     function saveFile() {
-      return { kind: "syrrhexis-table-save", schema: SCHEMA, versions: versions(), savedAt: new Date().toISOString(), initial, events };
+      return { kind: "syrrhexis-table-save", schema: initial.schema, versions: versions(initial.schema), savedAt: new Date().toISOString(), initial, events };
     }
     function loadFile(obj) {
       if (!obj || (obj.kind !== "syrrhexis-table-save" && obj.kind !== "syrrhexis-table-debug")) throw new Error("Not a Syrrhexis table save file");
       const g = obj.kind === "syrrhexis-table-debug" ? obj.game : obj;
       if (!g.initial || !Array.isArray(g.events)) throw new Error("Save file is missing its initial state or events");
-      if (g.initial.schema !== SCHEMA) throw new Error(`This save was made with an older version of the table (${g.initial.schema}); this table reads ${SCHEMA}`);
+      if (g.initial.schema !== SCHEMA && g.initial.schema !== SCHEMA_TEAMS) throw new Error(`This save was made with an older version of the table (${g.initial.schema}); this table reads ${SCHEMA}`);
       return reset(g.initial, g.events);
     }
 
@@ -332,7 +365,7 @@ window.SYR_STATE = (function () {
         env.viewport = { w: innerWidth, h: innerHeight, dpr: devicePixelRatio }; env.url = location.href;
       } catch (_) { /* not in a browser */ }
       return {
-        kind: "syrrhexis-table-debug", schema: SCHEMA, versions: versions(),
+        kind: "syrrhexis-table-debug", schema: initial.schema, versions: versions(initial.schema),
         reportedAt: new Date().toISOString(), sessionStartedAt: startedAt, env,
         summary: {
           events: events.length, redo: redo.length, errors: errors.length, rejected: rejected.length,
@@ -362,5 +395,5 @@ window.SYR_STATE = (function () {
 
   // Is a rule variant on in this game? (Games made before variants existed have none.)
   const variant = (s, key) => !!(s && s.options && s.options.variant && s.options.variant[key]);
-  return { SCHEMA, APP_VERSION, createInitial, apply, replay, hash, createStore, clone, variant };
+  return { SCHEMA, SCHEMA_TEAMS, APP_VERSION, createInitial, apply, replay, hash, createStore, clone, variant };
 })();

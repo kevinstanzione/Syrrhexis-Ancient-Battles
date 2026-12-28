@@ -42,6 +42,8 @@ window.SYR_RENDER = (function () {
     overlap: "#e01b1b", select: "#f4c20d"
   };
 
+  // The side's colour, or in 2v2 the colour of the teammate who commands the unit.
+  const unitColor = (state, u) => { const pl = state.players[u.owner]; return u.mate && pl.members ? pl.members[u.mate].color : pl.color; };
   function draw(ctx, view) {
     const { state, cam, selection, ghost, hover, dpr } = view;
     SC = view.uiScale || 1;
@@ -100,9 +102,9 @@ window.SYR_RENDER = (function () {
     state.unitOrder.forEach(id => {
       const u = state.units[id];
       if (u.status !== "table") return;
-      drawUnit(ctx, u, state.players[u.owner].color, px, { selected: selection === id, hover: hover === id, overlap: overlaps.has(id), drag: view.dragId === id ? view.dragPose : null });
+      drawUnit(ctx, u, unitColor(state, u), px, { selected: selection === id, hover: hover === id, overlap: overlaps.has(id), drag: view.dragId === id ? view.dragPose : null });
     });
-    if (ghost) drawUnit(ctx, ghost.unit, state.players[ghost.unit.owner].color, px, { ghost: true, overlap: ghost.overlap });
+    if (ghost) drawUnit(ctx, ghost.unit, unitColor(state, ghost.unit), px, { ghost: true, overlap: ghost.overlap });
     // Line of fire of the latest shot.
     if (view.shotLine) {
       const l = view.shotLine;
@@ -281,5 +283,5 @@ window.SYR_RENDER = (function () {
     text(ctx, s, (bb.x0 + bb.x1) / 2, bb.y1 + 9 * px * SC, px, size, { bg: full ? "rgba(250,246,236,0.92)" : "rgba(250,246,236,0.6)" });
   }
 
-  return { createCamera, toScreen, toBoard, fit, zoomAt, draw };
+  return { createCamera, toScreen, toBoard, fit, zoomAt, draw, unitColor };
 })();

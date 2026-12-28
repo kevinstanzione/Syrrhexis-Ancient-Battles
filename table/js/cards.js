@@ -184,12 +184,13 @@ window.SYR_CARDS = (function () {
   function quiet(s) {
     const t = s.turn || {};
     if (t.activating || t.shooting || t.goad) return false;
+    if (t.pair && !t.pair.begun) return false;   // 2v2: both tokens flipped, neither unit has activated yet
     if (s.phase === "reserves" && t.reserves && t.reserves.moving) return false;
     if (s.phase === "combat" && t.combat && t.combat.pending) return false;
     return true;
   }
   // The start of a round: its first phase (Reserves, or Orders), before anything has happened in it.
-  const noneOrdered = s => ["p1", "p2"].every(p => !s.turn.orders[p].assign || !s.turn.orders[p].count);
+  const noneOrdered = s => ["p1", "p2"].every(p => { const o = s.turn.orders[p]; return (!o.assign || !o.count) && (!o.mates || ["a", "b"].every(m => !o.mates[m].assign || !o.mates[m].count)); });
   const roundStart = s => !onTable(s).some(u => u.arrivedRound === s.round)
     && ((s.phase === "reserves" && !s.turn.reserves.moving) || (s.phase === "orders" && noneOrdered(s)));
   function phaseStart(s, ph) {
@@ -424,6 +425,7 @@ window.SYR_CARDS = (function () {
         rec.targets = [u.id]; rec.notes.push(`A strip of caltrops along ${u.name}'s front: Difficult Terrain; Cavalry, Chariots and Elephants moving into it lose their Charge Strength bonus and take Strength 4 hits`);
       } else if (cid === "change-of-orders") {
         const [a, b] = chosen.map(id => s.units[id]), o = s.turn.orders[p.player];
+        need(a.mate === b.mate, SYR_SETUP.OWN_TOKENS);
         const ta = o.assign[a.id], tb = o.assign[b.id];
         o.assign[a.id] = tb; o.assign[b.id] = ta; a.tokens.order = tb; b.tokens.order = ta;
         rec.targets = chosen.slice(); rec.notes.push(`${a.name} and ${b.name} swap Order Tokens`);
@@ -444,7 +446,7 @@ window.SYR_CARDS = (function () {
         if (!rec.notes.length) rec.notes.push("No enemy unit within 24″ of a Shaman or Army Musician");
       } else if (cid === "kutayuddha") {
         const oc = s.players[other(p.player)].cards, left = (oc.hand || []).filter(i => !oc.played.some(x => x.slot === i));
-        if (left.length) { const r = SYR_RNG.d6(s.rng, 1); s.rng.draws = r.draws; const i = left[(r.dice[0] - 1) % left.length]; rec.revealed = [i]; rec.notes.push("The opponent reveals 1 unplayed card from their hand: see your hand screen"); }
+        if (left.length) { const r = SYR_RNG.d6(s.rng, 1); s.rng.draws = r.draws; const i = left.length > 3 ? left[Math.floor(SYR_RNG.at(s.rng.seed, s.rng.draws++) * left.length)] : left[(r.dice[0] - 1) % left.length]; rec.revealed = [i]; rec.notes.push("The opponent reveals 1 unplayed card from their hand: see your hand screen"); }
         else rec.notes.push("The opponent has no unplayed cards in hand");
       } else if (cid === "flower-war") {
         const foe = other(p.player), a = s.players[p.player].army;
@@ -826,7 +828,9 @@ window.SYR_CARDS = (function () {
   const chose = (s, cid, u) => (s.roundEffects || []).some(e => e.cardId === cid && e.round === s.round && e.owner === u.owner && (e.targets || []).includes(u.id));
   const ong = (s, cid, owner) => (s.ongoing || []).some(o => o.cardId === cid && (!owner || o.owner === owner));
   const wx = (s, cid) => !!(s.weather && s.weather.cardId === cid && s.weather.round === s.round);
-  const charUnit = (s, p, c) => onTable(s, p).find(u => hasChar(u, c) && u.tokens.action !== "flee" && !retinueOff(s, u));
+  // A team (2v2) may have two of a character: a card then works from the one nearest to `near`.
+  const charUnits = (s, p, c) => onTable(s, p).filter(u => hasChar(u, c) && u.tokens.action !== "flee" && !retinueOff(s, u));
+  const charUnit = (s, p, c, near) => { const l = charUnits(s, p, c); return s.teams && near && l.length > 1 ? l.slice().sort((x, y) => dist(x, near) - dist(y, near))[0] : l[0]; };
   // Trasimene Fog halves the ranges of Special Character abilities.
   function cmdRange(s) { return wx(s, "trasimene-fog") ? 0.5 : 1; }
   // Sandstorm and Trasimene Fog: no line of fire, or Charge, to a unit more than 12" away.
@@ -901,20 +905,20 @@ window.SYR_CARDS = (function () {
   const ndr = (s, u) => !!eff(s, "ndr", u.owner) && u.stats.rules.includes("Mercenary");
   // Rally tests and who may Rally whom.
   function rallyMods(s, by, t) {
-    const asb = eff(s, "rally-to-the-standard", t.owner) && charUnit(s, t.owner, "Army Standard Bearer");
+    const asb = eff(s, "rally-to-the-standard", t.owner) && charUnit(s, t.owner, "Army Standard Bearer", t);
     return asb && t.type !== "Elephant" && dist(asb, t) <= 12 * cmdRange(s) + EPS ? [{ label: "Rally to the Standard", v: 2 }] : [];
   }
   function rallyAnyone(s, t) {
     if (ndr(s, t)) return true;
-    const asb = eff(s, "rally-to-the-standard", t.owner) && charUnit(s, t.owner, "Army Standard Bearer");
+    const asb = eff(s, "rally-to-the-standard", t.owner) && charUnit(s, t.owner, "Army Standard Bearer", t);
     return !!asb && t.type !== "Elephant" && (t.stats.rules.includes("Mercenary") || t.stats.rules.includes("Levy")) && dist(asb, t) <= 12 * cmdRange(s) + EPS;
   }
   // Move bonuses. kind: "move" | "run" | "charge".
   function moveBonus(s, u, kind) {
     let b = 0; const notes = [];
-    const am = ong(s, "sound-the-advance", u.owner) && charUnit(s, u.owner, "Army Musician");
+    const am = ong(s, "sound-the-advance", u.owner) && charUnit(s, u.owner, "Army Musician", u);
     if (am && !["Chariot", "Elephant"].includes(fam(u.type)) && dist(am, u) <= 18 * cmdRange(s) + EPS) { b += 1; notes.push("Sound the Advance +1 Move"); }
-    const asb = kind === "charge" && ong(s, "follow-the-eagle", u.owner) && charUnit(s, u.owner, "Army Standard Bearer");
+    const asb = kind === "charge" && ong(s, "follow-the-eagle", u.owner) && charUnit(s, u.owner, "Army Standard Bearer", u);
     if (asb && dist(asb, u) <= 12 * cmdRange(s) + EPS) { b += 1; notes.push("Follow the Eagle +1 Move"); }
     const hg = eff(s, "thousand-gods-of-hatti", u.owner); if (hg && hg.move.includes(u.id)) { b += 1; notes.push("Thousand Gods of Hatti +1 Move"); }
     if (eff(s, "running-stele", u.owner) && WARRIORS.includes(u.type)) { b += 1; notes.push("Running Stele +1 Move"); }   // ruling #47
@@ -924,9 +928,9 @@ window.SYR_CARDS = (function () {
     return { bonus: b, notes };
   }
   // Follow the Eagle: no Army Morale lost for a failed Charge within 12" of the Army Standard Bearer.
-  function eagleNoLoss(s, u) { const asb = ong(s, "follow-the-eagle", u.owner) && charUnit(s, u.owner, "Army Standard Bearer"); return !!asb && dist(asb, u) <= 12 * cmdRange(s) + EPS; }
+  function eagleNoLoss(s, u) { const asb = ong(s, "follow-the-eagle", u.owner) && charUnit(s, u.owner, "Army Standard Bearer", u); return !!asb && dist(asb, u) <= 12 * cmdRange(s) + EPS; }
   // Din of Battle: enemy Commander and Musician Special Moves within 12" of the Army Musician.
-  function specialMoveBlocked(s, u) { const foe = other(u.owner), am = ong(s, "din-of-battle", foe) && charUnit(s, foe, "Army Musician"); return !!am && dist(am, u) <= 12 * cmdRange(s) + EPS; }
+  function specialMoveBlocked(s, u) { const foe = other(u.owner), am = ong(s, "din-of-battle", foe) && charUnit(s, foe, "Army Musician", u); return !!am && dist(am, u) <= 12 * cmdRange(s) + EPS; }
   // Hammer and Anvil: the charge counts as to the enemy's flank.
   function hammer(s, u, t) { return !!eff(s, "hammer-and-anvil", u.owner) && u.order === "closed" && ["Cavalry", "Chariot"].includes(fam(u.type)) && SYR_CHARGE.enemiesInContact(s, t).some(o => o.owner === u.owner && o.id !== u.id); }
   // Lead from the Front: Terrify All for the Commander's unit.
@@ -971,8 +975,12 @@ window.SYR_CARDS = (function () {
       const mine = units.filter(u => u.owner === p);
       if (!mine.length) return;
       if (rec.winner !== p && eff(s, "lead-from-the-front", p) && mine.some(u => hasChar(u, "Commander"))) {
-        const c = mine.find(u => hasChar(u, "Commander")); R().loseMorale(s, p, 2 * c.stats.training, "Lead from the Front: the Commander's unit lost a Melee");
-        rec.notes.push(`Lead from the Front: ${s.players[p].name || p} loses ${2 * c.stats.training} Army Morale`);
+        // (2v2: both teammates' Commanders may be in the same Melee.)
+        const cs = mine.filter(u => hasChar(u, "Commander"));
+        (s.teams ? cs : cs.slice(0, 1)).forEach(c => {
+          R().loseMorale(s, p, 2 * c.stats.training, "Lead from the Front: the Commander's unit lost a Melee");
+          rec.notes.push(`Lead from the Front: ${s.players[p].name || p} loses ${2 * c.stats.training} Army Morale`);
+        });
       }
       if (rec.winner === p && eff(s, "ranks-of-merit", p)) mine.filter(u => u.status === "table" && u.tokens.break > 0).forEach(u => { u.tokens.break -= 1; rec.notes.push(`Ranks of Merit: ${u.name} removes 1 Break Token`); });
       if (rec.winner === p && eff(s, "heads-for-rank", p)) { const t = Math.max(...mine.map(u => u.stats.training)); R().loseMorale(s, other(p), t, "Heads for Rank"); rec.notes.push(`Heads for Rank: the opponent loses ${t} Army Morale`); }
@@ -987,7 +995,7 @@ window.SYR_CARDS = (function () {
     if (ong(s, "sound-the-advance", t.owner)) discard(s, "sound-the-advance", t.owner, "one of your units was charged");
     if (ong(s, "follow-the-eagle", att.owner)) { s.eagleCharged = s.eagleCharged || {}; s.eagleCharged[att.owner] = s.round; }
     const am = charUnit(s, t.owner, "Army Musician") || charUnit(s, att.owner, "Army Musician");
-    ["p1", "p2"].forEach(p => { const m = charUnit(s, p, "Army Musician"); if (ong(s, "din-of-battle", p) && m && SYR_CHARGE.locked(s, m)) discard(s, "din-of-battle", p, "the Army Musician's unit is Locked in Combat"); });
+    ["p1", "p2"].forEach(p => { const ms = s.teams ? charUnits(s, p, "Army Musician") : charUnits(s, p, "Army Musician").slice(0, 1); if (ong(s, "din-of-battle", p) && ms.some(m => SYR_CHARGE.locked(s, m))) discard(s, "din-of-battle", p, "the Army Musician's unit is Locked in Combat"); });
   }
   function onFlee(s, u) { if (ong(s, "groups-of-five", u.owner)) discard(s, "groups-of-five", u.owner, "a friendly unit gained a Flee token"); }
   function onBreakFail(s, u) { if (ong(s, "in-the-shade", u.owner) && u.stats.rules.includes("Phalanx")) discard(s, "in-the-shade", u.owner, "a Phalanx unit failed a Break test"); onFlee(s, u); }
@@ -1030,7 +1038,7 @@ window.SYR_CARDS = (function () {
   function recallUnits(s, melee, loser) {
     if (!eff(s, "sound-the-recall", loser)) return [];
     const am = charUnit(s, loser, "Army Musician"); if (!am) return [];
-    return melee.units.map(id => s.units[id]).filter(u => u && u.status === "table" && u.owner === loser && SYR_CHARGE.enemiesInContact(s, u).length && dist(am, u) <= 30 * cmdRange(s) + EPS && !netted(s, u));
+    return melee.units.map(id => s.units[id]).filter(u => u && u.status === "table" && u.owner === loser && SYR_CHARGE.enemiesInContact(s, u).length && dist(charUnit(s, loser, "Army Musician", u), u) <= 30 * cmdRange(s) + EPS && !netted(s, u));
   }
   // Changping (#51): enemy units in base contact with 2 or more of the player's units, until the
   // end of the Morale Phase: -1 to Break tests, and they can't be Rallied.

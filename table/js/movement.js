@@ -16,7 +16,7 @@
 //   { t: "group", dx, dy }          move every model by (dx, dy)
 //   { t: "face", i, facing }        turn model i in place (free); i = -1 turns every model
 // Special moves (Musician, Commander), after the main move:
-//   { t: "special", by: "musician"|"commander", move: "fwd"|"back"|"left"|"right"|"turnL"|"turnR"|"toward"|"away", deg }
+//   { t: "special", by: "musician"|"commander", (cmd: which Commander's unit, when a 2v2 team has two) move: "fwd"|"back"|"left"|"right"|"turnL"|"turnR"|"toward"|"away", deg }
 // The Straight Road (#95), after the main move and before any Special Move:
 //   { t: "road", d, dir }           up to 2" more along the road (Closed Order: straight ahead; Open Order: dir +1 / -1 along it)
 window.SYR_MOVE = (function () {
@@ -438,7 +438,7 @@ window.SYR_MOVE = (function () {
       if (s.by === "musician" && !u.stats.chars.includes("Musician")) { r.errors.add(`${u.name} has no Musician`); return; }
       if (s.by === "musician" && SYR_CARDS.specialMoveBlocked(state, u)) { r.errors.add("Din of Battle: no Musician Special Moves within 12″ of the enemy Army Musician"); return; }
       if (s.by === "commander") {
-        const cmd = state.unitOrder.map(id => state.units[id]).find(o => o.owner === u.owner && o.status === "table" && o.stats.chars.includes("Commander") && !SYR_CARDS.retinueOff(state, o));
+        const cmd = state.unitOrder.map(id => state.units[id]).find(o => (!s.cmd || o.id === s.cmd) && o.owner === u.owner && o.status === "table" && o.stats.chars.includes("Commander") && !SYR_CARDS.retinueOff(state, o));
         if (!cmd) { r.errors.add("No Commander on the table"); return; }
         if (SYR_CARDS.specialMoveBlocked(state, u)) { r.errors.add("Din of Battle: no Commander or Musician Special Moves within 12″ of the enemy Army Musician"); return; }
         const range = (u.stats.chars.includes("Standard Bearer") ? 18 : 6) * SYR_CARDS.cmdRange(state) * (SYR_CARDS.amun(state, u.owner) ? 2 : 1);   // Amun My Father: doubled

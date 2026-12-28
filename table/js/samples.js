@@ -431,7 +431,15 @@ window.SYR_SAMPLES = { lists: [
       { unitId: "yaomotlatqui", count: 10, adds: { 1: true }, chars: { 0: "Skirmish Captain" } }
     ] }
 ] };
-SYR_SAMPLES.byId = id => SYR_SAMPLES.lists.find(l => l.id === id);
+// 1250-point lists for 2v2 games: some of a 2000-point sample list's units (by position), with its
+// Command deck. A scenario checks that each is legal and close to 1250 points.
+SYR_SAMPLES.lists2v2 = [
+  ["egypt-b", [0, 1, 2, 3, 4, 5]], ["hittite-a", [1, 2, 3, 4, 5, 8, 9, 10]], ["assyria-b", [0, 3, 5, 6, 7, 8, 10]],
+  ["kush-b", [1, 2, 4, 6, 7, 8, 9, 11]], ["persia-b", [3, 4, 5, 6, 7, 8, 9, 10]], ["greek-b", [0, 2, 3, 4, 6, 8]],
+  ["qin-b", [0, 3, 4, 7, 8, 9, 10]], ["mauryan-b", [1, 2, 3, 4, 6, 7, 8]], ["carthage-b", [1, 2, 3, 4, 5, 6]],
+  ["barbarians-a", [0, 2, 3, 5, 7, 8]], ["rome-a", [1, 2, 3, 4, 7, 8]], ["aztec-a", [2, 3, 5, 6, 7, 8, 9, 10]]
+].map(([id, keep]) => { const l = SYR_SAMPLES.lists.find(x => x.id === id); return Object.assign({}, l, { id: `${id}-2v2`, name: `${l.name} (1250)`, size: 1250, units: keep.map(i => l.units[i]) }); });
+SYR_SAMPLES.byId = id => SYR_SAMPLES.lists.concat(SYR_SAMPLES.lists2v2).find(l => l.id === id);
 SYR_SAMPLES.p1 = SYR_SAMPLES.byId("hittite-a");
 SYR_SAMPLES.p2 = SYR_SAMPLES.byId("greek-a");
 
@@ -477,6 +485,54 @@ window.SYR_SAMPLES.quickBattle = function (store, opts) {
     const y = bottom ? 48 - 0.3 - depth / 2 : 0.3 + depth / 2;
     const pose = u.order === "closed" ? { x, y, facing: f } : { x, y, facing: f, models: SYR_UNITS.layoutOpen(u, x, y, f) };
     d("unit/place", Object.assign({ unit: u.id }, pose));
+    d("deploy/confirm", { player: p });
+  }
+  d("setup/ready", { player: "p1" }); d("setup/ready", { player: "p2" });
+  return refused;
+};
+
+// A 2v2 game with four 1250-point sample lists, for the "Sample 2v2" button and the scenario tests.
+window.SYR_SAMPLES.teams = { p1: { a: "rome-a-2v2", b: "greek-b-2v2" }, p2: { a: "persia-b-2v2", b: "hittite-a-2v2" } };
+window.SYR_SAMPLES.importTeams = function (store, ids) {
+  const refused = [];
+  ["p1", "p2"].forEach(p => ["a", "b"].forEach(m => {
+    const list = JSON.parse(JSON.stringify(SYR_SAMPLES.byId((ids || SYR_SAMPLES.teams)[p][m])));
+    const r = store.dispatch("player/setArmy", { player: p, mate: m, list, army: SYR_UNITS.buildArmy(list, p, m) });
+    if (!r.ok) refused.push(r.error);
+  }));
+  return refused;
+};
+// The same game set up and deployed without cards, ready for Round 1 (for the scenario tests): each
+// unit goes to the first legal place found from its own side of the zone. opts.reserve: unit ids.
+window.SYR_SAMPLES.quickBattle2v2 = function (store, opts) {
+  opts = opts || {};
+  const refused = SYR_SAMPLES.importTeams(store, opts.lists);
+  const d = (t, p) => { const r = store.dispatch(t, p); if (!r.ok) refused.push(`${t}: ${r.error}`); return r; };
+  const s = () => store.state;
+  d("setup/begin", {});
+  const fp = s().firstPlayer;
+  d("setup/major", { player: fp, what: "type", value: "Sand" });
+  d("setup/major", { player: SYR_SETUP.other(fp), what: "location", value: "Left" });
+  ["p1", "p2"].forEach(p => ["a", "b"].forEach(m => d("cards/pickHand", { player: p, mate: m, hand: ((opts.hands || {})[p + m]) || SYR_SETUP.mateSlots(s(), p, m).slice(0, 3) })));
+  d("terrain/pass", { player: s().setup.terrainTurn }); d("terrain/pass", { player: s().setup.terrainTurn });
+  (opts.reserve || []).forEach(id => d("deploy/declare", { unit: id, mode: "reserve" }));
+  d("setup/ready", { player: "p1" }); d("setup/ready", { player: "p2" });
+  d("deploy/chooseFirst", { player: fp, first: "p1" });
+  for (let guard = 0; s().setup.step === "deploy" && guard < 80; guard++) {
+    const p = s().setup.turn, list = SYR_SETUP.toPlace(s(), p, "deploy");
+    if (!list.length) { d("deploy/bye", { player: p }); continue; }
+    // Light Warriors with a Skirmish Captain deploy in Open Order.
+    if (list[0].order === "closed" && list[0].type === "Light Warrior" && list[0].stats.chars.includes("Skirmish Captain")) d("unit/setOrder", { unit: list[0].id, order: "open" });
+    const u = s().units[list[0].id], bottom = s().players[p].edge === "bottom", f = bottom ? 0 : 180, H = s().board.h;
+    let done = false;
+    for (let back = 9; back >= 0.5 && !done; back -= 0.5) for (let i = 0; i <= 140 && !done; i++) {
+      const dist = back, x = u.mate === "a" ? 0.5 + i * 0.5 : 71.5 - i * 0.5, y = bottom ? H - dist : dist;
+      const pose = u.order === "closed" ? { x, y, facing: f } : { x, y, facing: f, models: SYR_UNITS.layoutOpen(u, x, y, f) };
+      const v = JSON.parse(JSON.stringify(u)); v.status = "table"; v.x = x; v.y = y; v.facing = f; if (pose.models) v.models.forEach((mm, k) => Object.assign(mm, pose.models[k]));
+      if (SYR_SETUP.deployProblems(s(), v, "deploy").length) continue;
+      d("unit/place", Object.assign({ unit: u.id }, pose)); done = true;
+    }
+    if (!done) { refused.push(`no room for ${u.name}`); break; }
     d("deploy/confirm", { player: p });
   }
   d("setup/ready", { player: "p1" }); d("setup/ready", { player: "p2" });

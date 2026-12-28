@@ -82,6 +82,7 @@ window.SYR_NET = (function () {
   // ---------- Hosting and joining ----------
   // reuse: host again with the same code (after a reload), so the other player rejoins as before.
   async function host(mySeat, reuse) {
+    if (ctx.store.state.teams) { ctx.toast("2v2 games can't be played online yet: share one screen", true); return; }
     leave(true);
     role = "host"; seat = mySeat === "p2" ? "p2" : "p1"; status = "loading"; changed();
     try { await loadPeerJS(); } catch (e) { fail(e); return; }

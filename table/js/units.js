@@ -118,13 +118,14 @@ window.SYR_UNITS = (function () {
   }
 
   // Build one table unit. `x` is the row NHB.summarize returns for this list entry.
-  function buildUnit(x, owner, index) {
+  // mate: which teammate ("a" or "b") commands it, in a 2v2 game only.
+  function buildUnit(x, owner, index, mate) {
     const u = x.u, sel = x.sel, n = NHB.models(u, sel), rf = NHB.ranksFiles(u, sel);
     const [bw, bd] = baseMM(u).map(v => v * G.MM);
     const isWarmachine = /Warmachine/.test(u.type);
     const unit = {
-      id: `${owner}-u${index + 1}`,
-      owner, listIndex: index,
+      id: `${owner}${mate || ""}-u${index + 1}`,
+      owner, ...(mate ? { mate } : {}), listIndex: index,
       profileId: u.id, src: sel.src || null,
       name: u.name, desc: u.desc || "", type: u.type,
       order: defaultOrder(u), canChooseOrder: canChooseOrder(u), isWarmachine,
@@ -226,7 +227,7 @@ window.SYR_UNITS = (function () {
   }
 
   // Build a whole army from a list-builder list ({ armyId, size, units, commands, name }).
-  function buildArmy(list, owner) {
+  function buildArmy(list, owner, mate) {
     const army = armyById(list.armyId);
     if (!army) throw new Error(`Unknown army "${list.armyId}" in imported list`);
     const pools = { mercs: MERCS };
@@ -243,7 +244,7 @@ window.SYR_UNITS = (function () {
       armyId: army.id, armyName: army.name, listName: list.name || "", size: list.size || 2000,
       points: sum.pts, bid: sum.bid, startMorale: sum.morale.total,
       deck: deck.map(c => c.id), warnings: sum.armyWarn.slice(), skipped,
-      units: numberRepeats(sum.units.map((x, i) => buildUnit(x, owner, i)))
+      units: numberRepeats(sum.units.map((x, i) => buildUnit(x, owner, i, mate)))
     };
   }
   // Units with the same name get a number ("Sparabara 1", "Sparabara 2") so players can tell them
@@ -254,6 +255,9 @@ window.SYR_UNITS = (function () {
     units.forEach(u => { u.baseName = u.name; if (count[u.name] > 1) { seen[u.name] = (seen[u.name] || 0) + 1; u.name = `${u.baseName} ${seen[u.baseName]}`; } });
     return units;
   }
+
+  // 2v2: teammates may both have a unit of the same name; number them across the whole team.
+  function renumberTeam(units) { units.forEach(u => { u.name = u.baseName || u.name; }); return numberRepeats(units); }
 
   // Footprint polygons of a unit on the table (one for a tray, one per base for Open Order).
   function footprints(unit) {
@@ -272,5 +276,5 @@ window.SYR_UNITS = (function () {
 
   // War engines (Warmachines): can't be Bumped, Pushed or moved through; only their Engineers can.
   function enginePolys(unit) { return unit.status === "table" && unit.isWarmachine ? unit.models.filter(m => m.kind === "engine" && m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing)) : []; }
-  return { enginePolys, buildArmy, layoutOpen, trayModelPoses, footprints, centre, baseMM, armyById, carries, kitLabels, kitMain };
+  return { enginePolys, buildArmy, renumberTeam, layoutOpen, trayModelPoses, footprints, centre, baseMM, armyById, carries, kitLabels, kitMain };
 })();

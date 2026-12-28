@@ -6,6 +6,10 @@
 // state.turn holds the bookkeeping for the current round:
 //   initiative: { rolls: [{p1, p2}], bonus: {p1, p2}, order: [first, second] }
 //   orders: { p1: { count, passes, assign: {unitId: n} | null, next: 1, passesUsed: 0 }, p2: ... }
+//     2v2: count is the team's turns (its teammate with the most units), and mates: { a, b } holds
+//     each player's { count, assign }; the team's assign is both together once both have placed.
+//   pair (2v2): { player, token, queue: [unit ids], begun }: the units a team flipped this turn that
+//     have still to activate, in an order the team chooses
 //   active: player whose turn it is (reserves, activation)
 //   activating: unit id flipped and not yet activated
 //   reserves: { done: {p1, p2}, moving: unit id that arrived and still has its move }
@@ -73,9 +77,11 @@ window.SYR_ROUNDS = (function () {
   // ---------- Initiative ----------
   // 1d6 plus: +1 each for an Army Standard Bearer, Army Musician and Commander on the table, and
   // +1 (once) if a unit with Tactician has a Hold Action Token. Ties roll again with the same bonuses.
+  // 2v2: "adds every bonus that either teammate has", so each teammate's Retinue characters count
+  // (2V2-PLAN.md question 1). Tactician and Leading from the Front don't stack.
   function initiativeBonus(s, p) {
     const list = onTable(s, p), b = [];
-    ["Army Standard Bearer", "Army Musician", "Commander"].forEach(c => { if (list.some(u => u.stats.chars.includes(c))) b.push(c); });   // (still counts under The Eclipse)
+    ["Army Standard Bearer", "Army Musician", "Commander"].forEach(c => SYR_SETUP.mates(s).forEach(m => { if (list.some(u => (!m || u.mate === m) && u.stats.chars.includes(c))) b.push(m ? `${SYR_SETUP.whoName(s, p, m)}'s ${c}` : c); }));   // (still counts under The Eclipse)
     if (list.some(u => u.stats.rules.includes("Tactician") && u.tokens.action === "hold")) b.push("Tactician");
     // Leading from the Front: a unit with it, a Commander and a Charge token (doesn't stack).
     if (list.some(u => u.stats.custom && u.stats.custom["Leading from the Front"] && u.stats.chars.includes("Commander") && u.tokens.action === "charge")) b.push("Leading from the Front");
@@ -131,9 +137,13 @@ window.SYR_ROUNDS = (function () {
 
   function startOrders(s) {
     s.phase = "orders";
-    const n = { p1: onTable(s, "p1").length, p2: onTable(s, "p2").length }, max = Math.max(n.p1, n.p2);
+    // A team has as many turns as its teammate with the most units on the table.
+    const own = (p, m) => onTable(s, p).filter(u => !m || u.mate === m).length;
+    const turns = p => Math.max(...SYR_SETUP.mates(s).map(m => own(p, m)));
+    const n = { p1: turns("p1"), p2: turns("p2") }, max = Math.max(n.p1, n.p2);
     s.turn.orders = {};
     ["p1", "p2"].forEach(p => { s.turn.orders[p] = { count: n[p], passes: max - n[p], assign: n[p] ? null : {}, next: 1, passesUsed: 0 }; });
+    if (s.teams) ["p1", "p2"].forEach(p => { s.turn.orders[p].mates = {}; ["a", "b"].forEach(m => { const k = own(p, m); s.turn.orders[p].mates[m] = { count: k, assign: k ? null : {} }; }); });
     s.turn.reserves = null; s.turn.active = null;
     if (s.turn.orders.p1.assign && s.turn.orders.p2.assign) endOrders(s);
   }
@@ -152,6 +162,13 @@ window.SYR_ROUNDS = (function () {
 
   const hasTurn = (s, p) => { const o = s.turn.orders[p]; return o.next <= o.count || o.passesUsed < o.passes; };
   function nextTurn(s, justActed) {
+    // 2v2: the team's turn lasts until both units it flipped have activated.
+    if (s.turn.pair) {
+      const pr = s.turn.pair;
+      pr.queue = pr.queue.filter(id => { const ok = s.units[id].status === "table"; if (!ok) s.turn.log.push({ player: pr.player, token: pr.token, unit: id, skipped: "no longer on the table" }); return ok; });
+      if (pr.queue.length) { s.turn.active = pr.player; return; }
+      s.turn.pair = null;
+    }
     const o = other(justActed);
     if (hasTurn(s, o)) s.turn.active = o;
     else if (hasTurn(s, justActed)) s.turn.active = justActed;
@@ -364,11 +381,14 @@ window.SYR_ROUNDS = (function () {
     "orders/assign"(s, p) {
       need(s.phase === "orders", "Not the Orders Phase");
       const o = s.turn.orders[p.player]; need(o && !o.assign, "Order Tokens already placed");
-      const ids = onTable(s, p.player).map(u => u.id), a = p.assign || {};
+      const mt = s.teams ? o.mates[p.mate] : null;   // 2v2: each teammate places tokens for their own units
+      if (s.teams) need(mt && !mt.assign, mt ? "Order Tokens already placed" : "Choose which teammate places their Order Tokens");
+      const ids = onTable(s, p.player).filter(u => !mt || u.mate === p.mate).map(u => u.id), a = p.assign || {};
       const nums = ids.map(id => a[id]);
       need(Object.keys(a).length === ids.length && ids.every(id => a[id] != null), "Every unit on the table needs one Order Token");
       need(new Set(nums).size === ids.length && nums.every(n => Number.isInteger(n) && n >= 1 && n <= ids.length), `Use each Order Token 1 to ${ids.length} once`);
-      o.assign = Object.assign({}, a);
+      if (mt) { mt.assign = Object.assign({}, a); if (o.mates.a.assign && o.mates.b.assign) o.assign = Object.assign({}, o.mates.a.assign, o.mates.b.assign); }
+      else o.assign = Object.assign({}, a);
       ids.forEach(id => { s.units[id].tokens.order = a[id]; s.units[id].tokens.orderUp = false; });
       if (s.turn.orders.p1.assign && s.turn.orders.p2.assign) endOrders(s);
     },
@@ -377,7 +397,9 @@ window.SYR_ROUNDS = (function () {
       need(s.phase === "activation", "Not the Activation Phase");
       need(s.turn.active === p.player, "Not your turn");
       need(!s.turn.activating && !s.turn.shooting && !s.turn.goad && !s.turn.concursatio, "Finish the activating unit first");
+      need(!s.turn.pair, "Activate the unit your team has already flipped first");
       const o = s.turn.orders[p.player]; need(o.next <= o.count, "No Order Tokens left");
+      if (s.teams) { flipPair(s, p.player, o); return; }
       const id = Object.keys(o.assign).find(k => o.assign[k] === o.next);
       const u = s.units[id];
       o.next++;
@@ -386,10 +408,20 @@ window.SYR_ROUNDS = (function () {
       if (!u || u.status !== "table") { s.turn.log.push({ player: p.player, token: o.next - 1, skipped: "not on the table" }); nextTurn(s, p.player); return; }
       beginActivation(s, p.player, u, o.next - 1);
     },
+    // 2v2: which of the team's two flipped units activates now (the other follows when it is done).
+    "activation/begin"(s, p) {
+      const pr = s.phase === "activation" && s.turn.pair;
+      need(pr && pr.player === p.player, "No flipped unit to activate");
+      need(!s.turn.activating && !s.turn.shooting && !s.turn.goad && !s.turn.concursatio, "Finish the activating unit first");
+      need(pr.queue.includes(p.unit), "Choose one of the units your team flipped");
+      pr.queue = pr.queue.filter(id => id !== p.unit); pr.begun = true;
+      beginActivation(s, p.player, s.units[p.unit], pr.token);
+    },
     "activation/pass"(s, p) {
       need(s.phase === "activation", "Not the Activation Phase");
       need(s.turn.active === p.player, "Not your turn");
       need(!s.turn.activating && !s.turn.shooting && !s.turn.goad, "Finish the activating unit first");
+      need(!s.turn.pair, "Activate the unit your team has already flipped first");
       const o = s.turn.orders[p.player]; need(o.passesUsed < o.passes, "No Pass Tokens left");
       o.passesUsed++;
       nextTurn(s, p.player);
@@ -410,6 +442,21 @@ window.SYR_ROUNDS = (function () {
       else need(false, "Nothing to advance from here");
     }
   };
+
+  // 2v2: both teammates flip their lowest Order Token. With two units to activate the team chooses
+  // which goes first (activation/begin); a unit alone activates at once.
+  function flipPair(s, player, o) {
+    const n = o.next++, up = [];
+    SYR_SETUP.mates(s).forEach(m => {
+      if (n > o.mates[m].count) return;   // this teammate has no Order Tokens left
+      const id = Object.keys(o.assign).find(k => o.assign[k] === n && o.mates[m].assign[k] != null), u = s.units[id];
+      if (u) u.tokens.orderUp = true;
+      if (!u || u.status !== "table") s.turn.log.push({ player, token: n, unit: id, skipped: "not on the table" });
+      else up.push(id);
+    });
+    if (up.length === 2) { s.turn.pair = { player, token: n, queue: up, begun: false }; return; }
+    if (up.length) beginActivation(s, player, s.units[up[0]], n); else nextTurn(s, player);
+  }
 
   function advanceReserves(s, justActed) {
     const r = s.turn.reserves;

@@ -18,6 +18,17 @@ window.SYR_SETUP = (function () {
   const other = p => (p === "p1" ? "p2" : "p1");
   const card = id => (DATA.commands || []).find(c => c.id === id);
 
+  // ---------- Teams (2v2, see 2V2-PLAN.md) ----------
+  // The players inside a side: ["a", "b"] in a 2v2 game, [null] in 1v1, so code can loop over both.
+  const mates = s => (s.teams ? ["a", "b"] : [null]);
+  // Display name: the player's (with a mate), or the side's.
+  const whoName = (s, p, mate) => { const pl = s.players[p]; return mate && pl.members ? pl.members[mate].name : pl.name; };
+  // Who commands a unit: the teammate in 2v2, the player in 1v1.
+  const commander = (s, u) => whoName(s, u.owner, u.mate);
+  // The team's deck is teammate a's cards followed by b's: the slot says whose card it is.
+  const slotMate = (s, p, slot) => (s.teams ? (slot < s.players[p].members.a.army.deck.length ? "a" : "b") : null);
+  const mateSlots = (s, p, mate) => { const d = s.players[p].cards ? s.players[p].cards.deck : s.players[p].army.deck; return d.map((_, i) => i).filter(i => !mate || slotMate(s, p, i) === mate); };
+
   // ---------- Command cards used during setup ----------
   const W_L = ["Light Warrior", "Skirmishing Warrior"], W_LC = ["Light Warrior", "Skirmishing Warrior", "Light Cavalry", "Skirmishing Cavalry"];
   const SETUP_CARDS = {
@@ -293,10 +304,13 @@ window.SYR_SETUP = (function () {
     // Lock both lists and decide the First Player from the points bids (roll-off on a tie).
     "setup/begin"(s) {
       inStep(s, "armies");
-      need(s.players.p1.army && s.players.p2.army, "Both players need an army");
-      const bid = p => Math.min(25, Math.max(0, s.players[p].army.size - s.players[p].army.points));
+      need(s.players.p1.army && s.players.p2.army, s.teams ? "All four players need an army" : "Both players need an army");
+      const armyBid = a => Math.min(25, Math.max(0, a.size - a.points));
+      // 2v2: each player bids up to 25 points; the team's bid is the sum.
+      const bid = p => (s.teams ? mates(s).reduce((t, m) => t + armyBid(s.players[p].members[m].army), 0) : armyBid(s.players[p].army));
       const b = { p1: bid("p1"), p2: bid("p2") };
       s.setup.bids = b;
+      if (s.teams) ["p1", "p2"].forEach(p => U.renumberTeam(unitsOf(s, p)));
       if (b.p1 !== b.p2) s.firstPlayer = b.p1 > b.p2 ? "p1" : "p2";
       else {
         let r;
@@ -323,7 +337,20 @@ window.SYR_SETUP = (function () {
     // Each player secretly picks 3 of their 6 cards (fewer if the deck is smaller).
     "cards/pickHand"(s, p) {
       inStep(s, "hands");
-      const c = s.players[p.player].cards, n = Math.min(3, c.deck.length);
+      const c = s.players[p.player].cards;
+      if (s.teams) {
+        // Each teammate picks 3 of their own 6; the team's hand is ready when both have.
+        need(["a", "b"].includes(p.mate), "Choose which teammate picks");
+        const own = mateSlots(s, p.player, p.mate), k = Math.min(3, own.length);
+        c.picks = c.picks || { a: null, b: null };
+        need(!c.picks[p.mate], "Hand already chosen");
+        need(Array.isArray(p.hand) && p.hand.length === k && new Set(p.hand).size === k && p.hand.every(i => own.includes(i)), `Pick ${k} different cards from your own deck`);
+        c.picks[p.mate] = p.hand.slice().sort((a, b) => a - b);
+        if (c.picks.a && c.picks.b) c.hand = c.picks.a.concat(c.picks.b);
+        if (s.players.p1.cards.hand && s.players.p2.cards.hand) { s.setup.step = "terrain"; s.setup.terrainTurn = s.firstPlayer; s.setup.passes = 0; }
+        return;
+      }
+      const n = Math.min(3, c.deck.length);
       need(!c.hand, "Hand already chosen");
       need(Array.isArray(p.hand) && p.hand.length === n && new Set(p.hand).size === n && p.hand.every(i => i >= 0 && i < c.deck.length), `Pick ${n} different cards`);
       c.hand = p.hand.slice().sort((a, b) => a - b);
@@ -498,8 +525,11 @@ window.SYR_SETUP = (function () {
     return `Units cannot be moved during ${STEP_TITLES[st]}`;
   }
 
+  // Change of Orders and Guard in 2v2, until question 2 in 2V2-PLAN.md is answered.
+  const OWN_TOKENS = "In 2v2, choose units of the same player: each teammate has their own Order Tokens";
+
   return {
-    STEP_TITLES, SETUP_CARDS, handlers, other, card, cardPlayable, grantTargets, people, peopleProblem,
+    OWN_TOKENS, STEP_TITLES, SETUP_CARDS, handlers, mates, whoName, commander, slotMate, mateSlots, other, card, cardPlayable, grantTargets, people, peopleProblem,
     zone, neutral, makeFeature, checkFeature, hardProblems, deployProblems, cohesion,
     reserveCheck, toPlace, modeOf, unitMoveAllowed, unitsOf
   };

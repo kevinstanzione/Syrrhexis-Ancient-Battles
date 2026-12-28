@@ -311,15 +311,28 @@
     // Debug report in the Menu: show the error count on the Menu button too.
     mb.hidden = !n || !$("#menu-slot").contains(b); mb.textContent = n;
     $("#btn-manual").classList.toggle("on", manual);
+    if (s.teams) { const ai = $("#btn-ai"); ai.disabled = true; ai.title = "The AI can't play 2v2 games yet"; }
   }
 
+  // One panel per player: the two sides in 1v1; in 2v2 a team panel (shared Army Morale) followed by
+  // its two teammates' rosters.
   function renderPlayers() {
-    const s = st(), step = s.setup.step;
-    $("#players").innerHTML = Object.values(s.players).map(pl => {
-      const a = pl.army;
-      const units = s.unitOrder.map(id => s.units[id]).filter(u => u.owner === pl.id);
+    const s = st();
+    const html = Object.values(s.players).map(pl => (s.teams ? teamPanel(s, pl) + SU.mates(s).map(m => playerPanel(s, pl, m)).join("") : playerPanel(s, pl, null))).join("");
+    $("#players").innerHTML = html;
+  }
+  function teamPanel(s, pl) {
+    const a = pl.army, units = s.unitOrder.map(id => s.units[id]).filter(u => u.owner === pl.id);
+    return `<section class="panel player team" data-player="${pl.id}">
+        <h2><i class="chip" style="background:${pl.color}"></i><input class="name" data-act="rename" value="${esc(pl.name)}" aria-label="Team name">${s.firstPlayer === pl.id ? `<small title="First Player">1st</small>` : ""}</h2>
+        ${a ? `<div class="army-sum"><span><b>${a.points}</b> pts</span><span>Shared Army Morale <b>${a.morale}</b>/${a.startMorale}</span><span>${units.filter(u => u.status === "table").length}/${units.length} on table</span></div>` : `<p class="muted">Waiting for both teammates’ lists.</p>`}
+      </section>`;
+  }
+  function playerPanel(s, side, mate) {
+      const step = s.setup.step, pl = mate ? side.members[mate] : side, a = pl.army;
+      const units = s.unitOrder.map(id => s.units[id]).filter(u => u.owner === side.id && (!mate || u.mate === mate));
       const placedN = units.filter(u => u.status === "table").length;
-      const deck = a ? (pl.cards ? pl.cards.deck : a.deck) : [];
+      const deck = a ? (!mate && pl.cards ? pl.cards.deck : a.deck) : [];
       const roster = units.map(u => {
         const mode = SU.modeOf(s, u);
         const modes = ["deploy", "reserve"].concat(u.stats.rules.includes("Scout") ? ["scout"] : [], u.stats.rules.includes("Ambush") ? ["ambush"] : []);
@@ -333,17 +346,16 @@
             ${declareSel}
             <span class="st">${u.status === "table" ? (s.setup.pending === u.id ? "placing" : "placed") : u.status === "reserve" ? "reserve" : ""}</span></li>`;
       }).join("");
-      return `<section class="panel player" data-player="${pl.id}">
-        <h2><i class="chip" style="background:${pl.color}"></i><input class="name" data-act="rename" value="${esc(pl.name)}" aria-label="Player name">${s.firstPlayer === pl.id ? `<small title="First Player">1st</small>` : ""}</h2>
-        ${a ? `<div class="army-sum"><b>${esc(a.armyName)}</b><span><b>${a.points}</b> pts</span><span>Army Morale <b>${a.morale}</b>/${a.startMorale}</span><span>${placedN}/${units.length} on table</span></div>
+      return `<section class="panel player${mate ? " mate" : ""}" data-player="${side.id}"${mate ? ` data-mate="${mate}"` : ""}>
+        <h2><i class="chip" style="background:${pl.color}"></i><input class="name" data-act="rename" value="${esc(pl.name)}" aria-label="Player name">${!mate && s.firstPlayer === pl.id ? `<small title="First Player">1st</small>` : ""}</h2>
+        ${a ? `<div class="army-sum"><b>${esc(a.armyName)}</b><span><b>${a.points}</b> pts</span><span>${mate ? `Adds <b>${a.startMorale}</b> Army Morale` : `Army Morale <b>${a.morale}</b>/${a.startMorale}`}</span><span>${placedN}/${units.length} on table</span></div>
           ${(a.warnings || []).map(w => `<div class="warn">${esc(w)}</div>`).join("")}
           ${(a.skipped || []).length ? `<div class="warn">Not found in the army data, skipped: ${esc(a.skipped.join(", "))}</div>` : ""}
           <details class="deck"><summary>Command deck (${deck.length})</summary>${deck.map(id => { const c = SU.card(id); return `<div title="${esc(c ? c.text : "")}">${esc(c ? c.name : id)}</div>`; }).join("") || `<span class="muted">None</span>`}</details>
           <ul class="roster">${roster}</ul>`
           : `<p class="muted">No army yet.</p>`}
-        ${step === "armies" ? `<p><button class="small" data-act="import" data-player="${pl.id}">${a ? "Replace list" : "Import list"}</button></p>` : ""}
+        ${step === "armies" ? `<p><button class="small" data-act="import" data-player="${side.id}"${mate ? ` data-mate="${mate}"` : ""}>${a ? "Replace list" : "Import list"}</button></p>` : ""}
       </section>`;
-    }).join("");
   }
 
   function ruleText(name) {
@@ -365,15 +377,15 @@
   function renderInfo() {
     const u = selection && unitById(selection);
     if (!u) { $("#info").innerHTML = `<h2>Unit</h2><p class="muted">Select a unit on the table or in a roster.</p>`; return; }
-    const s = u.stats, h = s.health, pl = st().players[u.owner];
+    const s = u.stats, h = s.health;
     const formation = u.order === "closed" ? `${u.ranks} ranks of ${u.files}` : `${u.models.filter(m => m.kind !== "engine").length} models, Open Order`;
     const custom = s.custom || {};
     const rules = u.order === "open" ? s.rules.filter(r => r !== "Collision" && r !== "Exposed Flanks") : s.rules;
     const tags = [...rules, ...Object.keys(custom), ...s.chars];
     const granted = (u.grants || []).map(g => `${g.rule} (from ${SU.card(g.card) ? SU.card(g.card).name : g.card})`);
     $("#info").innerHTML = `
-      <h2><i class="chip" style="background:${pl.color};width:12px;height:12px;border-radius:3px;display:inline-block"></i>${esc(u.name)}</h2>
-      <div class="sub">${esc(u.type)} · ${esc(formation)}${u.desc ? ` · ${esc(u.desc)}` : ""}</div>
+      <h2><i class="chip" style="background:${R.unitColor(st(), u)};width:12px;height:12px;border-radius:3px;display:inline-block"></i>${esc(u.name)}</h2>
+      <div class="sub">${esc(u.type)} · ${esc(formation)}${u.mate ? ` · ${esc(SU.commander(st(), u))}, ${esc(st().players[u.owner].name)}` : ""}${u.desc ? ` · ${esc(u.desc)}` : ""}</div>
       <div class="stats">
         <div><b>${SYR_MOVE.moveValue(u)}</b><span>Move${SYR_MOVE.moveValue(u) !== s.move ? " (Phalanx)" : ""}</span></div><div><b>${s.training}</b><span>Training</span></div>
         <div><b>${s.armor.value} <small>(${esc(s.armor.save)})</small></b><span>Armor</span></div>
@@ -442,11 +454,12 @@
   // Log lines never reveal secret cards: hand picks only say that a hand was chosen.
   function describe(ev) {
     const s = st(), p = ev.payload || {}, u = p.unit && unitById(p.unit), n = u ? u.name : p.unit;
-    const pn = id => (s.players[id] ? s.players[id].name : id);
+    const pn = (id, mate) => (s.players[id] ? SU.whoName(s, id, mate) : id);
+    const who = p.player && p.slot != null && s.teams ? SU.slotMate(s, p.player, p.slot) : p.mate;   // 2v2: the teammate (a card's slot says whose it is)
     const cardOf = (pl, slot) => { const c = s.players[pl] && s.players[pl].cards && SU.card(s.players[pl].cards.deck[slot]); return c ? c.name : "a card"; };
     const m = p.manual ? " (manual)" : "";
     switch (ev.type) {
-      case "player/setArmy": return `${pn(p.player)} imported ${p.army.armyName} (${p.army.units.length} units)`;
+      case "player/setArmy": return `${pn(p.player, p.mate)} imported ${p.army.armyName} (${p.army.units.length} units)`;
       case "player/rename": return `${p.player} renamed to ${p.name}`;
       case "unit/place": return `Placed ${n}${m}`;
       case "unit/setPose": return `Moved ${n}${m}`;
@@ -460,9 +473,9 @@
       case "game/note": return `Note: ${p.text}`;
       case "setup/begin": return `Setup began; ${pn(s.firstPlayer)} is the First Player`;
       case "setup/major": return `${pn(p.player)} chose the Major Terrain ${p.what}: ${p.value}`;
-      case "cards/pickHand": return `${pn(p.player)} chose their hand`;
-      case "cards/play": return `${pn(p.player)} played ${cardOf(p.player, p.slot)}`;
-      case "cards/respond": return p.slot != null ? `${pn(p.player)} played Sappers` : `${pn(p.player)} did not respond`;
+      case "cards/pickHand": return `${pn(p.player, p.mate)} chose their hand`;
+      case "cards/play": return `${pn(p.player, who)} played ${cardOf(p.player, p.slot)}`;
+      case "cards/respond": return p.slot != null ? `${pn(p.player, who)} played Sappers` : `${pn(p.player)} did not respond`;
       case "terrain/place": return `${pn(p.player)} placed a terrain feature`;
       case "terrain/pass": return `${pn(p.player)} passed`;
       case "deploy/declare": return `${n}: ${p.mode}`;
@@ -479,7 +492,7 @@
       case "unit/charge": return `${n} ${p.feign === "retreat" ? "Feign Retreat at" : p.feign ? "Feign Charge at" : "charges"} ${unitById(p.target) ? unitById(p.target).name : p.target}`;
       case "melee/resolve": return "Melee resolved";
       case "morale/break": return "Break tests";
-      case "cards/battle": return `${pn(p.player)} played ${cardOf(p.player, p.slot)}`;
+      case "cards/battle": return `${pn(p.player, who)} played ${cardOf(p.player, p.slot)}`;
       case "unit/concursatio": return `${n}: Concursatio ${p.dist ? `moves ${p.dist}″ away` : "stays"}`;
       case "unit/inspire": return `${n} inspires ${p.target ? (unitById(p.target) || {}).name || p.target : "every friendly unit within 12″"}`;
       case "cards/discard": return `${pn(p.player)} discarded ${(SYR_SETUP.card(p.cardId) || {}).name || p.cardId}`;
@@ -493,8 +506,9 @@
       case "round/start": return `Round ${ev.round + 1} begins`;
       case "reserve/arrive": return `${n} arrives from Reserve`;
       case "reserve/done": return `${pn(p.player)} is done with Reserves`;
-      case "orders/assign": return `${pn(p.player)} placed their Order Tokens`;
-      case "activation/flip": return `${pn(p.player)} flipped an Order Token`;
+      case "orders/assign": return `${pn(p.player, p.mate)} placed their Order Tokens`;
+      case "activation/flip": return `${pn(p.player)} flipped ${s.teams ? "their Order Tokens" : "an Order Token"}`;
+      case "activation/begin": return `${n} activates`;
       case "activation/pass": return `${pn(p.player)} passed`;
       case "round/advance": return ev.phase === "combat" ? "Morale Phase" : "End of the Round";
       case "setup/oblique": return p.done ? "Oblique Advance finished" : `Oblique Advance: ${n} ${p.offset > 0 ? "+" : ""}${p.offset}″`;
@@ -519,15 +533,15 @@
     return out;
   }
   // Lists to import: the builder's saved lists ("s" + index), then the sample lists by army ("x" + id).
-  function openImport(player) {
-    importFor = player;
+  function openImport(player, mate) {
+    importFor = { player, mate: mate || null };
     const lists = builderLists();
-    $("#import-who").textContent = st().players[player].name;
+    $("#import-who").textContent = SU.whoName(st(), player, mate);
     const saved = lists.length
       ? `<optgroup label="Saved in this browser">${lists.map((l, i) => `<option value="s${i}">${esc(l.label)}</option>`).join("")}</optgroup>`
       : `<option value="" disabled>No saved lists found in this browser</option>`;
     const samples = window.NHB_DATA.armies.map(a => {
-      const mine = SYR_SAMPLES.lists.filter(l => l.armyId === a.id);
+      const mine = (st().teams ? SYR_SAMPLES.lists2v2 : SYR_SAMPLES.lists).filter(l => l.armyId === a.id);
       return mine.length ? `<optgroup label="Sample lists: ${esc(a.name)}">${mine.map(l => `<option value="x${esc(l.id)}">${esc(l.name)}</option>`).join("")}</optgroup>` : "";
     }).join("");
     $("#import-saved").innerHTML = `<option value="">Choose…</option>` + saved + samples;
@@ -544,12 +558,12 @@
   $("#import-saved").addEventListener("change", guard("import.pick", () => {
     const v = $("#import-saved").value, l = v[0] === "x" ? SYR_SAMPLES.byId(v.slice(1)) : null;
     let pts = "";
-    try { if (l) pts = ` ${U.buildArmy(l, importFor).points} pts.`; } catch (e) { store.recordError(e, { where: "import.about" }); }
+    try { if (l) pts = ` ${U.buildArmy(l, importFor.player).points} pts.`; } catch (e) { store.recordError(e, { where: "import.about" }); }
     $("#import-about").textContent = l ? `${l.about}${pts}` : "";
   }));
-  function importList(player, list) {
-    const army = U.buildArmy(list, player);
-    const r = act("player/setArmy", { player, list, army });
+  function importList(player, list, mate) {
+    const army = U.buildArmy(list, player, mate || undefined);
+    const r = act("player/setArmy", mate ? { player, mate, list, army } : { player, list, army });
     if (r.ok) toast(`Imported ${army.armyName}: ${army.units.length} units`);
     return r;
   }
@@ -562,13 +576,13 @@
       else list = pickedList(idx);
     } catch (e) { toast("That isn't valid JSON", true); return; }
     if (!list) return;
-    importList(importFor, list);
+    importList(importFor.player, list, importFor.mate);
   }));
 
   // ---------- Player panel events ----------
   $("#players").addEventListener("click", guard("players.click", e => {
     const b = e.target.closest("[data-act]");
-    if (b && b.dataset.act === "import") { store.crumb("click", "import"); openImport(b.dataset.player); return; }
+    if (b && b.dataset.act === "import") { store.crumb("click", "import"); openImport(b.dataset.player, b.dataset.mate); return; }
     if (b && b.dataset.act === "order") {
       const u = unitById(b.dataset.unit);
       store.crumb("click", { order: u.id });
@@ -591,8 +605,8 @@
     const d = e.target.dataset;
     if (d.act === "mode") { act("deploy/declare", { unit: d.unit, mode: e.target.value }); return; }
     if (d.act !== "rename") return;
-    const p = e.target.closest("[data-player]").dataset.player;
-    if (e.target.value.trim() && e.target.value !== st().players[p].name) act("player/rename", { player: p, name: e.target.value.trim() });
+    const { player: p, mate } = e.target.closest("[data-player]").dataset, v = e.target.value.trim();
+    if (v && e.target.value !== SU.whoName(st(), p, mate)) act("player/rename", mate ? { player: p, mate, name: v } : { player: p, name: v });
   }));
 
   // ---------- Pointer input on the board ----------
@@ -801,6 +815,21 @@
     store.crumb("click", "sample game"); selection = placing = null; store.newGame();
     importList("p1", SYR_SAMPLES.p1); importList("p2", SYR_SAMPLES.p2);
   }));
+  // 2v2 games (2V2-PLAN.md): four players on one screen. Not online and without the AI for now.
+  const teamsOffline = () => { if (window.SYR_NET && SYR_NET.online()) { toast("2v2 games can't be played online yet: leave the online game first", true); return false; } return true; };
+  function newTeams() { selection = placing = null; SYR_MOVEUI.cancel(); store.newGame({ teams: true }); }
+  $("#btn-new2v2").addEventListener("click", guard("new 2v2", () => {
+    if (!teamsOffline() || (store.events.length && !confirm("Start a new 2v2 game? The current one is lost unless you saved it."))) return;
+    store.crumb("click", "new 2v2 game"); newTeams();
+  }));
+  $("#btn-sample2v2").addEventListener("click", guard("sample 2v2", () => {
+    if (!teamsOffline() || (store.events.length && !confirm("Replace the current game with a 2v2 sample game?"))) return;
+    store.crumb("click", "sample 2v2 game"); newTeams();
+    const refused = SYR_SAMPLES.importTeams(store); if (refused.length) toast(refused[0], true);
+  }));
+  // The AI plays 1v1 only: in a 2v2 game it is never asked what to do next.
+  if (window.SYR_AIPLAY) { const next = SYR_AIPLAY.next; SYR_AIPLAY.next = (s, ...rest) => (s && s.teams ? null : next(s, ...rest)); }
+
   $("#btn-quick").addEventListener("click", guard("quick", () => {
     if (store.events.length && !confirm("Replace the current game with a quick battle?")) return;
     store.crumb("click", "quick battle"); selection = placing = null; SYR_MOVEUI.cancel();
@@ -819,7 +848,9 @@
     const f = e.target.files[0]; if (!f) return;
     store.crumb("click", { load: f.name });
     f.text().then(guard("load.parse", txt => {
-      const r = store.loadFile(JSON.parse(txt));
+      const obj = JSON.parse(txt), g = obj && (obj.game || obj);
+      if (g && g.initial && g.initial.teams && !teamsOffline()) return;
+      const r = store.loadFile(obj);
       selection = placing = null;
       toast(r.mismatches.length ? `Loaded, but ${r.mismatches.length} events replayed differently (see Debug report)` : `Loaded ${store.events.length} events`, !!r.mismatches.length);
     }));
@@ -994,7 +1025,10 @@
   document.addEventListener("click", e => { const m = document.querySelector(".refmenu"); if (m && m.open && (!m.contains(e.target) || e.target.closest(".refmenu-list a"))) m.open = false; });
   SYR_MOVEUI.init({ store, act, toast, render, fail, st, selection: () => selection });
   SYR_ROUNDUI.init({ store, act, toast, render, fail, st, select: id => { selection = id; render(); }, selection: () => selection });
+  let boardW = st().board.w;
   store.subscribe(() => {
+    // A different board (2v2 is 6' wide): fit it to the window.
+    if (st().board.w !== boardW) { boardW = st().board.w; cam.touched = false; refit(); }
     // A new terrain card to place starts with default settings.
     const pf = pendingFeature(), key = pf ? `${pf.cardId}:${pf.slot}` : null;
     if (key !== featurePose.key) featurePose = { key, facing: pf ? defaultFacing(pf.player) : 0, length: null };

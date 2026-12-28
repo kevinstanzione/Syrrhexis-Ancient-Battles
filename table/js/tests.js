@@ -62,7 +62,14 @@
   }
   const modelsTouching = (a, b) => a.models.filter(m => m.x != null && U.footprints(b).some(p => G.polyDistance(p, G.rectCorners(m.x, m.y, m.w, m.d, m.facing)) <= 0.02)).length;
 
+  // tests.html?part=2/3 runs every third scenario from the second (so parts can run side by side in
+  // separate tabs); ?only=2v2 runs the scenarios with that text in their name.
+  const query = new URLSearchParams(location.search), part = /^(\d+)\/(\d+)$/.exec(query.get("part") || ""), only = (query.get("only") || "").toLowerCase();
+  let testNo = 0;
   function test(name, fn) {
+    const k = testNo++;
+    if (part && k % +part[2] !== +part[1] - 1) return;
+    if (only && !name.toLowerCase().includes(only)) return;
     const checks = [];
     const ok = (cond, what, detail) => { checks.push({ ok: !!cond, what, detail: detail == null ? "" : String(detail) }); return !!cond; };
     let crash = null, F = null;
@@ -3009,12 +3016,336 @@
     return { S };
   });
 
+  // ---------- 2v2 games (2V2-PLAN.md) ----------
+  const TEAM = ["p1", "p2"], MATE = ["a", "b"], each2 = fn => TEAM.forEach(p => MATE.forEach(m => fn(p, m)));
+  function store2v2(seed) {
+    const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: seed || 7, teams: true });
+    const refused = [], d = (t, p) => { const r = S.dispatch(t, p); if (!r.ok) refused.push(`${t}: ${r.error}`); return r; };
+    return { S, st: () => S.state, d, u: id => S.state.units[id], refused };
+  }
+  // Deployed and ready for Round 1.
+  function battle2v2(seed, opts) { const F = store2v2(seed); F.refused.push(...SYR_SAMPLES.quickBattle2v2(F.S, opts)); return F; }
+  // Order Tokens in roster order, `firsts` (unit ids) before the rest of their player's units.
+  function orders2v2(F, firsts) {
+    each2((p, m) => {
+      if (F.st().turn.orders[p].mates[m].assign) return;
+      const ids = SYR_ROUNDS.onTable(F.st(), p).filter(u => u.mate === m).map(u => u.id), fs = (firsts || []).filter(id => ids.includes(id)), a = {};
+      fs.concat(ids.filter(id => !fs.includes(id))).forEach((id, i) => { a[id] = i + 1; });
+      F.d("orders/assign", { player: p, mate: m, assign: a });
+    });
+    passWindows(F);
+  }
+  function passWindows(F) { for (let g = 0; g < 40 && SYR_CARDS.windowOpen(F.st()); g++) { const w = SYR_CARDS.windowOpen(F.st()); if (w.ctx.fallBackAsk) F.d("unit/fallBackChoice", { player: w.player, fall: false }); else if (w.ctx.bumpAsk) F.d("unit/bumpSideChoice", { player: w.player, side: null }); else if (w.ctx.mallet) F.d("unit/mallet", { player: w.player, remove: false }); else if (w.ctx.rtdAssign) F.d("unit/stampedeAssign", { player: w.player, extra: w.ctx.kids.slice(0, w.ctx.remainder), chars: Object.fromEntries(w.ctx.chars.map(c => [c, w.ctx.kids[0]])) }); else F.d("window/pass", { player: w.player }); } }
+  // One step of the Activation Phase: the flipped unit Holds, a shooter holds fire, else flip or pass.
+  function step2v2(F, act) {
+    const s = F.st(), t = s.turn;
+    if (SYR_CARDS.windowOpen(s)) { passWindows(F); return; }
+    if (t.goad) { F.d("unit/goad", { unit: t.goad.unit, accept: false }); return; }
+    if (t.concursatio) { F.d("unit/concursatio", { unit: t.concursatio.unit, dist: 0 }); return; }
+    if (t.shooting) { if (!(act && act.shoot && act.shoot(F, t.shooting))) F.d("unit/holdFire", { unit: t.shooting }); return; }
+    if (t.activating) { if (!(act && act.move && act.move(F, t.activating))) F.d("unit/activate", { unit: t.activating, plan: { action: F.u(t.activating).rtdChild ? "standard" : "hold", steps: [] } }); return; }
+    if (t.pair) { F.d("activation/begin", { player: t.pair.player, unit: t.pair.queue[0] }); return; }
+    const o = t.orders[t.active];
+    if (o.next <= o.count) F.d("activation/flip", { player: t.active }); else F.d("activation/pass", { player: t.active });
+  }
+
+  test("2v2 setup: four armies, a 4' x 6' board, summed bids and a shared Army Morale", ok => {
+    const F = store2v2(3), s0 = F.st();
+    ok(s0.board.w === 72 && s0.board.h === 48 && s0.board.deployDepth === 12, "the board is 72 by 48 inches with 12-inch deployment zones");
+    ok(!F.S.dispatch("setup/begin", {}).ok, "setup can't begin without the armies");
+    SYR_SAMPLES.importTeams(F.S);
+    ok(!F.S.dispatch("player/setArmy", { player: "p1", list: SYR_SAMPLES.p1, army: U.buildArmy(SYR_SAMPLES.p1, "p1") }).ok, "an army must name its teammate");
+    const pl = F.st().players, sum = (p, k) => pl[p].members.a.army[k] + pl[p].members.b.army[k];
+    ok(TEAM.every(p => pl[p].army.points === sum(p, "points") && pl[p].army.startMorale === sum(p, "startMorale") && pl[p].army.morale === sum(p, "startMorale")), "points and Starting Army Morale are the two armies' added together");
+    // Bids: 40 under counts as 25; the team's bid is the sum.
+    const set = (p, m, under) => { const l = SYR_SAMPLES.byId(SYR_SAMPLES.teams[p][m]), a = U.buildArmy(l, p, m); a.points = 1250 - under; F.d("player/setArmy", { player: p, mate: m, list: l, army: a }); };
+    set("p1", "a", 40); set("p1", "b", 5); set("p2", "a", 15); set("p2", "b", 14);
+    F.d("setup/begin", {});
+    ok(F.st().setup.bids.p1 === 30 && F.st().setup.bids.p2 === 29 && F.st().firstPlayer === "p1", "bids 25 + 5 = 30 beat 15 + 14 = 29", JSON.stringify(F.st().setup.bids));
+    F.d("setup/major", { player: "p1", what: "location", value: "Right" });
+    ok(!F.S.dispatch("setup/major", { player: "p1", what: "type", value: "Marsh" }).ok, "the other team chooses the rest");
+    F.d("setup/major", { player: "p2", what: "type", value: "Marsh" });
+    const r = F.st().terrain.major.rect;
+    ok(r.x0 === 48 && r.x1 === 72 && r.y0 === 0 && r.y1 === 48, "the Major Terrain is a 2' x 4' strip", JSON.stringify(r));
+    ok(!F.refused.length, "no refused events", F.refused.join("; "));
+    return F;
+  });
+
+  test("2v2 bids tied: the teams roll off", ok => {
+    const F = store2v2(11);
+    each2((p, m) => { const l = SYR_SAMPLES.byId(SYR_SAMPLES.teams[p][m]), a = U.buildArmy(l, p, m); a.points = 1200; F.d("player/setArmy", { player: p, mate: m, list: l, army: a }); });
+    F.d("setup/begin", {});
+    const ro = F.st().setup.rollOff, last = ro[ro.length - 1];
+    ok(F.st().setup.bids.p1 === 50 && F.st().setup.bids.p2 === 50, "both teams bid the most a team can: 50");
+    ok(last && F.st().firstPlayer === (last.p1 > last.p2 ? "p1" : "p2"), "the higher die is the First Player");
+    return F;
+  });
+
+  test("2v2 Command cards: each player picks 3 of their own 6 and the hands stay apart", ok => {
+    const F = store2v2(5); SYR_SAMPLES.importTeams(F.S);
+    F.d("setup/begin", {});
+    const fp = F.st().firstPlayer;
+    F.d("setup/major", { player: fp, what: "type", value: "Sand" }); F.d("setup/major", { player: SU.other(fp), what: "location", value: "Left" });
+    ok(F.st().players.p1.cards.deck.length === 12 && SU.mateSlots(F.st(), "p1", "b").join() === "6,7,8,9,10,11", "slots 6 to 11 are the second player's cards");
+    ok(!F.S.dispatch("cards/pickHand", { player: "p1", mate: "a", hand: [0, 1, 6] }).ok, "a player can't pick a teammate's card");
+    ok(!F.S.dispatch("cards/pickHand", { player: "p1", mate: "a", hand: [0, 1, 2, 3] }).ok, "nor 4 cards");
+    F.d("cards/pickHand", { player: "p1", mate: "a", hand: [0, 1, 2] });
+    ok(!F.st().players.p1.cards.hand && F.st().setup.step === "hands", "the team waits for its second player");
+    ok(!F.S.dispatch("cards/pickHand", { player: "p1", mate: "a", hand: [3, 4, 5] }).ok, "a hand is picked once");
+    F.d("cards/pickHand", { player: "p1", mate: "b", hand: [9, 7, 11] });
+    F.d("cards/pickHand", { player: "p2", mate: "a", hand: [0, 2, 4] }); F.d("cards/pickHand", { player: "p2", mate: "b", hand: [6, 8, 10] });
+    ok(F.st().players.p1.cards.hand.join() === "0,1,2,7,9,11" && F.st().setup.step === "terrain" && F.st().setup.terrainTurn === fp, "3 cards each, then the terrain step starts with the First Player");
+    ok(/Not in your hand/.test(SU.cardPlayable(F.st(), "p1", 8) || ""), "an unpicked card can't be played");
+    ok(!F.refused.length, "no refused events", F.refused.join("; "));
+    return F;
+  });
+
+  test("2v2 deployment: one zone and one army per team, with Byes for the team with fewer units", ok => {
+    const F = store2v2(9); SYR_SAMPLES.importTeams(F.S);
+    F.d("setup/begin", {});
+    const fp = F.st().firstPlayer, names = p => SU.unitsOf(F.st(), p).map(u => u.name);
+    ok(TEAM.every(p => new Set(names(p)).size === names(p).length), "every unit of a team has its own name");
+    F.d("setup/major", { player: fp, what: "type", value: "Sand" }); F.d("setup/major", { player: SU.other(fp), what: "location", value: "Left" });
+    each2((p, m) => F.d("cards/pickHand", { player: p, mate: m, hand: SU.mateSlots(F.st(), p, m).slice(0, 3) }));
+    F.d("terrain/pass", { player: F.st().setup.terrainTurn }); F.d("terrain/pass", { player: F.st().setup.terrainTurn });
+    const lim = SU.reserveCheck(F.st(), "p1").limit;
+    ok(lim === Math.floor(F.st().players.p1.army.points / 4), "the 25% limit is of the team's combined points", lim);
+    TEAM.forEach(p => F.d("setup/ready", { player: p }));
+    const n = p => SU.toPlace(F.st(), p, "deploy").length, by = F.st().setup.byes;
+    ok(by.p1 === Math.max(0, n("p2") - n("p1")) && by.p2 === Math.max(0, n("p1") - n("p2")), "Byes are the difference between the teams' units", `${n("p1")} and ${n("p2")} units, Byes ${JSON.stringify(by)}`);
+    F.d("deploy/chooseFirst", { player: fp, first: "p1" });
+    // Either teammate's unit may be placed on the team's turn, anywhere in the shared zone.
+    const ub = SU.toPlace(F.st(), "p1", "deploy").find(u => u.mate === "b" && u.order === "closed");
+    const at = x => ({ unit: ub.id, x, y: 48 - 0.5 - ub.tray.d / 2, facing: 0 });
+    F.d("unit/place", at(8)); ok(!SU.deployProblems(F.st(), F.u(ub.id), "deploy").length, "legal at the left end of the 6' zone");
+    F.d("unit/unplace", { unit: ub.id }); F.d("unit/place", at(63)); ok(!SU.deployProblems(F.st(), F.u(ub.id), "deploy").length, "and at the right end");
+    F.d("deploy/confirm", { player: "p1" });
+    ok(F.st().setup.turn === "p2", "then the other team deploys");
+    ok(!F.refused.length, "no refused events", F.refused.join("; "));
+    return F;
+  });
+
+  test("2v2 Orders: tokens per player, turns per team, Pass Tokens between teams", ok => {
+    const F = battle2v2(21, { reserve: ["p1b-u4"] });
+    ok(!F.refused.length && F.st().phase === "ready" && !audit(F.st()).length, "the 2v2 battle deploys legally", F.refused.concat(audit(F.st())).join("; "));
+    F.d("round/start", {});
+    const cnt = (p, m) => SYR_ROUNDS.onTable(F.st(), p).filter(u => u.mate === m).length, o = F.st().turn.orders;
+    const turns = p => Math.max(cnt(p, "a"), cnt(p, "b"));
+    ok(TEAM.every(p => o[p].count === turns(p) && MATE.every(m => o[p].mates[m].count === cnt(p, m))), "a team has as many turns as its teammate with the most units", JSON.stringify([cnt("p1", "a"), cnt("p1", "b"), cnt("p2", "a"), cnt("p2", "b")]));
+    ok(o.p1.passes === Math.max(0, turns("p2") - turns("p1")) && o.p2.passes === Math.max(0, turns("p1") - turns("p2")), "the team with fewer turns gets the difference in Passes", `${o.p1.passes} and ${o.p2.passes}`);
+    const mine = SYR_ROUNDS.onTable(F.st(), "p1").filter(u => u.mate === "a").map(u => u.id), other = SYR_ROUNDS.onTable(F.st(), "p1").find(u => u.mate === "b").id;
+    const a = {}; mine.forEach((id, i) => { a[id] = i + 1; });
+    ok(!F.S.dispatch("orders/assign", { player: "p1", mate: "a", assign: Object.assign({}, a, { [other]: mine.length + 1 }) }).ok, "a player can't put a token on a teammate's unit");
+    F.d("orders/assign", { player: "p1", mate: "a", assign: a });
+    ok(!F.st().turn.orders.p1.assign && F.st().phase === "orders", "the Orders Phase waits for every player");
+    orders2v2(F);
+    ok(F.st().phase === "activation" && F.st().turn.initiative.rolls.length >= 1, "then one Initiative roll per team");
+    ok(!F.refused.length, "no refused events", F.refused.join("; "));
+    return F;
+  });
+
+  test("2v2 Activation: both teammates flip, the team picks the order, one after the other", ok => {
+    const F = battle2v2(22, { reserve: ["p2b-u8", "p1a-u5"] }); F.d("round/start", {}); orders2v2(F);
+    const p = F.st().turn.active, q = SU.other(p), t = () => F.st().turn;
+    F.d("activation/flip", { player: p });
+    const pr = t().pair;
+    ok(pr && pr.queue.length === 2 && pr.queue.map(id => F.u(id).mate).sort().join() === "a,b" && pr.queue.every(id => F.u(id).tokens.orderUp && F.u(id).tokens.order === 1), "both token 1s are face up");
+    ok(!F.S.dispatch("activation/flip", { player: p }).ok && !F.S.dispatch("activation/begin", { player: q, unit: pr.queue[0] }).ok, "no second flip, and the other team can't choose");
+    const [x, y] = pr.queue;
+    F.d("activation/begin", { player: p, unit: y });
+    ok(t().activating === y, "the team may start with either unit");
+    ok(!F.S.dispatch("activation/begin", { player: p, unit: x }).ok, "one activation is completed before the other");
+    for (let g = 0; g < 5 && (t().activating || t().shooting || SYR_CARDS.windowOpen(F.st())); g++) step2v2(F);
+    ok(t().active === p && t().pair && t().pair.queue.join() === x, "the same team's other unit is next");
+    F.d("activation/begin", { player: p, unit: x });
+    for (let g = 0; g < 5 && (t().activating || t().shooting || SYR_CARDS.windowOpen(F.st())); g++) step2v2(F);
+    ok(t().active === q && !t().pair, "then it is the other team's turn");
+    // To the end of the phase: every unit activates once, and a teammate with tokens left goes on alone.
+    let alone = 0;
+    for (let g = 0; g < 200 && F.st().phase === "activation"; g++) { const before = t().pair, flip = !t().activating && !t().shooting && !t().pair && !SYR_CARDS.windowOpen(F.st()); step2v2(F); if (flip && F.st().phase === "activation" && !t().pair && t().activating && !before) alone++; }
+    const us = SYR_ROUNDS.onTable(F.st());
+    ok(F.st().phase === "combat" && us.every(u => u.tokens.orderUp), "every token is flipped by the end of the phase");
+    ok(alone > 0, "a teammate with more units activates alone at the end", alone);
+    ok(!F.refused.length, "no refused events", F.refused.join("; "));
+    return F;
+  });
+
+  test("2v2 Activation: a flipped unit destroyed before its turn is skipped", ok => {
+    const F = battle2v2(23); F.d("round/start", {}); orders2v2(F);
+    const p = F.st().turn.active; F.d("activation/flip", { player: p });
+    const [x, y] = F.st().turn.pair.queue;
+    F.d("activation/begin", { player: p, unit: x });
+    F.st().units[y].status = "removed";
+    for (let g = 0; g < 5 && F.st().turn.active === p; g++) step2v2(F);
+    ok(F.st().turn.active === SU.other(p) && !F.st().turn.pair, "the turn passes to the other team");
+    return F;
+  });
+
+  test("2v2 Pass: uses the whole team's turn", ok => {
+    const F = battle2v2(24, { reserve: [] }); F.d("round/start", {}); orders2v2(F);
+    const o = F.st().turn.orders, p = TEAM.find(k => o[k].passes > 0);
+    if (!ok(p, "one team has a Pass Token")) return F;
+    for (let g = 0; g < 40 && (F.st().turn.active !== p || F.st().turn.activating || F.st().turn.shooting || F.st().turn.pair || SYR_CARDS.windowOpen(F.st())); g++) step2v2(F);
+    const next = F.st().turn.orders[p].next;
+    F.d("activation/pass", { player: p });
+    ok(F.st().turn.orders[p].next === next && F.st().turn.orders[p].passesUsed === 1 && F.st().turn.active === SU.other(p), "neither teammate flips a token and the other team goes");
+    ok(!F.refused.length, "no refused events", F.refused.join("; "));
+    return F;
+  });
+
+  test("2v2 shared Army Morale: either player's losses move both armies' category", ok => {
+    const F = battle2v2(25); F.d("round/start", {});
+    const s = F.st(), a = s.players.p1.army, u = SU.unitsOf(s, "p1").find(x => x.mate === "b");
+    const before = a.morale;
+    SYR_ROUNDS.loseMorale(s, "p1", u.stats.contribution, "test");
+    ok(a.morale === before - u.stats.contribution, "a loss by one teammate comes off the shared total");
+    a.morale = Math.floor(a.startMorale * 0.45);
+    ok(SYR_ROUNDS.category(s, "p1").name === "Panic", "the category is checked against the shared total");
+    // A Fleeing unit can be Rallied by the teammate's unit.
+    const by = SU.unitsOf(s, "p1").find(x => x.mate === "a" && x.order === "closed" && !x.stats.rules.includes("Mercenary")), t = SU.unitsOf(s, "p1").find(x => x.mate === "b" && x.order === "closed" && !["Elephant"].includes(x.type) && !x.stats.rules.includes("Mercenary") && !x.stats.rules.includes("Levy"));
+    a.morale = a.startMorale; by.tokens.action = "hold"; t.tokens.action = "flee"; by.x = 30; by.y = 30; by.facing = 0; t.x = 30; t.y = 30 + by.tray.d / 2 + t.tray.d / 2 + 3; t.facing = 0;
+    ok(SYR_PSYCH.rallyTargets(s, by).some(x => x.id === t.id), "a unit can Rally a teammate's unit within 12 inches", `${by.name} and ${t.name}`);
+    return F;
+  });
+
+  test("2v2 characters: both teammates' Commanders count for Initiative and either may give an order", ok => {
+    const F = battle2v2(26); F.d("round/start", {});
+    const s = F.st(), cmds = SU.unitsOf(s, "p2").filter(u => u.stats.chars.includes("Commander"));
+    if (!ok(cmds.length === 2 && cmds[0].mate !== cmds[1].mate, "Team 2 has a Commander in each army", cmds.map(c => c.name).join(", "))) return F;
+    const b = SYR_ROUNDS.initiativeBonus(s, "p2").filter(x => /Commander/.test(x));
+    ok(b.length === 2, "+1 for each (question 1 in the plan)", b.join(", "));
+    cmds[1].status = "reserve"; ok(SYR_ROUNDS.initiativeBonus(s, "p2").filter(x => /Commander/.test(x)).length === 1, "not while one waits in Reserve"); cmds[1].status = "table";
+    // A unit next to the second Commander, far from the first.
+    const u = SU.unitsOf(s, "p2").find(x => x.order === "closed" && !x.stats.chars.includes("Commander") && !["Chariot", "Elephant"].includes(x.type));
+    SU.unitsOf(s, "p2").forEach(x => { if (x !== u && !cmds.includes(x)) x.status = "reserve"; }); SU.unitsOf(s, "p1").forEach(x => { x.status = "reserve"; });
+    const put = (x, px, py) => { if (x.order === "closed") Object.assign(x, { x: px, y: py, facing: 180 }); else x.models.forEach((m, i) => Object.assign(m, U.layoutOpen(x, px, py, 180)[i])); };
+    put(cmds[0], 8, 6); put(cmds[1], 60, 6); put(u, 60, 6 + 4 + (u.tray.d + (cmds[1].tray ? cmds[1].tray.d : 2)) / 2);
+    const sim = cmd => SYR_MOVE.simulate(s, u.id, { action: "standard", steps: [{ t: "special", by: "commander", move: "fwd", cmd }] });
+    const near = sim(cmds[1].id), far = sim(cmds[0].id);
+    ok(near.effects.tokens !== "run" && near.notes.some(n => /Commander order \(/.test(n)), "the near Commander's order works", near.notes.join("; "));
+    ok(far.effects.tokens === "run", "the far Commander's order fails and gives a Run token", far.notes.join("; "));
+    return F;
+  });
+
+  test("2v2 Guard: swaps tokens only inside one player's army for now", ok => {
+    const F = battle2v2(27); F.d("round/start", {}); orders2v2(F);
+    const s = F.st(), [g, own] = SU.unitsOf(s, "p1").filter(u => u.mate === "a" && u.order === "closed"), mate = SU.unitsOf(s, "p1").find(u => u.mate === "b" && u.order === "closed");
+    g.stats.rules.push("Guard"); g.tokens.action = "hold";
+    [[g, 30], [own, 36], [mate, 42]].forEach(([u, x]) => { u.x = x; u.y = 24; });
+    const ids = SYR_SPECIAL.guardTargets(s, g).map(u => u.id);
+    ok(ids.includes(own.id) && !ids.includes(mate.id), "its own player's unit, not the teammate's (question 2 in the plan)", ids.join(", "));
+    return F;
+  });
+
+  test("2v2 Reserves: a team brings on either player's units", ok => {
+    const F = store2v2(28), S0 = battle2v2(28).st(), res = MATE.map(m => SU.unitsOf(S0, "p1").filter(u => u.mate === m && u.order === "closed" && u.stats.points < 200)[0].id);
+    F.refused.push(...SYR_SAMPLES.quickBattle2v2(F.S, { reserve: res }));
+    ok(res.every(id => F.u(id).status === "reserve"), "one unit of each player waits in Reserve", res.join(", "));
+    F.d("round/start", {}); orders2v2(F);
+    for (let g = 0; g < 200 && F.st().phase === "activation"; g++) step2v2(F);
+    finish2v2(F); F.d("round/start", {});
+    ok(F.st().phase === "reserves" && F.st().turn.active === "p1", "round 2 opens with the Reserves Phase");
+    // Clear a lane for the arrival: the second player's unit comes on at the team's edge.
+    const u = F.u(res[1]); SU.unitsOf(F.st(), "p1").filter(x => x.status === "table").forEach(x => { if (U.footprints(x).flat().some(q => q.x > 28 && q.x < 48)) x.status = "removed"; });
+    F.d("reserve/arrive", { player: "p1", unit: u.id, x: 38, y: 48 - u.tray.d / 2, facing: 0 });
+    F.d("unit/activate", { unit: u.id, plan: { action: "standard", steps: [] } });
+    ok(F.u(u.id).status === "table" && F.st().turn.active === "p1", "the second player's unit arrives and the team may go on");
+    F.d("reserve/done", { player: "p1" });
+    ok(F.st().phase === "orders", "then the Orders Phase");
+    ok(!F.refused.length, "no refused events", F.refused.join("; "));
+    return F;
+  });
+
+  // From the Combat Phase to the end of the round.
+  function finish2v2(F) {
+    for (let g = 0; g < 200 && ["combat", "morale"].includes(F.st().phase); g++) {
+      const s = F.st(), cb = s.turn.combat;
+      if (SYR_CARDS.windowOpen(s)) { passWindows(F); continue; }
+      if (s.phase === "combat") {
+        if (cb.musician && cb.musician.queue.length) { F.d("musician/choose", { player: cb.musician.queue[0], choice: "none" }); continue; }
+        if ((cb.runners || []).length) { F.d("unit/runners", { unit: cb.runners[0], target: null }); continue; }
+        if (cb.pending) { F.d("melee/move", { melee: cb.pending.melee, kind: "none" }); continue; }
+        if (cb.recall) { F.d("melee/recall", { melee: cb.recall.melee, unit: null }); continue; }
+        const m = cb.melees.find(x => !x.resolved);
+        if (m) { F.d("melee/resolve", { melee: m.id, choices: {} }); continue; }
+        F.d("round/advance", {}); continue;
+      }
+      const st = s.turn.morale.step;
+      F.d(st === "breaking" ? "morale/break" : st === "fleeing" ? "morale/flee" : "round/advance", {});
+    }
+  }
+
+  test("2v2 full game: six rounds of moves, charges, shooting and melee, then a replay", ok => {
+    const F = battle2v2(31); let charges = 0, shots = 0, melees = 0;
+    const near = (F2, u) => SYR_ROUNDS.onTable(F2.st(), SU.other(u.owner)).map(e => ({ e, d: dist(u, e) })).sort((a, b) => a.d - b.d)[0];
+    const act = {
+      move(F2, id) {
+        const u = F2.u(id), n = near(F2, u), tries = [];
+        if (n && !u.isWarmachine && n.d <= SYR_MOVE.moveValue(u) * 2 && F2.S.dispatch("unit/charge", { unit: id, target: n.e.id, align: null }).ok) { charges++; return true; }
+        if (u.order === "closed") [["run", 2], ["standard", 1]].forEach(([a, k]) => [1, 0.6, 0.3].forEach(f => tries.push({ action: a, steps: [{ t: "fwd", d: Math.floor(SYR_MOVE.moveValue(u) * k * f) }] })));
+        return tries.some(plan => plan.steps[0].d >= 1 && F2.S.dispatch("unit/activate", { unit: id, plan }).ok);
+      },
+      shoot(F2, id) {
+        const u = F2.u(id), n = near(F2, u), w = SYR_SHOOT.rangedWeapons(u)[0];
+        if (n && w && F2.S.dispatch("unit/shoot", { unit: id, target: n.e.id, weapon: w.name }).ok) { shots++; return true; }
+        return false;
+      }
+    };
+    let turns = 0;
+    for (let r = 0; r < 6 && F.st().phase !== "over"; r++) {
+      F.d("round/start", {}); orders2v2(F);
+      for (let g = 0; g < 400 && F.st().phase === "activation"; g++) { step2v2(F, act); turns++; }
+      if (F.st().phase === "combat") melees += F.st().turn.combat.melees.length;
+      finish2v2(F);
+      if (!["end", "over"].includes(F.st().phase)) break;
+    }
+    const s = F.st();
+    ok(s.phase === "over" && s.result, "the game reaches its end", s.result ? `round ${s.round}: ${s.result.draw ? "draw" : `${s.players[s.result.winner].name} wins`}, ${s.result.why}` : `stopped in round ${s.round}, ${s.phase}`);
+    ok(charges > 0 && melees > 0 && shots > 0, "with charges, Melees and shooting", `${charges} charges, ${melees} Melees, ${shots} shots, ${turns} steps`);
+    ok(!F.refused.length, "no refused events", F.refused.slice(0, 5).join("; "));
+    const f = F.S.saveFile(), S2 = SYR_STATE.createStore({ noAutosave: true }), r2 = S2.loadFile(JSON.parse(JSON.stringify(f)));
+    ok(f.schema === SYR_STATE.SCHEMA_TEAMS && !r2.mismatches.length && S2.hash(S2.state) === F.S.hash(s), "the save loads and replays to the same state");
+    return F;
+  });
+
+  test("2v2 full game: a quiet game is decided on shared Morale % after round 6", ok => {
+    const F = battle2v2(32); let rounds = 0;
+    for (let r = 0; r < 6 && F.st().phase !== "over"; r++) {
+      F.d("round/start", {}); orders2v2(F);
+      for (let g = 0; g < 200 && F.st().phase === "activation"; g++) step2v2(F);
+      if (r === 2) SYR_ROUNDS.loseMorale(F.st(), "p1", 100, "test");
+      finish2v2(F); rounds++;
+    }
+    const s = F.st();
+    ok(rounds === 6 && s.phase === "over" && s.round === 6, "all six rounds are played", `round ${s.round}, ${s.phase}`);
+    ok(s.result && s.result.winner === "p2" && /Morale %/.test(s.result.why), "the team with the higher shared Morale % wins", s.result && s.result.why);
+    ok(!F.refused.length, "no refused events", F.refused.slice(0, 5).join("; "));
+    return F;
+  });
+
+  test("2v2 sample lists: every list is a legal 1250-point army with a full Command deck", ok => {
+    SYR_SAMPLES.lists2v2.forEach(l => {
+      const a = U.buildArmy(l, "p1", "a"), why = [].concat(a.warnings, a.skipped.map(x => `skipped ${x}`));
+      if (a.points > 1250 || a.points < 1225) why.push(`${a.points} pts`);
+      if (a.deck.length !== 6) why.push(`${a.deck.length} cards`);
+      if (!a.units.every(u => u.mate === "a" && u.owner === "p1" && /^p1a-u\d+$/.test(u.id))) why.push("unit ids");
+      ok(!why.length, `${l.id} (${l.name}): ${a.points} pts, ${a.units.length} units`, why.join("; "));
+    });
+  });
+
+  test("1v1 games are unchanged by 2v2: same schema and no team fields", ok => {
+    const F = fight(41, () => {}), txt = JSON.stringify(F.S.saveFile());
+    ok(F.S.saveFile().schema === "syrrhexis-table/10" && F.st().board.w === 48 && !F.st().teams, "schema syrrhexis-table/10 on a 48-inch board");
+    ok(!/"mates?"|"members"|"pair"|"picks"|"majorW"/.test(txt + JSON.stringify(F.st())), "no 2v2 fields in the save or the state");
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;
   const el = document.getElementById("results");
   if (el) {
-    el.innerHTML = `<h2>${pass} of ${results.length} scenarios pass</h2>` + results.map(r => {
+    el.innerHTML = `<h2>${pass} of ${results.length} scenarios pass${part || only ? ` <small>(${results.length} of ${testNo} run)</small>` : ""}</h2>` + results.map(r => {
       const good = !r.crash && r.checks.every(c => c.ok);
       return `<section class="${good ? "pass" : "fail"}"><h3>${good ? "✓" : "✗"} ${r.name}</h3>${r.crash ? `<pre>${String(r.crash.stack || r.crash)}</pre>` : ""}<ul>${r.checks.map(c => `<li class="${c.ok ? "ok" : "bad"}">${c.ok ? "✓" : "✗"} ${c.what}${c.detail ? ` <small>(${c.detail.replace(/</g, "&lt;")})</small>` : ""}</li>`).join("")}</ul></section>`;
     }).join("");

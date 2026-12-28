@@ -223,7 +223,7 @@ window.SYR_MOVEUI = (function () {
     {
       const u = unit(), sim = simulate(), closed = sim.unit && sim.unit.order === "closed";
       const hasMus = u.stats.chars.includes("Musician");
-      const cmd = s.unitOrder.map(id => s.units[id]).some(o => o.owner === u.owner && o.status === "table" && o.stats.chars.includes("Commander"));
+      const cmds = s.unitOrder.map(id => s.units[id]).filter(o => o.owner === u.owner && o.status === "table" && o.stats.chars.includes("Commander")), cmd = cmds.length > 0;
       const specials = plan.steps.filter(x => x.t === "special").map(x => x.by);
       body += `<p><b>${esc(u.name)}</b>: ${{ standard: "Standard Move", run: "Run", hold: "Hold", testudo: "Testūdō (Hold, up to half its Move)" }[plan.action]}</p>`;
       body += `<div class="meter-row"><span>Allowance <b>${f1(sim.allowance || 0)}″</b></span><span>Spent <b>${closed ? f1(sim.spent || 0) : f1(Math.max(0, ...(sim.modelSpent || [0])) + (sim.flags.leftTray ? sim.spent : 0))}″</b></span><span>Left <b>${f1(sim.remaining || 0)}″</b></span></div>`;
@@ -240,9 +240,10 @@ window.SYR_MOVEUI = (function () {
         const opts = closed
           ? (["Chariot", "Elephant"].includes(M.family(u.type)) ? [["fwd", "1″ forward"], ["back", "1″ back"]] : [["fwd", "↑ 1″"], ["back", "↓ 1″"], ["left", "← 1″"], ["right", "→ 1″"], ["turnL", "⟲ turn"], ["turnR", "turn ⟳"]])
           : [["toward", "1″ toward the enemy"], ["away", "1″ away"]];
-        [["musician", hasMus, trum ? "Musician (Trumpets: up to 2″, keeps Hold)" : "Musician"], ["commander", cmd && !trum, "Commander order"]].forEach(([by, has, label]) => {
+        [["musician", hasMus, trum ? "Musician (Trumpets: up to 2″, keeps Hold)" : "Musician"], ...(s.teams && cmds.length > 1 ? cmds.map(c => ["commander", !trum, `Commander order from ${esc(c.name)}`, c.id]) : [["commander", cmd && !trum, "Commander order"]])].forEach(([by, has, label, cid], i) => {
           if (!has) return;
-          body += specials.includes(by) ? `<p class="muted">${label} used.</p>` : `<div class="choice"><span>${label}</span>${opts.map(([m, l]) => `<button class="small" data-mv="special" data-by="${by}" data-move="${m}">${l}</button>`).join("")}</div>`;
+          if (cid && specials.includes(by)) { if (i === 1) body += `<p class="muted">Commander order used.</p>`; return; }
+          body += specials.includes(by) ? `<p class="muted">${label} used.</p>` : `<div class="choice"><span>${label}</span>${opts.map(([m, l]) => `<button class="small" data-mv="special" data-by="${by}" data-move="${m}"${cid ? ` data-cmd="${esc(cid)}"` : ""}>${l}</button>`).join("")}</div>`;
         });
       }
       // The Straight Road (#95): up to 2" more along the road at the end of a Standard Move or Run.
@@ -310,7 +311,7 @@ window.SYR_MOVEUI = (function () {
       case "about": push({ t: "about" }); break;
       case "side": side(d.dir, 1); break;
       case "open": push({ t: "open" }); break;
-      case "special": push({ t: "special", by: d.by, move: d.move, deg: 45 }); break;
+      case "special": push(Object.assign({ t: "special", by: d.by, move: d.move, deg: 45 }, d.cmd ? { cmd: d.cmd } : {})); break;
       case "trim": if (trimTurn(+d.by)) ctx.render(); break;
       case "road": push({ t: "road", d: 2, dir: d.dir != null ? +d.dir : 1 }); break;
       case "roadtrim": { const rs = plan.steps.find(x => x.t === "road"); if (rs) { rs.d = Math.max(0.25, Math.min(2, Math.round((rs.d + +d.by) * 100) / 100)); ctx.render(); } break; }
