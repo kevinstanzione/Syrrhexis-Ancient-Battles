@@ -7,26 +7,29 @@
 <meta name="description" content="Army list builder for Syrrhēxis: Ancient Battles.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/style.css?v=0.54.0">
+<link rel="stylesheet" href="css/style.css?v=0.55.0">
 </head>
 <body>
 <div class="wrap">
   <header class="tally" id="tally"></header>
   <section id="setup"></section>
+  <div class="tabbar" id="tabbar">
   <nav class="tabs" role="tablist">
     <button role="tab" id="tab-build" aria-selected="true">Build</button>
     <button role="tab" id="tab-cmd" aria-selected="false">Commands</button>
     <button role="tab" id="tab-sheet" aria-selected="false">Army List</button>
   </nav>
+  <button class="btn primary add-jump" id="add-jump" data-act="goadd" aria-label="Add a unit">+ Add<span class="lg"> unit</span></button>
+  </div>
   <main id="view"></main>
   <footer class="site-foot" id="ver"></footer>
 </div>
 
 <script>window.NHB_CAN_PRINT = true;</script>
-<script src="data/armies.js?v=0.54.4"></script>
-<script src="js/rules.js?v=0.54.3"></script>
-<script src="js/quickref.js?v=0.54.3"></script>
-<script src="js/calc.js?v=0.54.0"></script>
-<script src="js/app.js?v=0.54.0"></script>
+<script src="data/armies.js?v=0.55.0"></script>
+<script src="js/rules.js?v=0.55.0"></script>
+<script src="js/quickref.js?v=0.55.0"></script>
+<script src="js/calc.js?v=0.55.0"></script>
+<script src="js/app.js?v=0.55.0"></script>
 </body>
 </html>
