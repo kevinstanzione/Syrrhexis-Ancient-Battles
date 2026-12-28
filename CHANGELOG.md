@@ -6,6 +6,19 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.55.0 — 2026-12-28
+
+The builder now fits phones, tablets and large monitors. Points and rules are unchanged, and saved lists still load.
+
+- **Wide screens** (1000 px and up): your units on the left, "Add a unit" in its own panel on the right that stays in view. The page scales up on 1920 and 2560 monitors.
+- **Phones and small tablets:** one column. The Build, Commands and Army List tabs stay on screen, with an Add button that jumps to the unit list.
+- A newly added unit scrolls into view, and changing tab starts at the top of that tab.
+- The Quick Reference is readable on screen at every size and no longer makes phones scroll sideways. Its second page no longer prints over its own footer.
+- Keyword explanations stay on screen; very long ones get a wider box, or scroll on touch screens.
+- Touch screens get larger buttons, tick boxes and fields. Tapping a Command card's name also picks it.
+- On phones, weapon and armor abilities have their own line instead of being cut off.
+- Easier to read colors in dark mode, damage box letters no longer overlap, and stray lines in the Army Morale box are gone.
+
 ## 0.54.4 — 2026-12-28
 
 Two Mauryan Command cards renamed (their ids and effects are unchanged, so saved lists still load):

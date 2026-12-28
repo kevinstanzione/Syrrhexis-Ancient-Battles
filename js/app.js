@@ -272,7 +272,7 @@
     const anyOpen = sum.units.some(x => openCards.has(x.sel.uid));
     const bar = sum.units.length ? `<div class="units-bar"><span class="label">${sum.units.length} unit${sum.units.length > 1 ? "s" : ""}</span><button class="btn ghost" data-act="${anyOpen ? "collapse-all" : "expand-all"}">${anyOpen ? "Collapse all" : "Expand all"}</button></div>` : "";
     const cards = sum.units.length ? bar + `<div class="units">${sum.units.map(unitCard).join("")}</div>`
-      : `<div class="empty">No units yet. Add one from the ${esc(army().name)} list below.</div>`;
+      : `<div class="empty">No units yet. Add one from the ${esc(army().name)} list.</div>`;
     const roster = army().units.map(u => {
       const tbd = u.points == null;
       const size = u.range ? `${u.range[0]}–${u.range[1]}${/Warmachine/.test(u.type) ? " Engineers" : ""}` : u.comps.map(c => c[0] * c[1]).join(" or ");
@@ -293,7 +293,10 @@
     const cmd = `<section class="cmd cmd-summary"><h2>Command deck <span class="label">${deck().length} / ${DECK_SIZE} cards</span></h2>
       <p>${names.length ? names.map(esc).join(", ") : `<span class="sub">No cards picked yet.</span>`}</p>
       <button class="btn" data-act="gocmd">${names.length ? "Edit Command deck" : "Choose Command cards"}</button></section>`;
-    $("#view").innerHTML = `${ex}${warn}${cards}${cmd}<section class="roster"><h2>Add a unit</h2><div class="roster-list">${roster}</div>${mercRoster}</section>`;
+    // Wide screens show the roster beside the units in its own scrolling panel, so keep its place across renders.
+    const old = $("#roster"), at = old ? old.scrollTop : 0;
+    $("#view").innerHTML = `<div class="build"><div class="build-main">${ex}${warn}${cards}${cmd}</div><section class="roster" id="roster"><h2>Add a unit</h2><div class="roster-list">${roster}</div>${mercRoster}</section></div>`;
+    $("#roster").scrollTop = at;
   }
 
   // ---------- Commands ----------
@@ -303,9 +306,11 @@
     const limText = lim > 1 ? `Up to ${lim} per deck` : "1 per deck";
     const pick = lim > 1
       ? `<div class="stepper"><button data-act="cmddec" data-id="${esc(c.id)}" ${n ? "" : "disabled"} aria-label="Remove a copy">−</button><span class="num">${n}</span><button data-act="cmdinc" data-id="${esc(c.id)}" ${n >= lim || full ? "disabled" : ""} aria-label="Add a copy">+</button></div>`
-      : `<input type="checkbox" data-act="cmd" data-id="${esc(c.id)}" ${on ? "checked" : ""} ${!on && full ? "disabled" : ""} aria-label="Add ${esc(c.name)} to deck">`;
+      : `<input type="checkbox" id="cmd-${esc(c.id)}" data-act="cmd" data-id="${esc(c.id)}" ${on ? "checked" : ""} ${!on && full ? "disabled" : ""} aria-label="Add ${esc(c.name)} to deck">`;
+    // Tapping a single-copy card's name ticks its box, which is small for a finger.
+    const nameTag = lim > 1 ? "span" : `label for="cmd-${esc(c.id)}"`;
     const details = open ? `<div class="cmd-details">${c.flavor ? `<i class="flavor">${esc(c.flavor)}</i><br>` : ""}${kw(c.text)}${c.note ? `<br><span class="sub">${esc(c.note)}</span>` : ""}</div>` : "";
-    return `<div class="cmdcard ${on ? "on" : ""}${open ? " open" : ""}">${pick}<div class="cmd-main"><div class="cmd-head"><span><b>${esc(c.name)}</b><br><span class="sub">${esc(c.short || "")} · ${limText}</span></span><button class="cmd-more" data-act="cmdmore" data-id="${esc(c.id)}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} rules for ${esc(c.name)}">${open ? "−" : "+"}</button></div>${details}</div></div>`;
+    return `<div class="cmdcard ${on ? "on" : ""}${open ? " open" : ""}">${pick}<div class="cmd-main"><div class="cmd-head"><${nameTag} class="cmd-name"><b>${esc(c.name)}</b><br><span class="sub">${esc(c.short || "")} · ${limText}</span></${lim > 1 ? "span" : "label"}><button class="cmd-more" data-act="cmdmore" data-id="${esc(c.id)}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} rules for ${esc(c.name)}">${open ? "−" : "+"}</button></div>${details}</div></div>`;
   }
   function renderCmd() {
     const faction = cardsFor().filter(c => c.armies), generic = cardsFor().filter(c => !c.armies);
@@ -382,12 +387,17 @@
     const name = b.dataset.kw, x = b.dataset.x;
     let txt = KW.all[name] || ""; if (x) txt = txt.replace(/\bX\b/g, x).replace(/type “X”/g, `type “${x}”`);
     tip.innerHTML = `<b>${esc(x ? name.replace(/\(?X\)?$/, m => m.replace("X", x)) : name)}</b>${esc(txt)}`;
-    tip.hidden = false; tipFor = b;
-    const r = b.getBoundingClientRect(), w = Math.min(320, innerWidth - 24);
+    tip.hidden = false; tipFor = b; tip.scrollTop = 0;
+    const r = b.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = innerHeight;
+    const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--z")) || 1;
+    const fits = h => r.bottom + 6 + h <= vh - 8 || r.top - 6 - h >= 8;
+    let w = Math.min(320 * z, vw - 24);
     tip.style.width = w + "px";
-    tip.style.left = Math.max(12, Math.min(r.left, innerWidth - w - 12)) + "px";
+    if (!fits(tip.offsetHeight)) { w = Math.min(560 * z, vw - 24); tip.style.width = w + "px"; } // long rule: wider box
+    tip.style.left = Math.max(12, Math.min(r.left, vw - w - 12)) + "px";
+    // Below the word, else above it, else as low as it fits (CSS caps the height and a long rule scrolls).
     const h = tip.offsetHeight, below = r.bottom + 6;
-    tip.style.top = (below + h > innerHeight - 8 && r.top - h - 6 > 8 ? r.top - h - 6 : below) + "px";
+    tip.style.top = (below + h <= vh - 8 ? below : r.top - h - 6 >= 8 ? r.top - h - 6 : Math.max(8, vh - h - 8)) + "px";
   }
   function hideTip() { tip.hidden = true; tipFor = null; }
   document.addEventListener("mouseover", e => { const b = e.target.closest && e.target.closest(".kw"); if (b && matchMedia("(hover: hover)").matches) showTip(b); });
@@ -397,6 +407,8 @@
     if (b) { e.stopPropagation(); tipFor === b && !matchMedia("(hover: hover)").matches ? hideTip() : showTip(b); return; }
     hideTip();
   }, true);
+  // iPhones send no click for a tap on plain text, so close on the press itself.
+  document.addEventListener("pointerdown", e => { if (tipFor && !e.target.closest(".kw, #kwtip")) hideTip(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") hideTip(); });
   addEventListener("scroll", hideTip, { passive: true });
   document.addEventListener("focusin", e => { if (e.target.classList && e.target.classList.contains("kw") && e.target.matches(":focus-visible")) showTip(e.target); });
@@ -623,7 +635,20 @@
   }
 
   // ---------- Render ----------
+  // Scrolls so el starts just under the sticky points bar and tabs.
+  function goTo(el) {
+    if (!el) return;
+    const bars = $("#tally").getBoundingClientRect().height + $("#tabbar").getBoundingClientRect().height;
+    window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - bars - 8);
+  }
+  // After a tab change further down the page, start the new tab at its top. Near the page top, stay put.
+  function tabTop() { if ($("#view").getBoundingClientRect().top < $("#tabbar").getBoundingClientRect().bottom) goTo($("#view")); }
+  // The tabs stick right under the points bar, whose height changes with the screen and text.
+  const fitBars = () => document.documentElement.style.setProperty("--tally-h", $("#tally").offsetHeight + "px");
+  if (window.ResizeObserver) new ResizeObserver(fitBars).observe($("#tally"));
+
   function render() {
+    document.body.dataset.tab = tab;
     const sum = summarizeState();
     renderTally(sum);
     renderSetup();
@@ -640,7 +665,7 @@
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-act], [data-size], [role=tab]");
     if (!b) return;
-    if (b.id === "tab-build" || b.id === "tab-sheet" || b.id === "tab-cmd") { tab = { "tab-build": "build", "tab-sheet": "sheet", "tab-cmd": "cmd" }[b.id]; render(); return; }
+    if (b.id === "tab-build" || b.id === "tab-sheet" || b.id === "tab-cmd") { tab = { "tab-build": "build", "tab-sheet": "sheet", "tab-cmd": "cmd" }[b.id]; render(); tabTop(); return; }
     if (b.dataset.size) { const s = +b.dataset.size; if (s !== state.size) { state.size = s; save(); render(); } return; }
     const act = b.dataset.act, i = +b.dataset.i;
     const sel = state.units[i];
@@ -649,9 +674,11 @@
       case "addunit": {
         const src = b.dataset.src || undefined, u = unitDef(b.dataset.u, src);
         edit(() => { const id = newUid(); openCards.add(id); const s = { uid: id, unitId: u.id, comp: 0, count: u.range ? u.range[0] : undefined, swaps: {}, adds: {}, chars: {} }; if (src) s.src = src; state.units.push(s); });
+        goTo([...document.querySelectorAll(".units > .card")].pop());
         break;
       }
-      case "gocmd": tab = "cmd"; render(); window.scrollTo(0, 0); break;
+      case "gocmd": tab = "cmd"; render(); goTo($("#view")); break;
+      case "goadd": goTo($("#roster")); break;
       case "cmdtab": cmdTab = b.dataset.t; render(); break;
       case "cmdmore": { const id = b.dataset.id; openCmds.has(id) ? openCmds.delete(id) : openCmds.add(id); render(); break; }
       case "cmdinc": case "cmddec": {
