@@ -3415,6 +3415,191 @@
     return F;
   });
 
+  // ---------- Online play (net.js), with a message queue in place of the internet ----------
+  // Each player is a browser of their own: a store and a net.js of their own, joined by the queue.
+  function netTable(seed, teams) {
+    const bus = SYR_NETLOCAL.queueBus(), Peer = SYR_NETLOCAL.makePeer(bus), all = [];
+    const player = opts => {
+      const S = SYR_STATE.createStore({ noAutosave: true }), toasts = [], box = {};
+      const net = SYR_NET.create({ Peer, later: bus.later, storage: opts && opts.storage || { getItem: k => box[k] || null, setItem: (k, v) => { box[k] = v; }, removeItem: k => { delete box[k]; } } });
+      net.init({ store: S, toast: m => toasts.push(m), render: () => {} });
+      const P = { S, net, toasts, box, st: () => S.state, do(t, p) { const r = S.dispatch(t, p); bus.pump(); return r; } };
+      all.push(P); return P;
+    };
+    const host = player(); host.S.newGame({ seed: seed || 7, teams: !!teams });
+    const same = () => all.filter(P => P.net.online()).every(P => P.S.hash(P.st()) === host.S.hash(host.st()) && P.S.events.length === host.S.events.length);
+    return { bus, host, player, all, same, pump: () => bus.pump() };
+  }
+  // Four browsers, seated p1a (host), p1b, p2a, p2b.
+  function net2v2(seed) {
+    const T = netTable(seed, true); T.host.net.host("p1", null, ["a"]); T.pump();
+    const at = { p1a: T.host };
+    [["p1", "b"], ["p2", "a"], ["p2", "b"]].forEach(([p, m]) => { const P = T.player(); P.net.join(T.host.net.info().code); T.pump(); P.net.take(p, [m]); T.pump(); at[p + m] = P; });
+    return Object.assign(T, { at });
+  }
+  const listFor = (p, m) => { const list = SYR_SAMPLES.byId(SYR_SAMPLES.teams[p][m]); return { player: p, mate: m, list, army: U.buildArmy(list, p, m) }; };
+
+  test("Online 1v1: join, a shared step, a refused move, undo, drop out, rejoin and leave", ok => {
+    const T = netTable(3), A = T.host, B = T.player(), code = () => A.net.info().code;
+    A.net.host("p1"); T.pump();
+    ok(A.net.info().status === "waiting" && /^[A-Z0-9]{5}$/.test(code()), "the host waits with a code", code());
+    B.net.join(code()); T.pump();
+    ok(A.net.info().status === "connected" && B.net.info().status === "connected" && B.net.seat() === "p2" && B.net.mates() === null && T.same(), "the guest gets the other seat and the host's game");
+    const C = T.player(); C.net.join(code()); T.pump();
+    ok(C.toasts.some(x => /already has two players/.test(x)), "a third browser is turned away", C.toasts.join("; "));
+    const army = (p, l) => ({ player: p, list: l, army: U.buildArmy(l, p) });
+    ok(!B.do("player/setArmy", army("p1", SYR_SAMPLES.p1)).ok, "the guest can't enter the host's army");
+    A.do("player/setArmy", army("p1", SYR_SAMPLES.p1)); B.do("player/setArmy", army("p2", SYR_SAMPLES.p2));
+    ok(T.same() && B.st().players.p2.army, "both armies are in both copies");
+    B.do("setup/begin", {}); ok(B.st().setup.step === "armies" && A.net.info().waits.both, "one player asking for a shared step waits");
+    A.do("setup/begin", {}); ok(B.st().setup.step === "major" && T.same(), "both asking starts it");
+    A.S.undo(); T.pump(); ok(B.st().setup.step === "armies" && T.same(), "the host's Undo reaches the guest");
+    B.S.redo(); T.pump(); ok(A.st().setup.step === "major" && T.same(), "the guest's Redo goes through the host");
+    // The guest's window closes and comes back.
+    const storage = { getItem: k => B.box[k] || null, setItem: (k, v) => { B.box[k] = v; }, removeItem: k => { delete B.box[k]; } };
+    T.all.splice(T.all.indexOf(B), 1); B.net.leave(true); T.pump();
+    ok(A.net.info().status === "waiting", "the host keeps the game open when the guest drops out");
+    const fp = A.st().firstPlayer; if (fp === "p1") A.do("setup/major", { player: "p1", what: "type", value: "Sand" });
+    const B2 = T.player({ storage }); B2.net.join(code(), true); T.pump();
+    ok(B2.net.seat() === "p2" && T.same(), "rejoining with the same code brings the game back", B2.toasts.join("; "));
+    B2.net.leave(); T.pump(); ok(!B2.net.online() && B2.S.dispatch("game/note", { text: "x" }).ok, "after leaving, the guest's table is their own again");
+    A.net.leave(); ok(!A.net.online() && A.net.role() === null, "and the host's");
+    ok(!A.S.errors.length && !B.S.errors.length && !B2.S.errors.length, "no errors", A.S.errors.concat(B.S.errors, B2.S.errors).map(e => e.message).join("; "));
+    return null;
+  });
+
+  test("Online 2v2: four browsers choose seats, and one can hold both seats of a team", ok => {
+    const T = netTable(4, true), H = T.host; H.net.host("p1", null, ["a"]); T.pump();
+    const code = H.net.info().code, B = T.player(); B.net.join(code); T.pump();
+    ok(B.net.info().status === "choosing" && B.net.info().seats.p1a && !B.net.info().seats.p1b && B.net.seat() === null, "a guest first sees which seats are free");
+    ok(!B.S.dispatch("game/note", { text: "x" }).ok, "and can't act without one");
+    B.net.take("p1", ["a"]); T.pump(); ok(B.net.seat() === null && B.toasts.some(x => /taken/.test(x)), "a taken seat is refused", B.toasts.join("; "));
+    B.net.take("p2", ["a", "b"]); T.pump();
+    ok(B.net.seat() === "p2" && B.net.mates().join() === "a,b" && B.net.shared() && T.same(), "one browser takes both seats of Team 2");
+    ok(B.net.mine("p2", "a") && B.net.mine("p2", "b") && !B.net.mine("p1", "b") && H.net.mine("p1", "a") && !H.net.mine("p1", "b"), "each screen shows only its own players' secrets");
+    B.net.changeSeat("b", false); T.pump(); const C = T.player(); C.net.join(code); T.pump(); C.net.take("p2", ["b"]); T.pump();
+    ok(B.net.mates().join() === "a" && C.net.seat() === "p2" && C.net.mates().join() === "b" && T.same(), "a freed seat goes to another browser");
+    H.net.changeSeat("b", true); T.pump(); ok(H.net.mates().join() === "a,b" && C.net.info().seats.p1b, "the host plays an empty teammate's seat too");
+    const D = T.player(); D.net.join(code); T.pump(); ok(D.net.info().status === "choosing" && Object.values(D.net.info().seats).every(Boolean), "a fifth browser finds every seat taken");
+    ok(!H.net.modeOk(false) && !H.S.newGame({}), "a 1v1 game can't replace it while online");
+    return null;
+  });
+
+  test("Online 2v2: each player acts only for themselves, and teammates agree on team choices", ok => {
+    const T = net2v2(5), a = T.at, H = T.host;
+    ok(!a.p1b.do("player/setArmy", listFor("p1", "a")).ok && !a.p2a.do("player/setArmy", listFor("p1", "b")).ok, "nobody enters another player's army");
+    ["p1a", "p1b", "p2a", "p2b"].forEach(k => a[k].do("player/setArmy", listFor(k.slice(0, 2), k[2])));
+    ok(T.same() && H.st().players.p2.army, "four armies, in every copy");
+    a.p2b.do("setup/begin", {}); ok(H.st().setup.step === "armies", "beginning waits for the other team"); a.p1b.do("setup/begin", {});
+    ok(H.st().setup.step === "major", "one player from each team is enough");
+    const fp = H.st().firstPlayer, op = SU.other(fp);
+    a[fp + "b"].do("setup/major", { player: fp, what: "type", value: "Sand" }); a[op + "a"].do("setup/major", { player: op, what: "location", value: "Left" });
+    ok(H.st().setup.step === "hands", "either teammate makes the team's choices");
+    const hand = (p, m) => ({ player: p, mate: m, hand: SU.mateSlots(H.st(), p, m).slice(0, 3) });
+    ok(!a.p1b.do("cards/pickHand", hand("p1", "a")).ok, "a teammate can't pick your hand");
+    each2((p, m) => a[p + m].do("cards/pickHand", hand(p, m)));
+    ok(H.st().setup.step === "terrain" && T.same(), "four hands are picked");
+    const t = H.st().setup.terrainTurn;
+    ok(/do$/.test(a[t + "a"].do("cards/play", { player: t, slot: SU.mateSlots(H.st(), t, "b")[0] }).error || ""), "a teammate can't play your card");
+    a[t + "a"].do("terrain/pass", { player: t }); ok(H.st().setup.terrainTurn === t && H.net.info().waits[t].missing.join() === t + "b", "passing in the terrain step waits for the teammate");
+    ok(a[t + "b"].toasts.some(x => /ready to pass/.test(x)) && !a[SU.other(t) + "a"].toasts.some(x => /ready to pass/.test(x)), "who is told, and the other team is not");
+    a[t + "b"].do("terrain/pass", { player: t }); ok(H.st().setup.terrainTurn === SU.other(t) && !H.net.info().waits[t], "both teammates passing passes");
+    // A teammate drops out: the other one's word is enough, and the seat waits for them.
+    const u = SU.other(t), gone = u === "p1" ? "p1b" : "p2b", storage = { getItem: k => a[gone].box[k] || null, setItem: (k, v) => { a[gone].box[k] = v; }, removeItem: () => {} };
+    a[gone].net.leave(true); T.all.splice(T.all.indexOf(a[gone]), 1); T.pump();
+    a[u + "a"].do("terrain/pass", { player: u }); ok(H.st().setup.step === "declare", "with a teammate gone, the other passes alone");
+    const unit = SU.unitsOf(H.st(), u).find(x => x.mate === "b").id;
+    ok(!a[u + "a"].do("deploy/declare", { unit, mode: "reserve" }).ok, "but does not move their units");
+    a[u + "a"].net.changeSeat("b", true); T.pump(); ok(a[u + "a"].do("deploy/declare", { unit, mode: "reserve" }).ok && H.st().units[unit].declared !== null, "until they take the empty seat");
+    const back = T.player({ storage }); back.net.join(H.net.info().code, true); T.pump(); a[gone] = back;
+    ok(back.net.seat() === u && back.net.mates().join() === "b" && a[u + "a"].net.mates().join() === "a" && T.same(), "the player who dropped out gets their seat back", back.toasts.join("; "));
+    // Two teams get ready at the same time.
+    a.p1a.do("setup/ready", { player: "p1" }); a.p2a.do("setup/ready", { player: "p2" }); a.p1b.do("setup/ready", { player: "p1" }); a.p2b.do("setup/ready", { player: "p2" });
+    ok(H.st().setup.step === "deployFirst" && T.same(), "both teams can be getting ready at once", H.st().setup.step);
+    T.all.forEach(P => ok(!P.S.errors.length, "no errors", P.S.errors.map(e => e.message).join("; ")));
+    return null;
+  });
+
+  test("Online 2v2: a lost connection reconnects by itself, and a lost message brings a resync", ok => {
+    const T = net2v2(6), a = T.at, H = T.host;
+    ["p1a", "p1b", "p2a"].forEach(k => a[k].do("player/setArmy", listFor(k.slice(0, 2), k[2])));
+    // One message to one player is lost.
+    let lose = true; T.bus.cut = m => { if (lose && m.k === "data" && m.m.t === "ev") { lose = false; return true; } return false; };
+    a.p2b.do("player/setArmy", listFor("p2", "b")); T.bus.cut = null;
+    H.do("game/note", { text: "next" });
+    ok(!lose && T.same(), "the copy with a gap asks for the whole game again");
+    // The host's window reloads: a new net.js with the old window's memory, and the saved game.
+    const save = JSON.parse(JSON.stringify(H.S.saveFile())), code = H.net.info().code, box = H.box;
+    H.net.leave(true); T.all.splice(T.all.indexOf(H), 1);
+    const H2 = T.player({ storage: { getItem: k => box[k] || null, setItem: (k, v) => { box[k] = v; }, removeItem: () => {} } }); H2.S.loadFile(save);
+    H2.net.host("p1", code, ["a"]); T.pump();
+    const g = ["p1b", "p2a", "p2b"].map(k => a[k].net);
+    ok(H2.net.info().code === code && g.every(n => n.info().status === "connected") && g.map(n => n.seat() + n.mates().join("")).join() === "p1b,p2a,p2b", "the guests find the host again and keep their seats", g.map(n => n.info().status).join());
+    const E = T.player({ storage: { getItem: () => JSON.stringify({ role: "host", code: "AAAAA", seat: "p1", mates: ["a"], key: "k" }), setItem: () => {}, removeItem: () => {} } }); T.all.pop();
+    E.net.host("p1", "AAAAA", ["a"]); T.pump(); ok(E.st().teams && E.net.mates().join() === "a", "hosting an empty 2v2 game again after a reload stays 2v2");
+    H2.do("setup/begin", {}); a.p2a.do("setup/begin", {});
+    ok(H2.st().setup.step === "major" && T.all.every(P => P.S.hash(P.st()) === H2.S.hash(H2.st())), "and the game goes on in every copy");
+    return null;
+  });
+
+  test("Online 2v2: a player whose old connection never closed still gets their seat back", ok => {
+    const T = net2v2(8), a = T.at, H = T.host, B = a.p2b, box = B.box;
+    // The phone vanished: the host never hears that the connection closed.
+    T.bus.cut = m => m.k === "close"; B.net.leave(true); T.pump(); T.bus.cut = null; T.all.splice(T.all.indexOf(B), 1);
+    ok(H.net.info().seats.p2b, "the host still thinks they are there");
+    const N = T.player(); N.net.join(H.net.info().code); T.pump(); N.net.take("p2", ["b"]); T.pump();
+    ok(N.net.seat() === null, "someone else can't take that seat");
+    const C = T.player({ storage: { getItem: k => box[k] || null, setItem: () => {}, removeItem: () => {} } }); C.net.join(H.net.info().code, true); T.pump();
+    ok(C.net.seat() === "p2" && C.net.mates().join() === "b", "the same player can", C.toasts.join("; "));
+    N.net.leave(); T.pump();
+    C.do("player/setArmy", listFor("p2", "b")); ok(H.st().players.p2.members.b.army, "and plays on"); ok(T.same(), "with the same game in every copy");
+    return null;
+  });
+
+  test("Online 2v2 on two devices: a team on each plays setup and a round", ok => {
+    const T = netTable(12, true), H = T.host, G = T.player(); H.net.host("p1", null, ["a", "b"]); T.pump(); G.net.join(H.net.info().code); T.pump(); G.net.take("p2", ["a", "b"]); T.pump();
+    ok(H.net.shared() && G.net.shared() && G.net.seat() === "p2", "a team on each device");
+    const st = H.st, bad = [], go = (t, p) => { const n = H.S.events.length; let r = null; for (const P of [H, G]) { const q = P.do(t, p); r = r && r.ok ? r : q; if (H.S.events.length > n) return { ok: true }; } return r.ok ? { ok: false, error: `${t}: nobody could do it` } : r; };
+    const F = { st, u: id => st().units[id], refused: bad, S: { get state() { return st(); }, dispatch: go }, d(t, p) { const r = go(t, p); if (!r.ok) bad.push(`${t}: ${r.error}`); return r; } };
+    bad.push(...SYR_SAMPLES.quickBattle2v2({ get state() { return st(); }, dispatch: go }));
+    ok(st().phase === "ready" && T.same(), "setup and deployment", bad.slice(0, 4).join("; "));
+    F.d("round/start", {}); orders2v2(F); for (let g = 0; g < 200 && st().phase === "activation"; g++) step2v2(F, { move: () => false }); finish2v2(F);
+    ok(st().phase === "end" && T.same() && !bad.length, "a whole round, the same on both", `${st().phase} ${bad.slice(0, 4).join("; ")}`);
+    return null;
+  });
+
+  test("Online 2v2 full game: four browsers play from the armies to the end and never differ", ok => {
+    const T = net2v2(31), a = T.at, H = T.host, st = H.st, bad = [];
+    let sent = 0;
+    // Like a player, each action is first tried by the seat it belongs to; shared steps by everyone.
+    const go = (type, payload) => {
+      const n = H.S.events.length, u = payload.unit && st().units[payload.unit], p = payload.player || (u && u.owner), m = payload.mate || (u && u.mate);
+      const keys = ["p1a", "p1b", "p2a", "p2b"].sort((x, y) => (y === p + m) - (x === p + m) || y.startsWith(p) - x.startsWith(p));
+      let r = null;
+      for (const k of keys) { const q = a[k].do(type, payload); sent++; r = r && r.ok ? r : q; if (H.S.events.length > n) return { ok: true }; }
+      return r && !r.ok ? r : { ok: false, error: `${type}: nobody could do it` };
+    };
+    // The local 2v2 helpers drive it through this stand-in for a store.
+    const F = { st, u: id => st().units[id], refused: bad, S: { get state() { return st(); }, dispatch: go }, d(t, p) { const r = go(t, p); if (!r.ok) bad.push(`${t}: ${r.error}`); return r; } };
+    F.refused.push(...SYR_SAMPLES.quickBattle2v2({ get state() { return st(); }, dispatch: go }));
+    if (!ok(st().phase === "ready" && !bad.length && T.same(), "setup and deployment", bad.slice(0, 5).join("; "))) return null;
+    let same = true, charges = 0;
+    const act = { move(F2, id) { const u = F2.u(id), n = SYR_ROUNDS.onTable(st(), SU.other(u.owner)).map(e => ({ e, d: dist(u, e) })).sort((x, y) => x.d - y.d)[0]; if (n && !u.isWarmachine && n.d <= SYR_MOVE.moveValue(u) * 2 && go("unit/charge", { unit: id, target: n.e.id, align: null }).ok) { charges++; return true; } if (u.order !== "closed") return false; return [2, 1, 0.5].some(k => { const d = Math.floor(SYR_MOVE.moveValue(u) * k); return d >= 1 && go("unit/activate", { unit: id, plan: { action: k > 1 ? "run" : "standard", steps: [{ t: "fwd", d }] } }).ok; }); } };
+    for (let r = 0; r < 6 && st().phase !== "over"; r++) {
+      F.d("round/start", {}); orders2v2(F);
+      for (let g = 0; g < 400 && st().phase === "activation"; g++) step2v2(F, act);
+      finish2v2(F); same = same && T.same();
+      if (!["end", "over"].includes(st().phase)) break;
+    }
+    ok(st().phase === "over", "the game reaches its end", st().result ? `round ${st().round}, ${st().result.why}; ${H.S.events.length} events, ${sent} requests, ${charges} charges` : `stopped in round ${st().round}, ${st().phase}`);
+    ok(same && T.same(), "all four copies are the same after every round");
+    const R = SYR_STATE.createStore({ noAutosave: true }), rep = R.loadFile(JSON.parse(JSON.stringify(a.p2b.S.saveFile())));
+    ok(!rep.mismatches.length && R.hash(R.state) === H.S.hash(st()), "a guest's save replays to the same game", `${rep.mismatches.length} differences`);
+    ok(!bad.length, "no refused events", bad.slice(0, 5).join("; "));
+    T.all.forEach((P, i) => ok(!P.S.errors.length, `browser ${i + 1}: no errors`, P.S.errors.slice(0, 3).map(e => e.message).join("; ")));
+    return null;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

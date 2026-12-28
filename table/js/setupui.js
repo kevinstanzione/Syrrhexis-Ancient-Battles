@@ -7,6 +7,10 @@ window.SYR_SETUPUI = (function () {
   let ctx = null;
   let screen = null;   // { player, mate (2v2), mode: "hand" | "notice", stage: "cover" | "open", pick: [], play: { slot, targets } , notice }
   const online = () => !!(window.SYR_NET && SYR_NET.online()), mySeat = () => (window.SYR_NET ? SYR_NET.seat() : null);
+  // Online, does this player's hand belong on this screen? (Always true on one shared screen.)
+  const mine = (p, m) => !window.SYR_NET || SYR_NET.mine(p, m);
+  // The hand-over screen: on one shared screen, and online when two teammates share a device.
+  const cover = mate => !online() || (!!mate && SYR_NET.shared());
 
   const st = () => ctx.st();
   // A side's name (the team's in 2v2), or one teammate's.
@@ -21,13 +25,13 @@ window.SYR_SETUPUI = (function () {
     const step = su.step, fp = s.firstPlayer;
     let body = "";
     const btn = (label, act, data, cls) => `<button class="${cls || ""}" data-su="${act}" ${Object.entries(data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ")}>${label}</button>`;
-    const handBtn = p => SU.mates(s).map(m => btn(`Open ${name(p, m)}’s hand`, "hand", m ? { player: p, mate: m } : { player: p })).join(" ");
+    const handBtn = p => SU.mates(s).filter(m => !m || mine(p, m)).map(m => btn(`Open ${name(p, m)}’s hand`, "hand", m ? { player: p, mate: m } : { player: p })).join(" ");
     const sides = ["p1", "p2"], everyone = sides.flatMap(p => SU.mates(s).map(m => ({ p, m })));
     const players = s.teams ? "teams" : "players";
 
     const obstacleText = po => {
       const q = SU.other(po.player);
-      return `<p><b>${name(po.player)}</b> played ${esc(cardName(po.cardId))}, an Obstacle. <b>${name(q)}</b> may answer with Sappers.</p><p>${handBtn(q)}${s.teams ? ` ${btn(`${name(q)} doesn’t respond`, "norespond", { player: q })}` : ""}</p>`;
+      return `<p><b>${name(po.player)}</b> played ${esc(cardName(po.cardId))}, an Obstacle. <b>${name(q)}</b> may answer with Sappers.</p><p>${handBtn(q)}${s.teams && mine(q) ? ` ${btn(`${name(q)} doesn’t respond`, "norespond", { player: q })}` : ""}</p>`;
     };
     if (step === "armies") {
       const ok = s.players.p1.army && s.players.p2.army;
@@ -53,7 +57,7 @@ window.SYR_SETUPUI = (function () {
     }
     if (step === "hands") {
       body += `<p>Each player secretly picks 3 of their 6 Command cards.${online() ? " Each of you picks on your own screen." : " Hand the device over for each."}</p>`;
-      everyone.forEach(({ p, m }) => { body += picked(s, p, m) ? `<p class="muted">${name(p, m)} has chosen.</p>` : (online() && p !== mySeat() ? `<p class="muted">Waiting for ${name(p)} to choose.</p>` : `<p>${btn(online() ? "Choose your hand" : `${name(p, m)}: choose your hand`, "hand", m ? { player: p, mate: m } : { player: p }, "primary")}</p>`); });
+      everyone.forEach(({ p, m }) => { body += picked(s, p, m) ? `<p class="muted">${name(p, m)} has chosen.</p>` : (!mine(p, m) ? `<p class="muted">Waiting for ${name(p, m)} to choose.</p>` : `<p>${btn(online() && !(m && SYR_NET.shared()) ? "Choose your hand" : `${name(p, m)}: choose your hand`, "hand", m ? { player: p, mate: m } : { player: p }, "primary")}</p>`); });
     }
     if (step === "terrain") {
       const t = su.terrainTurn;
@@ -136,7 +140,7 @@ window.SYR_SETUPUI = (function () {
       case "major": ctx.act("setup/major", { player: d.player, what: d.what, value: d.value }); break;
       case "hand":
         // Online, each player sees only their own hand (on their own screen).
-        if (window.SYR_NET && SYR_NET.online() && d.player !== SYR_NET.seat()) { ctx.toast(`${name(d.player)}’s hand is on their screen`, true); break; }
+        if (!mine(d.player, d.mate)) { ctx.toast(`${name(d.player, d.mate)}’s hand is on their screen`, true); break; }
         openScreen(d.player, "hand", null, d.mate); break;
       case "norespond": ctx.act("cards/respond", { player: d.player, slot: null }); break;
       case "nowindow": ctx.act("window/pass", { player: d.player }); break;
@@ -163,7 +167,7 @@ window.SYR_SETUPUI = (function () {
 
   // ---------- Hot-seat screen ----------
   function openScreen(player, mode, notice, mate) {
-    screen = { player, mate: mate || null, mode, stage: online() ? "open" : "cover", pick: [], play: null, notice: notice || null };   // online: no hand-over screen
+    screen = { player, mate: mate || null, mode, stage: cover(mate) ? "cover" : "open", pick: [], play: null, notice: notice || null };   // online: no hand-over screen
     renderScreen();
   }
   function closeScreen() { screen = null; renderScreen(); ctx.render(); }
@@ -175,7 +179,7 @@ window.SYR_SETUPUI = (function () {
     const p = screen.player;
     if (screen.stage === "cover") {
       const me = name(p, screen.mate);
-      el.innerHTML = `<div class="cover"><h2>Pass the device to ${me}</h2><p>${name(SU.other(p))}, look away. This screen shows secret Command cards.</p><button class="primary" data-sc="reveal">I’m ${me}: show my cards</button> <button data-sc="close">Cancel</button></div>`;
+      el.innerHTML = `<div class="cover"><h2>Pass the device to ${me}</h2><p>${online() ? name(p, screen.mate === "a" ? "b" : "a") : name(SU.other(p))}, look away. This screen shows secret Command cards.</p><button class="primary" data-sc="reveal">I’m ${me}: show my cards</button> <button data-sc="close">Cancel</button></div>`;
       return;
     }
     el.innerHTML = `<div class="sheet">${screen.mode === "notice" ? noticeHtml() : handHtml()}</div>`;

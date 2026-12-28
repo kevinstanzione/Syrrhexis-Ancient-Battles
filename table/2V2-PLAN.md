@@ -35,7 +35,7 @@ What a 2v2 state adds (a 1v1 state has none of it, so old saves, replays and onl
 | `rounds.js` | Order Tokens per player, two activations per team turn, Pass Tokens between teams, both teammates' Initiative bonuses |
 | `cards.js`, `movement.js`, `special.js` | two Commanders, Army Musicians or Army Standard Bearers on one side; token swaps |
 | `setupui.js`, `roundui.js`, `moveui.js`, `app.js`, `render.js` | four rosters, hands and Order Token screens; team turn panel; a shade per player on the board; New 2v2 and Sample 2v2 buttons |
-| `net.js` | refuses to host a 2v2 game for now |
+| `net.js`, `netlocal.js` | online play with up to four seats (below), and a connection for tests on one computer |
 | `samples.js` | a 1250-point list for every army and a ready-deployed 2v2 battle for the tests |
 
 ## Build order
@@ -60,7 +60,35 @@ These follow from the text and are not questions. Say so if one is not what you 
 - **Army Musician**: "all of their units" is the whole team's units. A team decides once.
 - **Between the two activations of a team's turn** counts as "between two unit activations", so a card can be played there.
 
+## Online 2v2
+
+**Chosen: four seats, and one device may hold both seats of a team.** Two devices with a team on each is then the same thing with two seats per device, not a second design. The host's browser stays the authority, as in 1v1, and each guest talks only to the host.
+
+- **Joining**: everyone uses the same 5-character code. The host picks a seat (or a whole team) when hosting; each guest picks from the seats still free.
+- **Secrets**: a device shows only its own players' hands and Order Tokens. Where teammates share a device, "Pass the device to ..." covers the screen between them.
+- **Who may act**: a player's cards, Order Tokens and units are theirs. A choice of the whole team (Major Terrain, Byes, flipping, which unit goes first, a Pass Token) can be made by either teammate.
+- **Steps both sides must agree to** (starting a round, the next phase, a Melee): one player from each team is enough, except that a Melee waits for everyone with a unit in it.
+- **Choices that give something up for the whole team** wait for both teammates: passing in the terrain step, being Ready, ending the Reserves, and not answering with a card (only teammates whose deck still has such a card are asked).
+- **Dropping out**: the game goes on without waiting for an empty seat, a teammate can play its units meanwhile, and the player gets the seat back on rejoining. If the host's browser is gone, everyone waits for it.
+- **1v1 is unchanged**: two seats, the same messages, the same saves.
+
+**No hosting change is needed.** Publishing the `table/` folder as it is now is enough. It still uses the free PeerJS service only to introduce the browsers to each other.
+
+**Only real devices can prove**: joining over the internet through PeerJS, four devices on different networks (some phone and office networks block direct connections; a relay server, which would need an account or hosting, is the usual cure), and how phones behave when the screen locks or the player switches apps.
+
+To try it on one computer without the internet, open `index.html?net=local` in several tabs of one browser.
+
 ## Questions for Kevin
+
+**Open (2026-12-28), online play.** The rulebook says "Only your Cards are Secret" and that each player "secretly" picks a hand, but not whether that includes teammates.
+
+**5. May teammates see each other's Command cards?**
+- (a) Yes. **Recommended**: secrecy matters against the other team, and teammates at a real table would tell each other anyway.
+- (b) No. Used now, because it is the stricter reading.
+
+**6. May teammates see each other's Order Tokens before the reveal?**
+- (a) Yes. **Recommended**, for the same reason.
+- (b) No. Used now.
 
 **Answered 2026-12-28: Kevin chose the recommended option, (a), for all four.** They are rulings #105 to #108 in `RULINGS.md`, and the table already plays them that way.
 
@@ -86,6 +114,6 @@ A whole 2v2 game on one screen, from importing four lists to the end of the batt
 
 ## What is left
 
-- **Online 2v2.** `net.js` has two seats and `host()` refuses a 2v2 game. It needs four seats (or two devices with a team on each, which is simpler), and each seat may see only its own hand and Order Tokens.
+- **Online 2v2 on real devices**: tested only on one computer so far (see Online 2v2).
 - **The AI in 2v2.** The AI doesn't know about `mate`, the two-unit turn or the wider board. For now `app.js` wraps `SYR_AIPLAY.next` so it does nothing in a 2v2 game. Once the AI rework is finished, a `!s.teams` check in `active()` in `ai.js` would be tidier than the wrap. To play, `aiplay.js` needs: hands and Order Tokens per `mate`, `activation/begin`, and board widths read from `state.board`.
 - **Quick battle for 2v2** uses the AI's setup choices, so it comes with the AI.

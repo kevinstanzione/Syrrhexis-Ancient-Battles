@@ -807,23 +807,25 @@
   $("#btn-manual").addEventListener("click", () => { manual = !manual; store.crumb("click", { manual }); toast(manual ? "Manual adjust on: moves are free and flagged in the log" : "Manual adjust off"); render(); });
   $("#btn-save").addEventListener("click", guard("save", () => { store.crumb("click", "save"); download(`syrrhexis-game-${stamp()}.json`, store.saveFile()); }));
   $("#btn-new").addEventListener("click", guard("new", () => {
-    if (store.events.length && !confirm("Start a new game? The current one is lost unless you saved it.")) return;
+    if (!modeOk(false) || store.events.length && !confirm("Start a new game? The current one is lost unless you saved it.")) return;
     store.crumb("click", "new game"); selection = placing = null; store.newGame();
   }));
   $("#btn-sample").addEventListener("click", guard("sample", () => {
-    if (store.events.length && !confirm("Replace the current game with the sample armies?")) return;
+    if (!modeOk(false) || store.events.length && !confirm("Replace the current game with the sample armies?")) return;
     store.crumb("click", "sample game"); selection = placing = null; store.newGame();
     importList("p1", SYR_SAMPLES.p1); importList("p2", SYR_SAMPLES.p2);
   }));
-  // 2v2 games (2V2-PLAN.md): four players on one screen. Not online and without the AI for now.
-  const teamsOffline = () => { if (window.SYR_NET && SYR_NET.online()) { toast("2v2 games can't be played online yet: leave the online game first", true); return false; } return true; };
+  // 2v2 games (2V2-PLAN.md): four players on one screen or online. Without the AI for now.
+  // An online game keeps its number of seats, so 1v1 and 2v2 can't replace each other there.
+  const modeOk = teams => !window.SYR_NET || SYR_NET.modeOk(teams);
   function newTeams() { selection = placing = null; SYR_MOVEUI.cancel(); store.newGame({ teams: true }); }
   $("#btn-new2v2").addEventListener("click", guard("new 2v2", () => {
-    if (!teamsOffline() || (store.events.length && !confirm("Start a new 2v2 game? The current one is lost unless you saved it."))) return;
+    if (!modeOk(true) || (store.events.length && !confirm("Start a new 2v2 game? The current one is lost unless you saved it."))) return;
     store.crumb("click", "new 2v2 game"); newTeams();
   }));
   $("#btn-sample2v2").addEventListener("click", guard("sample 2v2", () => {
-    if (!teamsOffline() || (store.events.length && !confirm("Replace the current game with a 2v2 sample game?"))) return;
+    if (window.SYR_NET && SYR_NET.role()) { toast("Online, each player imports their own army: load the sample before hosting", true); return; }
+    if (store.events.length && !confirm("Replace the current game with a 2v2 sample game?")) return;
     store.crumb("click", "sample 2v2 game"); newTeams();
     const refused = SYR_SAMPLES.importTeams(store); if (refused.length) toast(refused[0], true);
   }));
@@ -831,7 +833,7 @@
   if (window.SYR_AIPLAY) { const next = SYR_AIPLAY.next; SYR_AIPLAY.next = (s, ...rest) => (s && s.teams ? null : next(s, ...rest)); }
 
   $("#btn-quick").addEventListener("click", guard("quick", () => {
-    if (store.events.length && !confirm("Replace the current game with a quick battle?")) return;
+    if (!modeOk(false) || store.events.length && !confirm("Replace the current game with a quick battle?")) return;
     store.crumb("click", "quick battle"); selection = placing = null; SYR_MOVEUI.cancel();
     // Two random sample lists, set up and deployed by the AI (samples.js randomBattle). It takes a
     // few seconds, so say so first and start once the message is on screen.
@@ -849,7 +851,7 @@
     store.crumb("click", { load: f.name });
     f.text().then(guard("load.parse", txt => {
       const obj = JSON.parse(txt), g = obj && (obj.game || obj);
-      if (g && g.initial && g.initial.teams && !teamsOffline()) return;
+      if (g && g.initial && !modeOk(!!g.initial.teams)) return;
       const r = store.loadFile(obj);
       selection = placing = null;
       toast(r.mismatches.length ? `Loaded, but ${r.mismatches.length} events replayed differently (see Debug report)` : `Loaded ${store.events.length} events`, !!r.mismatches.length);

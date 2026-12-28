@@ -8,6 +8,7 @@ window.SYR_ROUNDUI = (function () {
   let ctx = null;
   let screen = null;   // { player, stage: "cover" | "open", order: [unit ids] }
   const online = () => !!(window.SYR_NET && SYR_NET.online()), mySeat = () => (window.SYR_NET ? SYR_NET.seat() : null);
+  const mine = (p, m) => !window.SYR_NET || SYR_NET.mine(p, m), shared = () => !!window.SYR_NET && SYR_NET.shared();   // online: whose screen is this?
 
   const st = () => ctx.st();
   const name = (p, mate) => esc(SYR_SETUP.whoName(st(), p, mate));   // the side's name, or a teammate's (2v2)
@@ -80,9 +81,11 @@ window.SYR_ROUNDUI = (function () {
       // 2v2: a button for each teammate whose deck still has one, and one to decline for the team.
       const wc = s.players[win.player].cards, has = m => SYR_SETUP.mateSlots(s, win.player, m).some(i => win.cards.includes(wc.deck[i]) && !wc.played.some(x => x.slot === i));
       const openBtns = T2
-        ? mates.filter(has).map(m => `<button class="primary" data-su="hand" data-player="${win.player}" data-mate="${m}">${name(win.player, m)}: open your hand</button>`).join(" ") + ` <button data-su="nowindow" data-player="${win.player}">${name(win.player)} doesn’t respond</button>`
+        ? mates.filter(m => has(m) && mine(win.player, m)).map(m => `<button class="primary" data-su="hand" data-player="${win.player}" data-mate="${m}">${name(win.player, m)}: open your hand</button>`).join(" ") + ` <button data-su="nowindow" data-player="${win.player}">${name(win.player)} doesn’t respond</button>`
         : `<button class="primary" data-su="hand" data-player="${win.player}">${online() ? "Open your hand" : `${name(win.player)}: open your hand`}</button>`;
-      body += `<div class="who respond"><b>${name(win.player)}</b> may respond: their deck has ${names}, which can be played now. ${online() ? (win.player === mySeat() ? "Check your hand: play it or pass" : `Waiting for ${name(win.player)} to check their hand`) : "Pass the device so they can check their hand"} (the pause doesn’t show whether it is in their hand).${online() && win.player !== mySeat() ? "" : `<p>${openBtns}</p>`}</div>`;
+      // Online in 2v2, only the teammates whose deck still has one are asked.
+      const asked = mates.filter(m => !m || has(m)), here = online() ? asked.some(m => mine(win.player, m)) : true, askName = T2 && asked.length === 1 ? name(win.player, asked[0]) : name(win.player);
+      body += `<div class="who respond"><b>${name(win.player)}</b> may respond: their deck has ${names}, which can be played now. ${online() ? (here ? "Check your hand: play it or pass" : `Waiting for ${askName} to check their hand`) : "Pass the device so they can check their hand"} (the pause doesn’t show whether it is in their hand).${here ? `<p>${openBtns}</p>` : ""}</div>`;
       body += cardsPanel(s);
       el.innerHTML = body;
       return true;
@@ -104,7 +107,7 @@ window.SYR_ROUNDUI = (function () {
       ["p1", "p2"].forEach(p => {
         const o = t.orders[p];
         if (T2) {
-          body += `<div class="who"><b>${name(p)}</b>: ${o.count} turn${o.count === 1 ? "" : "s"}${o.passes ? `, ${o.passes} Pass Token${o.passes > 1 ? "s" : ""}` : ""}${mates.map(m => { const mt = o.mates[m]; return `<div class="kv">${name(p, m)}: ${mt.count} unit${mt.count === 1 ? "" : "s"} ${mt.assign ? `<span class="muted">Order Tokens placed.</span>` : btn(`Place ${name(p, m)}’s Order Tokens`, "orders", { player: p, mate: m }, "primary")}</div>`; }).join("")}</div>`;
+          body += `<div class="who"><b>${name(p)}</b>: ${o.count} turn${o.count === 1 ? "" : "s"}${o.passes ? `, ${o.passes} Pass Token${o.passes > 1 ? "s" : ""}` : ""}${mates.map(m => { const mt = o.mates[m]; return `<div class="kv">${name(p, m)}: ${mt.count} unit${mt.count === 1 ? "" : "s"} ${mt.assign ? `<span class="muted">Order Tokens placed.</span>` : mine(p, m) ? btn(online() && !shared() ? "Place your Order Tokens" : `Place ${name(p, m)}’s Order Tokens`, "orders", { player: p, mate: m }, "primary") : `<span class="muted">Waiting for them to place their Order Tokens.</span>`}</div>`; }).join("")}</div>`;
           return;
         }
         body += `<div class="who"><b>${name(p)}</b>: ${o.count} unit${o.count === 1 ? "" : "s"}${o.passes ? `, ${o.passes} Pass Token${o.passes > 1 ? "s" : ""}` : ""}<br>${o.assign ? `<span class="muted">Order Tokens placed.</span>` : online() && p !== mySeat() ? `<span class="muted">Waiting for ${name(p)} to place their Order Tokens.</span>` : btn(online() ? "Place your Order Tokens" : `Place ${name(p)}’s Order Tokens`, "orders", { player: p }, "primary")}</div>`;
@@ -177,7 +180,8 @@ window.SYR_ROUNDUI = (function () {
   // ---------- Command cards ----------
   function cardsPanel(s) {
     const cn = id => esc((SYR_SETUP.card(id) || { name: id }).name);
-    let h = online() && mySeat() ? `<div class="who"><b>Command cards</b> <button class="small" data-su="hand" data-player="${mySeat()}">Your hand</button>`
+    let h = online() && mySeat() && s.teams ? `<div class="who"><b>Command cards</b> ${(SYR_NET.mates() || []).map(m => `<button class="small" data-su="hand" data-player="${mySeat()}" data-mate="${m}">${shared() ? `${name(mySeat(), m)}’s hand` : "Your hand"}</button>`).join(" ")}`
+      : online() && mySeat() ? `<div class="who"><b>Command cards</b> <button class="small" data-su="hand" data-player="${mySeat()}">Your hand</button>`
       : `<div class="who"><b>Command cards</b> ${["p1", "p2"].flatMap(p => SYR_SETUP.mates(s).map(m => `<button class="small" data-su="hand" data-player="${p}"${m ? ` data-mate="${m}"` : ""}>${name(p, m)}’s hand</button>`)).join(" ")}`;
     const inPlay = [];
     if (s.weather) inPlay.push(`${cn(s.weather.cardId)} <small class="muted">(Weather, ${name(s.weather.owner)}, round ${s.weather.round})</small>`);
@@ -418,10 +422,10 @@ window.SYR_ROUNDUI = (function () {
       if (m.step === "fleeing") {
         // #69: the player with Initiative flees all their units first, in the order they choose.
         const ord = R.priorOrder(s), cur = ord.find(p => SYR_PSYCH.fleeingLeft(s, p).length), left = cur ? SYR_PSYCH.fleeingLeft(s, cur) : [];
-        const online = !!(window.SYR_NET && SYR_NET.online()), mine = !online || SYR_NET.seat() === cur;
+        const here = left.filter(u => mine(u.owner, u.mate));
         if (m.flees && m.flees.length) h += `<div class="who"><b>Flee moves</b>${m.flees.map(r => fleeHtml(s, r)).join("")}</div>`;
         h += `<div class="who"><b>Fleeing step</b>${cur ? `<div class="kv"><b>${name(cur)}</b>${cur === ord[0] ? " has the Initiative and" : ""} flees ${left.length === 1 ? "this unit" : "these units, in the order you choose"} (up to twice the Move, toward the board edge):</div>`
-          + (mine ? `<div class="choice">${left.map(u => btn(`Flee ${esc(u.name)}`, "mflee", { unit: u.id }, "small")).join("")}</div>` : `<div class="kv muted">Waiting for ${name(cur)}.</div>`) : `<div class="kv muted">No unit is Fleeing.</div>`}</div>`;
+          + (here.length ? `<div class="choice">${here.map(u => btn(`Flee ${esc(u.name)}`, "mflee", { unit: u.id }, "small")).join("")}</div>` : `<div class="kv muted">Waiting for ${name(cur, left.every(u => u.mate === left[0].mate) ? left[0].mate : null)}.</div>`) : `<div class="kv muted">No unit is Fleeing.</div>`}</div>`;
         h += `<p>${btn(cur ? "Flee them all in roster order" : "Continue", "mflee", {}, cur ? "" : "primary")}</p>`;
       } else {
         if (m.flees && m.flees.length) h += `<div class="who"><b>Flee moves</b>${m.flees.map(r => fleeHtml(s, r)).join("")}</div>`;
@@ -518,8 +522,8 @@ window.SYR_ROUNDUI = (function () {
   function openScreen(player, mate) {
     const s = st();
     // Online each player places their own tokens on their own screen: no hand-over screen.
-    if (online() && player !== mySeat()) { ctx.toast(`${name(player)} places their Order Tokens on their screen`, true); return; }
-    screen = { player, mate: mate || null, stage: online() ? "open" : "cover", order: R.onTable(s, player).filter(u => !mate || u.mate === mate).map(u => u.id) };
+    if (!mine(player, mate)) { ctx.toast(`${name(player, mate)} places their Order Tokens on their screen`, true); return; }
+    screen = { player, mate: mate || null, stage: online() && !(mate && shared()) ? "open" : "cover", order: R.onTable(s, player).filter(u => !mate || u.mate === mate).map(u => u.id) };
     renderScreen();
   }
   function closeScreen() { screen = null; renderScreen(); ctx.render(); }
@@ -529,7 +533,7 @@ window.SYR_ROUNDUI = (function () {
     el.hidden = false;
     const p = screen.player, s = st(), me = name(p, screen.mate);
     if (screen.stage === "cover") {
-      el.innerHTML = `<div class="cover"><h2>Pass the device to ${me}</h2><p>${name(R.other(p))}, look away. This screen shows secret Order Tokens.</p><button class="primary" data-ro2="reveal">I’m ${me}: show my units</button> <button data-ro2="close">Cancel</button></div>`;
+      el.innerHTML = `<div class="cover"><h2>Pass the device to ${me}</h2><p>${online() ? name(p, screen.mate === "a" ? "b" : "a") : name(R.other(p))}, look away. This screen shows secret Order Tokens.</p><button class="primary" data-ro2="reveal">I’m ${me}: show my units</button> <button data-ro2="close">Cancel</button></div>`;
       return;
     }
     const rows = screen.order.map((id, i) => { const u = s.units[id]; return `<div class="ord-row"><b class="ord-n">${i + 1}</b><span class="nm">${esc(u.name)}</span><small class="muted">${esc(u.type)}</small><button class="small" data-ro2="up" data-i="${i}" ${i ? "" : "disabled"}>▲</button><button class="small" data-ro2="down" data-i="${i}" ${i < screen.order.length - 1 ? "" : "disabled"}>▼</button></div>`; }).join("");
