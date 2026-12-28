@@ -78,6 +78,56 @@ These follow from the text and are not questions. Say so if one is not what you 
 
 To try it on one computer without the internet, open `index.html?net=local` in several tabs of one browser.
 
+## A hosted relay later: what it would need
+
+Notes only: nothing here is built, and it is the relay from `TODO.md`. There are two versions, and the second is much more work.
+
+- **A. A plain relay** passes messages between the browsers and keeps a copy of the event log. The host's browser still runs the rules. It fixes strict networks and makes rejoining easier, but keeps nothing secret.
+- **B. A referee relay** runs the rules itself, holds the secrets, and sends each player only what they may see. Nobody's browser is the host.
+
+**What is ready.** The game messages in `net.js` don't know what carries them. `net.js` only needs an object shaped like the part of PeerJS it uses: `new Peer(id)`, `connect(id)`, `reconnect`, `destroy`, and connections with `send`, `close` and the open, data, close and error events. `netlocal.js` is already a second one, so version A would be a third, with the four-seat code unchanged. Two small things would be new: choosing the relay instead of PeerJS, and its own error names.
+
+**Messages.** All are small JSON objects. Sizes are uncompressed, measured in the scripted 2v2 game (500 events, 5 rounds).
+
+| From | Message | What it does | Size |
+|---|---|---|---|
+| Guest | `hello`, `take`, `claim`, `release` | arrive, choose a seat, take over or free a teammate's | 50 bytes |
+| Guest | `do` | ask for an action | 40 to 170 bytes; about 600 placing an Open Order unit; 18 KB for an army |
+| Guest | `undo`, `redo`, `needSync` | as named | under 50 bytes |
+| Host | `ev` | an action that happened, with a hash of the state after it | 140 to 270 bytes; about 700 placing an Open Order unit; 19 KB for an army |
+| Host | `seats`, `waiting` | who is seated, which step is waiting for whom | 200 to 260 bytes |
+| Host | `sync` | the whole game: on joining, after Undo, or when a copy differs | 85 KB after deployment, about 165 KB at the end (85 KB compresses to 10 KB) |
+| Host | `err`, `note`, `busy` | a refusal or a notice | under 150 bytes |
+
+The whole game sent each guest about 200 KB. Games with many moves of Open Order units will be larger. The amount of data is not a concern; many Undos late in a game cost the most, because each sends the whole game again.
+
+**Secrets it would have to hold (version B)**
+
+- **Hands**: which cards each player picked, until each is played. They are in the `cards/pickHand` event and in the state.
+- **Order Tokens**: each unit's number until it is flipped, in `orders/assign` and in the state.
+- **Dice and random picks**: the seed. Anyone who has it can work out every roll to come, for cards as well as dice.
+- **Copies of these**: the event log, the save file, Undo and Redo, and the debug report. Today each of them contains everything.
+
+This is why B is more than a transport. Today every browser replays the same events from the same seed, and the hash covers the whole state. With secrets held back, a browser can't roll the dice, replay the game or match that hash. So B needs:
+
+1. The rules files running on the server, in the same version as the players' table.
+2. Events that carry their results (dice, cards revealed, tokens flipped), and a view of the game for each seat.
+3. A hash of what that seat may see.
+4. A full save only once the game is over, or kept on the relay until then.
+5. A rule for Undo after dice or a secret were shown: perhaps only with the other side's agreement.
+
+Whether teammates see each other's secrets (questions 5 and 6 below) decides whether there are two views or four. Spectators would get one more, with no secrets.
+
+**Rejoining.** As now: the game code finds the game, and the browser's own random key gives the player their seat back, even from a teammate who took it over. The relay would keep the key for each seat (scrambled, like a password) and the event log, so a player could rejoin after hours and with nobody else connected. A player who missed a few events could be sent just those, by the last event number they have; today it is always the whole game. A lost key (another device, cleared browser) needs a way back, such as the teammate or the other players agreeing. Someone must also decide how long unfinished games are kept.
+
+**When the host leaves**
+
+- **Today (PeerJS)**: everyone waits. Guests try to reconnect for about half a minute, then can rejoin by hand once the host is back with the same code. If the host never returns, any player who has saved the game can load it and host it under a new code, because each browser has the whole game.
+- **Version A**: the log is safe on the relay, so another player's browser could become the host. That handover is not in `net.js` yet. It has to make sure there is only ever one host, and the old one must return as a guest.
+- **Version B**: no player is the host, so a player leaving is only an empty seat. If the relay itself stops, it must have saved the log to carry on.
+
+**Suggested order**: try PeerJS on real devices first. If players can't connect, A is the small step. Choose B only if secrecy against a determined cheat, or spectators, matter enough. Both need somewhere to run, which means an account and perhaps a cost: Kevin's decision.
+
 ## Questions for Kevin
 
 **Open (2026-12-28), online play.** The rulebook says "Only your Cards are Secret" and that each player "secretly" picks a hand, but not whether that includes teammates.
