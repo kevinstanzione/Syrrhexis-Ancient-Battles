@@ -62,7 +62,7 @@ These follow from the text and are not questions. Say so if one is not what you 
 
 ## Questions for Kevin
 
-Each has the option the table uses for now, so nothing waits on the answers. All four are small changes either way.
+**Answered 2026-12-28: Kevin chose the recommended option, (a), for all four.** They are rulings #105 to #108 in `RULINGS.md`, and the table already plays them that way.
 
 **1. Initiative with two of the same Retinue Special Character.** The rulebook says a team "adds every bonus that either teammate has". With two Commanders on the battlefield, is that:
 - (a) +2, one for each Commander (the same for two Army Musicians or two Army Standard Bearers). **Recommended, and used now**: it is the plainest reading of "every bonus".
@@ -89,4 +89,3 @@ A whole 2v2 game on one screen, from importing four lists to the end of the batt
 - **Online 2v2.** `net.js` has two seats and `host()` refuses a 2v2 game. It needs four seats (or two devices with a team on each, which is simpler), and each seat may see only its own hand and Order Tokens.
 - **The AI in 2v2.** The AI doesn't know about `mate`, the two-unit turn or the wider board. For now `app.js` wraps `SYR_AIPLAY.next` so it does nothing in a 2v2 game. Once the AI rework is finished, a `!s.teams` check in `active()` in `ai.js` would be tidier than the wrap. To play, `aiplay.js` needs: hands and Order Tokens per `mate`, `activation/begin`, and board widths read from `state.board`.
 - **Quick battle for 2v2** uses the AI's setup choices, so it comes with the AI.
-- **Rulings.** Once the four questions are answered, add them to `RULINGS.md` with the next free numbers.

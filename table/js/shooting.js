@@ -314,8 +314,12 @@ window.SYR_SHOOT = (function () {
     // Order), plus characters, then Heavy Cover halves them.
     let models = modelsWith(u, w.name, throwing ? 2 : null);
     if (throwing && u.order === "closed") models = Math.min(models, 2 * (u.files || models));
-    let attacks = models * perModel(u, w);
-    const chars = u.stats.chars.filter(c => ["Lead Captain", "Bowmaster", "Volleymaster", "Tribal Leader"].includes(c));
+    // A war engine shoots once, however many Engineers crew it (#102).
+    const engineShot = !!u.isWarmachine;
+    let attacks = (engineShot ? Math.min(models, 1) : models) * perModel(u, w);
+    if (engineShot && models > 1) r.notes.push("One war engine: one shot, however many Engineers");
+    // Characters' bonus attacks never add a bolt to a war engine (#103).
+    const chars = engineShot ? [] : u.stats.chars.filter(c => ["Lead Captain", "Bowmaster", "Volleymaster", "Tribal Leader"].includes(c));
     attacks += chars.length;
     if (chars.length) r.notes.push(`+${chars.length} attack${chars.length > 1 ? "s" : ""} (${chars.join(", ")})`);
     if (cover === 3) { const lost = Math.floor(attacks / 2); attacks -= lost; r.notes.push(`Heavy Cover: ${lost} attacks lost`); }

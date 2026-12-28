@@ -48,7 +48,7 @@ window.SYR_CARDS = (function () {
     "gods-steward": { grant: { rule: "Frenzy", ok: u => !u.stats.rules.includes("Mercenary") } },
     "feigned-flight": { grant: { rule: "Feign Retreat", pick: 2, ok: u => ["Light Cavalry", "Skirmishing Cavalry"].includes(u.type) } },
     "bodyguard": { grant: { rule: "Guard", pick: 1, ok: u => WARRIORS.includes(u.type) && u.stats.training >= 7 && !/Retinue/i.test(u.baseName || u.name) } },
-    "mass-volley": { grant: { rule: "Volley", pick: 1, ok: u => SYR_SHOOT.rangedWeapons(u).length > 0 } },
+    "mass-volley": { grant: { rule: "Volley", pick: 1, ok: u => !u.isWarmachine && SYR_SHOOT.rangedWeapons(u).length > 0 } },
     "hold-the-line": { grant: { rule: "Disciplined", ok: u => u.order === "closed" } },
     "local-guides": { grant: { rule: "Surefooted", pick: 2, ok: u => WARRIORS.includes(u.type) } },
     "last-stand": { grant: { rule: "Suicidal", ok: () => true } },

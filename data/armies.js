@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.55.0",
+    "version": "0.55.1",
     "synced": "2026-12-28",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -471,14 +471,16 @@ window.NHB_DATA = {
                 {
                   "name": "Ilar throwsticks",
                   "w": [
-                    "Ilar"
+                    "Ilar",
+                    "Pāšum"
                   ],
                   "c": 0
                 },
                 {
                   "name": "Ĝešbu javelins",
                   "w": [
-                    "Ĝešbu"
+                    "Ĝešbu",
+                    "Pāšum"
                   ],
                   "c": 1
                 }
@@ -7907,14 +7909,18 @@ window.NHB_DATA = {
                 {
                   "name": "Kwəng bow",
                   "w": [
-                    "Kwəng"
+                    "Kwəng",
+                    "Krak",
+                    "Horses"
                   ],
                   "c": 0
                 },
                 {
                   "name": "Na crossbow",
                   "w": [
-                    "Na"
+                    "Na",
+                    "Krak",
+                    "Horses"
                   ],
                   "c": 0
                 }
@@ -8017,14 +8023,18 @@ window.NHB_DATA = {
                 {
                   "name": "Kwəng bow",
                   "w": [
-                    "Kwəng"
+                    "Kwəng",
+                    "Krak",
+                    "Horses"
                   ],
                   "c": 0
                 },
                 {
                   "name": "Na crossbow",
                   "w": [
-                    "Na"
+                    "Na",
+                    "Krak",
+                    "Horses"
                   ],
                   "c": 0
                 }
@@ -14598,7 +14608,7 @@ window.NHB_DATA = {
       "name": "Mass Volley",
       "short": "A ranged unit gains Volley",
       "limit": 3,
-      "text": "Until the end of the round, one of your units with a ranged weapon gains the Volley special rule.",
+      "text": "Until the end of the round, one of your units with a ranged weapon, except a Warmachine, gains the Volley special rule.",
       "flavor": "Every bow on the line looses at once, and the sky goes dark."
     },
     {

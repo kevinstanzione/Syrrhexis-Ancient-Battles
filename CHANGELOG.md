@@ -6,6 +6,11 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.55.1 — 2026-12-28
+
+- Fixed: choosing a crew weapon for the Qin **Ləngs** and **Ka Ləngs Retinue** removed their Krak halberd and Horses, and choosing a weapon for the Sumerian **Martu** removed their Pāšum axe. They keep them now, as their profiles say. Points are unchanged.
+- **Mass Volley** cannot be used on a Warmachine.
+
 ## 0.55.0 — 2026-12-28
 
 The builder now fits phones, tablets and large monitors. Points and rules are unchanged, and saved lists still load.

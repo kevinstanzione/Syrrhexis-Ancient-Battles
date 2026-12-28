@@ -2238,6 +2238,48 @@
     return F;
   });
 
+  test("#102 A war engine shoots once, however many Engineers crew it", ok => {
+    const F = fight(95, F => {
+      pose(F, "p2-u1", 24, 12, 180);
+      [2, 6].forEach((n, i) => {
+        const s = F.S.state, l = { armyId: "rome", size: 2000, commands: [], units: [{ unitId: "scorpio", count: Math.max(3, n), chars: {} }] };
+        const w = SYR_UNITS.buildArmy(l, "p1").units[0]; w.id = "p1-wm" + n; w.status = "table";
+        U.layoutOpen(w, 20 + i * 8, 32, 0).forEach((p, k) => Object.assign(w.models[k], p)); const c = U.centre(w); w.x = c.x; w.y = c.y; w.facing = 0;
+        if (n === 2) w.alive = 2;
+        s.units[w.id] = w; s.unitOrder.push(w.id);
+      });
+    });
+    const s = F.st();
+    [2, 6].forEach(n => {
+      const u = F.u("p1-wm" + n), pl = SYR_SHOOT.plan(s, u, F.u("p2-u1"), "Scorpiō Bolt", {});
+      ok(pl.attacks === 1, `${n} Engineers: 1 attack`, `${pl.attacks}`);
+    });
+    return F;
+  });
+
+  test("#103, #104 A Lead Captain adds no bolt to a war engine, and Mass Volley can't pick one", ok => {
+    const F = fight(96, F => {
+      pose(F, "p2-u1", 24, 12, 180);
+      const s = F.S.state, l = { armyId: "rome", size: 2000, commands: [], units: [{ unitId: "scorpio", count: 4, chars: { 0: "Lead Captain" } }] };
+      const w = SYR_UNITS.buildArmy(l, "p1").units[0]; w.id = "p1-wm"; w.status = "table";
+      U.layoutOpen(w, 24, 32, 0).forEach((p, k) => Object.assign(w.models[k], p)); const c = U.centre(w); w.x = c.x; w.y = c.y; w.facing = 0;
+      s.units[w.id] = w; s.unitOrder.push(w.id);
+    });
+    const u = F.u("p1-wm"), pl = SYR_SHOOT.plan(F.st(), u, F.u("p2-u1"), "Scorpiō Bolt", {});
+    ok(u.stats.chars.includes("Lead Captain") && pl.attacks === 1, "with a Lead Captain: still 1 attack", `${pl.attacks}`);
+    const tg = SYR_CARDS.targets(F.st(), "p1", "mass-volley").units.map(x => x.id || x);
+    ok(!tg.includes("p1-wm") && tg.length > 0, "Mass Volley can pick a shooting unit but not the war engine", tg.join(", "));
+    return F;
+  });
+
+  test("Weapon choices keep the rest of a unit's weapons (Qin chariots, Martu)", ok => {
+    [["qin", "lengs", ["Krak", "Horses"]], ["qin", "kaq-lengs-retinue", ["Krak", "Horses"]], ["sumer", "martu", ["Pāšum"]]].forEach(([armyId, unitId, keep]) => [0, 1].forEach(c => {
+      const u = SYR_UNITS.buildArmy({ armyId, size: 2000, commands: [], units: [{ unitId, comp: 0, swaps: { 0: c }, chars: {} }] }, "p1").units[0];
+      ok(keep.every(w => u.stats.weapons[w]), `${u.name}, choice ${c + 1}: keeps ${keep.join(" and ")}`, Object.keys(u.stats.weapons).join(", "));
+    }));
+    return null;
+  });
+
   test("AI: terrain on an enemy's path cuts the danger it poses (a Marsh caps a Charge at Move)", ok => {
     const F = fight(94, F => { pose(F, "p2-u3", 6, 10, 180); pose(F, "p1-u1", 6, 24, 0); });
     const s = F.st(), u = F.u("p1-u1");
