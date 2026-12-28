@@ -955,7 +955,7 @@ window.SYR_CHARGE = (function () {
       SYR_CARDS.scorch(s, u, "Charges");
       const res = apply(s, pl);
       if (fb) res.fallBack = fb;
-      // Response windows on contact: Staggering Impact, Breaking the Ranks; and Raid the Baggage.
+      // Response windows on contact: Staggering Impact, Elephants of the Hydaspes; and Raid the Baggage.
       if (res.ok && !pl.feign) {
         if (hadHold && US(u) >= US(tgt0)) SYR_CARDS.trigger(s, u.owner, ["staggering-impact"], { target: tgt0.id });
         if (u.type === "Elephant" && tgt0.order === "closed") SYR_CARDS.trigger(s, u.owner, ["breaking-the-ranks"], { target: tgt0.id });

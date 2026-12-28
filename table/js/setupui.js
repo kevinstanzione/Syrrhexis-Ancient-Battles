@@ -213,7 +213,7 @@ window.SYR_SETUPUI = (function () {
     return h;
   }
 
-  // Some cards need targets (grants, Battle Array) before they are played.
+  // Some cards need targets (grants, The Serpent Array) before they are played.
   function targetPicker() {
     const s = st(), p = screen.player, slot = screen.play.slot, cid = s.players[p].cards.deck[slot], def = SU.SETUP_CARDS[cid];
     if (s.phase !== "setup") {

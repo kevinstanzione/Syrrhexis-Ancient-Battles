@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.54.3",
+    "version": "0.54.4",
     "synced": "2026-12-28",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -15397,7 +15397,7 @@ window.NHB_DATA = {
     },
     {
       "id": "vyuha",
-      "name": "Battle Array",
+      "name": "The Serpent Array",
       "short": "Swap two units of the same type after deployment",
       "armies": [
         "mauryan"
@@ -15419,7 +15419,7 @@ window.NHB_DATA = {
     },
     {
       "id": "breaking-the-ranks",
-      "name": "Breaking the Ranks",
+      "name": "Elephants of the Hydaspes",
       "short": "A charging elephant breaks the enemy's formation",
       "armies": [
         "mauryan"

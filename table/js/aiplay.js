@@ -837,7 +837,7 @@ window.SYR_AIPLAY = (function () {
     return null;
   }
   // Setup cards the AI plays, and when: terrain cards on its terrain turn, deployment cards while
-  // declaring, Spy always, Night March against more shooting. Not: Oblique Advance, Battle Array
+  // declaring, Spy always, Night March against more shooting. Not: Oblique Advance, The Serpent Array
   // (positional judgment) and Sappers (it lets enemy Obstacles stand).
   const SETUP_AI = {
     "spy": () => true,

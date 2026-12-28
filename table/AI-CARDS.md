@@ -34,7 +34,7 @@ Ranks of Merit, Heads for Rank, Changping (Qin), The Crescent (Hannibal).
 - All of Mankind (Persia), The Four Arms (Mauryan).
 - Downpour: when the enemy has more shooting units than it does.
 
-**Reactions** (played whenever the moment comes): Staggering Impact, Trumpeting Charge, Breaking the Ranks (Mauryan), The Golden Spearmen (Hittite), Raid the Baggage, Bow of the Kushite King (Kush).
+**Reactions** (played whenever the moment comes): Staggering Impact, Trumpeting Charge, Elephants of the Hydaspes (Mauryan), The Golden Spearmen (Hittite), Raid the Baggage, Bow of the Kushite King (Kush).
 
 ## Later: the AI doesn't play these yet (36)
 
@@ -68,7 +68,7 @@ Each needs a judgment call or planning the AI doesn't make yet.
 **Other:** Spy is always played. Night March is played when the enemy has more shooting units. **Rolling Wagons** are released at the start of an Activation Phase when an enemy unit stands in a wagon's lane with no friendly unit in the way.
 
 **Not yet (3):**
-- Oblique Advance and Battle Array (positional judgment).
+- Oblique Advance and The Serpent Array (positional judgment).
 - Sappers: the AI lets enemy Obstacles stand.
 
 

@@ -351,7 +351,7 @@ window.SYR_SETUP = (function () {
         const [a, b] = (p.targets || []).map(id => s.units[id]);
         need(a && b && a.id !== b.id && a.owner === p.player && b.owner === p.player && a.status === "table" && b.status === "table", "Choose two of your units on the table");
         const fam = t => t === "Light Warrior" ? ["Warrior", "Skirmishing Warrior", "Light Warrior"] : t === "Light Cavalry" ? ["Cavalry", "Skirmishing Cavalry", "Light Cavalry"] : [t];
-        need(fam(a.type).some(t => fam(b.type).includes(t)), "Battle Array swaps units of the same unit type");
+        need(fam(a.type).some(t => fam(b.type).includes(t)), "The Serpent Array swaps units of the same unit type");
         const ca = U.centre(a), cb = U.centre(b);
         const move = (u, from, to) => {
           if (u.order === "closed") { u.x = to.x; u.y = to.y; }

@@ -6,6 +6,13 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.54.4 — 2026-12-28
+
+Two Mauryan Command cards renamed (their ids and effects are unchanged, so saved lists still load):
+
+- Battle Array is now **The Serpent Array**, after the snake array (bhoga) in the Arthaśāstra.
+- Breaking the Ranks is now **Elephants of the Hydaspes**.
+
 ## 0.54.3 — 2026-12-28
 
 - **Elephants cannot Rally themselves.** Only another Elephant unit can Rally them, as Anxious already said. The digital table wrongly let them try (RULINGS #101). Updated in the builder's rules glossary, the Quick Reference and the table; the rulebook wording is queued for its next update.
