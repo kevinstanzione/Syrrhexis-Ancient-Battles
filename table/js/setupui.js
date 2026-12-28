@@ -25,6 +25,10 @@ window.SYR_SETUPUI = (function () {
     const sides = ["p1", "p2"], everyone = sides.flatMap(p => SU.mates(s).map(m => ({ p, m })));
     const players = s.teams ? "teams" : "players";
 
+    const obstacleText = po => {
+      const q = SU.other(po.player);
+      return `<p><b>${name(po.player)}</b> played ${esc(cardName(po.cardId))}, an Obstacle. <b>${name(q)}</b> may answer with Sappers.</p><p>${handBtn(q)}${s.teams ? ` ${btn(`${name(q)} doesn’t respond`, "norespond", { player: q })}` : ""}</p>`;
+    };
     if (step === "armies") {
       const ok = s.players.p1.army && s.players.p2.army;
       const strict = !!(s.options && s.options.strictMoves);
@@ -53,13 +57,14 @@ window.SYR_SETUPUI = (function () {
     }
     if (step === "terrain") {
       const t = su.terrainTurn;
-      if (su.pendingObstacle) body += `<p><b>${name(su.pendingObstacle.player)}</b> played ${esc(cardName(su.pendingObstacle.cardId))}, an Obstacle. <b>${name(SU.other(su.pendingObstacle.player))}</b> may answer with Sappers.</p>${handBtn(SU.other(su.pendingObstacle.player))}${s.teams ? `<p>${btn(`${name(SU.other(su.pendingObstacle.player))} doesn’t respond`, "norespond", { player: SU.other(su.pendingObstacle.player) })}</p>` : ""}`;
+      if (su.pendingObstacle) body += obstacleText(su.pendingObstacle);
       else if (su.pendingPlacement) body += placementText(su.pendingPlacement);
       else body += `<p><b>${name(t)}</b>’s terrain turn: play a terrain card from your hand, or pass. Setup moves on when both ${players} pass in a row.</p><p>${handBtn(t)} ${btn("Pass", "tpass", { player: t })}</p>`;
       if (!su.pendingObstacle && !su.pendingPlacement) body += `<p class="muted">The other ${s.teams ? "team" : "player"} may play Spy or Night March from their hand at any time before deployment.</p><p>${handBtn(SU.other(t))}</p>`;
     }
     if (step === "declare") {
-      if (su.pendingObstacle && s.teams) body += `<p><b>${name(su.pendingObstacle.player)}</b> played ${esc(cardName(su.pendingObstacle.cardId))}, an Obstacle. <b>${name(SU.other(su.pendingObstacle.player))}</b> may answer with Sappers.</p><p>${handBtn(SU.other(su.pendingObstacle.player))} ${btn(`${name(SU.other(su.pendingObstacle.player))} doesn’t respond`, "norespond", { player: SU.other(su.pendingObstacle.player) })}</p>`;
+      // The answer comes first here too, also from a player who has already said Ready.
+      if (su.pendingObstacle) body += obstacleText(su.pendingObstacle);
       if (su.pendingPlacement) body += placementText(su.pendingPlacement);
       body += `<p>Choose how each unit deploys in the rosters: normally, in Reserve, or with Scout or Ambush if it has them. Cards like Vanguard are played now, before Byes are counted.</p>`;
       ["p1", "p2"].forEach(p => {

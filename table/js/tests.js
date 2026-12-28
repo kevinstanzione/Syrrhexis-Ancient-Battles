@@ -3058,6 +3058,39 @@
     return { S };
   });
 
+  // ---------- The setup panel ----------
+  test("An Obstacle played after the opponent is Ready can still be answered with Sappers", ok => {
+    const S = SYR_STATE.createStore({ noAutosave: true }), refused = []; S.newGame({ seed: 5 });
+    const d = (t, p) => { const r = S.dispatch(t, p); if (!r.ok) refused.push(`${t}: ${r.error}`); return r; };
+    const list = (id, deck) => { const l = JSON.parse(JSON.stringify(SYR_SAMPLES.byId(id))); l.commands = deck; return l; };
+    // Wagon Laager is an Obstacle played while units are declared.
+    const A = list("barbarians-a", ["wagon-laager"]), B = list("rome-a", ["sappers"]);
+    d("player/setArmy", { player: "p1", list: A, army: U.buildArmy(A, "p1") }); d("player/setArmy", { player: "p2", list: B, army: U.buildArmy(B, "p2") });
+    d("setup/begin", {});
+    const fp = S.state.firstPlayer; d("setup/major", { player: fp, what: "type", value: "Sand" }); d("setup/major", { player: SU.other(fp), what: "location", value: "Left" });
+    ["p1", "p2"].forEach(p => d("cards/pickHand", { player: p, hand: S.state.players[p].cards.deck.map((_, i) => i) }));
+    for (let i = 0; i < 2; i++) d("terrain/pass", { player: S.state.setup.terrainTurn });
+    d("setup/ready", { player: "p2" });
+    const why = SU.cardPlayable(S.state, "p1", 0);
+    d("cards/play", { player: "p1", slot: 0 });
+    if (!ok(!!S.state.setup.pendingObstacle && S.state.setup.ready.p2, "Wagon Laager waits for an answer from a player who is Ready", [why].concat(refused).join("; "))) return null;
+    // The real panel, drawn into a page of its own.
+    const box = document.createElement("div"); box.hidden = true; box.innerHTML = `<div id="setup"></div><div id="screen"></div>`; document.body.appendChild(box);
+    try {
+      SYR_SETUPUI.init({ store: S, st: () => S.state, act: (t, p) => S.dispatch(t, p), toast: () => {}, render: () => SYR_SETUPUI.render(), fail: e => { throw e; } });
+      SYR_SETUPUI.render();
+      const b = box.querySelector('#setup [data-su="hand"][data-player="p2"]');
+      if (!ok(!!b, "the panel gives the Ready player a button to open their hand")) return null;
+      const before = S.state.players.p2.army.morale, cost = Math.ceil(S.state.players.p2.army.startMorale * 0.1);
+      b.click(); box.querySelector('[data-sc="reveal"]').click();
+      const sap = box.querySelector('[data-sc="sap"]'); ok(!!sap && !!box.querySelector('[data-sc="nosap"]'), "their hand offers Sappers, or not to respond");
+      sap.click();
+      ok(!S.state.setup.pendingObstacle && S.state.players.p1.cards.played[0].cancelled && S.state.players.p2.army.morale === before - cost, "Sappers cancels the Obstacle for 10% of Starting Army Morale", cost);
+      ok(S.dispatch("setup/ready", { player: "p1" }).ok && S.state.setup.step === "deployFirst", "and setup goes on");
+    } finally { box.remove(); }
+    return null;
+  });
+
   // ---------- 2v2 games (2V2-PLAN.md) ----------
   const TEAM = ["p1", "p2"], MATE = ["a", "b"], each2 = fn => TEAM.forEach(p => MATE.forEach(m => fn(p, m)));
   function store2v2(seed) {
