@@ -7,10 +7,10 @@ window.SYR_SETUPUI = (function () {
   let ctx = null;
   let screen = null;   // { player, mate (2v2), mode: "hand" | "notice", stage: "cover" | "open", pick: [], play: { slot, targets } , notice }
   const online = () => !!(window.SYR_NET && SYR_NET.online()), mySeat = () => (window.SYR_NET ? SYR_NET.seat() : null);
-  // Online, does this player's hand belong on this screen? (Always true on one shared screen.)
+  // Online, is this one of the players at this screen? (Always true on one shared screen.)
   const mine = (p, m) => !window.SYR_NET || SYR_NET.mine(p, m);
-  // The hand-over screen: on one shared screen, and online when two teammates share a device.
-  const cover = mate => !online() || (!!mate && SYR_NET.shared());
+  // May this screen show the hand? 2v2: teammates may see each other's, but only play their own (#109).
+  const sees = p => !window.SYR_NET || SYR_NET.sees(p);
 
   const st = () => ctx.st();
   // A side's name (the team's in 2v2), or one teammate's.
@@ -57,7 +57,7 @@ window.SYR_SETUPUI = (function () {
     }
     if (step === "hands") {
       body += `<p>Each player secretly picks 3 of their 6 Command cards.${online() ? " Each of you picks on your own screen." : " Hand the device over for each."}</p>`;
-      everyone.forEach(({ p, m }) => { body += picked(s, p, m) ? `<p class="muted">${name(p, m)} has chosen.</p>` : (!mine(p, m) ? `<p class="muted">Waiting for ${name(p, m)} to choose.</p>` : `<p>${btn(online() && !(m && SYR_NET.shared()) ? "Choose your hand" : `${name(p, m)}: choose your hand`, "hand", m ? { player: p, mate: m } : { player: p }, "primary")}</p>`); });
+      everyone.forEach(({ p, m }) => { body += picked(s, p, m) ? `<p class="muted">${name(p, m)} has chosen.</p>` : (!mine(p, m) ? `<p class="muted">Waiting for ${name(p, m)} to choose.</p>` : `<p>${btn(online() && !SYR_NET.shared() ? "Choose your hand" : `${name(p, m)}: choose your hand`, "hand", m ? { player: p, mate: m } : { player: p }, "primary")}</p>`); });
     }
     if (step === "terrain") {
       const t = su.terrainTurn;
@@ -103,6 +103,8 @@ window.SYR_SETUPUI = (function () {
       const res = Object.values(s.units).filter(u => u.status === "reserve").length;
       body += `<p class="good">Setup is complete.</p><p class="muted">${res ? `${res} unit${res > 1 ? "s" : ""} wait in Reserve. ` : ""}Rounds (Orders, Activation, Combat, Morale) come with Milestone 3.</p><p>${handBtn("p1")} ${handBtn("p2")}</p>`;
     }
+    // 2v2 online: a teammate's hand can be looked at from the moment it is picked.
+    if (online() && s.teams && s.players.p1.cards) body += everyone.filter(({ p, m }) => sees(p) && !mine(p, m) && picked(s, p, m)).map(({ p, m }) => `<p>${btn(`See ${name(p, m)}’s hand`, "hand", { player: p, mate: m }, "small")}</p>`).join("");
     el.innerHTML = `<h2>Setup <small>${esc(SU.STEP_TITLES[step])}</small></h2>${body}`;
   }
 
@@ -139,8 +141,8 @@ window.SYR_SETUPUI = (function () {
       case "strict": ctx.act("game/options", { strictMoves: d.v === "1" }); break;
       case "major": ctx.act("setup/major", { player: d.player, what: d.what, value: d.value }); break;
       case "hand":
-        // Online, each player sees only their own hand (on their own screen).
-        if (!mine(d.player, d.mate)) { ctx.toast(`${name(d.player, d.mate)}’s hand is on their screen`, true); break; }
+        // Online, a hand is shown only to its own side, and to a teammate once it is picked.
+        if (!mine(d.player, d.mate) && !(sees(d.player) && picked(s, d.player, d.mate))) { ctx.toast(`${name(d.player, d.mate)}’s hand is on their screen`, true); break; }
         openScreen(d.player, "hand", null, d.mate); break;
       case "norespond": ctx.act("cards/respond", { player: d.player, slot: null }); break;
       case "nowindow": ctx.act("window/pass", { player: d.player }); break;
@@ -167,7 +169,7 @@ window.SYR_SETUPUI = (function () {
 
   // ---------- Hot-seat screen ----------
   function openScreen(player, mode, notice, mate) {
-    screen = { player, mate: mate || null, mode, stage: cover(mate) ? "cover" : "open", pick: [], play: null, notice: notice || null };   // online: no hand-over screen
+    screen = { player, mate: mate || null, mode, stage: online() ? "open" : "cover", pick: [], play: null, notice: notice || null };   // online: no hand-over screen
     renderScreen();
   }
   function closeScreen() { screen = null; renderScreen(); ctx.render(); }
@@ -179,7 +181,7 @@ window.SYR_SETUPUI = (function () {
     const p = screen.player;
     if (screen.stage === "cover") {
       const me = name(p, screen.mate);
-      el.innerHTML = `<div class="cover"><h2>Pass the device to ${me}</h2><p>${online() ? name(p, screen.mate === "a" ? "b" : "a") : name(SU.other(p))}, look away. This screen shows secret Command cards.</p><button class="primary" data-sc="reveal">I’m ${me}: show my cards</button> <button data-sc="close">Cancel</button></div>`;
+      el.innerHTML = `<div class="cover"><h2>Pass the device to ${me}</h2><p>${name(SU.other(p))}, look away. This screen shows secret Command cards.</p><button class="primary" data-sc="reveal">I’m ${me}: show my cards</button> <button data-sc="close">Cancel</button></div>`;
       return;
     }
     el.innerHTML = `<div class="sheet">${screen.mode === "notice" ? noticeHtml() : handHtml()}</div>`;
@@ -192,7 +194,7 @@ window.SYR_SETUPUI = (function () {
 
   function noticeHtml() {
     const n = screen.notice;
-    return `<h2>${esc(n.title)}: ${name(SU.other(screen.player))} reveals</h2><p class="muted">Two cards they did not pick. Only you see this.</p>${n.cards.map(id => cardHtml(id)).join("")}<p><button class="primary" data-sc="close">Hide and pass back</button></p>`;
+    return `<h2>${esc(n.title)}: ${name(SU.other(screen.player))} reveals</h2><p class="muted">Two cards they did not pick. Only ${st().teams ? "your team sees" : "you see"} this.</p>${n.cards.map(id => cardHtml(id)).join("")}<p><button class="primary" data-sc="close">Hide and pass back</button></p>`;
   }
 
   function handHtml() {
@@ -208,22 +210,24 @@ window.SYR_SETUPUI = (function () {
       h += `<p><button class="primary" data-sc="confirmHand" ${screen.pick.length === n ? "" : "disabled"}>Confirm hand (${screen.pick.length}/${n})</button> <button data-sc="close">Cancel</button></p>`;
       return h;
     }
+    const own1 = mine(p, mate);   // a teammate's hand is only looked at
+    if (!own1) h += `<p class="muted">Only ${name(p, mate)} can play these cards.</p>`;
     const po = su.pendingObstacle;
-    if (po && po.player === SU.other(p)) {
+    if (own1 && po && po.player === SU.other(p)) {
       const sap = hand.filter(i => c.deck[i] === "sappers" && !c.played.some(x => x.slot === i));
       const cost = Math.ceil(s.players[p].army.startMorale * 0.1);
       h += `<div class="respond"><p>${name(po.player)} played <b>${esc(cardName(po.cardId))}</b>, an Obstacle.</p>
         ${sap.length ? `<button class="primary" data-sc="sap" data-i="${sap[0]}">Play Sappers (lose ${cost} Army Morale)</button> ` : ""}${mate ? "" : `<button data-sc="nosap">Don’t respond</button>`}</div>`;
     }
     const win = s.phase !== "setup" && SYR_CARDS.windowOpen(s);
-    if (win && win.player === p) h += `<div class="respond"><p>You may answer now with ${win.cards.map(id => `<b>${esc(cardName(id))}</b>`).join(" or ")}, if it is in your hand.</p>${mate ? "" : `<p><button data-sc="nores">Don’t respond</button></p>`}</div>`;
+    if (own1 && win && win.player === p) h += `<div class="respond"><p>You may answer now with ${win.cards.map(id => `<b>${esc(cardName(id))}</b>`).join(" or ")}, if it is in your hand.</p>${mate ? "" : `<p><button data-sc="nores">Don’t respond</button></p>`}</div>`;
     if (screen.play) h += targetPicker();
     const battle = s.phase !== "setup";
     hand.forEach(i => {
       const rec = c.played.find(x => x.slot === i);
       const why = rec ? null : battle ? SYR_CARDS.playable(s, p, i) : SU.cardPlayable(s, p, i);
       const tag = rec ? (rec.cancelled ? "Played, cancelled" : "Played") : "In hand";
-      const actions = rec ? "" : (why ? `<span class="muted">${esc(why)}</span>` : `<button class="small primary" data-sc="play" data-i="${i}">Play</button>`);
+      const actions = rec || !own1 ? "" : (why ? `<span class="muted">${esc(why)}</span>` : `<button class="small primary" data-sc="play" data-i="${i}">Play</button>`);
       h += cardHtml(c.deck[i], { tag, cls: rec ? "played" : "", actions });
     });
     const unpicked = own.filter(i => !hand.includes(i));
@@ -234,7 +238,7 @@ window.SYR_SETUPUI = (function () {
     c.played.filter(x => x.revealed).forEach(x => x.revealed.forEach(i => seen.push(oc.deck[i])));
     su.birdmaster.filter(bm => bm.player === p).forEach(bm => bm.revealed.forEach(i => seen.push(oc.deck[i])));
     if (seen.length) h += `<h3>Seen from ${name(SU.other(p))}’s unpicked cards</h3>` + seen.map(id => cardHtml(id, { cls: "down" })).join("");
-    h += `<p><button class="primary" data-sc="close">Hide and pass back</button></p>`;
+    h += `<p><button class="primary" data-sc="close">${own1 ? "Hide and pass back" : "Close"}</button></p>`;
     return h;
   }
 

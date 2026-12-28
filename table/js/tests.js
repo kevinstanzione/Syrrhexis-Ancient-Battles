@@ -3520,6 +3520,52 @@
     return null;
   });
 
+  test("Online 2v2: teammates see each other's hands and Order Tokens, the other team doesn't", ok => {
+    const T = net2v2(15), a = T.at, H = T.host, st = H.st, keep = window.SYR_NET, bad = [];
+    const go = (t, p) => { const n = H.S.events.length; for (const k of ["p1a", "p1b", "p2a", "p2b"]) { a[k].do(t, p); if (H.S.events.length > n) return { ok: true }; } bad.push(t); return { ok: false, error: t }; };
+    const box = document.createElement("div"); box.hidden = true; box.innerHTML = `<div id="setup"></div><div id="screen"></div>`; document.body.appendChild(box);
+    const q = s => box.querySelector(s), txt = s => (q(s) || {}).textContent || "";
+    // Draw the real panels as one player sees them.
+    const as = (k, UI, f) => { const P = a[k], fresh = document.createElement("div"); fresh.innerHTML = `<div id="setup"></div><div id="screen"></div>`; box.replaceChildren(...fresh.children); window.SYR_NET = P.net; UI.init({ store: P.S, st: P.st, act: (t, p) => P.do(t, p), toast: m => P.toasts.push(m), render: () => UI.render(), select: () => {}, selection: () => null, fail: e => { throw e; } }); UI.render(); f(P); const c = q('[data-sc="close"],[data-ro2="close"]'); if (c) c.click(); };
+    const hand = m => `#setup [data-su="hand"][data-player="p1"][data-mate="${m}"]`;
+    try {
+      ["p1a", "p1b", "p2a", "p2b"].forEach(k => a[k].do("player/setArmy", listFor(k.slice(0, 2), k[2])));
+      go("setup/begin", {}); a.p2a.do("setup/begin", {});
+      const fp = st().firstPlayer; go("setup/major", { player: fp, what: "type", value: "Sand" }); go("setup/major", { player: SU.other(fp), what: "location", value: "Left" });
+      as("p1a", SYR_SETUPUI, () => ok(!!q(hand("a")) && !q(hand("b")), "before a teammate has picked, there is no hand to see"));
+      each2((p, m) => a[p + m].do("cards/pickHand", { player: p, mate: m, hand: SU.mateSlots(st(), p, m).slice(0, 3) }));
+      as("p1a", SYR_SETUPUI, () => {
+        const b = q(hand("b")); if (!ok(!!b, "then there is a button for the teammate's hand")) return;
+        b.click(); const c = st().players.p1.cards;
+        ok(c.picks.b.every(i => txt("#screen").includes(SU.card(c.deck[i]).name)), "which shows their cards");
+        ok(!q('#screen [data-sc="play"]') && !q('#screen [data-sc="pick"]'), "to look at, not to play");
+      });
+      as("p2a", SYR_SETUPUI, P => {
+        ok(!q(hand("a")) && !q(hand("b")), "the other team has no button for either");
+        q("#setup").insertAdjacentHTML("beforeend", `<button data-su="hand" data-player="p1" data-mate="b"></button>`); q(hand("b")).click();
+        ok(q("#screen").innerHTML === "" && P.toasts.some(x => /on their screen/.test(x)), "and is refused if it asks anyway");
+      });
+      // On to the first Orders Phase, from a ready battle.
+      const F = battle2v2(15); H.S.loadFile(JSON.parse(JSON.stringify(F.S.saveFile()))); T.pump();
+      a.p1a.do("round/start", {}); a.p2a.do("round/start", {});
+      const ids = SYR_ROUNDS.onTable(st(), "p1").filter(u => u.mate === "b").map(u => u.id).reverse();
+      a.p1b.do("orders/assign", { player: "p1", mate: "b", assign: Object.fromEntries(ids.map((id, i) => [id, i + 1])) });
+      as("p1a", SYR_ROUNDUI, () => {
+        const b = q('#setup [data-ro="teamorders"]'); if (!ok(!!b, "once a teammate's Order Tokens are placed, there is a button to see them")) return;
+        b.click(); const rows = [...box.querySelectorAll("#screen .ord-row")].map(r => r.querySelector(".ord-n").textContent + r.querySelector(".nm").textContent);
+        ok(rows.join() === ids.map((id, i) => `${i + 1}${st().units[id].name}`).join(), "in the teammate's order", rows.join(", ")); ok(/Not placed yet/.test(txt("#screen")), "and your own shown as not placed yet");
+        ok(!q('#screen [data-ro2="confirm"]'), "to look at, not to change");
+      });
+      as("p2a", SYR_ROUNDUI, P => {
+        ok(!q('#setup [data-ro="teamorders"]'), "the other team has no such button");
+        q("#setup").insertAdjacentHTML("beforeend", `<button data-ro="teamorders" data-player="p1"></button>`); q('#setup [data-ro="teamorders"]').click();
+        ok(q("#screen").innerHTML === "" && P.toasts.some(x => /Only .* may see/.test(x)), "and is refused if it asks anyway");
+      });
+      ok(!bad.length && T.same(), "every copy is still the same", bad.join("; "));
+    } finally { window.SYR_NET = keep; box.remove(); }
+    return null;
+  });
+
   test("Online 2v2: a lost connection reconnects by itself, and a lost message brings a resync", ok => {
     const T = net2v2(6), a = T.at, H = T.host;
     ["p1a", "p1b", "p2a"].forEach(k => a[k].do("player/setArmy", listFor(k.slice(0, 2), k[2])));

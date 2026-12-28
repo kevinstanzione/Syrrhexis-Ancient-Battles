@@ -65,7 +65,7 @@ These follow from the text and are not questions. Say so if one is not what you 
 **Chosen: four seats, and one device may hold both seats of a team.** Two devices with a team on each is then the same thing with two seats per device, not a second design. The host's browser stays the authority, as in 1v1, and each guest talks only to the host.
 
 - **Joining**: everyone uses the same 5-character code. The host picks a seat (or a whole team) when hosting; each guest picks from the seats still free.
-- **Secrets**: a device shows only its own players' hands and Order Tokens. Where teammates share a device, "Pass the device to ..." covers the screen between them.
+- **Secrets**: a device shows only its own team's hands and Order Tokens. Teammates may look at each other's ("See ...'s hand", "See your team's" Order Tokens) once they are picked or placed, but not play or change them. Teammates sharing a device need no "look away" screen.
 - **Who may act**: a player's cards, Order Tokens and units are theirs. A choice of the whole team (Major Terrain, Byes, flipping, which unit goes first, a Pass Token) can be made by either teammate.
 - **Steps both sides must agree to** (starting a round, the next phase, a Melee): one player from each team is enough, except that a Melee waits for everyone with a unit in it.
 - **Choices that give something up for the whole team** wait for both teammates: passing in the terrain step, being Ready, ending the Reserves, and not answering with a card (only teammates whose deck still has such a card are asked).
@@ -111,12 +111,12 @@ The whole game sent each guest about 200 KB. Games with many moves of Open Order
 This is why B is more than a transport. Today every browser replays the same events from the same seed, and the hash covers the whole state. With secrets held back, a browser can't roll the dice, replay the game or match that hash. So B needs:
 
 1. The rules files running on the server, in the same version as the players' table.
-2. Events that carry their results (dice, cards revealed, tokens flipped), and a view of the game for each seat.
-3. A hash of what that seat may see.
+2. Events that carry their results (dice, cards revealed, tokens flipped), and a view of the game for each team.
+3. A hash of what that team may see.
 4. A full save only once the game is over, or kept on the relay until then.
 5. A rule for Undo after dice or a secret were shown: perhaps only with the other side's agreement.
 
-Whether teammates see each other's secrets (questions 5 and 6 below) decides whether there are two views or four. Spectators would get one more, with no secrets.
+Teammates may see each other's secrets (#109, #110), so there are two views, one per team. Spectators would get one more, with no secrets.
 
 **Rejoining.** As now: the game code finds the game, and the browser's own random key gives the player their seat back, even from a teammate who took it over. The relay would keep the key for each seat (scrambled, like a password) and the event log, so a player could rejoin after hours and with nobody else connected. A player who missed a few events could be sent just those, by the last event number they have; today it is always the whole game. A lost key (another device, cleared browser) needs a way back, such as the teammate or the other players agreeing. Someone must also decide how long unfinished games are kept.
 
@@ -130,17 +130,9 @@ Whether teammates see each other's secrets (questions 5 and 6 below) decides whe
 
 ## Questions for Kevin
 
-**Open (2026-12-28), online play.** The rulebook says "Only your Cards are Secret" and that each player "secretly" picks a hand, but not whether that includes teammates.
+**5 and 6, online play. Answered 2026-12-28: yes to both (Kevin).** Teammates may see each other's Command cards (#109), and each other's Order Tokens before the reveal (#110). Looking only: each player still picks, plays and places their own.
 
-**5. May teammates see each other's Command cards?**
-- (a) Yes. **Recommended**: secrecy matters against the other team, and teammates at a real table would tell each other anyway.
-- (b) No. Used now, because it is the stricter reading.
-
-**6. May teammates see each other's Order Tokens before the reveal?**
-- (a) Yes. **Recommended**, for the same reason.
-- (b) No. Used now.
-
-**Answered 2026-12-28: Kevin chose the recommended option, (a), for all four.** They are rulings #105 to #108 in `RULINGS.md`, and the table already plays them that way.
+**Answered 2026-12-28: Kevin chose the recommended option, (a), for questions 1 to 4.** They are rulings #105 to #108 in `RULINGS.md`, and the table already plays them that way.
 
 **1. Initiative with two of the same Retinue Special Character.** The rulebook says a team "adds every bonus that either teammate has". With two Commanders on the battlefield, is that:
 - (a) +2, one for each Commander (the same for two Army Musicians or two Army Standard Bearers). **Recommended, and used now**: it is the plainest reading of "every bonus".

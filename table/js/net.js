@@ -549,6 +549,8 @@ window.SYR_NET = (function () {
     mates: () => (online() ? mates : null),                         // 2v2: the teammates at this browser
     // Does this player's secret or choice belong on this screen? Always, when not online.
     mine: (p, m) => !online() || (seat === p && (!mates || !m || mates.includes(m))),
+    // May this screen show that side's secrets? Teammates may see each other's (ruling #109).
+    sees: p => !online() || seat === p,
     // 2v2, online: do both teammates share this browser?
     shared: () => online() && !!mates && mates.length === 2,
     role: () => role,

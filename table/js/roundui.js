@@ -9,6 +9,8 @@ window.SYR_ROUNDUI = (function () {
   let screen = null;   // { player, stage: "cover" | "open", order: [unit ids] }
   const online = () => !!(window.SYR_NET && SYR_NET.online()), mySeat = () => (window.SYR_NET ? SYR_NET.seat() : null);
   const mine = (p, m) => !window.SYR_NET || SYR_NET.mine(p, m), shared = () => !!window.SYR_NET && SYR_NET.shared();   // online: whose screen is this?
+  const sees = p => !window.SYR_NET || SYR_NET.sees(p);   // teammates may see each other's hands and Order Tokens (#109)
+  const placed = (s, p) => !!(s.teams && s.turn && s.turn.orders[p] && s.turn.orders[p].mates && ["a", "b"].some(m => s.turn.orders[p].mates[m].assign));
 
   const st = () => ctx.st();
   const name = (p, mate) => esc(SYR_SETUP.whoName(st(), p, mate));   // the side's name, or a teammate's (2v2)
@@ -180,7 +182,7 @@ window.SYR_ROUNDUI = (function () {
   // ---------- Command cards ----------
   function cardsPanel(s) {
     const cn = id => esc((SYR_SETUP.card(id) || { name: id }).name);
-    let h = online() && mySeat() && s.teams ? `<div class="who"><b>Command cards</b> ${(SYR_NET.mates() || []).map(m => `<button class="small" data-su="hand" data-player="${mySeat()}" data-mate="${m}">${shared() ? `${name(mySeat(), m)}’s hand` : "Your hand"}</button>`).join(" ")}`
+    let h = online() && mySeat() && s.teams ? `${["orders", "activation"].includes(s.phase) && placed(s, mySeat()) ? `<div class="who"><b>Order Tokens</b> <button class="small" data-ro="teamorders" data-player="${mySeat()}">See your team’s</button></div>` : ""}<div class="who"><b>Command cards</b> ${["a", "b"].map(m => `<button class="small" data-su="hand" data-player="${mySeat()}" data-mate="${m}">${shared() || !mine(mySeat(), m) ? `${name(mySeat(), m)}’s hand` : "Your hand"}</button>`).join(" ")}`
       : online() && mySeat() ? `<div class="who"><b>Command cards</b> <button class="small" data-su="hand" data-player="${mySeat()}">Your hand</button>`
       : `<div class="who"><b>Command cards</b> ${["p1", "p2"].flatMap(p => SYR_SETUP.mates(s).map(m => `<button class="small" data-su="hand" data-player="${p}"${m ? ` data-mate="${m}"` : ""}>${name(p, m)}’s hand</button>`)).join(" ")}`;
     const inPlay = [];
@@ -469,6 +471,7 @@ window.SYR_ROUNDUI = (function () {
       case "advance": ctx.act("round/advance", {}); break;
       case "resdone": ctx.act("reserve/done", { player: d.player }); break;
       case "orders": openScreen(d.player, d.mate); break;
+      case "teamorders": openTeam(d.player); break;
       case "begin": { const r = ctx.act("activation/begin", { player: d.player, unit: d.unit }); if (r.ok && st().turn && st().turn.activating) ctx.select(st().turn.activating); break; }
       case "flip": { const r = ctx.act("activation/flip", { player: d.player }); if (r.ok && st().turn.activating) ctx.select(st().turn.activating); break; }
       case "pass": ctx.act("activation/pass", { player: d.player }); break;
@@ -523,8 +526,18 @@ window.SYR_ROUNDUI = (function () {
     const s = st();
     // Online each player places their own tokens on their own screen: no hand-over screen.
     if (!mine(player, mate)) { ctx.toast(`${name(player, mate)} places their Order Tokens on their screen`, true); return; }
-    screen = { player, mate: mate || null, stage: online() && !(mate && shared()) ? "open" : "cover", order: R.onTable(s, player).filter(u => !mate || u.mate === mate).map(u => u.id) };
+    screen = { player, mate: mate || null, stage: online() ? "open" : "cover", order: R.onTable(s, player).filter(u => !mate || u.mate === mate).map(u => u.id) };
     renderScreen();
+  }
+  // 2v2 online: both teammates' placed tokens, to look at. A number can change after it is placed
+  // (Guard, Change of Orders), so this reads the units, not what was first assigned.
+  function openTeam(player) {
+    if (!online() || !st().teams || !sees(player)) { ctx.toast(`Only ${name(player)} may see these Order Tokens`, true); return; }
+    screen = { player, team: true, stage: "open", order: [] }; renderScreen();
+  }
+  function teamHtml(s, p) {
+    const o = s.turn && s.turn.orders[p], list = m => Object.values(s.units).filter(u => u.owner === p && u.mate === m && u.tokens.order != null && u.status === "table").sort((x, y) => x.tokens.order - y.tokens.order);
+    return `<div class="sheet"><h2>${name(p)}’s Order Tokens</h2><p class="muted">Only your team sees the ones still face down.</p>${["a", "b"].map(m => `<h3>${name(p, m)}</h3>${o && o.mates[m].assign ? list(m).map(u => `<div class="ord-row"><b class="ord-n">${u.tokens.order}</b><span class="nm">${esc(u.name)}</span><small class="muted">${u.tokens.orderUp ? "Flipped" : "Face down"}</small></div>`).join("") : `<p class="muted">Not placed yet.</p>`}`).join("")}<p><button class="primary" data-ro2="close">Close</button></p></div>`;
   }
   function closeScreen() { screen = null; renderScreen(); ctx.render(); }
   function renderScreen() {
@@ -533,9 +546,10 @@ window.SYR_ROUNDUI = (function () {
     el.hidden = false;
     const p = screen.player, s = st(), me = name(p, screen.mate);
     if (screen.stage === "cover") {
-      el.innerHTML = `<div class="cover"><h2>Pass the device to ${me}</h2><p>${online() ? name(p, screen.mate === "a" ? "b" : "a") : name(R.other(p))}, look away. This screen shows secret Order Tokens.</p><button class="primary" data-ro2="reveal">I’m ${me}: show my units</button> <button data-ro2="close">Cancel</button></div>`;
+      el.innerHTML = `<div class="cover"><h2>Pass the device to ${me}</h2><p>${name(R.other(p))}, look away. This screen shows secret Order Tokens.</p><button class="primary" data-ro2="reveal">I’m ${me}: show my units</button> <button data-ro2="close">Cancel</button></div>`;
       return;
     }
+    if (screen.team) { el.innerHTML = teamHtml(s, p); return; }
     const rows = screen.order.map((id, i) => { const u = s.units[id]; return `<div class="ord-row"><b class="ord-n">${i + 1}</b><span class="nm">${esc(u.name)}</span><small class="muted">${esc(u.type)}</small><button class="small" data-ro2="up" data-i="${i}" ${i ? "" : "disabled"}>▲</button><button class="small" data-ro2="down" data-i="${i}" ${i < screen.order.length - 1 ? "" : "disabled"}>▼</button></div>`; }).join("");
     el.innerHTML = `<div class="sheet"><h2>${me}’s Order Tokens</h2><p class="muted">Put your units in the order they will activate. Token 1 goes first. Your opponent only sees face-down tokens until each one is flipped.</p>${rows}<p><button class="primary" data-ro2="confirm">Place Order Tokens</button> <button data-ro2="close">Cancel</button></p></div>`;
   }
