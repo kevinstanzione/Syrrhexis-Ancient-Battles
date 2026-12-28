@@ -239,7 +239,7 @@ window.NHB_QUICKREF = (function () {
         <ul>
           <li><b>Break test</b> (units with Break tokens, not Fleeing ones): -1 per token after the first; +1 with Hold. Pass: remove 1 token (all if not Locked and undamaged this round). Fail: clear its tokens, give it a Flee token.</li>
           <li><b>Fear test</b>: -1 per Break token; +1 with Hold. Failing only does what the effect says.</li>
-          <li><b>Rally</b> (instead of shooting): itself, or (with Hold, not Locked) a unit within 12" using its own Training. A 1 always fails. -1 per Break token on the fleeing unit; no other bonuses. Mercenaries: only Nobles or higher-Training Mercenaries. Elephants: only Elephants.</li>
+          <li><b>Rally</b> (instead of shooting): itself, or (with Hold, not Locked) a unit within 12" using its own Training. A 1 always fails. -1 per Break token on the target; no other bonuses. Mercenaries: only Nobles or higher-Training Mercenaries. Elephants: only <b>other</b> Elephants.</li>
           <li><b>Flee</b>: 2× Move toward your edge (Move through Difficult Terrain), shortest route by eye; Initiative player first. Friendly units passed through gain a Break token. Can't end within 1" of an enemy; the opponent re-places strays in Cohesion (no room: removed). Destroyed if it can't move 1" or stop legally, or reaches its edge.</li>
         </ul>
       </div>

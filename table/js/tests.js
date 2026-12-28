@@ -1862,6 +1862,9 @@
     const s = F.st(); F.u("p2-u1").tokens.action = "hold"; F.u("p2-u2").tokens.action = "flee"; const e = F.u("p2-u3"); e.type = "Elephant"; e.tokens.action = "flee";
     ok(/Sons of Mars/.test(SYR_PSYCH.rallyBlock(s, F.u("p2-u1"), F.u("p2-u2")) || ""), "Sons of Mars: the Noble Mešedi can't Rally it");
     ok(/Anxious/.test(SYR_PSYCH.rallyBlock(s, F.u("p2-u1"), e) || ""), "Anxious: only Elephants can Rally Elephants");
+    ok(/Anxious/.test(SYR_PSYCH.rallyBlock(s, e, e) || ""), "#101 Anxious: an Elephant can't Rally itself");
+    giveCustom(F, "p2-u3", "Hastyadhyakṣa");
+    ok(!/Anxious/.test(SYR_PSYCH.rallyBlock(s, e, e) || ""), "#101 Hastyadhyakṣa: it may Rally itself", SYR_PSYCH.rallyBlock(s, e, e) || "");
     return F;
   });
 

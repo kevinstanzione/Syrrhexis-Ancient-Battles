@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.54.2",
+    "version": "0.54.3",
     "synced": "2026-12-28",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -8907,7 +8907,7 @@ window.NHB_DATA = {
             "Terrify Non-Elephant"
           ],
           "custom": {
-            "Hastyadhyakṣa": "This unit may Rally friendly Elephant units as if it were an Elephant unit. While it includes a Commander, it may Rally them within 18” instead of 12”."
+            "Hastyadhyakṣa": "This unit may Rally friendly Elephant units as if it were an Elephant unit. While it includes a Commander, it may Rally them within 18” instead of 12”. This unit may Rally itself, which other Elephant units cannot."
           },
           "weapons": {
             "Cāpa": [

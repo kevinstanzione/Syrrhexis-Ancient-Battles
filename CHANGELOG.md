@@ -6,6 +6,11 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.54.3 — 2026-12-28
+
+- **Elephants cannot Rally themselves.** Only another Elephant unit can Rally them, as Anxious already said. The digital table wrongly let them try (RULINGS #101). Updated in the builder's rules glossary, the Quick Reference and the table; the rulebook wording is queued for its next update.
+- **Hastyadhyakṣa** (Rājahastin Retinue): the unit may Rally itself, which other Elephant units cannot. Points unchanged.
+
 ## 0.54.2 — 2026-12-28
 
 - **Carman** (Mauryan hide shield): the Hold bonus now counts only against Shooting attacks. Armor 1, +1 against Shooting attacks, or +2 while the unit has a Hold Action Token; no Hold bonus in Melee. It was better than or equal to a normal Shield in every case. Affects the Carmin, the Maula Retinue's Kunta and Carman option, and the Ratha.

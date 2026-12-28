@@ -780,11 +780,12 @@ window.SYR_CARDS = (function () {
     if (custom(u, "Sons of Mars")) out.push({ label: "Sons of Mars", v: 1 });
     return out;
   }
-  // Rally restrictions from unit rules, and Elephants' Anxious (only Elephants Rally Elephants).
+  // Rally restrictions from unit rules, and Elephants' Anxious (only other Elephants Rally Elephants; #101: they can't Rally themselves, except with Hastyadhyakṣa).
   function ruleRallyBlock(s, by, t) {
     const self = by.id === t.id, rg = u => hasChar(u, "Ranger Captain") || hasChar(u, "Tribal Leader");
     if (custom(t, "Fickle") && !rg(by)) return self ? "Fickle: it can't Rally itself without a Ranger Captain or Tribal Leader" : "Fickle: only a unit with a Ranger Captain or Tribal Leader can Rally it";
     if (!self && custom(t, "Sons of Mars") && by.stats.rules.includes("Noble")) return "Sons of Mars: Noble units can't Rally it";
+    if (self && t.type === "Elephant" && !custom(t, "Hastyadhyakṣa")) return "Anxious: an Elephant unit can't Rally itself";
     if (!self && t.type === "Elephant" && by.type !== "Elephant" && !custom(by, "Hastyadhyakṣa")) return "Anxious: only Elephant units can Rally Elephants";
     return null;
   }
