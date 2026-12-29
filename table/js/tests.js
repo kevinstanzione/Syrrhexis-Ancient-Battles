@@ -3227,7 +3227,7 @@
   });
 
   test("2v2 Activation: both teammates flip, the team picks the order, one after the other", ok => {
-    const F = battle2v2(22, { reserve: ["p2b-u8", "p1a-u5"] }); F.d("round/start", {}); orders2v2(F);
+    const F = battle2v2(22, { reserve: ["p2b-u7", "p1a-u5"] }); F.d("round/start", {}); orders2v2(F);
     const p = F.st().turn.active, q = SU.other(p), t = () => F.st().turn;
     F.d("activation/flip", { player: p });
     const pr = t().pair;

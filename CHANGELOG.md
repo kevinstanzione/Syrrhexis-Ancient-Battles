@@ -6,6 +6,17 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.55.3 — 2026-12-28
+
+Bows, crossbows and slings cost more on foot and cavalry units, in line with the damage they do and how far they reach. In test games, armies made mostly of archers won nearly every game at the old prices. Chariots and elephants keep their prices for now.
+
+- **Units that start with a bow or sling:** mostly +1 to +6 points per model. The price still includes the starting weapon.
+- **Bows and slings bought as options** cost about 3 points more per model.
+- **Trading a bow for a melee weapon or javelins** now gives points back, so the unit costs what it did before. The builder shows these swaps with a minus, such as −4/model.
+- **Aga-ús Retinue:** the Heavy Shield loadout costs +1 per model.
+
+The digital table's sample armies were trimmed to fit 2000 points, and the 2v2 ones to fit 1250.
+
 ## 0.55.2 — 2026-12-28
 
 War engines cost more. They shoot once however many Engineers crew them, so most of the price is now in the engine and each extra Engineer is cheaper. In 2000-point test games, armies made only of small-crew engines won too easily at the old prices.

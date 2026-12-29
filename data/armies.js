@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.55.2",
+    "version": "0.55.3",
     "synced": "2026-12-28",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -361,7 +361,7 @@ window.NHB_DATA = {
           "desc": "Akkadian and Elamite archers",
           "move": 7,
           "training": 5,
-          "points": 10,
+          "points": 13,
           "comps": [
             [
               4,
@@ -578,7 +578,7 @@ window.NHB_DATA = {
           "desc": "slingers",
           "move": 7,
           "training": 5,
-          "points": 10,
+          "points": 13,
           "range": [
             8,
             12
@@ -1041,7 +1041,7 @@ window.NHB_DATA = {
           "desc": "formed archers",
           "move": 6,
           "training": 5,
-          "points": 11,
+          "points": 14,
           "comps": [
             [
               4,
@@ -2088,7 +2088,7 @@ window.NHB_DATA = {
           "desc": "Hittite archers",
           "move": 7,
           "training": 5,
-          "points": 11,
+          "points": 14,
           "comps": [
             [
               4,
@@ -2145,7 +2145,7 @@ window.NHB_DATA = {
           "desc": "archers from Arzawa",
           "move": 7,
           "training": 4,
-          "points": 10,
+          "points": 13,
           "comps": [
             [
               4,
@@ -2319,7 +2319,7 @@ window.NHB_DATA = {
                     "Kuš.Daluš",
                     "Gír"
                   ],
-                  "c": 1
+                  "c": 4
                 }
               ]
             },
@@ -2661,7 +2661,7 @@ window.NHB_DATA = {
           "desc": "archers behind tall shields",
           "move": 6,
           "training": 6,
-          "points": 13,
+          "points": 14,
           "comps": [
             [
               3,
@@ -3089,7 +3089,7 @@ window.NHB_DATA = {
           "desc": "Aramean tribal bowmen",
           "move": 7,
           "training": 5,
-          "points": 9,
+          "points": 12,
           "comps": [
             [
               4,
@@ -3216,7 +3216,7 @@ window.NHB_DATA = {
           "desc": "armored slingers",
           "move": 7,
           "training": 5,
-          "points": 12,
+          "points": 15,
           "comps": [
             [
               3,
@@ -3283,7 +3283,7 @@ window.NHB_DATA = {
           "desc": "horse archers riding in pairs",
           "move": 10,
           "training": 6,
-          "points": 15,
+          "points": 16,
           "comps": [
             [
               1,
@@ -3619,7 +3619,7 @@ window.NHB_DATA = {
           "desc": "spearmen with bows",
           "move": 6,
           "training": 6,
-          "points": 15,
+          "points": 16,
           "comps": [
             [
               4,
@@ -3880,7 +3880,7 @@ window.NHB_DATA = {
           "desc": "skirmishing archers",
           "move": 7,
           "training": 5,
-          "points": 13,
+          "points": 17,
           "range": [
             6,
             12
@@ -3931,7 +3931,7 @@ window.NHB_DATA = {
           "desc": "the king’s archer guard",
           "move": 6,
           "training": 7,
-          "points": 15,
+          "points": 20,
           "comps": [
             [
               1,
@@ -4202,7 +4202,7 @@ window.NHB_DATA = {
           "desc": "shieldbearers and archers",
           "move": 6,
           "training": 6,
-          "points": 15,
+          "points": 18,
           "comps": [
             [
               4,
@@ -4430,7 +4430,7 @@ window.NHB_DATA = {
           "desc": "the Immortals",
           "move": 6,
           "training": 7,
-          "points": 18,
+          "points": 22,
           "comps": [
             [
               3,
@@ -4466,14 +4466,14 @@ window.NHB_DATA = {
                   "w": [
                     "Dargāršti"
                   ],
-                  "c": 1
+                  "c": -3
                 },
                 {
                   "name": "Aršti throwing spear",
                   "w": [
                     "Aršti"
                   ],
-                  "c": 0
+                  "c": -4
                 }
               ]
             }
@@ -4661,7 +4661,7 @@ window.NHB_DATA = {
                   "w": [
                     "Fradaxšanā"
                   ],
-                  "c": 0
+                  "c": 3
                 }
               ]
             }
@@ -4777,7 +4777,7 @@ window.NHB_DATA = {
                   "w": [
                     "Θanu"
                   ],
-                  "c": 1
+                  "c": 4
                 }
               ]
             },
@@ -5098,7 +5098,7 @@ window.NHB_DATA = {
           "desc": "Saka horse archers",
           "move": 12,
           "training": 5,
-          "points": 20,
+          "points": 24,
           "comps": [
             [
               2,
@@ -5134,14 +5134,14 @@ window.NHB_DATA = {
                   "w": [
                     "Sagaris"
                   ],
-                  "c": 1
+                  "c": -3
                 },
                 {
                   "name": "Aršti throwing spear",
                   "w": [
                     "Aršti"
                   ],
-                  "c": 0
+                  "c": -4
                 }
               ]
             },
@@ -5879,7 +5879,7 @@ window.NHB_DATA = {
           "desc": "archers",
           "move": 7,
           "training": 5,
-          "points": 11,
+          "points": 14,
           "comps": [
             [
               4,
@@ -5949,7 +5949,7 @@ window.NHB_DATA = {
           "desc": "expert slingers",
           "move": 7,
           "training": 5,
-          "points": 12,
+          "points": 16,
           "range": [
             4,
             10
@@ -6031,7 +6031,7 @@ window.NHB_DATA = {
                   "w": [
                     "Sphendónē"
                   ],
-                  "c": 0
+                  "c": 3
                 }
               ]
             }
@@ -7563,7 +7563,7 @@ window.NHB_DATA = {
           "desc": "crossbowmen",
           "move": 6,
           "training": 5,
-          "points": 13,
+          "points": 19,
           "comps": [
             [
               4,
@@ -7635,7 +7635,7 @@ window.NHB_DATA = {
           "desc": "vanguard archers",
           "move": 7,
           "training": 5,
-          "points": 10,
+          "points": 13,
           "range": [
             8,
             15
@@ -7663,7 +7663,7 @@ window.NHB_DATA = {
                   "w": [
                     "Na"
                   ],
-                  "c": 1
+                  "c": 4
                 }
               ]
             }
@@ -7710,7 +7710,7 @@ window.NHB_DATA = {
           "desc": "Ba tiger hunters",
           "move": 7,
           "training": 5,
-          "points": 13,
+          "points": 17,
           "range": [
             8,
             15
@@ -7768,7 +7768,7 @@ window.NHB_DATA = {
           "desc": "crossbow cavalry",
           "move": 12,
           "training": 6,
-          "points": 18,
+          "points": 22,
           "comps": [
             [
               2,
@@ -7800,7 +7800,7 @@ window.NHB_DATA = {
                   "w": [
                     "Kwəng"
                   ],
-                  "c": 0
+                  "c": -2
                 }
               ]
             }
@@ -8112,7 +8112,7 @@ window.NHB_DATA = {
           "desc": "longbow archers",
           "move": 6,
           "training": 5,
-          "points": 12,
+          "points": 15,
           "comps": [
             [
               4,
@@ -8485,7 +8485,7 @@ window.NHB_DATA = {
           "desc": "forest tribesmen",
           "move": 7,
           "training": 4,
-          "points": 9,
+          "points": 11,
           "range": [
             6,
             12
@@ -8515,7 +8515,7 @@ window.NHB_DATA = {
                   "w": [
                     "Prāsa"
                   ],
-                  "c": 0
+                  "c": -2
                 }
               ]
             }
@@ -10416,7 +10416,7 @@ window.NHB_DATA = {
                   "w": [
                     "Taballa"
                   ],
-                  "c": 0
+                  "c": 3
                 }
               ]
             }
@@ -11225,7 +11225,7 @@ window.NHB_DATA = {
           "desc": "auxiliary archers",
           "move": 7,
           "training": 5,
-          "points": 10,
+          "points": 13,
           "comps": [
             [
               3,
@@ -12286,7 +12286,7 @@ window.NHB_DATA = {
           "desc": "archers and slingers",
           "move": 7,
           "training": 5,
-          "points": 10,
+          "points": 12,
           "range": [
             10,
             15
@@ -13354,7 +13354,7 @@ window.NHB_DATA = {
         "type": "Light Warrior",
         "move": 7,
         "training": 6,
-        "points": 13,
+        "points": 16,
         "comps": [
           [
             4,
@@ -13416,7 +13416,7 @@ window.NHB_DATA = {
         "type": "Skirmishing Warrior",
         "move": 7,
         "training": 4,
-        "points": 12,
+        "points": 18,
         "range": [
           8,
           14
@@ -13446,7 +13446,7 @@ window.NHB_DATA = {
                   "Nizak",
                   "Dašoyn"
                 ],
-                "c": 0,
+                "c": -6,
                 "shield": "Shield"
               },
               {
@@ -13455,7 +13455,7 @@ window.NHB_DATA = {
                   "Parsatik",
                   "Dašoyn"
                 ],
-                "c": 1,
+                "c": -2,
                 "shield": "Shield"
               }
             ]
@@ -13547,7 +13547,7 @@ window.NHB_DATA = {
           {
             "label": "Nỏ crossbow (replaces Rìu Xéo)",
             "kind": "count",
-            "c": 2,
+            "c": 6,
             "w": [
               "Nỏ"
             ],
@@ -13616,7 +13616,7 @@ window.NHB_DATA = {
         "type": "Skirmishing Warrior",
         "move": 7,
         "training": 5,
-        "points": 12,
+        "points": 16,
         "range": [
           5,
           10
@@ -13675,7 +13675,7 @@ window.NHB_DATA = {
         "desc": "Kushite archers",
         "move": 7,
         "training": 5,
-        "points": 13,
+        "points": 17,
         "range": [
           6,
           12
@@ -13889,7 +13889,7 @@ window.NHB_DATA = {
         "type": "Skirmishing Cavalry",
         "move": 14,
         "training": 5,
-        "points": 22,
+        "points": 26,
         "range": [
           4,
           7
@@ -14048,7 +14048,7 @@ window.NHB_DATA = {
         "type": "Skirmishing Cavalry",
         "move": 8,
         "training": 5,
-        "points": 18,
+        "points": 23,
         "range": [
           2,
           5
@@ -14078,7 +14078,7 @@ window.NHB_DATA = {
                 "w": [
                   "Rumḥā"
                 ],
-                "c": 0
+                "c": -5
               }
             ]
           },

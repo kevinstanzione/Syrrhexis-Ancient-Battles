@@ -3,6 +3,8 @@
   const R = NHB_RULES;
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  // A swap may cost less than the default gear it replaces: +3 or −3.
+  const signed = v => (v < 0 ? `−${-v}` : `+${v || 0}`);
   const clean = s => String(s || "").replace(/\s*Note:.*$/i, "").replace(/\s+$/, "").replace(/\.$/, "");
   let uidSeq = 1;
   const newUid = () => "u" + (Date.now().toString(36)) + (uidSeq++);
@@ -211,17 +213,17 @@
       if (o.kind === "swap") {
         return `<div class="field"><label class="label" for="sw-${sel.uid}-${oi}">${esc(o.label)}</label>
           <select id="sw-${sel.uid}-${oi}" data-act="swap" data-i="${idx}" data-o="${oi}">${o.choices.map((c, ci) =>
-            `<option value="${ci}" ${ci === ((sel.swaps || {})[oi] || 0) ? "selected" : ""}>${esc(c.name)}${c.also ? ` (replaces ${esc(c.also)})` : ""}${c.c ? ` (+${c.c}/model${o.part ? " in these ranks" : ""})` : ""}</option>`).join("")}</select></div>`;
+            `<option value="${ci}" ${ci === ((sel.swaps || {})[oi] || 0) ? "selected" : ""}>${esc(c.name)}${c.also ? ` (replaces ${esc(c.also)})` : ""}${c.c ? ` (${signed(c.c)}/model${o.part ? " in these ranks" : ""})` : ""}</option>`).join("")}</select></div>`;
       }
       if (o.kind === "count") {
         const n = NHB.models(u, sel), k = Math.min(n, (sel.counts || {})[oi] || 0), cap = o.with ? NHB.carriersOf(u, sel, o.with) : n;
-        return `<div class="field"><span class="label">${esc(o.label)} · +${o.c} each</span>
+        return `<div class="field"><span class="label">${esc(o.label)} · ${signed(o.c)} each</span>
           <div class="stepper"><button data-act="cdec" data-i="${idx}" data-o="${oi}" aria-label="Fewer">−</button><span class="num">${k} / ${cap}</span><button data-act="cinc" data-i="${idx}" data-o="${oi}" aria-label="More">+</button></div></div>`;
       }
       const off = lo.disabled[oi];
       const on = !off && (sel.adds || {})[oi];
       return `<label class="check ${off ? "off" : ""}"><input type="checkbox" id="ad-${sel.uid}-${oi}" data-act="add" data-i="${idx}" data-o="${oi}" ${on ? "checked" : ""} ${off ? "disabled" : ""}>
-        ${esc(o.label)} <span class="num">+${o.c}/model</span>${off ? ` <span class="label">${o.ifWeapon ? `only with ${esc(o.ifWeapon)}` : `not with ${esc(o.unlessWeapon)}`}</span>` : ""}</label>`;
+        ${esc(o.label)} <span class="num">${signed(o.c)}/model</span>${off ? ` <span class="label">${o.ifWeapon ? `only with ${esc(o.ifWeapon)}` : `not with ${esc(o.unlessWeapon)}`}</span>` : ""}</label>`;
     }).join("");
     // Mḥšbm (Hannibal's Forces): the Commander may take the Mercenary rule away from one unit of the army list.
     const pm = !sel.src && army().paymasters;

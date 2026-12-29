@@ -107,7 +107,7 @@ def pts(c):
 def per_model(c, u=None):
     t = (u or {}).get('type', '')
     each = 'Elephant' if t == 'Elephant' else 'Chariot' if t == 'Chariot' else 'model'
-    return '(free)' if not c else f"(+{c} {'pt' if c == 1 else 'pts'} per {each})"
+    return '(free)' if not c else f"({'+' if c > 0 else '−'}{abs(c)} {'pt' if abs(c) == 1 else 'pts'} per {each})"
 
 
 def title(s):
