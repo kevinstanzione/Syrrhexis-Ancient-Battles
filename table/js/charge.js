@@ -185,16 +185,30 @@ window.SYR_CHARGE = (function () {
     r.wall = { id: wall.id, name: wall.name };
     r.notes.push(`${target.name} is behind ${wall.name}: the charge stops at the wall and ${target.name} defends it`);
     // The charger stops at the wall.
+    let endPoly, sweep, dirV;
     if (u.order === "closed") {
       const p0 = r.align ? M.turnPose(u, u, r.align.dir, r.align.deg) : { x: u.x, y: u.y, facing: u.facing }, f = G.forward(p0.facing);
       const tw = firstContact(t => trayAt(u, shift(p0, f, t)), W, r.distance + 0.1);
       if (tw == null) return failed;
       r.spent = r.spent - (r.distance || 0) + tw; r.pose = shift(p0, f, tw); r.distance = tw;
+      endPoly = trayAt(u, r.pose); sweep = M.sweepForward(u, p0, tw); dirV = f;
     } else {
       const lp = r.leaderPose, L = u.models[lp.i], v = { x: lp.x - L.x, y: lp.y - L.y }, len = Math.hypot(v.x, v.y) || 1, uv = { x: v.x / len, y: v.y / len };
       const tw = firstContact(t => G.rectCorners(L.x + uv.x * t, L.y + uv.y * t, L.w, L.d, lp.facing), W, len + 0.1);
       if (tw == null) return failed;
       r.leaderPose = Object.assign({}, lp, { x: L.x + uv.x * tw, y: L.y + uv.y * tw }); r.distance = tw;
+      const at = t => G.rectCorners(L.x + uv.x * t, L.y + uv.y * t, L.w, L.d, lp.facing);
+      endPoly = at(tw); sweep = M.hull(at(0).concat(endPoly)); dirV = uv;
+    }
+    // The Bump was planned for contact with the enemy: plan it again for the stop at the wall
+    // (AI vs AI, 2026-12-29: a charger stopped on top of the friend it had Bumped).
+    const bumps = r.bumps; r.bumps = [];
+    for (const old of bumps) {
+      const b = s.units[old.unit];
+      if (!M.pathBody(b, u).some(p => G.polysOverlap(p, sweep))) { r.notes = r.notes.filter(n => n !== `${b.name} is Bumped aside`); continue; }   // beyond the wall: not in the way
+      const nb = b.order === "closed" ? bumpClosed(s, u, b, sweep, endPoly, r.bumpPref) : bumpOpen(s, u, b, endPoly, dirV, r.bumpPref);
+      if (!nb) { failed.fail = `${b.name} has no room to be Bumped aside`; return failed; }
+      r.bumps.push(nb);
     }
     // The defender is drawn up to the wall.
     const mvT = M.moveValue(target);

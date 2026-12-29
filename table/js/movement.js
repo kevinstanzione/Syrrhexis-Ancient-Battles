@@ -485,9 +485,11 @@ window.SYR_MOVE = (function () {
     // A move that goes nowhere is the "undone" move of the rules: the unit stays where it began and
     // keeps its action, even if it began within 1" of an enemy (say, after a Melee ended) or on a wall.
     const still = !((plan && plan.steps) || []).length, stays = action !== "hold" && still;
-    if (!fp.every(p => onBoard(state, p))) end.add("would end off the board");
+    // (A Flee move or a Pile In can leave a corner just past the edge: found by AI vs AI.)
+    if (!still && !fp.every(p => onBoard(state, p))) end.add("would end off the board");
     const hit = others(state, u).find(o => U.footprints(o).some(z => fp.some(a => G.polysOverlap(a, z))));
-    if (hit) end.add(`would end on top of ${hit.name}`);
+    // (A unit that stays where it stands is never refused for it either: it could never act again.)
+    if (hit && !still) end.add(`would end on top of ${hit.name}`);
     state.terrain.features.forEach(f => {
       if (T.isGround(f) || f.cardId === "lilia") return;
       if (f.kind === "trench" && inPlace) return;

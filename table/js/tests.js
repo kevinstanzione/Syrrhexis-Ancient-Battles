@@ -1211,6 +1211,11 @@
     ok(moved.ok, "turn (a corner past the edge), then move back wholly onto the board: allowed", moved.errors.join("; "));
     const held = SYR_MOVE.simulate(F.st(), "p1-u4", { action: "hold", steps: [{ t: "face", i, facing: 45 }] });
     ok(!held.ok && held.errors.some(e => /off the board/.test(e)), "a Hold turn that leaves a corner off the board is refused", held.errors.join("; "));
+    // A unit left with a corner past the edge may still Hold or stay where it stands, or it could never act again.
+    const past = JSON.parse(JSON.stringify(F.st()));
+    past.units["p1-u4"].models.forEach(x => { x.x -= 0.22; });
+    ok(Math.min(...past.units["p1-u4"].models.map(x => x.x - x.w / 2)) < -0.1, "(a model is 0.2″ past the edge)");
+    ["hold", "standard"].forEach(k => { const r = SYR_MOVE.simulate(past, "p1-u4", { action: k, steps: [] }); ok(r.ok, `already partly off the board: ${k} without moving is allowed`, r.errors.join("; ")); });
     return F;
   });
 
@@ -1254,6 +1259,51 @@
     const rec = F.st().combatLog.filter(r => r.kind === "melee").slice(-1)[0], mine = rec.strikes.filter(x => x.unit === "p1-u1");
     ok(mine.length && mine.every(x => x.weapon !== "Collision" && !(x.strMods || []).some(m => m.label === "Charge")), "the wall breaks the Charge: no +1 Strength, no Collision", mine.map(x => `${x.weapon} ${(x.strMods || []).map(m => m.label).join("/")}`).join("; "));
     return F;
+  });
+
+  test("Charging an enemy behind a wall: a friend Bumped on the way ends clear of where the charger stops", ok => {
+    // From an AI vs AI game: the Bump was planned for contact with the enemy, but the charger stops at
+    // the wall, short of that, and landed on the friend; neither could act again.
+    let tried = 0;
+    for (const back of [1.2, 1.8, 2.4]) for (const dx of [-2, 0, 2]) {
+      const F = fight(193, F => {
+        addWall(F, 38, 27, 0); pose(F, "p2-u2", 38, 24, 180); pose(F, "p1-u1", 38, 34, 0);
+        poseOpen(F, "p1-u4", 38 + dx, 27.25 + back, 0);
+      }, { p1: "p1-u1" });
+      turnOf(F, "p1"); if (audit(F.st()).length) continue;
+      F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" });
+      const c = lastCharge(F); if (!c || !c.ok || !c.wall || !c.notes.some(n => /Bumped aside/.test(n))) continue;
+      tried++;
+      ok(!audit(F.st()).length, `no overlaps (friend ${back}″ from the wall, ${dx}″ across)`, audit(F.st()).join("; "));
+    }
+    ok(tried > 0, "at least one such Charge went in", tried);
+  });
+
+  test("A unit that already overlaps another may still Hold or stay where it is", ok => {
+    // Hand placement refuses an overlap, so the scene is set straight in the state.
+    ["hold", "standard"].forEach(action => {
+      const F = fight(194, F => { pose(F, "p1-u1", 38, 34, 0); }, { p1: "p1-u1" });
+      const id = turnOf(F, "p1"), x = F.u("p1-u4"), c = U.centre(x), here = F.u("p1-u1");
+      x.models.forEach(m => { if (m.x != null) { m.x += here.x - c.x; m.y += here.y - c.y; } }); x.x = here.x; x.y = here.y;
+      if (!ok(id === "p1-u1" && audit(F.st()).some(t => /overlaps/.test(t)), "the scene: the Hoplîtai stand on the Psiloí", `${id}; ${audit(F.st()).join("; ")}`)) return;
+      const mv = SYR_MOVE.simulate(F.st(), id, { action: "standard", steps: [{ t: "fwd", d: 0.2 }] });
+      ok(!mv.ok && mv.endIssues.some(t => /on top of/.test(t)), `a move that still ends on top of them is refused`, mv.endIssues.join("; "));
+      const r = SYR_MOVE.simulate(F.st(), id, { action, steps: [] });
+      ok(r.ok, `${action} without moving is allowed`, r.errors.concat(r.endIssues).join("; "));
+    });
+    return null;
+  });
+
+  test("Weapon text: Sunder \"against units with a Shield\" does nothing to a unit without one", ok => {
+    [true, false].forEach(shield => {
+      const F = fight(195, F => { headOn(F); const w = F.u("p1-u1").stats.weapons; Object.keys(w).forEach(k => { w[k] = Object.assign({}, w[k], { ability: "Sunder (1) against units with a Shield" }); });
+        const t = F.u("p2-u2"); t.stats.shield = shield ? "Test shield" : null; t.stats.armor = Object.assign({}, t.stats.armor, { value: 3, parts: null }); }, { p1: "p1-u1", p2: "p2-u2" });
+      turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" }); holdRest(F);
+      F.d("melee/resolve", { melee: F.st().turn.combat.melees[0].id, choices: {} });
+      const x = F.st().combatLog.slice(-1)[0].strikes.find(q => q.unit === "p1-u1" && q.weapon !== "Collision");
+      ok(x && x.armor - x.armorAfter === (shield ? 1 : 0), shield ? "with a Shield: Armor 3 counts as 2" : "without one: Armor 3 stays 3", x && `${x.armor} to ${x.armorAfter}`);
+    });
+    return null;
   });
 
   // Round 2: Orders and on to `p`'s next activation.
@@ -3044,6 +3094,9 @@
     F.d("melee/resolve", { melee: ms[0].id, choices: {} });
     const rec = F.st().combatLog.slice(-1)[0], mine = rec.strikes.filter(x => x.unit === "p2-u2").map(x => x.weapon);
     ok(mine.includes("Tepoztōpīlli") && mine.includes("Mācuahuitl"), "in the Melee the spear and the Mācuahuitl both strike", mine.join(", "));
+    const hop = SYR_COMBAT.armorNow(F.u("p1-u1"), { kind: "melee", strength: 4 }).value, mods = n => rec.strikes.find(x => x.unit === "p2-u2" && x.weapon === n).strMods;
+    ok(hop >= 3 && mods("Tepoztōpīlli").some(m => m.v === -1 && /Armor 3/.test(m.label)), "against the Hoplîtai's Armor 3 the spear loses 1 Strength", `Armor ${hop}; ${JSON.stringify(mods("Tepoztōpīlli"))}`);
+    ok(!mods("Mācuahuitl").some(m => /Cleaving|Armor 3/.test(m.label)), "and the Mācuahuitl gets no Cleaving Blade bonus", JSON.stringify(mods("Mācuahuitl")));
     return F;
   });
 

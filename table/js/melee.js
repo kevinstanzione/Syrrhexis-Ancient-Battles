@@ -303,6 +303,9 @@ window.SYR_MELEE = (function () {
         // Cleaving Blade (X): +2 Strength unless the target's Armor is X or more (always against Elephants).
         const cleave = /Cleaving Blade \((\d+)\)/.exec(p.ability || "");
         if (cleave && (t.type === "Elephant" || C.armorNow(t, { kind: "melee", strength: +p.strength }).value < +cleave[1])) strMods.push({ label: `Cleaving Blade (${cleave[1]})`, v: 2 });
+        // "-1 Strength against Armor 3 or Greater" (the Aztec Tepoztōpīlli).
+        const blunt = /-(\d+) Strength against Armor (\d+) or Greater/i.exec(p.ability || "");
+        if (blunt && C.armorNow(t, { kind: "melee", strength: +p.strength }).value >= +blunt[2]) strMods.push({ label: `${p.name} against Armor ${blunt[2]}+`, v: -blunt[1] });
         const acc = baseAcc + accMods.reduce((a, m) => a + m.v, 0);
         const str = (+p.strength || 0) + strMods.reduce((a, m) => a + m.v, 0);
         let saveMods = 0; const saveNotes = [];
@@ -312,7 +315,7 @@ window.SYR_MELEE = (function () {
         const tChoice = (choices && choices[t.id]) || {}, tW = meleeWeapons(t).find(x => x.name === (tChoice.weapon || defaultWeapon(s, t)));
         const parry = (tW && /Parrying Blade/.test(tW.ability) && SYR_CARDS.holding(s, t) ? 1 : 0) + (SYR_CARDS.setSpears(s, t) ? 1 : 0) + SYR_CARDS.armorBonus(s, t);
         const r = C.attack(s, { kind: "melee", attacks, accuracy: acc, strength: str, profileStrength: +p.strength,
-          hitDieMod: CH.phalanxActive(s, t) ? 1 : 0, sunder: numRule(p, "Sunder"), saveMods, armorBonus: parry, armorBonusWhy: "Parrying Blade on Hold",
+          hitDieMod: CH.phalanxActive(s, t) ? 1 : 0, sunder: sunderOf(p, t), saveMods, armorBonus: parry, armorBonusWhy: "Parrying Blade on Hold",
           suppressionPerHit: Math.max(0, (/Melee Suppression/.test(p.ability) ? 1 : 0) + cmm.supp), target: t, from: U.centre(u), noGainHit: g.noGainHit, noGainWound: g.noGainWound, noGain: !!u.isWarmachine });
         Object.assign(r, { unit: u.id, target: t.id, weapon: p.name, length: p.length, firstBlood: g.firstBlood || 0, accMods, strMods, saveNotes, phalanx: CH.phalanxActive(s, t) });
         if (r.suppression) SYR_ROUNDS.loseMorale(s, t.owner, r.suppression, `Melee Suppression on ${t.name}`);
@@ -347,6 +350,8 @@ window.SYR_MELEE = (function () {
     return rec;
   }
   const numRule = (w, name) => { const m = new RegExp(name + " \\((\\d+)\\)").exec(w.ability || ""); return m ? +m[1] : 0; };
+  // Sunder (X), or "Sunder (X) against units with a Shield" (the Egyptian Ḫpš): only against those.
+  const sunderOf = (w, t) => (/Sunder \(\d+\) against units with a Shield/i.test(w.ability || "") && !t.stats.shield ? 0 : numRule(w, "Sunder"));
 
   function meleeAccMods(s, u, t) {
     const out = [];
