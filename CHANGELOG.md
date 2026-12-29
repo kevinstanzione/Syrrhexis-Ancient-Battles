@@ -6,6 +6,18 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.55.2 — 2026-12-28
+
+War engines cost more. They shoot once however many Engineers crew them, so most of the price is now in the engine and each extra Engineer is cheaper. In 2000-point test games, armies made only of small-crew engines won too easily at the old prices.
+
+| | Engine | Per Engineer | Smallest crew |
+|---|---|---|---|
+| Scorpiō | 34 → 90 | 12 → 6 | 70 → 108 (3) |
+| Oxybeleîs | 30 → 88 | 11 → 6 | 63 → 106 (3) |
+| Carroballista | 30 → 72 | 12 → 6 | 54 → 84 (2) |
+
+The digital table's sample armies The Successors, The Legion and Frontier Field Force were trimmed to fit 2000 points.
+
 ## 0.55.1 — 2026-12-28
 
 - Fixed: choosing a crew weapon for the Qin **Ləngs** and **Ka Ləngs Retinue** removed their Krak halberd and Horses, and choosing a weapon for the Sumerian **Martu** removed their Pāšum axe. They keep them now, as their profiles say. Points are unchanged.

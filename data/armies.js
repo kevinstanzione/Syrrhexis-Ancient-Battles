@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.55.1",
+    "version": "0.55.2",
     "synced": "2026-12-28",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -7118,8 +7118,8 @@ window.NHB_DATA = {
           "desc": "light bolt-thrower",
           "move": 5,
           "training": 6,
-          "points": 11,
-          "engine": 30,
+          "points": 6,
+          "engine": 88,
           "engineUS": 3,
           "range": [
             3,
@@ -11597,8 +11597,8 @@ window.NHB_DATA = {
           "desc": "light bolt-thrower",
           "move": 5,
           "training": 6,
-          "points": 12,
-          "engine": 34,
+          "points": 6,
+          "engine": 90,
           "engineUS": 3,
           "range": [
             3,
@@ -11653,8 +11653,8 @@ window.NHB_DATA = {
           "desc": "cart-mounted bolt-thrower",
           "move": 6,
           "training": 6,
-          "points": 12,
-          "engine": 30,
+          "points": 6,
+          "engine": 72,
           "engineUS": 3,
           "range": [
             2,

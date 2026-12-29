@@ -243,7 +243,7 @@ window.SYR_SAMPLES = { lists: [
       { unitId: "greek-hoplites", src: "mercs", comp: 1, chars: { 0: "Lead Captain" } },
       { unitId: "thureophoroi", comp: 0, adds: { 0: true }, chars: { 0: "Lead Captain", 1: "Standard Bearer" } },
       { unitId: "cataphract", src: "mercs", comp: 1, chars: { 0: "Lead Captain" } },
-      { unitId: "tarantinoi", count: 7, chars: { 0: "Lead Captain" } },
+      { unitId: "tarantinoi", count: 5, chars: { 0: "Lead Captain" } },
       { unitId: "elephantes", comp: 0, adds: { 0: true } },
       { unitId: "oxybeleis", count: 3, chars: { 0: "Lead Captain" } }
     ] },
@@ -373,14 +373,14 @@ window.SYR_SAMPLES = { lists: [
     commands: ["triplex-acies", "impetus", "fulcum", "follow-the-eagle", "hold-the-line", "sappers"],
     units: [
       { unitId: "legionarius", comp: 0, chars: { 0: "Lead Captain", 1: "Rear Captain", 3: "Musician" } },
-      { unitId: "legionarius", comp: 0, chars: { 0: "Lead Captain", 2: "Standard Bearer", 3: "Musician" } },
+      { unitId: "legionarius", comp: 0, chars: { 0: "Lead Captain", 2: "Standard Bearer" } },
       { unitId: "legionarius-retinue", comp: 0, chars: { 0: "Lead Captain", 2: "Army Standard Bearer" } },
       { unitId: "veteranus", comp: 0, chars: { 0: "Lead Captain", 1: "Rear Captain" } },
       { unitId: "praetoriani-retinue", comp: 0, chars: { 0: "Lead Captain", 1: "Commander" } },
       { unitId: "auxilia", comp: 0, chars: { 0: "Lead Captain", 1: "Standard Bearer" } },
       { unitId: "auxilia", comp: 0, swaps: { 0: 1 }, chars: { 0: "Lead Captain", 3: "Ranger Captain" } },
-      { unitId: "sagittarius", comp: 0, swaps: { 0: 1 }, chars: { 0: "Volleymaster" } },
-      { unitId: "scorpio", count: 4, chars: { 0: "Lead Captain" } }
+      { unitId: "sagittarius", comp: 0, chars: { 0: "Volleymaster" } },
+      { unitId: "scorpio", count: 3, chars: {} }
     ] },
   { id: "rome-b", name: "Frontier Field Force", armyId: "rome", size: 2000,
     about: "Auxilia, cavalry and scouts with Numidian and Thracian allies.",
@@ -396,7 +396,7 @@ window.SYR_SAMPLES = { lists: [
       { unitId: "cohors-equitata-retinue", comp: 0, chars: { 0: "Lead Captain", 1: "Commander" } },
       { unitId: "explorator", comp: 0, adds: { 0: true, 1: true }, chars: { 0: "Birdmaster" } },
       { unitId: "numidian-javelineers", src: "mercs", count: 6, adds: { 0: true }, chars: { 0: "Lead Captain" } },
-      { unitId: "carroballista", count: 3, chars: { 0: "Lead Captain" } }
+      { unitId: "carroballista", count: 2, chars: {} }
     ] },
   { id: "aztec-a", name: "Eagles and Jaguars", armyId: "aztec", size: 2000,
     about: "Eagle and Jaguar warriors and Shorn Ones.",
