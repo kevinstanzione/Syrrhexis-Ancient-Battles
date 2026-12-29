@@ -2,6 +2,10 @@
 
 This is for a fresh Claude session picking up where the last one stopped. It was last updated on 2026-12-05 after round robin 8. **Start with "Latest state" just below**: the sections further down are older notes, kept for context.
 
+## Update 2026-12-28 (new AI)
+- **AI v0.11.121:** units make way for each other, fighters plan their route to an enemy, mounted units fight instead of shooting, and Scouts and Ambushers keep clear and shoot. It beat the old AI in 59% (±4) of 182 games. See the thirteenth playtest in `table/AI-MODE.md`.
+- 203 scenarios pass.
+
 ## Update 2026-12-10 (list builder session)
 - Builder 0.53.0 adds the Qin **Nga Tsut**, a Mixed Unit whose two weapon halves alternate by rank (`mixedLayout: "alternate"`, weaponModels kinds `odd`/`even`).
 - Table v0.11.101: `rankPartners` in melee.js makes a rank-based Mixed Unit's other part strike alongside the chosen weapon. That changes nothing for the existing front/rest units, whose second part shoots (Ṣāb Qašti, Sparabārā) or has no weapon (Eren's front rank).

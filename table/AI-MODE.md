@@ -334,6 +334,28 @@ AI v0.11.99. The same 32 games (8 Ambush armies × 4 opponents, 1500 points), lo
   - 8 refused moves, all a skirmish unit out of 1" Cohesion trying to Hold (the table lets it only move). Fixed in v0.11.100: the AI offers no Hold then.
 - **Next:** foot Scouts (Takabārā: −10.7 a game, 77% removed) with the same probe approach.
 
+### Thirteenth AI vs AI playtest (2026-12-28, getting units into the fight; new AI against old at 2000 points)
+AI v0.11.121, builder data before the 0.55.3 bow prices. One player used the new AI and the other the old one (v0.11.119), on 91 pairings of the sample lists, each played with the new AI on both sides.
+- **Result:** the new AI won 107 of 182 games (59%, ±4), with an Army Morale lead of 6.7 points (±3.1). No crashes, stuck games or refused moves.
+- **What changed:**
+  - *Making way:* whoever stands in a unit's way ahead gets the earlier Order Token, and shooters and skirmishers step aside for fighting units.
+  - *Fighters pick a quarry* (`quarry`, `eta`): the enemy worth fighting, weighed by how many activations it takes to reach it, turns included. Closed Order fighters plan turn, advance, turn again (`routes`).
+  - *Mounted units fight:* Elephants, Chariots and Cavalry that aren't Light or Skirmishing no longer count as shooters. The exception (Kevin): a Chariot whose only long weapon is a bow or crossbow is a missile platform.
+  - *Open Order shooters* find a way round friends and impassable terrain to a place they can shoot from (`lightRoutes`).
+  - *Scouts and Ambushers* (Kevin's way of playing them): a safe spot beside or behind a slow enemy, missiles from outside its Charge reach, a step away when it turns, and a flank or rear Charge only when it should win. Every choice is weighed in Army Morale (`raidWorth`). Light Warriors that Scout or Ambush go in Open Order. A foot Scout with no missile weapon deploys with the line.
+- **Units** (182 games, 1830 units a side):
+
+  | | Fought in melee, old → new | Removed, old → new | Army Morale caused per 100 pts, old → new |
+  |---|---|---|---|
+  | All units | 57% → 56% | 34% → 28% | 13.5 → 14.9 |
+  | Scouts and Ambushers | 79% → 51% | 57% → 41% | 20.7 → 38.4 |
+  | Mounted | 49% → 60% | 32% → 30% | 15.0 → 13.8 |
+  | Closed Order foot | 60% → 59% | 31% → 27% | 10.4 → 11.6 |
+  | Other Open Order foot | 42% → 36% | 32% → 20% | 33.7 → 30.8 |
+
+- **Findings:** most of the gain is Scouts and Ambushers, who shoot more and cause nearly twice as much. Mounted units reach melee more often but cause no more per point. 13% of units still neither fight nor shoot, the same as before.
+- Army Morale caused leaves out Break Tests and Fleeing, so it flatters shooters.
+
 ## First version scope
 - One difficulty level. The AI plays one side and uses a premade army list written for it, with an AI-friendly Command deck.
 - Later: building its own list, more difficulty levels (range error, less randomness, deeper look-ahead), two AI players (useful for automated test games), and better Command card play.

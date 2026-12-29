@@ -36,7 +36,13 @@ window.SYR_AIPLAY = (function () {
   const cmv = (s, u) => SYR_CHARGE.chargeMove(s, u);   // the Move a Charge doubles, bonuses included (#95, #96)
   const maxRange = u => Math.max(0, ...SYR_SHOOT.rangedWeapons(u).map(w => w.range || 0));
   // "Ranged" means its shooting is its main job: a weapon reaching 12" or more.
-  const isRanged = u => maxRange(u) >= 12;
+  // ...except Elephants, Chariots and (not Light or Skirmishing) Cavalry: they shoot on the
+  // way in, but their job is the Charge. Counted as shooters, they Held and shot all game.
+  // A chariot whose only long weapon is a bow or crossbow is a missile platform (Kevin): it has no spear, lance,
+  // halberd or javelin (Length 5+) to Charge with, only its horses and a sidearm. The rest fight, shooting as they come.
+  const missileChariot = u => M.family(u.type) === "Chariot" && maxRange(u) >= 12 && !Object.values(u.stats.weapons || {}).some(w => (SYR_SHOOT.parseLR(w.length).length || 0) >= 5);
+  const isShock = u => !u.isWarmachine && !missileChariot(u) && ["Cavalry", "Chariot", "Elephant"].includes(M.family(u.type)) && !/Light|Skirmishing/.test(u.type);
+  const isRanged = u => maxRange(u) >= 12 && !isShock(u);
   // An Open Order unit out of 1" Cohesion can't Hold: it must move (round robin 8: 8 refused Holds).
   const canHold = (s, u) => !u.rtdChild && !SYR_CARDS.cannotHold(s, u) && (u.order !== "open" || SYR_SETUP.cohesion(u));
   const deg = r => r * 180 / Math.PI;
@@ -58,7 +64,15 @@ window.SYR_AIPLAY = (function () {
       const n = nearest(s, u)[0], g = n ? guess(n.d) : 99, c = U.centre(u);
       return { id: u.id, charge: g <= 2 * cmv(s, u) ? 0 : 1, g, front: bottom ? s.board.h - c.y : c.y, screen: role(u) === "screen" ? 0 : 1 };
     }).sort((a, b) => a.charge - b.charge || (a.charge === 0 ? a.g - b.g : 0) || (Math.abs(a.front - b.front) > 1 ? b.front - a.front : a.screen - b.screen));
-    const assign = {}; list.forEach((x, i) => { assign[x.id] = i + 1; });
+    // Whoever stands in a unit's way ahead goes before it, whatever the order above says.
+    const ordered = [], seen = new Set(), byId = {}; list.forEach(x => { byId[x.id] = x; });
+    const put = x => {
+      if (seen.has(x.id)) return; seen.add(x.id);
+      { const u = s.units[x.id], way = wayAhead(s, u); if (way) list.forEach(y => { if (y.id !== x.id && !seen.has(y.id) && !SYR_CHARGE.locked(s, s.units[y.id]) && U.footprints(s.units[y.id]).some(q => G.polysOverlap(q, way))) put(byId[y.id]); }); }
+      ordered.push(x);
+    };
+    list.forEach(put);
+    const assign = {}; ordered.forEach((x, i) => { assign[x.id] = i + 1; });
     return { type: "orders/assign", payload: { player: p, assign }, say: "places its Order Tokens" };
   }
 
@@ -111,8 +125,8 @@ window.SYR_AIPLAY = (function () {
     let far = null;
     for (const align of aligns) {
       const p = SYR_CHARGE.plan(s, u.id, t.id, { align });
-      if (p.ok) return { align, side: p.arc || p.side || null, allowance: p.allowance, bumps: p.bumps || [] };
-      if (!far && /too far/.test(p.fail || "")) far = { align, side: null, allowance: p.allowance };
+      if (p.ok) return { align, side: p.arc || p.side || null, allowance: p.allowance, bumps: p.bumps || [], distance: p.distance };
+      if (!far && /too far/.test(p.fail || "")) far = { align, side: null, allowance: p.allowance, distance: p.distance };
     }
     return far;
   }
@@ -150,6 +164,7 @@ window.SYR_AIPLAY = (function () {
     // (Balance runs, 2026-12-03: both sides stopped just outside each other's Charge reach and
     // waited, so main lines often never met. Bolder by the round, and bolder still when behind.)
     pf.aggr *= 1 + 0.15 * Math.max(0, s.round - 2);
+    if (s.round >= 5) pf.minOdds *= 0.8;
     const pa = s.players[u.owner].army, pe = s.players[other(u.owner)].army;
     if (s.round >= 3 && pa.startMorale && pe.startMorale && pa.morale / pa.startMorale < pe.morale / pe.startMorale - 0.05) { pf.aggr *= 1.25; pf.caution *= 0.75; }
     // Low Training: more careful (Break tests are likelier to fail).
@@ -229,7 +244,83 @@ window.SYR_AIPLAY = (function () {
   const arcFrom = (o, v) => o.order === "closed" && o.tray ? SYR_SHOOT.arcOf(o, U.centre(v)) : "front";
   // How well placed a unit at `v` is to fight next activation. Standing in an enemy's flank or rear
   // is worth more, by how much that enemy suffers there (flankSens) and how much this unit likes it.
-  function prospects(s, u, v, pf) {
+  // Fighters (not shooters or skirmishers): which enemy is worth going for, and how long it takes.
+  const fighter = u => !isRanged(u) && !isLight(u) && ["line", "mounted"].includes(role(u)) && !u.isWarmachine;
+  // Worth of fighting `o`: odds, less for a heavy unit chasing skirmishers (they get away and pull it out of line).
+  function worth(u, o) {
+    if (o.isWarmachine && role(u) !== "mounted") return 0.3;
+    const chase = u.order === "closed" && o.order === "open" && /Skirmishing|Light/.test(o.type) ? 0.45 : 1;
+    return Math.min(2, power(u) / power(o)) * chase * (1 + 0.15 * (o.tokens.break || 0));
+  }
+  // Activations until a unit standing as `v` could make contact with `o`: 1 = it can Charge now.
+  // Counts the turns a Closed Order unit needs to line up (a Charge includes one of up to 45 degrees).
+  function eta(s, u, v, o) {
+    const g = gap(v, o), m = Math.max(2, mv(u)), reach = 2 * cmv(s, u) - 1;
+    if (v.order !== "closed" || !v.tray) return 1 + Math.max(0, g - reach) / (2 * m);
+    const a = U.centre(v), b = U.centre(o), f = G.forward(v.facing), r = G.right(v.facing), dx = b.x - a.x, dy = b.y - a.y;
+    const side = Math.max(0, Math.abs(dx * r.x + dy * r.y) - v.tray.w / 2), ahead = dx * f.x + dy * f.y + v.tray.d / 2;
+    const off = Math.abs(Math.atan2(side, ahead)) * 180 / Math.PI, tc = 1 + M.unwieldy(u);
+    const turn = Math.min(Math.ceil(m / 2) + M.unwieldy(u), Math.max(0, off - 40) / 45 * tc), align = off > 8 ? tc : 0;
+    return 1 + (turn > 0 ? 0.35 : 0) + (2 * turn + Math.max(0, g + align - reach)) / (2 * m);
+  }
+  function quarry(s, u) {
+    let best = null, bs = -1;
+    foes(s, u.owner).forEach(o => { if (o.tokens.action === "flee") return; const x = worth(u, o) * Math.pow(0.6, eta(s, u, u, o) - 1); if (x > bs) { bs = x; best = o; } });
+    return best;
+  }
+  // Is a friend standing on the way from `v` to `o`?
+  function wayBlocked(s, u, v, o) {
+    const a = U.centre(v), b = U.centre(o), L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 1) return false;
+    const w = v.order === "closed" && v.tray ? v.tray.w * 0.8 : 1.5;
+    return friendsIn(s, u, G.rectCorners((a.x + b.x) / 2, (a.y + b.y) / 2, w, L, bearing(a, b))).length > 0;
+  }
+  // Manoeuvres for a Closed Order fighter: turn (or About Face), advance, turn again. Every
+  // combination is placed by geometry and ranked by how soon it leads to a Charge; only the best
+  // few are checked against the rules (M.simulate), so it finds a way round what is in front of it.
+  function routes(s, u, pf) {
+    const m = mv(u), tc = 1 + M.unwieldy(u), wheeled = M.family(u.type) === "Chariot", out = [];
+    const T = (dir, n) => ({ t: "turn", dir, deg: n });
+    const turnTo = (p, dir, deg) => {
+      const c = G.rectCorners(p.x, p.y, u.tray.w, u.tray.d, p.facing), a = dir === "R" ? deg : -deg, z = G.rotateAbout({ x: p.x, y: p.y }, dir === "R" ? c[0] : c[1], a);
+      return { x: z.x, y: z.y, facing: G.norm(p.facing + a) };
+    };
+    const one = [15, 30, 45].flatMap(d => [[T("L", d)], [T("R", d)]]), two = wheeled ? [] : [[T("L", 45), T("L", 45)], [T("R", 45), T("R", 45)]];
+    const pre = [[]].concat(one, two, [[{ t: "about" }]]), post = [[]].concat(one, two);
+    const put = (p, ts) => ts.reduce((q, t) => t.t === "about" ? { x: q.x, y: q.y, facing: G.norm(q.facing + 180) } : turnTo(q, t.dir, t.deg), p);
+    [["standard", m], ["run", 2 * m]].forEach(([action, allow]) => {
+      if (action === "run" && SYR_CARDS.synaspismos(s, u)) return;
+      pre.forEach(a => {
+        const about = a.length && a[0].t === "about", ca = about ? Math.ceil(m / 2) + M.unwieldy(u) : a.length * tc, p1 = put({ x: u.x, y: u.y, facing: u.facing }, a);
+        (about ? [[]] : post).forEach(b => {
+          if (action === "run" && a.length + b.length > 1) return;
+          const left = allow - ca - b.length * tc; if (left < 0) return;
+          (left < 0.5 ? [0] : [0, 0.35, 0.7, 1]).forEach(k => {
+            const d = b.length ? Math.floor(left * k) : Math.round(left * k * 100) / 100;
+            if (!d && b.length || !d && !a.length || !d && action === "run") return;
+            const f = G.forward(p1.facing), p3 = put({ x: p1.x + f.x * d, y: p1.y + f.y * d, facing: p1.facing }, b);
+            if (p3.x < 0 || p3.y < 0 || p3.x > s.board.w || p3.y > s.board.h) return;
+            const v = Object.assign({}, u, p3);
+            out.push({ action, d, steps: a.concat(d ? [{ t: "fwd", d }] : [], b), sc: prospects(s, u, v, pf, true) + 1.2 * pf.aggr * progress(s, u, v) - (action === "run" ? 0.05 : 0) });
+          });
+        });
+      });
+    });
+    out.sort((x, y) => y.sc - x.sc);
+    const good = [];
+    for (let i = 0; i < out.length && i < 70 && good.length < 6; i++) { const r = M.simulate(s, u.id, { action: out[i].action, steps: out[i].steps }); if (r.ok) good.push(Object.assign(out[i], { v: r.unit })); }
+    return good;
+  }
+  function prospects(s, u, v, pf, cheap) {
+    if (fighter(u)) {
+      let b = 0;
+      foes(s, u.owner).forEach(o => {
+        if (o.tokens.action === "flee") return;
+        const arc = arcFrom(o, v), angle = arc === "rear" ? 0.5 : arc === "front" ? 0 : 0.35;
+        const w = worth(u, o) * (1 + pf.flank * angle * flankSens(o)) * Math.pow(0.6, eta(s, u, v, o) - 1);
+        if (w > b) b = Math.max(b, cheap || !wayBlocked(s, u, v, o) ? w : 0.55 * w);
+      });
+      return 0.8 * b * pf.aggr;
+    }
     let best = 0;
     foes(s, u.owner).forEach(o => {
       if (o.isWarmachine && role(u) !== "mounted") return;
@@ -237,7 +328,7 @@ window.SYR_AIPLAY = (function () {
       const can = g <= 2 * cmv(s, u) - 1;
       const arc = arcFrom(o, v), angle = arc === "rear" ? 0.5 : arc === "front" ? 0 : 0.35;
       const val = (can ? 1 : Math.max(0, 1 - (g - 2 * cmv(s, u)) / 24)) * Math.min(2, odds) * (1 + 0.15 * (o.tokens.break || 0)) * (1 + pf.flank * angle * flankSens(o));
-      best = Math.max(best, val);
+      best = Math.max(best, val * (v.order === "closed" && v.tray && !chargeThreat(s, v, o) ? 0.4 : 1));
     });
     return best * pf.aggr;
   }
@@ -257,6 +348,7 @@ window.SYR_AIPLAY = (function () {
   // Progress: how much closer to the nearest enemy it ends (its own move, so measured exactly),
   // for a ranged unit only until it is in range.
   function progress(s, u, v) {
+    if (fighter(u)) { const q = quarry(s, u); if (q) return Math.max(-1, Math.min(1, 1.5 * (eta(s, u, u, q) - eta(s, u, v, q)))); }
     const near = o => Math.min(...foes(s, u.owner).map(x => gap(o, x)));
     const g0 = near(u), g1 = near(v);
     const stop = isRanged(u) ? maxRange(u) * 0.85 : isLight(u) ? Math.max(maxRange(u) * 0.9, 4) : 1;
@@ -293,8 +385,25 @@ window.SYR_AIPLAY = (function () {
       });
       if (blocks) sc -= 0.25;
     }
+    // Standing in the way of fighting units costs more than the +1 for Holding to shoot is worth.
+    if (makesWay(s, u)) sc -= Math.min(1.4, 0.8 * inWayOf(s, u, v).length);
     return sc;
   }
+  // The ground a Closed Order unit needs to go straight ahead: its own width (and a little),
+  // as far as a Run, or up to its nearest enemy. null for units that aren't going anywhere.
+  function wayAhead(s, u) {
+    if (u.order !== "closed" || !u.tray || u.isWarmachine || SYR_CHARGE.locked(s, u) || u.tokens.action === "flee") return null;
+    const en = nearest(s, u)[0], L = Math.min(2 * mv(u), en ? en.d : 99); if (L < 0.5) return null;
+    const c = U.centre(u), f = G.forward(u.facing), h = u.tray.d / 2 + L / 2 + 0.05;
+    return G.rectCorners(c.x + f.x * h, c.y + f.y * h, u.tray.w + 0.3, L, u.facing);
+  }
+  // Fighting units (not shooters) that a unit standing at `v` keeps from going ahead.
+  function inWayOf(s, u, v) {
+    const fp = U.footprints(v);
+    return R().onTable(s, u.owner).filter(f => f.id !== u.id && fighter(f) && gap(f, v) <= 2 * mv(f)).filter(f => { const w = wayAhead(s, f); return w && fp.some(q => G.polysOverlap(q, w)); });
+  }
+  // Units that shoot or screen are the ones that must make way.
+  const makesWay = (s, u) => !u.isWarmachine && !fighter(u);
   // Crowding: ending close beside friends leaves no room to wheel or to get out later (moves may
   // not pass through friends). Balance runs, 2026-12-03: units drifted together toward the same
   // target until they couldn't move at all.
@@ -358,6 +467,226 @@ window.SYR_AIPLAY = (function () {
     return prospects(s, u, v, pf) + 1.2 * pf.aggr * progress(s, u, v) + shotValue(s, u, v, token) - pf.caution * danger(s, u, v, token) - bog + wallSc + laneScore(s, u, pf, v) - crowding(s, u, v);
   }
 
+  const LIGHT_ROUTE = 0.8;   // worth of covering the whole way (or a full Run of it) to a firing place
+  // ---------- LIGHT: routes for Open Order skirmishers and shooters ----------
+  // Moves may not pass through friends and moveToward only tries straight lines, so an Open Order
+  // unit behind its own units, or in range with its line of fire blocked, had no move at all.
+  // This looks for places it could shoot from, and the way there round units and impassable terrain.
+  // Only Open Order units that shoot (range 6"+); fighters, war engines and trays are untouched.
+  const lightRouter = u => u.order === "open" && !u.isWarmachine && ["Warrior", "Cavalry"].includes(M.family(u.type)) && maxRange(u) >= 6;
+  // Flood fill on a 1" grid of where the whole formation could stand (it keeps its shape), from
+  // where it is now. Returns { path(k), cells: [{ k, dx, dy, len }] }, nearest first.
+  function lightField(s, u, lim) {
+    const ms = u.models.filter(m => m.x != null);
+    // Half the width of a base as it stands (a square turned 45 degrees takes up more room).
+    const rad = Math.max(...ms.map(m => { const q = m.facing * Math.PI / 180; return Math.max(m.w, m.d) / 2 * (Math.abs(Math.cos(q)) + Math.abs(Math.sin(q))); })) + 0.05;
+    const obs = [];
+    R().onTable(s).forEach(o => { if (o.id !== u.id) M.pathBody(o, u).forEach(p => obs.push({ p, b: G.bounds(p), pad: rad + (o.owner === u.owner ? 0 : 1.05) })); });
+    s.terrain.features.forEach(f => { if (SYR_TERRAIN.isGround(f) || f.cardId === "lilia" || (f.kind === "wall")) return; const p = SYR_TERRAIN.corners(f); obs.push({ p, b: G.bounds(p), pad: rad }); });
+    const sq = (x, y, h) => [{ x: x - h, y: y - h }, { x: x + h, y: y - h }, { x: x + h, y: y + h }, { x: x - h, y: y + h }];
+    const spot = new Map();   // one base at one place: shared by the formation's models where they land on the same spot
+    const clear = (x, y) => {
+      if (x < rad || y < rad || x > s.board.w - rad || y > s.board.h - rad) return false;
+      const key = Math.round(x * 20) * 4096 + Math.round(y * 20); if (spot.has(key)) return spot.get(key);
+      const ok = !obs.some(o => x > o.b.x0 - o.pad && x < o.b.x1 + o.pad && y > o.b.y0 - o.pad && y < o.b.y1 + o.pad && G.polysOverlap(sq(x, y, o.pad), o.p));
+      spot.set(key, ok); return ok;
+    };
+    const N = 101, id = (i, j) => (i + 50) * N + j + 50, dist = new Map([[id(0, 0), 0]]), prev = new Map(), free = new Map([[id(0, 0), true]]);
+    const isFree = (i, j) => { const k = id(i, j); if (!free.has(k)) free.set(k, ms.every(m => clear(m.x + i, m.y + j))); return free.get(k); };
+    const open = [[0, 0, 0]], cells = [], done = new Set();
+    while (open.length) {
+      let b = 0; for (let q = 1; q < open.length; q++) if (open[q][0] < open[b][0]) b = q;
+      const [d, i, j] = open.splice(b, 1)[0], k = id(i, j); if (done.has(k)) continue; done.add(k);
+      if (d > (lim || 6 * mv(u)) || d > 60) break;
+      cells.push({ k, dx: i, dy: j, len: d });
+      for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) {
+        if (!a && !c || Math.abs(i + a) > 49 || Math.abs(j + c) > 49) continue;
+        if (!isFree(i + a, j + c) || (a && c && !(isFree(i + a, j) && isFree(i, j + c)))) continue;
+        const k2 = id(i + a, j + c), d2 = d + Math.hypot(a, c); if (d2 < (dist.has(k2) ? dist.get(k2) : 1e9) - 1e-9) { dist.set(k2, d2); prev.set(k2, k); open.push([d2, i + a, j + c]); }
+      }
+    }
+    const at = k => ({ x: Math.floor(k / N) - 50, y: k % N - 50 });
+    return { cells, path: k => { const out = [at(k)]; while (prev.has(k)) { k = prev.get(k); out.unshift(at(k)); } return out; } };
+  }
+  // The unit as a copy moved by (dx, dy).
+  const lightAt = (u, dx, dy) => { const v = Object.assign({}, u, { x: u.x + dx, y: u.y + dy }); v.models = u.models.map(m => m.x == null ? m : Object.assign({}, m, { x: m.x + dx, y: m.y + dy })); return v; };
+  // Candidate moves: { steps, action, d, gain, why }. gain: inches of the way to the firing place covered.
+  function lightRoutes(s, u, hasRun) {
+    const r = maxRange(u), en = foes(s, u.owner).filter(o => o.tokens.action !== "flee" && !SYR_SHOOT.meleeShotProblem(s, u, o)); if (!en.length) return [];
+    const F = lightField(s, u), goals = [], c0 = U.centre(u);
+    // Firing places, nearest first: an enemy at 0.5 to 0.85 of its range with a line of fire. Up to
+    // three, well apart, so there is a choice of side. (Reach is judged by eye, as elsewhere.)
+    let looks = 0;
+    for (const c of F.cells) {
+      if (c.len < 1 || looks > 60 || goals.length >= 3) { if (looks > 60 || goals.length >= 3) break; continue; }
+      if (goals.some(g => Math.hypot(g.dx - c.dx, g.dy - c.dy) < 8)) continue;
+      const cx = c0.x + c.dx, cy = c0.y + c.dy;
+      if (!en.some(o => { const q = U.centre(o); return Math.hypot(q.x - cx, q.y - cy) < r + 8; })) continue;
+      const v = lightAt(u, c.dx, c.dy), ds = en.map(o => ({ o, g: gap(v, o) }));
+      const lo = Math.min(...ds.map(x => x.g)); if (lo < Math.min(3, r * 0.5)) continue;
+      const inR = ds.filter(x => x.g <= r * 0.85).sort((a, b) => a.g - b.g).slice(0, 3); if (!inR.length) continue;
+      looks++;
+      const hit = inR.find(x => { let l = null; try { l = SYR_SHOOT.lineOfFire(s, v, x.o, false); } catch (e) { return false; } return l && !l.blocked; });
+      if (hit) goals.push(Object.assign({ o: hit.o }, c));
+    }
+    const out = [];
+    goals.forEach(gl => {
+      // Straighten the grid path into as few legs as possible (each leg checked with the table's own rules).
+      const P = F.path(gl.k), cost = d => Math.ceil(d - 1e-6);
+      const base = (m, dx, dy) => G.rectCorners(m.x + dx, m.y + dy, m.w, m.d, m.facing);
+      const legOk = (a, b) => { const v = lightAt(u, a.x, a.y); return !u.models.some(m => m.x != null && M.sweepProblems(s, v, M.hull(base(m, a.x, a.y).concat(base(m, b.x, b.y))), "run", false, []).errors.length); };
+      const legs = []; let i = 0;
+      while (i < P.length - 1 && legs.length < 6) { let j = P.length - 1; while (j > i + 1 && !legOk(P[i], P[j])) j--; legs.push({ dx: P[j].x - P[i].x, dy: P[j].y - P[i].y }); i = j; }
+      const total = legs.reduce((a, l) => a + Math.hypot(l.dx, l.dy), 0);
+      ["standard"].concat(hasRun ? ["run"] : []).forEach(action => {
+        // As far along the way as the Move goes; a leg that isn't the last rounds up to the inch.
+        for (let allow = (action === "run" ? 2 : 1) * mv(u); allow >= 1; allow -= allow > 4 ? 2 : 1) {
+          const steps = []; let left = allow, d = 0;
+          for (const l of legs) { const L = Math.hypot(l.dx, l.dy), t = Math.min(L, left); if (t < 0.3) break; steps.push({ t: "group", dx: l.dx * t / L, dy: l.dy * t / L }); d += t; left -= cost(t); if (t < L) break; }
+          if (!steps.length) return;
+          const sim = M.simulate(s, u.id, { action, steps });
+          if (sim.ok) { out.push({ action, steps, d, gain: d, total, v: sim.unit, why: `round to a firing place on ${gl.o.name}` }); return; }
+        }
+      });
+    });
+    return out;
+  }
+
+  // ---------- RAID: Scouts and Ambushers ----------
+  // Kevin's way of playing them: a safe spot behind or beside a slow enemy, missiles from outside its
+  // real Charge reach, a step away when it turns, and a flank or rear Charge only when it should win.
+  // Everything is weighed in Army Morale (what a volley or a Charge should take, less what the enemy
+  // should take back), because that is what these units lose or win the game by. Only units deployed
+  // by Scout or Ambush use this; the rest of the army plays as before.
+  const RK = { volley: 1, next: 0.5, fear: 1, shy: 1, walk: 0.5, soon: 0.25 };
+  const raider = u => ["scout", "ambush"].includes(u.deployedAs) && !u.isWarmachine && !u.rtdChild;
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const contrib = u => Math.max(8, (u.stats.contribution || 40) - (u.moraleLost || 0));   // Army Morale it can still lose
+  const reachP = (R, g) => clamp((1.12 * R - g) / (0.24 * R), 0, 1);                       // chance that something judged `g` away is within `R`
+  // What a volley of `a` at `v` should cost v's side: Suppression, and Damage with the Break tests after it.
+  // The line of fire is a player's own view; the distance is judged (g). k: { held, moved }.
+  function volleyAM(s, a, v, g, k) {
+    let best = 0, lof;
+    SYR_SHOOT.usableWeapons(s, Object.assign({}, a, { tokens: Object.assign({}, a.tokens, { action: null }) })).forEach(w => {   // (its next activation: no Run token then)
+      if (w.problem) return;
+      const thrown = /Throwing Weapon/.test(w.ability || ""), P = clamp((1.1 * w.range - g) / (0.2 * w.range), 0, 1); if (!P) return;
+      if (lof === undefined) { try { lof = SYR_SHOOT.lineOfFire(s, a, v, false); } catch (e) { lof = null; } }
+      if (!lof || lof.blocked) return;
+      const n = SYR_SHOOT.modelsWith(a, w.name, thrown ? 2 : null) * SYR_SHOOT.perModel(a, w) * (lof.cover === 3 ? 0.5 : 1);
+      const acc = (+w.accuracy || 0) + (g <= w.range / 2 ? 1 : 0) - [0, 1, 2, 2][lof.cover || 0] + (k.held && !SYR_STATE.variant(s, "noHoldShootBonus") ? 1 : 0) - (k.moved && !thrown ? 1 : 0) + (a.tokens.accPen || 0) - (k.evade ? 1 : 0);
+      const h = SYR_COMBAT.table(acc), d = SYR_COMBAT.table((+w.strength || 0) + (a.tokens.strPen || 0)), ar = (v.stats.armor && v.stats.armor.value) || 0, sv = SYR_COMBAT.saveNeed(ar);
+      const hits = Math.max(0, n + h.gain) * clamp((7 - h.need - (arcFrom(v, a) === "front" && M.hasRule(v, "Phalanx") ? 1 : 0)) / 6, 0, 1);
+      const pierce = v.order === "closed" ? +((/Piercing Shot \((\d+)\)/.exec(w.ability || "") || [])[1] || 0) : 0, sup = +((/Massive Suppression \((\d+)\)/.exec(w.ability || "") || [])[1] || 1) * (v.type === "Elephant" ? 2 : 1);
+      const dmg = Math.max(0, hits * (1 + pierce) + d.gain) * (7 - d.need) / 6 * (sv ? (sv - 1) / 6 : 1);
+      best = Math.max(best, P * (hits * sup + contrib(v) * Math.min(1, (raider(v) ? 1.8 : 1.4) * dmg / Math.max(1, v.stats.health.hp - (v.damage || 0)))));
+    });
+    return best;
+  }
+  const eyes = (s, u) => { const e = {}; foes(s, u.owner).forEach(o => { e[o.id] = guess(1); }); return e; };   // one judged distance per enemy, so spots compare fairly
+  // What a Charge into `o` should bring: more from a flank and most from the rear (820 logged Charges:
+  // 51 Army Morale from the rear, 41 from a flank, 28 from the front, for 8-10 lost).
+  function chargeAM(s, u, o, arc) {
+    if (o.isWarmachine) return 8;
+    const lk = SYR_CHARGE.locked(s, o), odds = power(u) * 1.15 / power(o) * (o.tokens.action === "hold" ? 0.85 : 1), flee = o.tokens.action === "flee";
+    if (!flee && odds < (arc === "front" ? 1.2 : lk ? 0.7 : 0.9)) return -5;
+    return contrib(o) * (arc === "rear" ? 0.5 : arc === "front" ? 0.27 : 0.4) * Math.min(1.4, Math.sqrt(odds)) * clamp((odds - 0.6) / 0.8, 0.3, 1) - (flee ? 0 : contrib(u) * 0.22 * Math.min(2, 1 / odds) * (lk ? 0.6 : 1));
+  }
+  // What the enemy should take from the unit standing at `v` before it acts again.
+  function raidDanger(s, u, v, token, E, cheap, skip) {
+    let keep = 1, shot = 0; const last = s.round >= 6;
+    foes(s, u.owner).forEach(o => {
+      if (o.id === skip || o.tokens.action === "flee" || last && o.activatedRound === s.round) return;
+      const g = gap(v, o) * E[o.id], lk = SYR_CHARGE.locked(s, o), ratio = power(o) / power(u) * (token === "run" ? 1.25 : token === "hold" ? 0.85 : 1);
+      if (!o.isWarmachine && !lk && ratio > 0.5) {
+        const far = 2 * cmv(s, o) + 1, th = g <= far * 1.15 ? chargeThreat(s, o, v) : null;
+        const p = th ? reachP(Math.max(1, th.reach - (o.order === "closed" ? 0.5 : 0)), g) * th.factor : 0;
+        // Not now, but once it has turned or come closer: could the unit still walk out of its reach?
+        // (Walking straight away stops at the board edge; then only sideways, which gains less.)
+        let soon = 0;
+        if (!p && !last && RK.soon) {
+          const a = U.centre(o), b = U.centre(v), L = Math.max(0.1, Math.hypot(b.x - a.x, b.y - a.y)), ex = (b.x - a.x) / L, ey = (b.y - a.y) / L;
+          const room = Math.min(ex > 0.01 ? (s.board.w - b.x) / ex : ex < -0.01 ? b.x / -ex : 99, ey > 0.01 ? (s.board.h - b.y) / ey : ey < -0.01 ? b.y / -ey : 99) - 1;
+          if (g + Math.max(0.5 * mv(u), Math.min(mv(u), room)) <= 2 * cmv(s, o)) soon = RK.soon;
+        }
+        const bare = v.order === "closed" && arcFrom(v, o) !== "front" ? 1.5 : 1;   // caught in its own flank or rear
+        keep *= 1 - 0.8 * Math.max(p, soon) * Math.min(1, 0.55 * ratio * bare);
+      }
+      const r = maxRange(o); if (r < 6 || lk) return;
+      if (cheap) { if (g <= r) shot += SYR_SHOOT.inFiringArc(o, v) ? 7 : 2; return; }
+      const near = g <= r * 1.1 ? g : g <= r + mv(o) && !o.isWarmachine ? r * 0.95 : null; if (near == null) return;
+      shot += (SYR_SHOOT.inFiringArc(o, v) ? 1 : 0.4) * (near === g ? 1 : 0.6) * volleyAM(s, o, v, near, { held: near === g, moved: near !== g, evade: token === "run" && v.order === "open" });
+    });
+    return RK.fear * contrib(u) * (1 - keep) + RK.shy * Math.min(1.3 * contrib(u), shot);
+  }
+  // The worth of ending at `v`. `cheap`: no lines of fire (to sort many spots).
+  function raidWorth(s, u, v, token, E, cheap) {
+    const r = maxRange(u), en = foes(s, u.owner).filter(o => o.tokens.action !== "flee"); if (!en.length) return 0;
+    const gs = en.map(o => gap(v, o) * E[o.id]);
+    let shot = 0, charge = 0, dn = 99;
+    en.forEach((o, i) => {
+      const g = gs[i]; if (!o.isWarmachine || r >= 6) dn = Math.min(dn, g);
+      if (r >= 6 && token !== "run" && g <= r * 1.1 && SYR_SHOOT.inFiringArc(v, o) && !SYR_SHOOT.meleeShotProblem(s, u, o))
+        shot = Math.max(shot, cheap ? 9 * clamp((1.1 * r - g) / (0.2 * r), 0, 1) : volleyAM(s, v, o, g, { held: token === "hold", moved: token !== "hold" }));
+      const far = 2 * cmv(s, u) - 1; if (g > 2 * far || o.isWarmachine) return;
+      if (v.order === "closed" && g <= far && !chargeThreat(s, v, o)) return;
+      charge = Math.max(charge, chargeAM(s, u, o, arcFrom(o, v)) * (g <= far ? 1 : 0.6 * (1 - (g - far) / far)));
+    });
+    const left = s.round >= 6 ? 0 : 1, want = r >= 6 ? 0.75 * r : 2 * cmv(s, u) - 2;
+    const wait = r >= 6 ? 8 * clamp(1 - (dn - want) / (3 * mv(u)), 0, 1) : 0;
+    const ground = 4 * terrainCost(s, u, v, false) * (["Cavalry", "Chariot", "Elephant"].includes(M.family(u.type)) ? 1 : 0.4);
+    const dg = raidDanger(s, u, v, token, E, cheap);
+    return RK.volley * shot + left * RK.next * Math.max(shot, charge, wait) - dg - ground - RK.walk * clamp(dn - want, 0, 20) * left;
+  }
+  // Every place an Open Order unit can walk to round friends and terrain (lightField's flood fill), sorted
+  // by a quick look; the best are played through the table's own rules.
+  function raidMoves(s, u, E, hasRun) {
+    if (u.order !== "open" || !["Warrior", "Cavalry"].includes(M.family(u.type))) return [];
+    const m = mv(u), F = lightField(s, u, (hasRun ? 2 : 1) * m), out = [], cand = [];
+    F.cells.forEach(c => {
+      if (c.len < 1 || c.len > m && ((c.dx + c.dy) % 2 || c.dx % 2)) return;
+      const v = lightAt(u, c.dx, c.dy), action = c.len <= m + 0.01 ? "standard" : "run";
+      if (foes(s, u.owner).some(o => gap(v, o) <= 1.02)) return;
+      cand.push({ c, action, sc: raidWorth(s, u, v, action, E, true) });
+    });
+    cand.sort((a, b) => b.sc - a.sc);
+    const top = cand.filter(x => x.action === "standard").slice(0, 14).concat(cand.filter(x => x.action === "run").slice(0, 6));
+    top.forEach(x => { x.sc = raidWorth(s, u, lightAt(u, x.c.dx, x.c.dy), x.action, E, false); });
+    top.sort((a, b) => b.sc - a.sc);
+    const base = (q, dx, dy) => G.rectCorners(q.x + dx, q.y + dy, q.w, q.d, q.facing);
+    for (const x of top) {
+      if (out.length >= 5) break;
+      const P = F.path(x.c.k), legs = []; let i = 0;
+      const legOk = (a, b) => { const v = lightAt(u, a.x, a.y); return !u.models.some(q => q.x != null && M.sweepProblems(s, v, M.hull(base(q, a.x, a.y).concat(base(q, b.x, b.y))), "run", false, []).errors.length); };
+      while (i < P.length - 1 && legs.length < 6) { let j = P.length - 1; while (j > i + 1 && !legOk(P[i], P[j])) j--; legs.push({ t: "group", dx: P[j].x - P[i].x, dy: P[j].y - P[i].y }); i = j; }
+      let action = x.action, sim = M.simulate(s, u.id, { action, steps: legs });
+      if (!sim.ok && action === "standard" && hasRun) continue;
+      if (sim.ok) out.push({ action, steps: legs, d: legs.reduce((a, l) => a + Math.hypot(l.dx, l.dy), 0), v: sim.unit });
+    }
+    return out;
+  }
+  // Scores a Scout's or Ambusher's choices again in Army Morale, and adds the places it could walk to.
+  function raidChoices(s, u, scored, hasRun) {
+    const E = eyes(s, u), out = [];
+    scored.forEach(x => {
+      const p = x.ev.payload;
+      if (x.ev.type === "unit/charge") {
+        const o = s.units[p.target];
+        if (p.feign) { x.sc = (u.order === "open" && u.stats.unitStrengthOpen != null ? u.stats.unitStrengthOpen : u.stats.unitStrength || 0) + 2 - 0.7 * raidDanger(s, u, u, "run", E, false); out.push(x); return; }
+        const arc = o.order !== "closed" ? "front" : x.arc || arcFrom(o, u);
+        // Where it ends up: beside the target, in reach of that enemy's friends.
+        const a = U.centre(u), b = U.centre(o), L = Math.max(0.1, Math.hypot(b.x - a.x, b.y - a.y)), k = Math.max(0, gap(u, o)) / L;
+        const v = u.order === "open" ? lightAt(u, (b.x - a.x) * k, (b.y - a.y) * k) : Object.assign({}, u, { x: u.x + (b.x - a.x) * k, y: u.y + (b.y - a.y) * k });
+        x.sc = chargeAM(s, u, o, arc) - 0.5 * raidDanger(s, u, v, "charge", E, false, o.id); out.push(x); return;
+      }
+      const act = p.plan.action, r = M.simulate(s, u.id, { action: act, steps: p.plan.steps }); if (!r.ok) return;   // (a Hold too: models out of Cohesion by a hair were refused)
+      x.sc = raidWorth(s, u, r.unit, act, E, false); out.push(x);
+    });
+    raidMoves(s, u, E, hasRun).forEach(o => out.push({ sc: raidWorth(s, u, o.v, o.action, E, false), ev: go(u, o, "to a better raiding spot") }));
+    return out;
+  }
+  // A legal Scout or Ambush spot, scored the same way.
+  const raidSpot = (s, u, v, E, cheap) => raidWorth(s, u, v, "hold", E, cheap);
+
   // One unit's activation. Returns a list of choices, best first: the caller tries them in order
   // until the reducer accepts one (a Charge it may not declare, a move that turns out blocked).
   function activation(s, u) {
@@ -373,6 +702,7 @@ window.SYR_AIPLAY = (function () {
         // Its real allowance (terrain it stands in can cap a Charge at its Move: a player sees that),
         // less the Alignment turn's 1" (+ Unwieldy), must cover its guess with a little to spare.
         const allow = c.allowance != null ? c.allowance : reach;
+        if (c.distance != null && c.distance > n.d) n.g = guess(c.distance);
         if (n.g > allow - (c.align ? 1 + M.unwieldy(u) : 0) - 0.25) return;
         const flank = c.side && c.side !== "front", fleeing = n.o.tokens.action === "flee";
         const odds = power(u) * 1.15 / power(n.o) * (n.o.tokens.action === "hold" ? 0.85 : 1);
@@ -386,7 +716,7 @@ window.SYR_AIPLAY = (function () {
         // Bumps: shoving its own unit out of line costs; brushing an enemy screen aside helps a little.
         const bumpSc = (c.bumps || []).reduce((a, bp) => { const b = s.units[bp.unit]; return a + (b && b.owner === u.owner ? -0.4 : 0.15); }, 0);
         const sc = bumpSc + 1.2 * pf.aggr * Math.min(2.5, odds) + (flank ? pf.flank : 0) + (theyCan ? 0.3 : 0) + 0.2 * (n.o.tokens.break || 0) + (fleeing ? 1 : 0) - 0.3 * Math.max(0, n.g - (reach - 2));
-        scored.push({ sc, ev: { type: "unit/charge", payload: { unit: u.id, target: n.o.id, align: c.align }, say: `${u.name} Charges ${n.o.name}${flank ? ` in the ${c.side}` : ""}${c.align ? ` (Alignment turn ${c.align.dir === "L" ? "left" : "right"} ${c.align.deg}°)` : ""}` } });
+        scored.push({ sc, arc: c.side || "front", ev: { type: "unit/charge", payload: { unit: u.id, target: n.o.id, align: c.align }, say: `${u.name} Charges ${n.o.name}${flank ? ` in the ${c.side}` : ""}${c.align ? ` (Alignment turn ${c.align.dir === "L" ? "left" : "right"} ${c.align.deg}°)` : ""}` } });
       });
       // Feign Charge and Feign Retreat (AI-MODE.md): on contact the enemy loses Army Morale equal to
       // this unit's Unit Strength and may take Break Tokens; then it pulls back up to its Move with a
@@ -410,7 +740,7 @@ window.SYR_AIPLAY = (function () {
     }
     // Moves: toward the nearest enemy (Standard, Run, or half a Standard Move), or toward the best
     // charge target for mounted units; and Hold. Each is scored where it would end.
-    const t = (role(u) === "mounted" ? near.slice().sort((a, b) => power(a.o) / (a.d + 6) - power(b.o) / (b.d + 6))[0] : near[0]).o;
+    const t = fighter(u) && quarry(s, u) || (role(u) === "mounted" ? near.slice().sort((a, b) => power(a.o) / (a.d + 6) - power(b.o) / (b.d + 6))[0] : near[0]).o;
     const tc = U.centre(t), g = guess(gap(u, t));
     const want = isRanged(u) ? g - maxRange(u) * 0.85 : g - 1.5;
     const tries = [["standard", want], ["standard", Math.min(want, mv(u) / 2)]];
@@ -422,6 +752,13 @@ window.SYR_AIPLAY = (function () {
     // A fighting unit with a friend in its lane may also step well aside (60°) into a clear one.
     const ln0 = ["line", "mounted"].includes(role(u)) ? lane(s, u, u) : null;
     const aside = ln0 && friendsIn(s, u, ln0).some(f => role(f) !== "screen") ? [-60, 60].map(a => { const r = a * Math.PI / 180, dx = tc.x - c0.x, dy = tc.y - c0.y; return { x: c0.x + dx * Math.cos(r) - dy * Math.sin(r), y: c0.y + dx * Math.sin(r) + dy * Math.cos(r) }; }) : [];
+    // A shooter or skirmisher in the way of a fighting unit: straight to either side, out of it.
+    if (makesWay(s, u) && inWayOf(s, u, u).length) [-90, 90].forEach(a => {
+      const fc = u.order === "closed" ? u.facing : bearing(c0, tc), d = G.forward(fc + a), one = mv(u);
+      [one / 2, one].forEach(w => { const pl = moveToward(s, u, "standard", { x: c0.x + d.x * 30, y: c0.y + d.y * 30 }, w); if (!pl) return;
+        const q = M.simulate(s, u.id, { action: pl.action, steps: pl.steps }); if (!q.ok) return;
+        scored.push({ sc: scoreMove(s, u, pf, { v: q.unit, action: "standard" }), ev: go(u, pl, `${a < 0 ? "left" : "right"}, clearing the way`) }); });
+    });
     // Advancing on the enemy army as a whole: straight ahead (no turn, so a Closed Order unit keeps
     // its whole Move), and toward the middle of the enemy's battle line. Without these a battle line
     // wheeled after the nearest enemy, often light cavalry out on a flank, and its turns ate the Move
@@ -454,6 +791,27 @@ window.SYR_AIPLAY = (function () {
       const lab = labels[k] || "", why = lab.startsWith(" (") ? lab.slice(2, -1) : `toward ${t.name}${lab}`;
       scored.push({ sc: scoreMove(s, u, pf, { v: r.unit, action }), ev: go(u, pl, why) });
     }));
+    if (fighter(u) && u.order === "closed" && u.tray) routes(s, u, pf).forEach(o => {
+      const key = JSON.stringify(o.steps).slice(0, 200); if (seen.has(key)) return; seen.add(key);
+      scored.push({ sc: scoreMove(s, u, pf, { v: o.v, action: o.action }), ev: go(u, o, `manoeuvring (${o.steps.map(x => x.t === "fwd" ? x.d + "\u2033" : x.t === "about" ? "about face" : x.dir + x.deg).join(", ")})`) });
+    });
+    else if (u.order === "closed" && !u.isWarmachine) near.slice(0, 3).forEach(n => {
+      const c = U.centre(n.o), diff = norm180(bearing(c0, c) - u.facing), ad = Math.abs(diff); if (ad < 10) return;
+      const dir = diff > 0 ? "R" : "L", pres = [];
+      if (ad > 100) { pres.push([{ t: "about" }]); const l = 180 - ad; if (l > 10) pres.push([{ t: "about" }, { t: "turn", dir: dir === "R" ? "L" : "R", deg: Math.round(Math.min(45, l)) }]); }
+      if (ad <= 135) { const st = []; let left = ad; while (left > 5 && st.length < 3) { const d = Math.min(45, left); st.push({ t: "turn", dir, deg: Math.max(1, Math.round(d)) }); left -= d; pres.push(st.slice()); } }
+      pres.forEach(pre => [0, Math.max(0, n.d - 1.5)].forEach(w => {
+        let steps = pre, r = null, dd = 0;
+        if (w <= 0) { if (!(r = M.simulate(s, u.id, { action: "standard", steps })).ok) return; }
+        else {
+          let lo = 0, hi = Math.min(w, mv(u)); r = null;
+          for (let i = 0; i < 7; i++) { const mid = i ? (lo + hi) / 2 : hi, st = pre.concat([{ t: "fwd", d: Math.round(mid * 100) / 100 }]), q = M.simulate(s, u.id, { action: "standard", steps: st }); if (q.ok) { lo = mid; r = q; steps = st; dd = mid; if (!i) break; } else hi = mid; }
+          if (!r || dd < 0.3) return;
+        }
+        const key = JSON.stringify(steps).slice(0, 200); if (seen.has(key)) return; seen.add(key);
+        scored.push({ sc: scoreMove(s, u, pf, { v: r.unit, action: "standard" }), ev: go(u, { action: "standard", steps, d: dd }, `turning to face ${n.o.name}`) });
+      }));
+    });
     // Closed Order sidestep (#87, Standard Move, 2" of allowance per 1"): into a clear lane when a
     // friend blocks the way ahead, or across to bring the target straight ahead (lining up a Charge),
     // then forward with what is left. Scored like any move.
@@ -462,7 +820,18 @@ window.SYR_AIPLAY = (function () {
       const r = M.simulate(s, u.id, { action: "standard", steps: o.steps }); if (!r.ok) return;
       scored.push({ sc: scoreMove(s, u, pf, { v: r.unit, action: "standard" }), ev: go(u, { action: "standard", steps: o.steps, d: o.d }, o.why) });
     });
+    // an Open Order shooter with nothing it can shoot from here looks for a way round to a
+    // firing place. Its progress is the way covered, not the straight distance (going round a friend
+    // brings it no closer), and only counts beyond what scoreMove already gave it.
+    if (lightRouter(u) && !shotValue(s, u, u, "hold")) {
+      const routes = lightRoutes(s, u, hasRun);
+      routes.forEach(o => {
+        const sc = scoreMove(s, u, pf, { v: o.v, action: o.action }), P = Math.min(1, o.gain / Math.min(2 * mv(u), Math.max(1, o.total)));
+        scored.push({ sc: sc + LIGHT_ROUTE * P - 1.2 * pf.aggr * Math.max(0, progress(s, u, o.v)), ev: go(u, o, o.why) });
+      });
+    }
     if (canHold(s, u)) scored.push({ sc: scoreMove(s, u, pf, { v: u, action: "hold" }), ev: hold(s, u) });
+    if (raider(u)) { const rs = raidChoices(s, u, scored, hasRun); if (rs.length) { scored.length = 0; rs.forEach(x => scored.push(x)); } }   // Scouts and Ambushers
     scored.sort((a, b) => b.sc - a.sc);
     if (debug) debug.push({ round: s.round, unit: u.name, type: u.type, near: +near[0].d.toFixed(1), nearName: near[0].o.name, opts: scored.map(x => `${x.sc.toFixed(2)} ${x.ev.say}`) });
     // A little variety: now and then take a close second.
@@ -516,6 +885,11 @@ window.SYR_AIPLAY = (function () {
       // Parthian Shot and Locked-in-Combat throws may only target one enemy, or those it touches.
       const only = md && md.kind === "parthian" ? [md.target] : md && md.kind === "locked" ? SYR_CHARGE.enemiesInContact(s, u).map(o => o.id) : null;
       const targets = foes(s, u.owner).filter(o => (!only || only.includes(o.id)) && (only || !SYR_SHOOT.meleeShotProblem(s, u, o))).map(o => ({ o, g: guess(gap(u, o)) })).sort((a, b) => (b.o.tokens.break >= 3) - (a.o.tokens.break >= 3) || a.g - b.g);
+      // a Scout or Ambusher shoots the target it should hurt most, among those it can see and has in its arc.
+      if (raider(u) && !only) {
+        targets.forEach(x => { x.am = SYR_SHOOT.inFiringArc(u, x.o) ? volleyAM(s, u, x.o, x.g, { held, moved: !held }) * (x.o.tokens.break >= 2 ? 1.2 : 1) : 0; });
+        const hot = targets.filter(x => x.am > 0).sort((a, b) => b.am - a.am); if (hot.length) targets.splice(0, targets.length, ...hot);
+      }
       for (const tg of targets) {
         for (const w of ws) {
           const volley = held && M.hasRule(u, "Volley") && tg.g > w.range && tg.g <= w.range * 1.5;
@@ -747,7 +1121,9 @@ window.SYR_AIPLAY = (function () {
     // instead: every 10°, the unit slid in toward the brush until it just touches it.
     const tbBrush = mode === "ambush" && (u.grantFlags || []).includes("teutoburg") && s.terrain.features.find(f => f.owner === p && f.cardId === "teutoburg");
     const r = maxRange(u), pf = profile(s, u), foot = !["Cavalry", "Chariot", "Elephant"].includes(M.family(u.type)) && !u.isWarmachine;
+    const E = eyes(s, u);   // spots are scored in Army Morale (raidSpot), a quick look first and the best 40 in full
     const score = v => {
+      if (!u.isWarmachine) return { th: 0, v, sc: raidSpot(s, u, v, E, true) };
       let th = 0, risk = 0, opp = 0;
       const gs = en.map(o => gap(v, o)), dn = Math.min(...gs);
       en.forEach((o, i) => {
@@ -798,10 +1174,12 @@ window.SYR_AIPLAY = (function () {
       return best ? best.pose : null;
     }
     for (let x = 1; x <= W - 1; x += 2) for (let y = 1; y <= H - 1; y += 2) at(x, y);
+    const full = () => { if (u.isWarmachine) return; [...seen.values()].filter(c => c && c.v).sort((a, b) => b.sc - a.sc).slice(0, 40).forEach(c => { if (!c.full) { c.full = 1; c.sc2 = raidSpot(s, u, c.v, E, false); } }); seen.forEach(c => { if (c && c.v) c.sc = c.full ? c.sc2 : -999; }); };
+    full();
     let best = pick();
     if (!best) return null;
     const bx = best.pose.x, by = best.pose.y;
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) at(Math.round(bx) + dx, Math.round(by) + dy);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const c = at(Math.round(bx) + dx, Math.round(by) + dy); if (c && c.v && !c.full) { c.full = 1; c.sc = raidSpot(s, u, c.v, E, false); } }
     best = pick();
     if (debug) debug.push({ unit: u.name, mode, at: [+best.pose.x.toFixed(1), +best.pose.y.toFixed(1)], th: best.th, sc: +best.sc.toFixed(2) });
     return best.pose;
@@ -956,7 +1334,16 @@ window.SYR_AIPLAY = (function () {
       // Light Warriors with a Skirmish Captain deploy in Open Order: switch first.
       const toOpen = list.find(u => u.order === "closed" && u.type === "Light Warrior" && u.canChooseOrder && (u.stats.chars || []).includes("Skirmish Captain"));
       if (toOpen) return [{ type: "unit/setOrder", payload: { unit: toOpen.id, order: "open" }, say: `${toOpen.name} takes Open Order (Skirmish Captain)` }];
+      // Light Warriors that Scout or Ambush go in Open Order: no wheeling, no flanks, Evasion.
+      const raidOpen = step !== "deploy" && list.find(u => u.order === "closed" && u.type === "Light Warrior" && u.canChooseOrder);
+      if (raidOpen) return [{ type: "unit/setOrder", payload: { unit: raidOpen.id, order: "open" }, say: `${raidOpen.name} takes Open Order` }];
       for (const u of list) { const pose = deployPose(s, u, step); if (pose) { out.push({ type: "unit/place", payload: Object.assign({ unit: u.id }, pose), say: `deploys ${u.name}` }); break; } }
+      // No good spot found for any of them: any legal one, or Reserve if there is none (#109).
+      if (!out.length && step !== "deploy" && list.length) {
+        const u = list[0], spot = SYR_SETUP.findSpot(s, u, step);
+        out.push(spot ? { type: "unit/place", payload: Object.assign({ unit: u.id }, spot), say: `deploys ${u.name}` }
+          : { type: "deploy/reserve", payload: { player: p, unit: u.id }, say: `${u.name} has no legal spot and goes into Reserve` });
+      }
       // No good spot found for any of them: any legal one, or Reserve if there is none (#109).
       if (!out.length && step !== "deploy" && list.length) {
         const u = list[0], spot = SYR_SETUP.findSpot(s, u, step);
@@ -987,7 +1374,10 @@ window.SYR_AIPLAY = (function () {
     // Mounted Scouts wait in Reserve instead (round robins 4-6: Pródromoi, Explōrātōrēs and Hippeîs
     // scouting were removed in 77-92% of games; Reserve units in 20%). If the limit is full they deploy normally.
     const mountedU = u => ["Cavalry", "Chariot"].includes(M.family(u.type));
-    all.filter(u => u.stats.rules.includes("Scout")).forEach(u => take(u, mountedU(u) && !(u.grants || []).some(g => g.rule === "Scout") ? "reserve" : "scout"));   // a card that grants Scout (Kadesh Ambush) is played to Scout
+    // a foot Scout with no missile weapon deploys with the line instead (77% of them were destroyed
+    // going forward alone, for 5 Army Morale caused per 100 points), unless a card made it a Scout.
+    const stays = u => !mountedU(u) && maxRange(u) < 6 && !(u.grants || []).some(g => g.rule === "Scout");
+    all.filter(u => u.stats.rules.includes("Scout") && !stays(u)).forEach(u => take(u, mountedU(u) && !(u.grants || []).some(g => g.rule === "Scout") ? "reserve" : "scout"));   // a card that grants Scout (Kadesh Ambush) is played to Scout
     const reachers = SYR_SETUP.unitsOf(s, other(p)).filter(o => !o.isWarmachine && 2 * mv(o) >= 10).length;
     // Foot Ambushers always (Kevin, 2026-12-03): behind or beside the enemy line, where a Closed Order
     // unit can't Charge them without turning first, they are safe (forwardPose weighs it).
