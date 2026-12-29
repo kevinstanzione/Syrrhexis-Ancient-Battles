@@ -482,6 +482,7 @@
       case "setup/ready": return `${pn(p.player)} is ready`;
       case "deploy/chooseFirst": return `${pn(p.first)} goes first`;
       case "deploy/bye": return `${pn(p.player)} used a Bye`;
+      case "deploy/reserve": return `${n} had no legal spot: into Reserve`;
       case "deploy/confirm": return `${pn(p.player)} confirmed a deployment`;
       case "unit/activate": return `${n}: ${{ standard: "Standard Move", run: "Run", hold: "Hold", testudo: "Testūdō" }[p.plan.action]}${p.plan.steps.length ? ` (${p.plan.steps.length} step${p.plan.steps.length > 1 ? "s" : ""})` : ""}`;
       case "unit/shoot": return `${n} shoots at ${unitById(p.target) ? unitById(p.target).name : p.target} with ${p.weapon}${p.aim ? " (Aim)" : ""}${p.volley ? " (Volley)" : ""}`;

@@ -233,6 +233,36 @@ window.SYR_SETUP = (function () {
     return [...new Set(out)];
   }
 
+  // A legal Scout or Ambush spot for u, or null (#109). Looks every 2" in four facings, and all round the
+  // card's Dense Brush for a Teutoburg Ambusher, which has to touch it.
+  function findSpot(state, u, mode) {
+    const v = JSON.parse(JSON.stringify(u)), W = state.board.w, H = state.board.h; v.status = "table";
+    const put = (x, y, facing) => {
+      const pose = { x, y, facing };
+      if (v.order === "closed") Object.assign(v, pose);
+      else { pose.models = U.layoutOpen(u, x, y, facing); v.models.forEach((m, i) => Object.assign(m, pose.models[i])); const c = U.centre(v); v.x = c.x; v.y = c.y; v.facing = facing; }
+      return pose;
+    };
+    const facings = [0, 90, 45, 135];
+    const brush = mode === "ambush" && (u.grantFlags || []).includes("teutoburg") && state.terrain.features.find(f => f.owner === u.owner && f.cardId === "teutoburg");
+    if (brush) {
+      const bc = T.corners(brush), gap = () => minDist(U.footprints(v), [bc]);
+      for (const fc of facings) for (let a = 0; a < 360; a += 5) {
+        const dx = Math.sin(a * Math.PI / 180), dy = -Math.cos(a * Math.PI / 180);
+        let lo = 0, hi = 30;
+        for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; put(brush.x + dx * m, brush.y + dy * m, fc); if (gap() > 0.02) hi = m; else lo = m; }
+        const pose = put(brush.x + dx * hi, brush.y + dy * hi, fc);
+        if (!deployProblems(state, v, mode).length) return pose;
+      }
+      return null;
+    }
+    for (const fc of facings) for (let x = 1; x < W; x += 2) for (let y = 1; y < H; y += 2) {
+      const pose = put(x, y, fc);
+      if (!deployProblems(state, v, mode).length) return pose;
+    }
+    return null;
+  }
+
   // ---------- Deployment bookkeeping ----------
   const unitsOf = (state, p) => state.unitOrder.map(id => state.units[id]).filter(u => u.owner === p);
   const modeOf = (state, u) => state.setup.declare[u.id] || "deploy";
@@ -470,6 +500,18 @@ window.SYR_SETUP = (function () {
       const n = nextDeployer(s, "deploy", p.player);
       if (n) s.setup.turn = n; else advanceFromDeploy(s, "deploy");
     },
+    // #109: a Scouting or Ambushing unit with no legal spot goes into Reserve, even past the 25% limit.
+    "deploy/reserve"(s, p) {
+      inStep(s, "scout", "ambush"); need(s.setup.turn === p.player, "Not your turn");
+      need(!s.setup.pending, "Finish placing your unit first");
+      const u = s.units[p.unit], stage = s.setup.step;
+      need(u && toPlace(s, p.player, stage).includes(u), "Choose one of your units still to be deployed");
+      const at = findSpot(s, u, stage);
+      need(!at, at && `${u.name} still has a legal spot, for example ${Math.round(at.x)}″ from the left and ${Math.round(at.y)}″ from the top of the board`);
+      s.setup.declare[u.id] = "reserve";
+      const n = nextDeployer(s, stage, p.player);
+      if (n) s.setup.turn = n; else advanceFromDeploy(s, stage);
+    },
     "deploy/confirm"(s, p) {
       inStep(s, "deploy", "scout", "ambush");
       need(s.setup.turn === p.player, "Not your turn");
@@ -530,7 +572,7 @@ window.SYR_SETUP = (function () {
 
   return {
     OWN_TOKENS, STEP_TITLES, SETUP_CARDS, handlers, mates, whoName, commander, slotMate, mateSlots, other, card, cardPlayable, grantTargets, people, peopleProblem,
-    zone, neutral, makeFeature, checkFeature, hardProblems, deployProblems, cohesion,
+    zone, neutral, makeFeature, checkFeature, hardProblems, deployProblems, findSpot, cohesion,
     reserveCheck, toPlace, modeOf, unitMoveAllowed, unitsOf
   };
 })();

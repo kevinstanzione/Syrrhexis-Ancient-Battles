@@ -231,6 +231,7 @@ window.SYR_CHARGE = (function () {
           const pp = poly(x);
           if (placed.some(q => G.polysOverlap(q, pp)) || others.some(q => G.polyDistance(q, pp) <= TOUCH)) break;
           if (G.polysOverlap(pp, W[0])) { touched = true; break; }
+          if (onImpassable(s, pp)) break;
           go = x;
           if (G.polyDistance(pp, W[0]) <= TOUCH) { touched = true; break; }
         }
@@ -575,6 +576,9 @@ window.SYR_CHARGE = (function () {
     return out;
   }
 
+  // Impassable obstacles (Dense Brush, a Wagon Laager, an abandoned war engine): no model piles in onto one.
+  const onImpassable = (s, poly) => s.terrain.features.some(f => T.isImpassable(f) && G.polysOverlap(poly, T.corners(f)));
+
   // Open Order models pile in onto one side (a segment): a row of bases touching it, starting
   // where they are closest, each moving at most twice its Move.
   // origins: { modelIndex: pose } for models that already moved before the Pile In (the Leader).
@@ -603,6 +607,7 @@ window.SYR_CHARGE = (function () {
     const free = (x, y, m) => {
       const poly = G.rectCorners(x, y, m.w, m.d, m.facing === undefined ? face : (m.facing === null ? face : m.facing));
       if (cur.some((p, k) => k !== moving && p && G.polysOverlap(p, poly))) return false;
+      if (onImpassable(s, poly)) return false;
       if (others.some(o => U.footprints(o).some(z => G.polysOverlap(z, poly)))) return false;
       if (others.some(o => o.owner !== mover.owner && o !== segOwner && U.footprints(o).some(z => G.polyDistance(z, poly) <= TOUCH))) return false;
       return true;
@@ -636,12 +641,12 @@ window.SYR_CHARGE = (function () {
     const foePolys = foeBases.map(f => G.rectCorners(f.x, f.y, f.w, f.d, f.facing));
     // A spot is usable if it overlaps nothing and keeps the model within 1" of another model of
     // its unit, so piling in doesn't scatter the unit out of Cohesion.
-    const clear = (idx, poly) => !placed.some((p, k) => k !== idx && p && G.polysOverlap(p, poly)) && !foePolys.some(f => G.polysOverlap(f, poly)) && !others.some(o => U.footprints(o).some(z => G.polysOverlap(z, poly) || (o.owner !== mover.owner && G.polyDistance(z, poly) <= TOUCH)))
+    const clear = (idx, poly) => !onImpassable(s, poly) && !placed.some((p, k) => k !== idx && p && G.polysOverlap(p, poly)) && !foePolys.some(f => G.polysOverlap(f, poly)) && !others.some(o => U.footprints(o).some(z => G.polysOverlap(z, poly) || (o.owner !== mover.owner && G.polyDistance(z, poly) <= TOUCH)))
       && (placed.filter(Boolean).length <= 1 || placed.some((p, k) => k !== idx && p && G.polyDistance(p, poly) <= 1 - 0.01));
     // Closest models first, so the front of the unit fills the contact spots.
     const order = nv.models.map((m, idx) => ({ m, idx, d: m.x == null ? Infinity : Math.min(...foeBases.map(f => Math.hypot(f.x - m.x, f.y - m.y))) })).filter(o => o.m.x != null).sort((a, b) => a.d - b.d);
     const done = [];
-    const isFree = idx => (x, y, f) => { const poly = G.rectCorners(x, y, nv.models[idx].w, nv.models[idx].d, f); return !placed.some((p, k) => k !== idx && p && G.polysOverlap(p, poly)) && !foePolys.some(q => G.polysOverlap(q, poly)) && !others.some(o => U.footprints(o).some(z => G.polysOverlap(z, poly) || (o.owner !== mover.owner && G.polyDistance(z, poly) <= TOUCH))); };
+    const isFree = idx => (x, y, f) => { const poly = G.rectCorners(x, y, nv.models[idx].w, nv.models[idx].d, f); return !onImpassable(s, poly) && !placed.some((p, k) => k !== idx && p && G.polysOverlap(p, poly)) && !foePolys.some(q => G.polysOverlap(q, poly)) && !others.some(o => U.footprints(o).some(z => G.polysOverlap(z, poly) || (o.owner !== mover.owner && G.polyDistance(z, poly) <= TOUCH))); };
     order.forEach(({ m, idx }) => {
       const myPoly = placed[idx], from = { x: m.x, y: m.y, facing: m.facing }, origin = (origins && origins[idx]) || from;
       const record = () => done.push({ from: origin, to: { x: m.x, y: m.y }, poly: placed[idx], w: m.w, d: m.d });

@@ -82,6 +82,7 @@ window.SYR_SETUPUI = (function () {
         body += `<p>${btn("Confirm", "confirm", { player: t }, "primary")} ${btn("Take back", "takeback", { unit: u.id })}</p>`;
       } else {
         body += `<p class="muted">Pick a unit in ${name(t)}’s roster, then click the board.</p>`;
+        if (step !== "deploy") body += `<p class="muted">If a unit has no legal spot, it goes into Reserve:</p><p>${SU.toPlace(s, t, step).map(u => btn(`No spot for ${esc(u.name)}`, "nospot", { player: t, unit: u.id })).join(" ")}</p>`;
         if (step === "deploy" && su.byes[t] > 0) body += `<p>${btn("Use a Bye", "bye", { player: t })}</p>`;
       }
     }
@@ -144,6 +145,7 @@ window.SYR_SETUPUI = (function () {
         if (r.ok && st().setup.birdmaster.length > before) { const bm = st().setup.birdmaster[before]; openScreen(bm.player, "notice", { title: "Birdmaster", cards: bm.revealed.map(i => st().players[SU.other(bm.player)].cards.deck[i]) }, (st().units[bm.unit] || {}).mate); }
         break;
       }
+      case "nospot": ctx.act("deploy/reserve", { player: d.player, unit: d.unit }); break;
       case "takeback": ctx.act("unit/unplace", { unit: d.unit }); break;
       case "obl": {
         const ob = s.setup.oblique, u = s.units[d.unit], o = ob.origin[d.unit], r = SYR_GEOM.right(o.facing);

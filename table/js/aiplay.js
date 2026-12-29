@@ -957,6 +957,12 @@ window.SYR_AIPLAY = (function () {
       const toOpen = list.find(u => u.order === "closed" && u.type === "Light Warrior" && u.canChooseOrder && (u.stats.chars || []).includes("Skirmish Captain"));
       if (toOpen) return [{ type: "unit/setOrder", payload: { unit: toOpen.id, order: "open" }, say: `${toOpen.name} takes Open Order (Skirmish Captain)` }];
       for (const u of list) { const pose = deployPose(s, u, step); if (pose) { out.push({ type: "unit/place", payload: Object.assign({ unit: u.id }, pose), say: `deploys ${u.name}` }); break; } }
+      // No good spot found for any of them: any legal one, or Reserve if there is none (#109).
+      if (!out.length && step !== "deploy" && list.length) {
+        const u = list[0], spot = SYR_SETUP.findSpot(s, u, step);
+        out.push(spot ? { type: "unit/place", payload: Object.assign({ unit: u.id }, spot), say: `deploys ${u.name}` }
+          : { type: "deploy/reserve", payload: { player: p, unit: u.id }, say: `${u.name} has no legal spot and goes into Reserve` });
+      }
       if (step === "deploy" && st.byes[p] > 0) out.push({ type: "deploy/bye", payload: { player: p }, say: "takes a Bye" });
       return out.length ? out : null;
     }

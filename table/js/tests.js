@@ -2194,6 +2194,46 @@
     return F;
   });
 
+  test("Pile In never puts a model on an impassable obstacle, and a unit standing on one can still Hold", ok => {
+    const F = fight(236, F => {}), st = F.st(), G = SYR_GEOM, T = SYR_TERRAIN;
+    const mk = (id, owner, x, y, facing) => {
+      const u = SYR_UNITS.buildArmy({ armyId: "greek", units: [{ unitId: "psiloi", count: 8 }], size: 2000 }, owner).units[0];
+      u.id = id; u.status = "table"; u.order = "open";
+      u.models.forEach((m, k) => Object.assign(m, { x: x + (k % 4 - 1.5) * 1.2, y: y + Math.floor(k / 4) * 1.2 * (owner === "p1" ? 1 : -1), facing }));
+      const c = SYR_UNITS.centre(u); u.x = c.x; u.y = c.y; st.units[id] = u; st.unitOrder.push(id); return u;
+    };
+    const a = mk("p1-pa", "p1", 24, 27, 0), b = mk("p2-pb", "p2", 24, 23, 180);
+    const f = { id: "engine-t", cardId: "abandoned-engine", name: "Abandoned war engine", kind: "impass", x: 24, y: 24.4, facing: 0, w: 1.57, d: 1.57, obstacle: true };
+    const over = ms => ms.filter((p, i) => G.polysOverlap(G.rectCorners(p.x, p.y, a.models[i].w, a.models[i].d, p.facing), T.corners(f))).length;
+    const seg = [{ x: 21, y: 24.4 }, { x: 27, y: 24.4 }], open = () => SYR_CHARGE._test.pileOpenOpen(st, a, b, 10, false), side = () => SYR_CHARGE.pileOntoSegment(st, a, seg, 10, []);
+    ok(over(open()) > 0 && over(side()) > 0, "without the obstacle, models would stand there", `${over(open())}, ${over(side())}`);
+    st.terrain.features.push(f);
+    ok(over(open()) === 0, "loose against loose: none on it"); ok(over(side()) === 0, "loose against a formed side: none on it");
+    Object.assign(a.models[0], { x: f.x, y: f.y });
+    const errs = steps => { const r = SYR_MOVE.simulate(st, a.id, { action: "hold", steps }); return [...(r.errors || []), ...(r.end || [])].join("; "); };
+    ok(!/would end on/.test(errs([])), "a Hold that doesn't move isn't refused for the obstacle", errs([]));
+    return null;
+  });
+
+  test("#109 a Scout or Ambusher with no legal spot goes into Reserve", ok => {
+    const F = fight(237, F => {}), st = F.st(), SU = SYR_SETUP, H = SU.handlers["deploy/reserve"];
+    const u = SYR_UNITS.buildArmy({ armyId: "barbarians", units: [{ unitId: "harjoz" }], size: 2000 }, "p1").units[0];
+    u.id = "p1-tb"; u.grantFlags = ["teutoburg"]; st.units[u.id] = u; st.unitOrder.push(u.id);
+    Object.values(st.units).forEach(o => { if (o.id !== u.id) o.status = "removed"; });
+    const foe = Object.values(st.units).find(o => o.owner === "p2" && o.order === "closed");
+    Object.assign(foe, { status: "table", x: 24, y: 4, facing: 180 }); foe.stats.chars = ["Houndmaster"];
+    st.terrain.features.push({ id: "tb", owner: "p1", cardId: "teutoburg", name: "Dense Brush (Teutoburg)", kind: "impass", x: 24, y: 24, w: 6, d: 6, facing: 0, obstacle: true });
+    Object.assign(st.setup, { step: "ambush", turn: "p1", pending: null, declare: { "p1-tb": "ambush" } });
+    const tryIt = () => { try { H(st, { player: "p1", unit: u.id }); return null; } catch (e) { if (!e.rule) throw e; return e.message; } };
+    const spot = SU.findSpot(st, u, "ambush"), v = Object.assign(JSON.parse(JSON.stringify(u)), spot, { status: "table" });
+    ok(spot && !SU.deployProblems(st, v, "ambush").length, "with the Houndmaster far away a legal spot is found");
+    ok(/still has a legal spot/.test(tryIt()), "so Reserve is refused");
+    foe.y = 18;
+    ok(SU.findSpot(st, u, "ambush") === null, "a Houndmaster beside the brush blocks all of it");
+    ok(tryIt() === null && st.setup.declare[u.id] === "reserve" && st.setup.step === "after", "it goes into Reserve and deployment ends", st.setup.step);
+    return null;
+  });
+
   test("#100 Warmachines: no Bump; a Push leaves the war engine behind, abandoned", ok => {
     // A Roman Scorpiō (war engine + Engineers) for Player 2, set down between a charger and its target.
     const addEngine = (F, x, y, facing) => {
