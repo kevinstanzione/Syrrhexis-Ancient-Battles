@@ -220,7 +220,7 @@
       } else if (su.step === "deploy" && su.turn) activeZone = SU.zone(st(), su.turn);
       const lastRec = (st().combatLog || []).slice(-1)[0];
       const shotLine = lastRec && lastRec.round === st().round && lastRec.plan && lastRec.plan.lof ? { from: lastRec.plan.lof.from, to: lastRec.plan.lof.to, failed: !!lastRec.failed } : null;
-      R.draw(ctx, { state: view, cam, selection, hover, ghost, featureGhost, activeZone, overlaps, dpr, plan: mv, shotLine, uiScale: uiScale() });
+      R.draw(ctx, { state: view, cam, selection, hover, ghost, featureGhost, activeZone, overlaps, dpr, plan: mv, shotLine, uiScale: uiScale(), patterns: ui.patterns });
       hint();
     }));
   }
@@ -324,7 +324,7 @@
   function teamPanel(s, pl) {
     const a = pl.army, units = s.unitOrder.map(id => s.units[id]).filter(u => u.owner === pl.id);
     return `<section class="panel player team" data-player="${pl.id}">
-        <h2><i class="chip" style="background:${pl.color}"></i><input class="name" data-act="rename" value="${esc(pl.name)}" aria-label="Team name">${s.firstPlayer === pl.id ? `<small title="First Player">1st</small>` : ""}</h2>
+        <h2>${armyChip(pl.id)}<input class="name" data-act="rename" value="${esc(pl.name)}" aria-label="Team name">${s.firstPlayer === pl.id ? `<small title="First Player">1st</small>` : ""}</h2>
         ${a ? `<div class="army-sum"><span><b>${a.points}</b> pts</span><span>Shared Army Morale <b>${a.morale}</b>/${a.startMorale}</span><span>${units.filter(u => u.status === "table").length}/${units.length} on table</span></div>` : `<p class="muted">Waiting for both teammates’ lists.</p>`}
       </section>`;
   }
@@ -882,7 +882,7 @@
   // ---------- Screen layout (table/LAYOUT-PLAN.md) ----------
   // Per-browser settings, not part of the game: text size, which side panels are open, the action bar.
   const UI_KEY = "syr-table-ui";
-  const ui = (() => { let v = null; try { v = JSON.parse(localStorage.getItem(UI_KEY) || "null"); } catch (e) { /* private mode */ } return Object.assign({ scale: "auto", left: true, right: true, drawer: false, actionBar: true, tab: "battle" }, v || {}); })();
+  const ui = (() => { let v = null; try { v = JSON.parse(localStorage.getItem(UI_KEY) || "null"); } catch (e) { /* private mode */ } return Object.assign({ scale: "auto", left: true, right: true, drawer: false, actionBar: true, patterns: false, tab: "battle" }, v || {}); })();
   const saveUi = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (e) { /* private mode */ } };
   const SCALES = { small: 0.875, normal: 1, large: 1.15 };
   const uiScale = () => SCALES[ui.scale] || (window.innerWidth >= 2000 ? SCALES.large : SCALES.normal);
@@ -1006,6 +1006,8 @@
   $("#ui-scale").addEventListener("change", e => { ui.scale = e.target.value; saveUi(); applyScale(); fitBar(); drawBoard(); });
   $("#ui-actionbar").checked = ui.actionBar;
   $("#ui-actionbar").addEventListener("change", e => { ui.actionBar = e.target.checked; saveUi(); render(); });
+  $("#ui-patterns").checked = ui.patterns;
+  $("#ui-patterns").addEventListener("change", e => { ui.patterns = e.target.checked; saveUi(); render(); });
   // Watch the page's own size (window resize events don't always fire, e.g. under device emulation).
   // onLayout is cheap and changes nothing when nothing changed, so it is safe to call often.
   // It runs again shortly after, because the window's reported width can lag its layout by a frame.
@@ -1015,6 +1017,8 @@
   new ResizeObserver(guard("layout", onLayout)).observe(document.body);
   window.addEventListener("resize", guard("layout", onLayout));
   window.SYR_TABLE.ui = ui;
+  // The board follows the system's light or dark setting, like the rest of the page (table.css).
+  { const mq = window.matchMedia("(prefers-color-scheme: dark)"); if (mq.addEventListener) mq.addEventListener("change", () => drawBoard()); }
 
   // ---------- Start ----------
   applyScale(); applyPanels();
