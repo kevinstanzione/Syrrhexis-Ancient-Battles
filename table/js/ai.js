@@ -146,7 +146,7 @@ window.SYR_AI = (function () {
   function setSeat(p) {
     seat = p === "p1" || p === "p2" || p === "both" ? p : null;
     try { if (seat) localStorage.setItem(KEY, seat); else localStorage.removeItem(KEY); } catch (_) { /* no storage */ }
-    failedOn = null; pausedAt = null; button(); schedule();
+    failedOn = null; pausedAt = null; if (ctx.render) ctx.render(); button(); schedule();
   }
   function button() {
     const b = document.getElementById("btn-ai"); if (!b) return;
@@ -168,5 +168,5 @@ window.SYR_AI = (function () {
     button(); schedule();
   }
 
-  return { init, setSeat, seat: () => seat, decide: (s, p) => { const old = seat; seat = p; try { return decide(s); } finally { seat = old; } }, bumpSide };
+  return { init, setSeat, seat: () => seat, playing: () => (active() ? seat : null), decide: (s, p) => { const old = seat; seat = p; try { return decide(s); } finally { seat = old; } }, bumpSide };
 })();

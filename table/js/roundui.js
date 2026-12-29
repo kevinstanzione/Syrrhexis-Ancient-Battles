@@ -263,6 +263,8 @@ window.SYR_ROUNDUI = (function () {
 
   // ---------- Combat Phase ----------
   let mchoice = {};   // melee id -> { unitId: { weapon, target } }
+  const mkey = {};    // melee id -> which Melee those choices are for
+  const aiSeat = () => { const p = window.SYR_AI && SYR_AI.playing(); return p === "p1" || p === "p2" ? p : null; };
   let cmv = { dist: 2, follow: true };   // Combat Move choices: distance and follow-up
   function combatPanel(s) {
     const cb = s.turn.combat || { melees: [] };
@@ -301,7 +303,10 @@ window.SYR_ROUNDUI = (function () {
     } else if (!cb.recall) {
       const m = cb.melees.find(x => !x.resolved);
       if (m) {
-        const ch = mchoice[m.id] = mchoice[m.id] || {};
+        // Start afresh for each new Melee; an AI opponent's weapons and targets are picked for it.
+        const mk = `${s.round}|${m.units.join()}|${aiSeat()}`;
+        if (!mchoice[m.id] || mkey[m.id] !== mk) { mkey[m.id] = mk; mchoice[m.id] = aiSeat() && window.SYR_AIPLAY ? SYR_AIPLAY.meleeChoices(s, m, aiSeat()) : {}; }
+        const ch = mchoice[m.id];
         const units = m.units.map(id => s.units[id]).filter(u => u.status === "table");
         h += `<div class="who"><b>Melee ${cb.melees.indexOf(m) + 1}</b> (Unit Strength ${m.us}). Choose each unit’s weapon: the longest choose first, then units strike longest first.`;
         units.slice().sort((a, b) => SYR_CHARGE.longest(b) - SYR_CHARGE.longest(a)).forEach(u => {

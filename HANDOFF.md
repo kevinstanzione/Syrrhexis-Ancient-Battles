@@ -6,7 +6,8 @@ This is for a fresh Claude session picking up where the last one stopped. It was
 - **AI v0.11.121:** units make way for each other, fighters plan their route to an enemy, mounted units fight instead of shooting, and Scouts and Ambushers keep clear and shoot. It beat the old AI in 59% (±4) of 182 games. See the thirteenth playtest in `table/AI-MODE.md`.
 - **Fixes v0.11.123 (found by AI vs AI; not played by hand yet):** a Charge that stops at a wall re-plans its Bumps, so it no longer ends on top of the friend it Bumped; a unit that doesn't move is never refused for overlapping another unit or for a corner past the board edge; the Tepoztōpīlli gets its -1 Strength against Armor 3 or Greater; Sunder "against units with a Shield" (Ḫpš) only counts against Shields.
 - Known: a Flee move or a Pile In can still leave a corner up to 0.4″ past the edge.
-- 206 scenarios pass.
+- **AI v0.11.124:** units judge enemies by how well their weapons suit the enemy's armor, and pick their melee weapon and target. It won 392 of 728 games (54% ±2) against v0.11.121. See the fourteenth playtest in `table/AI-MODE.md`.
+- 207 scenarios pass.
 
 ## Update 2026-12-10 (list builder session)
 - Builder 0.53.0 adds the Qin **Nga Tsut**, a Mixed Unit whose two weapon halves alternate by rank (`mixedLayout: "alternate"`, weaponModels kinds `odd`/`even`).

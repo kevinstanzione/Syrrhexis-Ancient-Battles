@@ -143,6 +143,69 @@ window.SYR_AIPLAY = (function () {
     const arm = (u.stats.armor && u.stats.armor.value) || 0;
     return us * (u.stats.training || 5) * (1 + arm / 4) * left;
   }
+  // ---------- Weapons against armor: preferred targets and melee weapons (Kevin, 2026-12-28) ----------
+  const ARMK = 0.5;   // how much the weapons count against size, Training and armor
+  // How well a unit's melee weapons suit an enemy: the chance that one attack does Damage to it, over
+  // that of a plain weapon (Accuracy 5, Strength 5). A Mixed Unit's models count by what each carries.
+  function dmgChance(w, o) {
+    const C = SYR_COMBAT, a = w.ability || "", num = r => +((r.exec(a) || [])[1] || 0), arm = C.armorNow(o, { kind: "melee", strength: +w.strength || 0 }).value;
+    const cl = num(/Cleaving Blade \((\d+)\)/), str = (+w.strength || 0) + (cl && (o.type === "Elephant" || arm < cl) ? 2 : 0) - (/-1 Strength against Armor 3 or Greater/.test(a) && arm >= 3 ? 1 : 0);
+    const P = v => { const t = C.table(v); return (7 - t.need) / 6 * (1 + 0.1 * t.gain); };
+    const sv = C.saveNeed(arm - (/against units with a Shield/i.test(a) && !o.stats.shield ? 0 : num(/Sunder \((\d+)\)/)) - (/Thrusting Blade/.test(a) ? 1 : 0));
+    return P(+w.accuracy || 0) * P(str) * (sv ? (sv - 1) / 6 : 1);
+  }
+  const PLAIN = { accuracy: 5, strength: 5, ability: "" };
+  // Everything it strikes with: the front rank, the ranks its Reach adds, and a Collision Hit for each
+  // full rank not attacking, over the same unit with plain one-rank weapons. exposed: fighting an enemy
+  // on its flank or rear, where a Closed Order unit has neither Reach nor Collision (#86).
+  function edge(u, o, exposed) {
+    const ws = SYR_MELEE.meleeWeapons(u).filter(w => !/can only (?:use|be used) on Charge/i.test(w.ability)); if (!ws.length) return 0.5;
+    const n = u.alive != null ? u.alive : u.modelCount || 1, closed = u.order === "closed", f = closed ? Math.max(1, u.files || 1) : Math.min(6, n), full = closed ? Math.max(1, Math.floor(n / f)) : 1;
+    const C = SYR_COMBAT, sv = C.saveNeed(C.armorNow(o, { kind: "melee", strength: 5 }).value), hit = closed && !exposed ? 0.5 * (sv ? (sv - 1) / 6 : 1) : 0;
+    const total = (w, p) => { const r = closed && !exposed ? Math.min(full, 1 + (+((/Reach \((\d+)\)/.exec(w.ability || "") || [])[1] || 0))) : 1; return r * f * p + (full - r) * hit; };
+    const pen = w => (/With Shield equipped: -1 Accuracy/i.test(w.ability || "") && u.stats.shield ? Object.assign({}, w, { accuracy: +w.accuracy - 1 }) : w);
+    const kit = u.stats.kitWeapons || [], ms = (u.models || []).slice(0, closed ? f : 99).filter(m => m.kit), long = l => l.sort((a, b) => b.length - a.length)[0];
+    let v = Math.max(0, ...ws.filter(w => !ms.length || !kit.includes(w.name)).map(w => total(w, dmgChance(pen(w), o))));
+    if (ms.length) v = Math.max(v, f * ms.reduce((a, m) => { const w = long(ws.filter(x => m.kit.includes(x.name))) || long(ws.filter(x => !kit.includes(x.name))); return a + (w ? dmgChance(pen(w), o) : 0); }, 0) / ms.length + (full - 1) * hit);
+    return v / Math.max(0.01, f * dmgChance(PLAIN, o) + (full - 1) * (closed ? 0.5 * (sv ? (sv - 1) / 6 : 1) : 0));
+  }
+  // Odds of `u` against `o` in melee: fighting power, and how each side's weapons suit the other's armor.
+  const odds2 = (u, o, exposed) => power(u) / power(o) * Math.pow(Math.max(0.4, Math.min(2.5, edge(u, o) / Math.max(0.05, edge(o, u, exposed)))), ARMK);
+  // Which weapon each of `who`'s units fights a Melee with, and which enemy it strikes: the most Damage
+  // expected (for how much that enemy has left), a longer weapon (it strikes first) worth a little more,
+  // and a Parrying Blade on Hold worth the Damage it should turn aside.
+  function meleeChoices(s, m, who) {
+    const X = SYR_MELEE, out = {};
+    m.units.map(id => s.units[id]).filter(u => u && u.status === "table" && u.owner === who).forEach(u => {
+      const en = SYR_CHARGE.enemiesInContact(s, u), ws = X.usable(s, u).filter(w => !w.problem); if (!en.length || !ws.length) return;
+      const hit = (a, w, t) => {
+        const ks = X.kitStrikes(s, a, w), all = X.usable(s, a).filter(x => !x.problem);
+        const list = ks ? all.filter(x => ks.byWeapon[x.name]) : [w].concat(X.conjunctionWith(s, a, w.name), X.rankPartners(s, a, w.name));
+        return list.reduce((sum, x) => { const n = (ks ? ks.byWeapon[x.name] : X.attackers(s, a, x)) * X.perModel(s, a, x);
+          const acc = X.meleeAccMods(s, a, t).reduce((q, y) => q + y.v, 0) - (/With Shield equipped: -1 Accuracy/i.test(x.ability) && a.stats.shield ? 1 : 0), st = X.meleeStrMods(s, a, t).reduce((q, y) => q + y.v, 0);
+          return sum + n * dmgChance({ accuracy: +x.accuracy + acc, strength: +x.strength + st, ability: x.ability }, t); }, 0);
+      };
+      // Army Morale its Melee Suppression should cost the enemy: 1 for each hit.
+      const supp = (a, w, t) => {
+        const ks = X.kitStrikes(s, a, w), all = X.usable(s, a).filter(x => !x.problem), am = X.meleeAccMods(s, a, t).reduce((q, y) => q + y.v, 0);
+        return (ks ? all.filter(x => ks.byWeapon[x.name]) : [w]).reduce((sum, x) => { if (!/Melee Suppression/.test(x.ability || "")) return sum; const n = (ks ? ks.byWeapon[x.name] : X.attackers(s, a, x)) * X.perModel(s, a, x), h = SYR_COMBAT.table(+x.accuracy + am); return sum + Math.max(0, n + h.gain) * (7 - h.need) / 6; }, 0);
+      };
+      let best = null;
+      en.forEach(t => {
+        const dw = X.usable(s, t).filter(x => !x.problem).sort((a, b) => b.length - a.length)[0], back = dw ? hit(t, dw, u) : 0, left = Math.max(1, t.stats.health.hp - (t.damage || 0));
+        ws.forEach(w => {
+          const d = hit(u, w, t), first = dw ? (w.length > dw.length ? 1.12 : w.length < dw.length ? 0.9 : 1) : 1;
+          const parry = /Parrying Blade/.test(w.ability || "") && u.tokens.action === "hold" ? 0.17 * back : 0;
+          // In Army Morale: Damage as a share of what the enemy has left (the shooting estimate's rate), Suppression, and what a parry saves.
+          const mineLeft = Math.max(1, u.stats.health.hp - (u.damage || 0));
+          const sc = contrib(t) * Math.min(1, 1.4 * d * first / left) + supp(u, w, t) + contrib(u) * Math.min(1, 1.4 * parry / mineLeft) + (en[0] === t ? 0.05 : 0) + 0.001 * w.length;
+          if (!best || sc > best.sc) best = { sc, weapon: w.name, target: t.id };
+        });
+      });
+      if (best) out[u.id] = { weapon: best.weapon, target: best.target };
+    });
+    return out;
+  }
   // Weights by role. aggr: how much it wants to close in and fight; caution: how much it fears
   // ending where a stronger enemy can Charge it; minOdds: power ratio it wants before Charging a front.
   const PROFILES = {
@@ -212,7 +275,7 @@ window.SYR_AIPLAY = (function () {
       const th = chargeThreat(s, o, v); if (!th) return;
       const g = guess(gap(v, o)), reach = th.reach - (o.order === "closed" ? 0.5 : 0);
       if (g > reach) return;
-      d += th.factor * Math.min(3, Math.max(0, power(o) / mine - 0.9));   // only enemies about as strong or stronger
+      d += th.factor * Math.min(3, Math.max(0, power(o) / mine * odds2(o, u) * power(u) / power(o) - 0.9));   // only enemies about as strong or stronger
     });
     return d + shotDanger(s, u, v);
   }
@@ -250,7 +313,7 @@ window.SYR_AIPLAY = (function () {
   function worth(u, o) {
     if (o.isWarmachine && role(u) !== "mounted") return 0.3;
     const chase = u.order === "closed" && o.order === "open" && /Skirmishing|Light/.test(o.type) ? 0.45 : 1;
-    return Math.min(2, power(u) / power(o)) * chase * (1 + 0.15 * (o.tokens.break || 0));
+    return Math.min(2, odds2(u, o)) * chase * (1 + 0.15 * (o.tokens.break || 0));
   }
   // Activations until a unit standing as `v` could make contact with `o`: 1 = it can Charge now.
   // Counts the turns a Closed Order unit needs to line up (a Charge includes one of up to 45 degrees).
@@ -324,7 +387,7 @@ window.SYR_AIPLAY = (function () {
     let best = 0;
     foes(s, u.owner).forEach(o => {
       if (o.isWarmachine && role(u) !== "mounted") return;
-      const g = guess(gap(v, o)), odds = power(u) / power(o);
+      const g = guess(gap(v, o)), odds = odds2(u, o);
       const can = g <= 2 * cmv(s, u) - 1;
       const arc = arcFrom(o, v), angle = arc === "rear" ? 0.5 : arc === "front" ? 0 : 0.35;
       const val = (can ? 1 : Math.max(0, 1 - (g - 2 * cmv(s, u)) / 24)) * Math.min(2, odds) * (1 + 0.15 * (o.tokens.break || 0)) * (1 + pf.flank * angle * flankSens(o));
@@ -587,7 +650,7 @@ window.SYR_AIPLAY = (function () {
   // 51 Army Morale from the rear, 41 from a flank, 28 from the front, for 8-10 lost).
   function chargeAM(s, u, o, arc) {
     if (o.isWarmachine) return 8;
-    const lk = SYR_CHARGE.locked(s, o), odds = power(u) * 1.15 / power(o) * (o.tokens.action === "hold" ? 0.85 : 1), flee = o.tokens.action === "flee";
+    const lk = SYR_CHARGE.locked(s, o), odds = odds2(u, o, arc !== "front") * 1.15 * (o.tokens.action === "hold" ? 0.85 : 1), flee = o.tokens.action === "flee";
     if (!flee && odds < (arc === "front" ? 1.2 : lk ? 0.7 : 0.9)) return -5;
     return contrib(o) * (arc === "rear" ? 0.5 : arc === "front" ? 0.27 : 0.4) * Math.min(1.4, Math.sqrt(odds)) * clamp((odds - 0.6) / 0.8, 0.3, 1) - (flee ? 0 : contrib(u) * 0.22 * Math.min(2, 1 / odds) * (lk ? 0.6 : 1));
   }
@@ -596,7 +659,7 @@ window.SYR_AIPLAY = (function () {
     let keep = 1, shot = 0; const last = s.round >= 6;
     foes(s, u.owner).forEach(o => {
       if (o.id === skip || o.tokens.action === "flee" || last && o.activatedRound === s.round) return;
-      const g = gap(v, o) * E[o.id], lk = SYR_CHARGE.locked(s, o), ratio = power(o) / power(u) * (token === "run" ? 1.25 : token === "hold" ? 0.85 : 1);
+      const g = gap(v, o) * E[o.id], lk = SYR_CHARGE.locked(s, o), ratio = odds2(o, u) * (token === "run" ? 1.25 : token === "hold" ? 0.85 : 1);
       if (!o.isWarmachine && !lk && ratio > 0.5) {
         const far = 2 * cmv(s, o) + 1, th = g <= far * 1.15 ? chargeThreat(s, o, v) : null;
         const p = th ? reachP(Math.max(1, th.reach - (o.order === "closed" ? 0.5 : 0)), g) * th.factor : 0;
@@ -705,7 +768,7 @@ window.SYR_AIPLAY = (function () {
         if (c.distance != null && c.distance > n.d) n.g = guess(c.distance);
         if (n.g > allow - (c.align ? 1 + M.unwieldy(u) : 0) - 0.25) return;
         const flank = c.side && c.side !== "front", fleeing = n.o.tokens.action === "flee";
-        const odds = power(u) * 1.15 / power(n.o) * (n.o.tokens.action === "hold" ? 0.85 : 1);
+        const odds = odds2(u, n.o, flank) * 1.15 * (n.o.tokens.action === "hold" ? 0.85 : 1);
         const theyCan = 2 * cmv(s, n.o) >= n.d && !n.o.isWarmachine;   // it could Charge us next turn anyway
         if (!fleeing && !flank && odds < (theyCan ? Math.min(pf.minOdds, 0.85) : pf.minOdds)) return;
         // A flank or rear Charge must still win the Melee: the target loses Reach and Collision (#86),
@@ -1619,7 +1682,8 @@ window.SYR_AIPLAY = (function () {
       if (cb.pending) return mine(cb.pending.winner) ? combatMove(s, cb.pending.winner) : null;
       if (!shared) return null;
       const m = cb.melees.find(x => !x.resolved);
-      if (m) return [{ type: "melee/resolve", payload: { melee: m.id, choices: {} }, say: "resolves a Melee" }];
+      if (m) return [{ type: "melee/resolve", payload: { melee: m.id, choices: Object.assign({}, ...["p1", "p2"].filter(mine).map(q => meleeChoices(s, m, q))) }, say: "resolves a Melee" },
+        { type: "melee/resolve", payload: { melee: m.id, choices: {} }, say: "resolves a Melee" }];
       return [{ type: "round/advance", payload: {}, say: "goes on to the Morale Phase" }];
     }
     if (s.phase === "morale") {
@@ -1677,5 +1741,5 @@ window.SYR_AIPLAY = (function () {
     return { seed: gameSeed, over: s.phase === "over", result: s.result || null, round: s.round, events: S.events.length, p1: pl("p1"), p2: pl("p2"), stuck, refused, counts, errors: S.errors.slice(), store: S };
   }
 
-  return { activation, moveToward, ambushWait, next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, deployPlan, declarePlan, arrivalPose, threats, sideOptions, flankSens, forwardPose, chargeThreat, shotDanger, scoreParts, terrainCost, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
+  return { meleeChoices, edge, activation, moveToward, ambushWait, next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, deployPlan, declarePlan, arrivalPose, threats, sideOptions, flankSens, forwardPose, chargeThreat, shotDanger, scoreParts, terrainCost, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
 })();

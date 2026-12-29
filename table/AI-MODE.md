@@ -356,6 +356,13 @@ AI v0.11.121, builder data before the 0.55.3 bow prices. One player used the new
 - **Findings:** most of the gain is Scouts and Ambushers, who shoot more and cause nearly twice as much. Mounted units reach melee more often but cause no more per point. 13% of units still neither fight nor shoot, the same as before.
 - Army Morale caused leaves out Break Tests and Fleeing, so it flatters shooters.
 
+### Fourteenth AI vs AI playtest (2026-12-29, v0.11.124: preferred targets)
+- **What changed** (Kevin: units should have preferred targets that suit their weapons):
+  - `edge`: how well a unit's melee weapons suit an enemy, from Accuracy, Strength and saves (Cleaving Blade, Sunder and so on), the ranks its Reach adds and its Collision Hits. An enemy hit on its flank or rear loses both (#86). `odds2` adds this to size, Training and armor wherever the AI judges a fight.
+  - `meleeChoices`: each unit picks the weapon and target worth the most Army Morale, counting Damage, Melee Suppression, striking first and a Parrying Blade on Hold. Against a person, the AI's picks are filled in on the Melee panel.
+- **Result:** 199 of 364 games on the first half of the round robin, then 193 of 364 on the other half: 392 of 728 (54% ±2). Army Morale lead +1.5 (±1.4). A small gain.
+- **Simpler versions** that ignored Reach, Collision, flanks and Suppression won 53% and 51% (±3) of 364 games.
+
 ## First version scope
 - One difficulty level. The AI plays one side and uses a premade army list written for it, with an AI-friendly Command deck.
 - Later: building its own list, more difficulty levels (range error, less randomness, deeper look-ahead), two AI players (useful for automated test games), and better Command card play.

@@ -3070,6 +3070,23 @@
   // Give the Hittite infantry (p2-u2, 4 ranks of 5) per-model weapons: kits[i] for model i.
   const giveKits = (F, id, a, kits) => { const k = F.u(id); ["weapons", "weaponModels", "equip", "gear", "kitWeapons"].forEach(x => { k.stats[x] = a.stats[x]; }); k.arrangeable = true; k.models.forEach((m, i) => { m.kit = kits[i].slice(); }); };
 
+  test("AI: picks melee weapons and prefers enemies by armor", ok => {
+    const all = aztecKit({}), F = fight(244, F => { giveKits(F, "p2-u2", all, Array(20).fill(["Mācuahuitl"])); headOn(F); }, { p1: "p1-u1", p2: "p2-u2" });
+    const s = JSON.parse(JSON.stringify(F.st())), u = s.units["p2-u2"], o = s.units["p1-u1"];
+    const arm = v => { const x = JSON.parse(JSON.stringify(o)); x.stats.armor = { value: v }; x.stats.shield = null; return x; };
+    const now = [1, 4].map(v => SYR_COMBAT.armorNow(arm(v), { kind: "melee", strength: 3 }).value);
+    ok(now[0] < 3 && now[1] >= 3, "(a lightly and a heavily armored enemy)", now.join(", "));
+    const e = [arm(1), arm(4)].map(x => SYR_AIPLAY.edge(u, x));
+    ok(e[0] > e[1], "the Mācuahuitl suits the lightly armored enemy better", e.map(x => x.toFixed(2)).join(" > "));
+    ok(SYR_AIPLAY.edge(u, o, true) !== SYR_AIPLAY.edge(u, o), "fighting on a flank or rear is weighed differently (no Reach, no Collision)");
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" }); holdRest(F);
+    const m = F.st().turn.combat.melees[0], ch = SYR_AIPLAY.meleeChoices(F.st(), m, "p2");
+    ok(Object.keys(ch).join() === "p2-u2" && ch["p2-u2"].target === "p1-u1" && SYR_MELEE.usable(F.st(), F.u("p2-u2")).some(w => w.name === ch["p2-u2"].weapon && !w.problem), "it picks a usable weapon and a target, for its own units only", JSON.stringify(ch));
+    const r = F.d("melee/resolve", { melee: m.id, choices: ch });
+    ok(r.ok && F.st().combatLog.slice(-1)[0].strikes.some(x => x.unit === "p2-u2"), "the Melee is resolved with those choices", r.error && r.error.message);
+    return F;
+  });
+
   test("Per-model weapons: each model strikes with its own weapon from where it stands", ok => {
     const a = aztecKit({ 0: 2, 1: 2, 2: 3 }), kits = a.models.map(m => m.kit.join("+"));
     ok(a.arrangeable && kits.filter(k => /Tepoztōpīlli/.test(k)).length === 2 && kits.filter(k => /Quauholōlli/.test(k)).length === 2 && kits.filter(k => /Mācuahuitl/.test(k)).length === 11, "15 models: 2 spears, 2 clubs, 11 Mācuahuitl", kits.join(" "));
