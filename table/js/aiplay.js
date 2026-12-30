@@ -496,8 +496,12 @@ window.SYR_AIPLAY = (function () {
   const NEG_COST = { "Phalanx": 0.2, "Shieldwall": 0.2, "Pavise": 0.2, "Reach": 0.15, "Collision": 0.2, "Momentum": 0.15, "Feign Charge": 0.1, "Feign Retreat": 0.1 };
   function terrainCost(s, u, v, deploy) {
     const gs = [...M.groundsUnder(s, v)].filter(g => !M.surefooted(u, g));
-    const fam = M.family(u.type), r = role(u), mounted = ["Cavalry", "Chariot", "Elephant"].includes(fam);
     if (!gs.length) return window.SYR_CARDS && s.turn && SYR_CARDS.downpourChariot(s, v) ? 0.6 : 0;
+    return groundCost(u, gs, deploy);
+  }
+  // The same for a list of ground types the unit isn't Surefooted in, wherever it stands.
+  function groundCost(u, gs, deploy) {
+    const fam = M.family(u.type), r = role(u), mounted = ["Cavalry", "Chariot", "Elephant"].includes(fam);
     const major = gs.filter(g => ["Stony Plain", "Woodland", "Marsh"].includes(g));
     if (major.length && (["Chariot", "Elephant"].includes(fam) || u.isWarmachine)) return 1.2;
     let c = 0.1;                                                         // Charge / Hold bonuses
@@ -1341,14 +1345,54 @@ window.SYR_AIPLAY = (function () {
     return null;
   }
 
+  // How much a Major Terrain of this type and location favours player p: what it costs the enemy's
+  // army minus what it costs p's, each unit weighted by its share of its army's points. The first
+  // four come from 819 AI vs AI games (91 pairings, each type at the side and in the centre, and no
+  // terrain), the last two from Kevin (2026-12-29; the games neither show nor rule them out):
+  //  - what the ground costs the unit where it stands (groundCost);
+  //  - Chariots and Elephants 1 more in every type, Sand too: it takes room they need;
+  //  - units that live by shooting 1 more in a Woodland, which blocks their long shots;
+  //  - other Open Order foot 1 less at the side: they use it to come round the flank;
+  //  - units Surefooted in this type pay nothing and count 0.3 as a gain: pick ground they like;
+  //  - all of it counts a quarter more in the centre, where more units have to fight in it: a side
+  //    the ground is bad for puts it at the side, a side it is good for puts it in the centre.
+  function majorValue(s, p, type, location) {
+    const cost = side => {
+      const us = Object.values(s.units).filter(u => u.owner === side), pts = u => u.stats.points || 0;
+      const total = us.reduce((a, u) => a + pts(u), 0) || 1;
+      return us.reduce((a, u) => {
+        const fam = M.family(u.type), wheels = ["Chariot", "Elephant"].includes(fam), ranged = isRanged(u);
+        let c = M.surefooted(u, type) ? -0.3 : groundCost(u, [type], false);
+        if (wheels) c += 1;
+        else if (type === "Woodland" && ranged) c += 1;
+        if (location !== "Center" && u.order === "open" && fam === "Warrior" && !ranged) c -= 1;
+        return a + c * pts(u);
+      }, 0) / total;
+    };
+    return (cost(other(p)) - cost(p)) * (location === "Center" ? 1.25 : 1);
+  }
+  // Player p's choice of the Major Terrain. The First Player (nothing chosen yet) picks whichever of
+  // the type or the location leaves it best off after the opponent's best answer; the other player
+  // picks the best of what is left. Choices about as good as the best (NEAR) are picked at random.
+  function majorChoice(s, p) {
+    const m = s.setup.major, NEAR = 0.03, near = os => { const top = Math.max(...os.map(o => o.v)), good = os.filter(o => o.v >= top - NEAR); return good[Math.floor(rnd() * good.length)]; };
+    const types = m.type ? [m.type] : SYR_TERRAIN.MAJOR_TYPES, places = m.location ? [m.location] : SYR_TERRAIN.MAJOR_LOCATIONS;
+    const val = (t, l) => majorValue(s, p, t, l);
+    const byType = types.map(t => ({ what: "type", value: t, v: (m.location ? Math.max : Math.min)(...places.map(l => val(t, l))) }));
+    const byPlace = places.map(l => ({ what: "location", value: l, v: (m.type ? Math.max : Math.min)(...types.map(t => val(t, l))) }));
+    return near(m.type ? byPlace : m.location ? byType : byType.concat(byPlace));
+  }
+
   // Setup steps for `mine` players; `shared` also covers steps that are both players'.
   function setup(s, mine, shared) {
     const st = s.setup, step = st.step, fp = s.firstPlayer, op = other(fp || "p1");
     if (step === "armies") return shared && s.players.p1.army && s.players.p2.army ? [{ type: "setup/begin", payload: {}, say: "begins setup" }] : null;
     if (step === "major") {
       const m = st.major;
-      if (!m.decider) return mine(fp) ? [{ type: "setup/major", payload: { player: fp, what: "type", value: SYR_TERRAIN.MAJOR_TYPES[Math.floor(rnd() * 4)] }, say: "chooses the Major Terrain type" }] : null;
-      return mine(other(m.decider)) ? [{ type: "setup/major", payload: { player: other(m.decider), what: "location", value: (L => L[Math.floor(rnd() * L.length)])(SYR_TERRAIN.majorLocations(s)) }, say: "chooses the Major Terrain location" }] : null;
+      const p = m.decider ? other(m.decider) : fp;
+      if (!mine(p)) return null;
+      const c = majorChoice(s, p);
+      return [{ type: "setup/major", payload: { player: p, what: c.what, value: c.value }, say: `chooses the Major Terrain ${c.what}` }];
     }
     if (step === "hands") {
       // Command card play comes later: pick the first cards (AI-MODE.md: AI lists get AI-friendly decks).
@@ -1741,5 +1785,5 @@ window.SYR_AIPLAY = (function () {
     return { seed: gameSeed, over: s.phase === "over", result: s.result || null, round: s.round, events: S.events.length, p1: pl("p1"), p2: pl("p2"), stuck, refused, counts, errors: S.errors.slice(), store: S };
   }
 
-  return { meleeChoices, edge, activation, moveToward, ambushWait, next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, deployPlan, declarePlan, arrivalPose, threats, sideOptions, flankSens, forwardPose, chargeThreat, shotDanger, scoreParts, terrainCost, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
+  return { meleeChoices, edge, activation, moveToward, ambushWait, next, cardPlay, CARD_AI, easyCard, playGame, armyList, matchup, deployPose, deployPlan, declarePlan, arrivalPose, threats, sideOptions, flankSens, forwardPose, chargeThreat, shotDanger, scoreParts, terrainCost, majorValue, majorChoice, power, profile, danger, debug: on => { debug = on ? [] : null; return debug; }, debugLog: () => debug, seed, setError: e => { ERROR = e; }, activation, shooting, orders, moveToward, guess: d => guess(d) };
 })();

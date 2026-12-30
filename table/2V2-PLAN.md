@@ -52,7 +52,7 @@ What a 2v2 state adds (a 1v1 state has none of it, so old saves, replays and onl
 These follow from the text and are not questions. Say so if one is not what you meant.
 
 - **Reserve, Scout and Ambush limit (#88)**: 25% of the team's combined points, since "their army" is the team's.
-- **Major Terrain (#90)**: left or right only, as in 1v1. The ruling has no exception for 2v2.
+- **Major Terrain (#90)**: left, center or right, as in 1v1.
 - **Spy, Birdmaster, Kutayuddha**: the opponent is the team, so the random pick is from both players' cards.
 - **Sappers, Bribed Mercenaries and other "10% of Starting Army Morale" costs**: 10% of the shared total.
 - **Teutoburg and Essedon** ("cannot be played if your army includes any..."): checked against both teammates' units.

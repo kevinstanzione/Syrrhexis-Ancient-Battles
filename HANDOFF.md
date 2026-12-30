@@ -8,7 +8,8 @@ This is for a fresh Claude session picking up where the last one stopped. It was
 - Known: a Flee move or a Pile In can still leave a corner up to 0.4″ past the edge.
 - **AI v0.11.124:** units judge enemies by how well their weapons suit the enemy's armor, and pick their melee weapon and target. It won 392 of 728 games (54% ±2) against v0.11.121. See the fourteenth playtest in `table/AI-MODE.md`.
 - **New look v0.11.126 (display only):** the table matches the list builder, with new unit symbols, army colors and a Colorblind mode in the Menu. See the top of the Status section in `table/README.md`.
-- 207 scenarios pass.
+- **Terrain v0.11.127:** the Major Terrain may go down the center again (#90), and the AI picks its type and location to suit both armies. See the fifteenth playtest in `table/AI-MODE.md`.
+- 209 scenarios pass.
 
 ## Update 2026-12-10 (list builder session)
 - Builder 0.53.0 adds the Qin **Nga Tsut**, a Mixed Unit whose two weapon halves alternate by rank (`mixedLayout: "alternate"`, weaponModels kinds `odd`/`even`).
@@ -70,7 +71,7 @@ This is for a fresh Claude session picking up where the last one stopped. It was
   - pricing: no points are changed without him;
   - the reading that units arriving from Reserve may shoot in their normal activation that round (RULINGS section 2, "Kevin to confirm");
   - the Charge arc-tie reading;
-  - #90 is provisional.
+  - #90 was changed on 2026-12-29: left, center or right.
 - **Next AI candidates:** Ambushers that strike and get clear, or wait until the enemy is engaged; mounted Scouts (decline Scout, or a safer spot, as for mounted Ambushers); two seeds per pairing to cut the noise; Phalanx units that now meet the enemy later; the Major Terrain choice is random (it could score type and side with `terrainCost`).
 
 ## Earlier state (2026-12-03, after round robin 3)
@@ -122,7 +123,7 @@ This is for a fresh Claude session picking up where the last one stopped. It was
 - A Commander once-per-round limit was built and then fully removed: the user said to match the rulebook.
 
 ## Waiting on the user
-- Nothing from RULINGS.md: on 2026-12-10 Kevin decided the Charge arc ties (#98), Reserve shooting (#99) and Warmachine Bump/Push (#100), and confirmed #90 (left or right only).
+- Nothing from RULINGS.md: on 2026-12-10 Kevin decided the Charge arc ties (#98), Reserve shooting (#99) and Warmachine Bump/Push (#100), and confirmed #90 (left or right only; changed 2026-12-29 to left, center or right).
 
 ## Balance findings so far
 

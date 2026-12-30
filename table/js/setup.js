@@ -355,7 +355,7 @@ window.SYR_SETUP = (function () {
       inStep(s, "major");
       const m = s.setup.major;
       need(p.what === "type" || p.what === "location", "Choose type or location");
-      need(p.what === "type" ? T.MAJOR_TYPES.includes(p.value) : T.majorLocations(s).includes(p.value), p.what === "location" && T.MAJOR_LOCATIONS.includes(p.value) ? "The Major Terrain goes on the left or right (#90)" : "Unknown choice");
+      need(p.what === "type" ? T.MAJOR_TYPES.includes(p.value) : T.MAJOR_LOCATIONS.includes(p.value), "Unknown choice");
       if (!m.decider) { need(p.player === s.firstPlayer, "The First Player chooses first"); m.decider = p.player; m.firstChoice = p.what; }
       else { need(p.player === other(m.decider), "The other player makes the remaining choice"); need(p.what !== m.firstChoice, `The ${m.firstChoice} is already chosen`); }
       m[p.what] = p.value;

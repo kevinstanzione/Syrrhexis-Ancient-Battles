@@ -478,9 +478,6 @@ window.SYR_SAMPLES.quickBattle = function (store, opts) {
     { unitId: "hattian-peltasts", count: 8, chars: {} }] };
   d("player/setArmy", { player: "p1", list: A, army: SYR_UNITS.buildArmy(A, "p1") });
   d("player/setArmy", { player: "p2", list: B, army: SYR_UNITS.buildArmy(B, "p2") });
-  // The sample battle's Stony Plain stands in the centre, as the scenario tests were built on it:
-  // a game option (allowCentre) since the Major Terrain normally goes left or right (#90).
-  d("game/options", { variant: { allowCentre: true } });
   d("setup/begin", {});
   const s = () => store.state, fp = s().firstPlayer, op = fp === "p1" ? "p2" : "p1";
   d("setup/major", { player: fp, what: "type", value: "Stony Plain" });
@@ -556,8 +553,7 @@ window.SYR_SAMPLES.quickBattle2v2 = function (store, opts) {
 };
 
 // Quick battle button: two sample lists picked at random (from different armies), then every
-// setup step done by the AI's own setup choices: Major Terrain type and location (left or right,
-// #90), hands, terrain cards, Scout / Ambush / Reserve declarations and deployment. Ends ready for
+// setup step done by the AI's own setup choices: Major Terrain type and location, hands, terrain cards, Scout / Ambush / Reserve declarations and deployment. Ends ready for
 // Round 1, like quickBattle above (which stays as it is: the scenario tests and the AI vs AI runs
 // are built on its fixed board). Returns { refused, lists, stuck }.
 window.SYR_SAMPLES.randomBattle = function (store, rand) {

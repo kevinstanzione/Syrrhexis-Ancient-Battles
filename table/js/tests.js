@@ -2751,25 +2751,52 @@
     return null;
   });
 
-  test("#90 The Major Terrain goes left or right; the centre only with the allowCentre variant", ok => {
-    const mk = variant => {
-      const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: 124 });
-      const d = (t, p) => S.dispatch(t, p);
-      const A = { name: "A", armyId: "greek", size: 1000, commands: [], units: [{ unitId: "hoplitai", comp: 0, chars: {} }] };
-      d("player/setArmy", { player: "p1", list: A, army: SYR_UNITS.buildArmy(A, "p1") }); d("player/setArmy", { player: "p2", list: A, army: SYR_UNITS.buildArmy(A, "p2") });
-      if (variant) d("game/options", { variant });
-      d("setup/begin", {});
-      const fp = S.state.firstPlayer, op = fp === "p1" ? "p2" : "p1";
-      d("setup/major", { player: fp, what: "type", value: "Woodland" });
-      return S.dispatch("setup/major", { player: op, what: "location", value: "Center" });
-    };
-    const plain = mk(null), centre = mk({ allowCentre: true });
-    ok(!plain.ok && /left or right/.test(plain.error), "the centre is refused in a normal game", plain.error);
-    ok(centre.ok, "the allowCentre variant allows it", centre.error);
-    ok(SYR_TERRAIN.majorLocations({ options: { variant: {} } }).join() === "Left,Right" && SYR_TERRAIN.majorLocations({ options: {} }).length === 3, "games saved before variants keep all three locations");
+  // Two 1500-point sample lists at the Major Terrain step.
+  const atMajor = (a, b, seed) => {
+    const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed });
+    [[a, "p1"], [b, "p2"]].forEach(([id, p]) => { const l = JSON.parse(JSON.stringify(SYR_SAMPLES.byId(id))); S.dispatch("player/setArmy", { player: p, list: l, army: SYR_UNITS.buildArmy(l, p) }); });
+    S.dispatch("setup/begin", {});
+    return S;
+  };
+  test("#90 The Major Terrain goes left, center or right", ok => {
+    SYR_TERRAIN.MAJOR_LOCATIONS.forEach(loc => {
+      const S = atMajor("greek-a-1500", "hittite-a-1500", 124), fp = S.state.firstPlayer, op = fp === "p1" ? "p2" : "p1";
+      S.dispatch("setup/major", { player: fp, what: "type", value: "Woodland" });
+      const r = S.dispatch("setup/major", { player: op, what: "location", value: loc }), m = S.state.terrain.major;
+      ok(r.ok && m && m.rect.x0 === { Left: 0, Center: 18, Right: 36 }[loc] && m.rect.x1 - m.rect.x0 === 12, `${loc} is accepted and stands in the right place`, r.error || JSON.stringify(m && m.rect));
+    });
+    ok(SYR_TERRAIN.MAJOR_LOCATIONS.join() === "Left,Center,Right", "all three locations are offered");
     return null;
   });
-
+  test("AI setup: each side picks the Major Terrain that suits its army and not the enemy's", ok => {
+    const AI = SYR_AIPLAY, foot = "greek-a-1500", chariots = "hittite-a-1500", bows = "kush-a-1500";
+    const S = atMajor(foot, chariots, 7), s = S.state, val = (p, t, l) => AI.majorValue(s, p, t, l);
+    ok(["Stony Plain", "Marsh", "Woodland"].every(t => val("p1", t, "Left") > val("p1", "Sand", "Left")), "foot against Chariots: any other type is worth more than Sand");
+    ok(Math.abs(val("p1", "Marsh", "Center") + val("p2", "Marsh", "Center")) < 1e-9, "what helps one side hurts the other as much");
+    const picks = (st, p, n) => { const c = {}; for (let i = 0; i < n; i++) { AI.seed(i + 1); const x = AI.majorChoice(st, p); c[`${x.what} ${x.value}`] = 1; } AI.seed(1); return Object.keys(c); };
+    const pc = picks(s, "p2", 30), pf = picks(s, "p1", 30);
+    ok(!pf.includes("type Sand"), "the foot army never picks Sand itself", pf.join(", "));
+    s.setup.major = { decider: "p1", firstChoice: "location", type: null, location: "Left" };
+    ok(picks(s, "p2", 30).join() === "type Sand", "left the type, the Chariot army picks Sand", picks(s, "p2", 30).join(", "));
+    const k = atMajor(bows, foot, 7).state;
+    ok(["Sand", "Stony Plain", "Marsh"].every(t => AI.majorValue(k, "p1", t, "Center") > AI.majorValue(k, "p1", "Woodland", "Center")), "Woodland is worst for an army of archers");
+    // The location (Kevin): bad ground goes to the side, good ground down the center.
+    s.setup.major = { decider: "p1", firstChoice: "type", type: "Stony Plain", location: null };
+    ok(!picks(s, "p2", 30).includes("location Center"), "Stony Plain already chosen, the Chariot army puts it at a side", picks(s, "p2", 30).join(", "));
+    s.setup.major = { decider: "p2", firstChoice: "type", type: "Stony Plain", location: null };
+    ok(picks(s, "p1", 30).join() === "location Center", "...and the foot army puts it down the center", picks(s, "p1", 30).join(", "));
+    // Surefooted (Kevin): Aztec warriors at home in a Woodland are worth more there than the same unit without it.
+    const z = atMajor("aztec-b-1500", foot, 7).state, wood = AI.majorValue(z, "p1", "Woodland", "Left");
+    Object.values(z.units).forEach(u => { u.stats.rules = u.stats.rules.filter(r => !/^Surefooted/.test(r)); });
+    ok(wood > AI.majorValue(z, "p1", "Woodland", "Left") + 0.1, "units Surefooted in Woodland make it worth more", `${wood.toFixed(2)} vs ${AI.majorValue(z, "p1", "Woodland", "Left").toFixed(2)}`);
+    // The whole step played by the AI, over several pairings: two choices, both accepted.
+    [[foot, chariots], [bows, "persia-a-1500"], ["mauryan-a-1500", "rome-a-1500"], ["aztec-a-1500", "assyria-a-1500"]].forEach(([a, b], i) => {
+      const G = atMajor(a, b, 300 + i); let n = 0;
+      while (G.state.setup.step === "major" && n < 3) { const c = AI.next(G.state, "both", true); n++; if (!c || !G.dispatch(c[0].type, c[0].payload).ok) break; }
+      ok(n === 2 && G.state.setup.step === "hands" && G.state.terrain.major, `${a} and ${b}: the AI finishes the step`, `${n} choices, ${JSON.stringify(G.state.terrain.major)}`);
+    });
+    return pc.join(", ");
+  });
   test("Variant noHoldShootBonus: a Hold token's +1 Accuracy is for Melee only", ok => {
     const F = fight(125, F => { F.S.state.terrain.major = null; pose(F, "p1-u3", 24, 30, 0); pose(F, "p2-u2", 24, 20, 180); });
     const s = F.st(), u = F.u("p1-u3"); u.tokens.action = "hold";

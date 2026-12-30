@@ -363,6 +363,14 @@ AI v0.11.121, builder data before the 0.55.3 bow prices. One player used the new
 - **Result:** 199 of 364 games on the first half of the round robin, then 193 of 364 on the other half: 392 of 728 (54% ±2). Army Morale lead +1.5 (±1.4). A small gain.
 - **Simpler versions** that ignored Reach, Collision, flanks and Suppression won 53% and 51% (±3) of 364 games.
 
+### Fifteenth AI vs AI playtest (2026-12-29, v0.11.127: choosing the Major Terrain)
+All at 1500 points, with the 1500-point sample lists.
+- **Center or side** (819 games: 91 pairings, each type at the side and in the center, and no terrain): about the same Charges landed, Army Morale lost and close games either way, so #90 allows the center again. Chariots and Elephants lost 33% of their own Army Morale with no terrain, 36% in Sand and 42 to 54% in the other types.
+- **What changed:** the AI picked the type and location at random. Now `majorValue` compares what the ground costs each army, and `majorChoice` picks the best (the First Player allows for the opponent's best answer; near-equal picks are random). Kevin: ground that is bad for the AI goes to the side, and it leans toward types its units are Surefooted in.
+- **Result:** 390 of 728 games (54% ±2) against the same AI picking at random; 381 of 728 (52% ±2) without Kevin's two additions. A small gain that could still be luck.
+- Against an army with far more points in Chariots and Elephants it won 38% (±4), whether it chose the type or the location: terrain alone doesn't stop them.
+- **Retinues:** the same armies with their Retinue won 53% (±4) of 168 games against themselves with it swapped for melee units of about the same points. Playing Retinues more boldly made no clear difference (51 to 52% ±4), so that AI was not kept.
+
 ## First version scope
 - One difficulty level. The AI plays one side and uses a premade army list written for it, with an AI-friendly Command deck.
 - Later: building its own list, more difficulty levels (range error, less randomness, deeper look-ahead), two AI players (useful for automated test games), and better Command card play.
