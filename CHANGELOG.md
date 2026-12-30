@@ -8,7 +8,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 
 ## 0.56.1 — 2026-12-30
 
-Rulebook 1.2: the rulings made since December 2 (#87 to #109) are now in the rulebook text. The rulebook and Army Book PDFs have not been rebuilt yet, so they still show the older text.
+Rulebook 1.2: the rulings made since December 2 (#87 to #109) are now in the rulebook text. The rulebook and Army Book PDFs are rebuilt to match, with the current points.
 
 - **Movement:** Closed Order units may sidestep in a Standard Move (2” of Move Allowance per 1”). The order in which bonuses, terrain and turns change a move is written out. An About Face also pays any Unwieldy (X).
 - **Setting up:** units may deploy facing any direction. Reserve, Scout and Ambush units share one limit of 25% of the army's points. How units stand when they arrive from Reserve is spelled out.
