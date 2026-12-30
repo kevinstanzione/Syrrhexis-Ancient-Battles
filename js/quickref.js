@@ -13,7 +13,7 @@ window.NHB_QUICKREF = (function () {
       <div class="qr-box"><h3>Round Sequence</h3>
         <ol class="qr-seq">
           <li><b>Start of the Round.</b> Only for cards and abilities that say so.</li>
-          <li><b>Reserves.</b> Arriving units enter on your Friendly edge (or a Neutral edge in your half) with a Standard Move. No Charging that round.</li>
+          <li><b>Reserves.</b> Arriving units enter on your Friendly edge (or a Neutral edge in your half), Closed Order with its rear edge on it, then make a Standard Move. No Charging that round. Reserve, Scout and Ambush units: at most 25% of your points together.</li>
           <li><b>Orders.</b> Order tokens 1, 2, 3… for your units on the battlefield; Pass tokens for each unit fewer than the player with the most. Place them face down, one at a time, in Initiative order.</li>
           <li><b>Activation.</b> Initiative: 1d6 + bonuses, reroll ties. Highest first, alternate flipping your lowest Order token (or a Pass). Each unit moves, then shoots or tries to Rally.</li>
           <li><b>Combat.</b> <i>Melee</i>: strikes in Length order. <i>Resolution</i>: Health, Army Morale, Combat Moves.</li>
@@ -46,7 +46,8 @@ window.NHB_QUICKREF = (function () {
       <div class="qr-box"><h3>Moving</h3>
         <ul>
           <li>No move ends within 1" of an enemy ("within" includes the exact distance). Forced moves stop at the board edge; only Fleeing units leave it.</li>
-          <li><b>Closed Order turn</b>: up to 45° on the Turn Template for 1" (+ Unwieldy). Turn the other way only after 1" forward. <b>About Face</b>: half Move, its only turn, not on a Charge.</li>
+          <li><b>Closed Order turn</b>: up to 45° on the Turn Template for 1" (+ Unwieldy). Turn the other way only after 1" forward. <b>About Face</b>: half Move (+ Unwieldy), its only turn, not on a Charge.</li>
+          <li><b>Sidestep</b> (Closed Order, Standard Move only): straight left or right, 2" per 1" moved. Not Chariots or Elephants.</li>
           <li><b>Open Order</b>: models turn freely and end in Cohesion (each within 1", one group). Out of Cohesion at the start of the Morale Phase: Flee token.</li>
           <li><b>Divided moves</b>: each part before a turn or ability rounds up to the inch; the last part is exact.</li>
           <li><b>Wheeled Vehicle</b>: 1" between same-way turns, 2" between opposite turns (2" / 3" with 3+ animals).</li>

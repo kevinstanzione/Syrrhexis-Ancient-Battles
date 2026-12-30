@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.56.0",
+    "version": "0.56.1",
     "synced": "2026-12-28",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -8612,7 +8612,7 @@ window.NHB_DATA = {
             "Feign Charge"
           ],
           "custom": {
-            "Kāmboja Horses": "+2 Move while this unit Runs or makes a Feign Charge, including the Feign Charge’s move away."
+            "Kāmboja Horses": "+1 Move while this unit Runs or makes a Feign Charge, including the Feign Charge’s move away."
           },
           "weapons": {
             "Tomara": [
@@ -8678,7 +8678,7 @@ window.NHB_DATA = {
             "Shield Bearer"
           ],
           "custom": {
-            "Kāmboja Horses": "+2 Move while this unit Runs or makes a Feign Charge, including the Feign Charge’s move away."
+            "Kāmboja Horses": "+1 Move while this unit Runs or makes a Feign Charge, including the Feign Charge’s move away."
           },
           "armors": {
             "Carman": {
@@ -10300,7 +10300,7 @@ window.NHB_DATA = {
           "custom": {
             "Tribe": "Germanic.",
             "Furor": "Starts the battle with a face-up Furor token, giving +1 Strength with melee weapons. If the unit Charges (a failed Charge still counts), it keeps the bonus for that round's Combat, then flips the token at the end of the Combat Phase: -1 Training for the rest of the battle. If it is Charged while the token is face-up, remove the token, with no bonus and no penalty. A unit that falls back from a Charge with its Skirmish Captain keeps its token, and a Feign Charge or Feign Retreat does not remove it.",
-            "Horse Runners": "If this unit starts its activation within 2” of a friendly Germanic Cavalry, Light Cavalry or Skirmishing Cavalry unit, it gains +2 Move. It gains +1 Accuracy in Melee against enemy units that are also Locked in Combat with a friendly Germanic Cavalry, Light Cavalry or Skirmishing Cavalry unit."
+            "Horse Runners": "If this unit starts its activation within 2” of a friendly Germanic Cavalry, Light Cavalry or Skirmishing Cavalry unit, it gains +1 Move. It gains +1 Accuracy in Melee against enemy units that are also Locked in Combat with a friendly Germanic Cavalry, Light Cavalry or Skirmishing Cavalry unit."
           },
           "weapons": {
             "Framea": [
@@ -15197,7 +15197,7 @@ window.NHB_DATA = {
         "qin"
       ],
       "limit": 1,
-      "text": "Terrain. Before deployment, place a road 4” wide and 24” long, with one short end flush against your board edge, running straight toward the opposite board edge. A unit with at least half of its tray (or, for an Open Order unit, at least half of its models) on the road for its whole move gains +2” Move, and ignores Difficult Terrain while on it, along with the effects of the Major Terrain and any terrain that follows the rules for a Major Terrain type (such as Flooded Field). Any unit may use the road.",
+      "text": "Terrain. Before deployment, place a road 4” wide and 24” long, with one short end flush against your board edge, running straight toward the opposite board edge. A unit with at least half of its tray (or, for an Open Order unit, at least half of its models) on the road for its whole move may, at the end of a Standard Move, Run or Charge, move up to 2” more along the road (a Charge may reach a Destination up to 2” farther). This extra move is never doubled. The unit ignores Difficult Terrain while on the road, along with the effects of the Major Terrain and any terrain that follows the rules for a Major Terrain type (such as Flooded Field). Any unit may use the road.",
       "flavor": "The First Emperor's roads ran straight through hills and valleys, and every axle in the empire was cut to the same width."
     },
     {

@@ -11,8 +11,23 @@
 <p>A Standard move is when a unit is most flexible - it can move, turn, and later shoot. During a Standard Move no part of the unit may end its move within 1” of an enemy unit.</p>
 <h3 id="moving">Moving</h3>
 <p>A Standard Move action provides the unit its Move Value in Move Allowance. In other terms, the unit is allowed to move a number of inches this activation equal to its Move Value.</p>
+<p><b>Working out a move.</b> Bonuses, penalties and terrain can all change how far a unit goes. Whatever its action, apply them in this order:</p>
+<ol><li>
+<b>Move Value:</b> start with the Move on the unit’s profile and apply every modifier to it: armor, shields, Barding, Unwieldy (for Open Order units), special rules and Command cards. Anything that doubles or halves a unit’s Move uses this value, so a +1 Move bonus adds 2” to a Run or Charge.
+</li><li>
+<b>Move Allowance:</b> the action gives the unit its Move Value, or twice its Move Value for a Run or Charge.
+</li><li>
+<b>Terrain limits:</b> if Difficult Terrain limits the move, the Move Allowance can be no more than the Move Value.
+</li><li>
+<b>Halving:</b> then apply anything that halves the Move Allowance, such as crossing a wall.
+</li><li>
+<b>Turns and sidesteps:</b> pay for these out of what is left.
+</li></ol>
 <p>For a closed order unit on a tray, begin measuring the move from the front of the tray, and end measuring from the front of the tray. Make sure to not move the unit forward extra distance by changing the measure reference point.</p>
-<p>A Closed Order unit always moves directly forward, in the direction its front faces, and changes direction only by turning. It may not move sideways or backwards unless a rule allows it, such as the <a class="xref" href="#musician">Musician</a>, a Bump, or a Push, Withdraw or Pull.</p>
+<p>A Closed Order unit always moves directly forward, in the direction its front faces, and changes direction only by turning. It may not move sideways or backwards unless a rule allows it, such as a <a class="xref" href="#sidestep">Sidestep</a>, the <a class="xref" href="#musician">Musician</a>, a Bump, or a Push, Withdraw or Pull.</p>
+<h4 id="sidestep">Sidestep</h4>
+<p>During a Standard Move, a Closed Order unit may move directly left or right without changing its facing. Every 1” it moves sideways costs 2” of its Move Allowance. A sidestep is a step of the move, like a forward move or a turn, and the unit may combine all three in any order. The distance of a sidestep that comes before another step is rounded up to the nearest inch before its cost is worked out.</p>
+<p>A unit cannot sidestep during a Run or a Charge, and Chariot and Elephant units cannot sidestep at all.</p>
 <h4 id="committing-to-a-move">Committing to a Move</h4>
 <p>Because distances cannot be measured in advance, a Closed Order unit’s move is made in steps, and each step is committed as it is made:</p>
 <ul><li>
@@ -46,7 +61,7 @@ A step cannot be started if it cannot be paid for: a turn needs 1” (plus any U
 <p>Each turn costs the unit 1” of its Move Allowance for this activation. Closed Order units may turn multiple times in a row as long as they are in the same direction i.e. turning left twice. A Closed Order unit may not turn the opposite direction until it has moved forward at least 1”. For example, a unit may turn left, move forward 1”, and then turn right.</p>
 <p>Turning counts as moving for Closed Order Units.</p>
 <p>A turn may swing part of the tray past the board edge, and may even finish partly off the board, as long as the rest of the same move (including the unit’s Musician and Commander Special Moves) brings it wholly back onto the board. A straight move may not step off the board. Only the board edge gets this leeway: a turn may never swing through another unit or impassable terrain. A unit that turns without moving afterwards, such as during a Hold, may only turn as far as keeps it wholly on the board. If the unit cannot get back onto the board, see <a class="xref" href="#illegal-final-positions">Illegal Final Positions</a>.</p>
-<p><b>About Face:</b> instead of turning, a Closed Order unit may turn to face directly behind it. The tray rotates 180° about its center, keeping the same footprint, so its front edge becomes its rear edge. This costs half of the unit’s Move Value, rounded up, and counts as its only turn this activation. A unit cannot About Face during a Charge.</p>
+<p><b>About Face:</b> instead of turning, a Closed Order unit may turn to face directly behind it. The tray rotates 180° about its center, keeping the same footprint, so its front edge becomes its rear edge. This costs half of the unit’s Move Value (after armor and shield penalties), rounded up, plus any Unwieldy (X), and counts as its only turn this activation. A unit cannot About Face during a Charge.</p>
 <p>To keep the footprint exact, set the Corner Marker (a small 90° template) against one corner of the tray before lifting it, then turn the tray around and set it back down with a corner in the marker.</p>
 <figure class="col"><img src="../../diagrams/turning.svg"></figure>
 <h4 id="open-order-turning">Open Order Turning</h4>
@@ -78,7 +93,7 @@ Remove Run Action Token at the next End of the Round Phase
 <figure class="spot"><img src="art:splash_cataphract"></figure>
 
 <h4 id="step-1-find-the-destination">Step 1: Find the Destination</h4>
-<p>Against a Closed Order unit, first work out which side of it is being charged. Draw imaginary lines through the opposite corners of the defending unit’s tray to create four arcs: the front arc, the left flank arc, the right flank arc, and the rear arc. The attacking unit is in the arc it has the most models wholly within, not counting models on a line. If it is tied, the attacker chooses. The Destination is the defending unit’s tray edge on the side of that arc.</p>
+<p>Against a Closed Order unit, first work out which side of it is being charged. Draw imaginary lines through the opposite corners of the defending unit’s tray to create four arcs: the front arc, the left flank arc, the right flank arc, and the rear arc. The attacking unit is in the arc it has the most models wholly within, not counting models on a line. If it is tied, the attacker chooses between the arcs its models are in. The Destination is the defending unit’s tray edge on the side of that arc.</p>
 <figure class="col"><img src="../../diagrams/charge_arcs.svg"></figure>
 <p>Against an Open Order unit, there are no arcs. Instead, the attacking player chooses one model in the defending unit to be the Focus of the Charge. It pays to choose one that is easy to reach. The Destination is that model’s base.</p>
 <h4 id="step-2-prepare-the-attacker">Step 2: Prepare the Attacker</h4>
@@ -97,7 +112,7 @@ A Closed Order attacker can never pass through a friendly Closed Order unit, so 
 </li><li>
 An Open Order attacker can never pass through a Closed Order unit, friendly or enemy, so the Charge fails. It Bumps an Open Order unit, friendly or enemy, only if the attacking unit has at least twice that unit’s Unit Strength. Otherwise the Charge fails.
 </li></ul>
-<p>A Bumped unit is moved out of the way as described under <a class="xref" href="#bump">Bump</a>, which can still cause the Charge to fail. A unit with the Disciplined special rule cannot be Bumped, so it always makes the Charge fail, and neither can a unit that is Locked in Combat. If terrain the attacker cannot move through lies in the path, the Charge fails. The table below summarizes this step.</p>
+<p>A Bumped unit is moved out of the way as described under <a class="xref" href="#bump">Bump</a>, which can still cause the Charge to fail. A unit with the Disciplined special rule, a Warmachine unit, and a unit that is Locked in Combat cannot be Bumped, so they always make the Charge fail. If terrain the attacker cannot move through lies in the path, the Charge fails. The table below summarizes this step.</p>
 <table class="narrow c3"><tr><th><b>In the path</b></th><th><b>Closed Order attacker</b></th><th><b>Open Order attacker</b></th></tr><tr><td>Nothing</td><td>Charge succeeds</td><td>Charge succeeds</td></tr><tr><td>Friendly Closed Order unit</td><td>Charge fails</td><td>Charge fails</td></tr><tr><td>Friendly Open Order unit</td><td>Bump it</td><td>Bump it if 2× its Unit Strength</td></tr><tr><td>Enemy Closed Order unit</td><td>Bump it if 2× its Unit Strength</td><td>Charge fails</td></tr><tr><td>Enemy Open Order unit</td><td>Bump it if at least its Unit Strength</td><td>Bump it if 2× its Unit Strength</td></tr><tr><td>More than one unit</td><td>Charge fails</td><td>Charge fails</td></tr></table>
 <h4 id="step-5-move">Step 5: Move</h4>
 <p>If the Charge succeeds, move the attacker directly forward into contact with the Destination. A Closed Order attacker moves its tray until it touches the Destination. An Open Order attacker moves its Leader until its base touches the Destination. Then continue to <a class="xref" href="#charge-results">Charge Results</a>. If the Charge fails, see <a class="xref" href="#charge-fails">Charge Fails</a>.</p>

@@ -6,6 +6,19 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.56.1 — 2026-12-30
+
+Rulebook 1.2: the rulings made since December 2 (#87 to #109) are now in the rulebook text. The rulebook and Army Book PDFs have not been rebuilt yet, so they still show the older text.
+
+- **Movement:** Closed Order units may sidestep in a Standard Move (2” of Move Allowance per 1”). The order in which bonuses, terrain and turns change a move is written out. An About Face also pays any Unwieldy (X).
+- **Setting up:** units may deploy facing any direction. Reserve, Scout and Ambush units share one limit of 25% of the army's points. How units stand when they arrive from Reserve is spelled out.
+- **War engines:** one shot per engine, however many Engineers crew it. They can't be Bumped, and Engineers who are Pushed leave the engine behind.
+- **Elephants** can't Rally themselves.
+- **Mixed Units:** how to arrange models that carry different weapons.
+- **2v2:** how two Commanders and other shared characters work.
+
+The Quick Reference and rule descriptions match. Horse Runners, Kāmboja Horses, Spearhead and The Straight Road now describe the smaller Move bonuses the digital table already used. No points changed.
+
 ## 0.56.0 — 2026-12-29
 
 A standard 1v1 game on a 4’ × 4’ board is now 1500 points per side (was 2000). In 182 AI vs AI test games at each size, 1500 was less crowded, more of the Closed Order melee units got into a fight, and games were about a fifth shorter.
