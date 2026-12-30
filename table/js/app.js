@@ -220,7 +220,7 @@
       } else if (su.step === "deploy" && su.turn) activeZone = SU.zone(st(), su.turn);
       const lastRec = (st().combatLog || []).slice(-1)[0];
       const shotLine = lastRec && lastRec.round === st().round && lastRec.plan && lastRec.plan.lof ? { from: lastRec.plan.lof.from, to: lastRec.plan.lof.to, failed: !!lastRec.failed } : null;
-      R.draw(ctx, { state: view, cam, selection, hover, ghost, featureGhost, activeZone, overlaps, dpr, plan: mv, shotLine, uiScale: uiScale() });
+      R.draw(ctx, { state: view, cam, selection, hover, ghost, featureGhost, activeZone, overlaps, dpr, plan: mv, shotLine, uiScale: uiScale(), patterns: ui.patterns });
       hint();
     }));
   }
@@ -321,10 +321,12 @@
     const html = Object.values(s.players).map(pl => (s.teams ? teamPanel(s, pl) + SU.mates(s).map(m => playerPanel(s, pl, m)).join("") : playerPanel(s, pl, null))).join("");
     $("#players").innerHTML = html;
   }
+  // An army's colour as a small square, with its pattern in colorblind mode (the board's own: render.js).
+  function armyChip(owner, mate) { const a = R.army(owner, mate); return `<i class="chip${ui.patterns ? " pat-" + a.pattern : ""}" style="background-color:${a.color}"></i>`; }
   function teamPanel(s, pl) {
     const a = pl.army, units = s.unitOrder.map(id => s.units[id]).filter(u => u.owner === pl.id);
     return `<section class="panel player team" data-player="${pl.id}">
-        <h2><i class="chip" style="background:${pl.color}"></i><input class="name" data-act="rename" value="${esc(pl.name)}" aria-label="Team name">${s.firstPlayer === pl.id ? `<small title="First Player">1st</small>` : ""}</h2>
+        <h2>${armyChip(pl.id)}<input class="name" data-act="rename" value="${esc(pl.name)}" aria-label="Team name">${s.firstPlayer === pl.id ? `<small title="First Player">1st</small>` : ""}</h2>
         ${a ? `<div class="army-sum"><span><b>${a.points}</b> pts</span><span>Shared Army Morale <b>${a.morale}</b>/${a.startMorale}</span><span>${units.filter(u => u.status === "table").length}/${units.length} on table</span></div>` : `<p class="muted">Waiting for both teammates’ lists.</p>`}
       </section>`;
   }
@@ -347,7 +349,7 @@
             <span class="st">${u.status === "table" ? (s.setup.pending === u.id ? "placing" : "placed") : u.status === "reserve" ? "reserve" : ""}</span></li>`;
       }).join("");
       return `<section class="panel player${mate ? " mate" : ""}" data-player="${side.id}"${mate ? ` data-mate="${mate}"` : ""}>
-        <h2><i class="chip" style="background:${pl.color}"></i><input class="name" data-act="rename" value="${esc(pl.name)}" aria-label="Player name">${!mate && s.firstPlayer === pl.id ? `<small title="First Player">1st</small>` : ""}</h2>
+        <h2>${armyChip(side.id, mate)}<input class="name" data-act="rename" value="${esc(pl.name)}" aria-label="Player name">${!mate && s.firstPlayer === pl.id ? `<small title="First Player">1st</small>` : ""}</h2>
         ${a ? `<div class="army-sum"><b>${esc(a.armyName)}</b><span><b>${a.points}</b> pts</span><span>${mate ? `Adds <b>${a.startMorale}</b> Army Morale` : `Army Morale <b>${a.morale}</b>/${a.startMorale}`}</span><span>${placedN}/${units.length} on table</span></div>
           ${(a.warnings || []).map(w => `<div class="warn">${esc(w)}</div>`).join("")}
           ${(a.skipped || []).length ? `<div class="warn">Not found in the army data, skipped: ${esc(a.skipped.join(", "))}</div>` : ""}
@@ -384,7 +386,7 @@
     const tags = [...rules, ...Object.keys(custom), ...s.chars];
     const granted = (u.grants || []).map(g => `${g.rule} (from ${SU.card(g.card) ? SU.card(g.card).name : g.card})`);
     $("#info").innerHTML = `
-      <h2><i class="chip" style="background:${R.unitColor(st(), u)};width:12px;height:12px;border-radius:3px;display:inline-block"></i>${esc(u.name)}</h2>
+      <h2>${armyChip(u.owner, st().teams ? u.mate : "")}${esc(u.name)}</h2>
       <div class="sub">${esc(u.type)} · ${esc(formation)}${u.mate ? ` · ${esc(SU.commander(st(), u))}, ${esc(st().players[u.owner].name)}` : ""}${u.desc ? ` · ${esc(u.desc)}` : ""}</div>
       <div class="stats">
         <div><b>${SYR_MOVE.moveValue(u)}</b><span>Move${SYR_MOVE.moveValue(u) !== s.move ? " (Phalanx)" : ""}</span></div><div><b>${s.training}</b><span>Training</span></div>
@@ -882,7 +884,7 @@
   // ---------- Screen layout (table/LAYOUT-PLAN.md) ----------
   // Per-browser settings, not part of the game: text size, which side panels are open, the action bar.
   const UI_KEY = "syr-table-ui";
-  const ui = (() => { let v = null; try { v = JSON.parse(localStorage.getItem(UI_KEY) || "null"); } catch (e) { /* private mode */ } return Object.assign({ scale: "auto", left: true, right: true, drawer: false, actionBar: true, tab: "battle" }, v || {}); })();
+  const ui = (() => { let v = null; try { v = JSON.parse(localStorage.getItem(UI_KEY) || "null"); } catch (e) { /* private mode */ } return Object.assign({ scale: "auto", left: true, right: true, drawer: false, actionBar: true, patterns: false, tab: "battle" }, v || {}); })();
   const saveUi = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (e) { /* private mode */ } };
   const SCALES = { small: 0.875, normal: 1, large: 1.15 };
   const uiScale = () => SCALES[ui.scale] || (window.innerWidth >= 2000 ? SCALES.large : SCALES.normal);
@@ -1006,6 +1008,8 @@
   $("#ui-scale").addEventListener("change", e => { ui.scale = e.target.value; saveUi(); applyScale(); fitBar(); drawBoard(); });
   $("#ui-actionbar").checked = ui.actionBar;
   $("#ui-actionbar").addEventListener("change", e => { ui.actionBar = e.target.checked; saveUi(); render(); });
+  $("#ui-patterns").checked = ui.patterns;
+  $("#ui-patterns").addEventListener("change", e => { ui.patterns = e.target.checked; saveUi(); render(); });
   // Watch the page's own size (window resize events don't always fire, e.g. under device emulation).
   // onLayout is cheap and changes nothing when nothing changed, so it is safe to call often.
   // It runs again shortly after, because the window's reported width can lag its layout by a frame.
@@ -1015,6 +1019,8 @@
   new ResizeObserver(guard("layout", onLayout)).observe(document.body);
   window.addEventListener("resize", guard("layout", onLayout));
   window.SYR_TABLE.ui = ui;
+  // The board follows the system's light or dark setting, like the rest of the page (table.css).
+  { const mq = window.matchMedia("(prefers-color-scheme: dark)"); if (mq.addEventListener) mq.addEventListener("change", () => drawBoard()); }
 
   // ---------- Start ----------
   applyScale(); applyPanels();

@@ -8,6 +8,12 @@ Every rules question and ruling from building the table is listed in [RULINGS.md
 
 ## Status: Milestone 9 (battle Command cards)
 
+**New look (2026-12-29, v0.11.126).** The table uses the list builder's fonts and colors and follows the device's light or dark setting. The board is drawn in code (no image files); footprints, facing, terrain borders and distances are unchanged.
+- **Unit symbols.** One per model, pointing to the unit's front: a triangle (foot), a chevron (Skirmishers), a double chevron (Cavalry), a spoked wheel (Chariots), a shield with tusks (Elephants) and an X (war engines). A block too small on screen shows one large symbol.
+- **Army colors.** Player 1 is red and Player 2 blue. In 2v2, Team 1 is red and gold, and Team 2 blue and purple. They are set in `render.js` (`ARMY`), not in the saved game.
+- **Colorblind mode** (Menu, off by default, remembered in this browser) adds a pattern to each army: solid, cross-hatched, speckled or striped. In 2v2, players with red-green color blindness need it to tell blue from purple.
+- Names and tokens move to free space beside their unit. Overlap warnings and the line of a shot have light dashes, so they show on a red army.
+
 **2v2 games (2026-12-28, v0.11.114).** Two teams of two play a whole game on one screen: Menu, then **New 2v2** (import four lists) or **Sample 2v2** (four ready 1250-point lists; every army has one in the Import dialog). The board is 4' × 6', and a side in the rules and the code (`p1`, `p2`) is a team, with two members, `a` and `b`. Each player has their own hand, Order Tokens and board colour; the team shares its zone, Byes, Passes, Initiative roll and Army Morale. On a team's turn both teammates flip a token, and the team picks which unit activates first. Not available in 2v2 yet: online play, the AI and Quick battle. How it works, the open rules questions and what is left are in [2V2-PLAN.md](2V2-PLAN.md).
 
 **Quick battle (2026-12-10).** The Quick battle button now picks two sample lists at random (from different armies) and lets the AI do every setup step for both players: the Major Terrain type and its location (left or right, #90), hands, terrain cards, Scout, Ambush and Reserve declarations, and deployment. It ends ready for Round 1 and takes a few seconds. The old fixed Quick battle (two small armies, the Stony Plain in the centre) stays in `samples.js` as `quickBattle`, because the scenario tests and the AI vs AI runs are built on that board.
