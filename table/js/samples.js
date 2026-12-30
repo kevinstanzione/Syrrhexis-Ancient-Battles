@@ -1,7 +1,8 @@
 // Sample army lists in the list builder's format: two per army, each a full 2000-point list with a
 // 6-card Command deck, for playing or playtesting without building armies. Every list is checked by a
 // scenario test (tests.js) against the builder's own rules: no warnings and 1975 to 2000 points.
-// The Import dialog offers them by army; the Sample game button loads p1 and p2.
+// The Import dialog offers them by army, after the 1500-point versions (lists1500, below), which the
+// Sample game (p1 and p2) and Quick battle buttons use.
 window.SYR_SAMPLES = { lists: [
   { id: "sumer-a", name: "Stele of the Vultures", armyId: "sumer", size: 2000,
     about: "Shield-wall infantry with archers and slingers behind.",
@@ -426,6 +427,26 @@ window.SYR_SAMPLES = { lists: [
       { unitId: "yaomotlatqui", count: 10, adds: { 1: true }, chars: { 0: "Skirmish Captain" } }
     ] }
 ] };
+// 1500-point lists, the standard 1v1 size on a 4x4 (0.56.0): most of a 2000-point sample list's units
+// (by position), with its Command deck. The third entry changes a unit to fit: { position: changes }.
+// A scenario checks that each is legal and 1475 to 1500 points.
+SYR_SAMPLES.lists1500 = [
+  ["sumer-a", [1, 2, 3, 5, 6, 7, 9, 10]], ["sumer-b", [1, 2, 4, 5, 6, 7, 8, 9, 10]],
+  ["egypt-a", [1, 2, 5, 6, 7, 8, 9, 10]], ["egypt-b", [0, 1, 3, 4, 5, 6, 9]],
+  ["hittite-a", [1, 2, 3, 4, 5, 6, 7, 9]], ["hittite-b", [0, 1, 2, 3, 4, 5, 7, 8], { 8: { count: 8 } }],
+  ["assyria-a", [0, 1, 2, 5, 7, 8, 9]], ["assyria-b", [0, 1, 2, 3, 4, 5, 7], { 4: { comp: 0 } }],
+  ["kush-a", [0, 1, 2, 4, 5, 7, 8]], ["kush-b", [1, 2, 3, 4, 5, 6, 7, 9, 10]],
+  ["persia-a", [0, 1, 2, 3, 6], { 0: { chars: { 0: "Lead Captain", 1: "Musician", 2: "Volleymaster", 3: "Standard Bearer" } } }],
+  ["persia-b", [0, 1, 2, 4, 5, 6, 8, 9]],
+  ["greek-a", [0, 1, 2, 3, 6], { 6: { count: 8 } }], ["greek-b", [0, 1, 3, 6, 7, 8]],
+  ["alexander-a", [0, 1, 3, 4, 5, 6, 7]], ["alexander-b", [0, 1, 2, 3, 7, 8]],
+  ["qin-a", [1, 2, 3, 4, 5, 6, 7], { 6: { count: 9 } }], ["qin-b", [1, 3, 4, 5, 6, 7, 8, 9], { 4: { count: 9 } }],
+  ["mauryan-a", [0, 1, 5, 6, 7, 8, 9]], ["mauryan-b", [0, 1, 2, 3, 4, 5, 7, 9]],
+  ["carthage-a", [0, 1, 3, 6, 7, 8, 9]], ["carthage-b", [1, 2, 4, 5, 6, 7, 8]],
+  ["barbarians-a", [0, 1, 2, 4, 5, 6, 8], { 5: { count: 8 } }], ["barbarians-b", [0, 1, 3, 4, 6, 7, 9, 10]],
+  ["rome-a", [0, 1, 3, 4, 5, 8]], ["rome-b", [0, 1, 4, 5, 6, 7, 8, 9]],
+  ["aztec-a", [0, 1, 2, 3, 4, 7, 8, 9]], ["aztec-b", [0, 2, 3, 4, 5, 8, 9, 10]]
+].map(([id, keep, change]) => { const l = SYR_SAMPLES.lists.find(x => x.id === id); return Object.assign({}, l, { id: `${id}-1500`, size: 1500, units: keep.map(i => Object.assign({}, l.units[i], (change || {})[i])) }); });
 // 1250-point lists for 2v2 games: some of a 2000-point sample list's units (by position), with its
 // Command deck. A scenario checks that each is legal and close to 1250 points.
 SYR_SAMPLES.lists2v2 = [
@@ -434,9 +455,9 @@ SYR_SAMPLES.lists2v2 = [
   ["qin-b", [0, 1, 5, 6, 7, 9]], ["mauryan-b", [1, 3, 4, 6, 7, 8, 10]], ["carthage-b", [0, 1, 2, 4, 6]],
   ["barbarians-a", [0, 2, 5, 6, 7, 8]], ["rome-a", [0, 1, 2, 4, 7, 8]], ["aztec-a", [2, 3, 4, 5, 6, 8, 9]]
 ].map(([id, keep]) => { const l = SYR_SAMPLES.lists.find(x => x.id === id); return Object.assign({}, l, { id: `${id}-2v2`, name: `${l.name} (1250)`, size: 1250, units: keep.map(i => l.units[i]) }); });
-SYR_SAMPLES.byId = id => SYR_SAMPLES.lists.concat(SYR_SAMPLES.lists2v2).find(l => l.id === id);
-SYR_SAMPLES.p1 = SYR_SAMPLES.byId("hittite-a");
-SYR_SAMPLES.p2 = SYR_SAMPLES.byId("greek-a");
+SYR_SAMPLES.byId = id => SYR_SAMPLES.lists.concat(SYR_SAMPLES.lists1500, SYR_SAMPLES.lists2v2).find(l => l.id === id);
+SYR_SAMPLES.p1 = SYR_SAMPLES.byId("hittite-a-1500");
+SYR_SAMPLES.p2 = SYR_SAMPLES.byId("greek-a-1500");
 
 // Quick battle: two small armies taken through every setup step with ordinary events, ending
 // ready to move. Used by the Quick battle button and for testing. Returns refused events, if any.
@@ -542,7 +563,7 @@ window.SYR_SAMPLES.quickBattle2v2 = function (store, opts) {
 window.SYR_SAMPLES.randomBattle = function (store, rand) {
   rand = rand || Math.random;
   const pick = a => a[Math.floor(rand() * a.length)];
-  const all = SYR_SAMPLES.lists, a = pick(all), b = pick(all.filter(l => l.armyId !== a.armyId));
+  const all = SYR_SAMPLES.lists1500, a = pick(all), b = pick(all.filter(l => l.armyId !== a.armyId));
   const refused = [];
   const d = (t, p) => { const r = store.dispatch(t, p); if (!r.ok) refused.push(`${t}: ${r.error}`); return r; };
   [[a, "p1"], [b, "p2"]].forEach(([l, p]) => { const list = JSON.parse(JSON.stringify(l)); d("player/setArmy", { player: p, list, army: SYR_UNITS.buildArmy(list, p) }); });

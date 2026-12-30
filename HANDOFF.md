@@ -208,7 +208,7 @@ The early guess is that cheap, unarmoured, low-Training troops are overpriced, o
   2. Rerun at both 2000 and 1500, and compare: share of units that never fight, games ending in Break or Rout, Suppression's share of Morale lost, and the spread of win rates.
   3. Only then judge the game size.
 
-  Game size (2000 for 1v1, 1250 for 2v2) is set in the rulebook and the list builder (`js/app.js`). It's Kevin's call: bring him the data, don't change it.
+  Game size is set in the rulebook and the list builder (`js/app.js`). Kevin ruled on 2026-12-29: 1500 is the standard for 1v1 on a 4x4 (it was 2000), 2v2 stays at 1250 each. The table's sample lists have 1500-point versions (`lists1500` in `table/js/samples.js`, v0.11.125), and the rulebook PDF needs rebuilding (WeasyPrint is not installed on Kevin's PC).
 
 **Suggested analysis:**
 1. Group by `army + name` over all games and sum each column.

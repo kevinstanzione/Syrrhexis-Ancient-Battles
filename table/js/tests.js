@@ -3168,6 +3168,17 @@
     return { S };
   });
 
+  test("Sample lists: every 1500-point version is a legal army with a full Command deck", ok => {
+    ok(SYR_SAMPLES.lists.every(l => SYR_SAMPLES.lists1500.some(x => x.id === `${l.id}-1500`)), "every sample list has a 1500-point version");
+    SYR_SAMPLES.lists1500.forEach(l => {
+      const a = U.buildArmy(l, "p1"), why = [].concat(a.warnings, a.skipped.map(x => `skipped ${x}`));
+      if (a.size !== 1500 || a.points > 1500 || a.points < 1475) why.push(`${a.points} of ${a.size} pts`);
+      if (a.deck.length !== 6) why.push(`${a.deck.length} cards`);
+      if (a.units.length !== l.units.length) why.push(`${a.units.length} of ${l.units.length} units`);
+      ok(!why.length, `${l.id} (${l.name}): ${a.points} pts, ${a.units.length} units`, why.join("; "));
+    });
+  });
+
   // ---------- 2v2 games (2V2-PLAN.md) ----------
   const TEAM = ["p1", "p2"], MATE = ["a", "b"], each2 = fn => TEAM.forEach(p => MATE.forEach(m => fn(p, m)));
   function store2v2(seed) {

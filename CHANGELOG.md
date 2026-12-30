@@ -6,6 +6,15 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.56.0 — 2026-12-29
+
+A standard 1v1 game on a 4’ × 4’ board is now 1500 points per side (was 2000). In 182 AI vs AI test games at each size, 1500 was less crowded, more of the Closed Order melee units got into a fight, and games were about a fifth shorter.
+
+- The list builder starts new lists at 1500 points. 2000 is still there, marked "large", and 2v2 stays at 1250 points per player.
+- Saved lists keep the size they were made at.
+- The example Hittite list is now a 1500-point army (1493 points).
+- The rulebook text gives 1500 as the standard size. The bid of up to 25 points is unchanged. The rulebook PDF has not been rebuilt yet.
+
 ## 0.55.3 — 2026-12-28
 
 Bows, crossbows and slings cost more on foot and cavalry units, in line with the damage they do and how far they reach. In test games, armies made mostly of archers won nearly every game at the old prices. Chariots and elephants keep their prices for now.

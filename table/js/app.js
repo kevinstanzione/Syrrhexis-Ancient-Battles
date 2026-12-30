@@ -542,8 +542,8 @@
       ? `<optgroup label="Saved in this browser">${lists.map((l, i) => `<option value="s${i}">${esc(l.label)}</option>`).join("")}</optgroup>`
       : `<option value="" disabled>No saved lists found in this browser</option>`;
     const samples = window.NHB_DATA.armies.map(a => {
-      const mine = (st().teams ? SYR_SAMPLES.lists2v2 : SYR_SAMPLES.lists).filter(l => l.armyId === a.id);
-      return mine.length ? `<optgroup label="Sample lists: ${esc(a.name)}">${mine.map(l => `<option value="x${esc(l.id)}">${esc(l.name)}</option>`).join("")}</optgroup>` : "";
+      const mine = (st().teams ? SYR_SAMPLES.lists2v2 : SYR_SAMPLES.lists1500.concat(SYR_SAMPLES.lists)).filter(l => l.armyId === a.id);
+      return mine.length ? `<optgroup label="Sample lists: ${esc(a.name)}">${mine.map(l => `<option value="x${esc(l.id)}">${esc(l.name)}${l.size === 2000 ? " (2000)" : ""}</option>`).join("")}</optgroup>` : "";
     }).join("");
     $("#import-saved").innerHTML = `<option value="">Choose…</option>` + saved + samples;
     $("#import-saved")._lists = lists;

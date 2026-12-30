@@ -15,26 +15,26 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
   };
 
+  // Game sizes: 1500 is the standard 1v1 on a 4x4, 1250 each for 2v2, and 2000 a larger 1v1.
+  const SIZES = { 1500: "1v1", 1250: "2v2", 2000: "large" };
+
   const EXAMPLE = {
-    name: "Example: Hittite 2000",
-    armyId: "hittite", size: 2000, example: true,
+    name: "Example: Hittite 1500",
+    armyId: "hittite", size: 1500, example: true,
     units: [
       { unitId: "royal-retinue", comp: 0, swaps: {}, adds: {}, chars: { 0: "Commander" } },
       { unitId: "hattian-royal-guard", comp: 0, swaps: {}, adds: { 1: true }, chars: { 0: "Lead Captain" } },
       { unitId: "hattian-infantry", comp: 0, swaps: {}, adds: { 1: true }, chars: { 0: "Standard Bearer" } },
       { unitId: "hattian-infantry", comp: 1, swaps: { 0: 1 }, adds: { 1: true }, chars: { 0: "Lead Captain" } },
-      { unitId: "levy-infantry", comp: 0, swaps: {}, adds: {}, chars: { 1: "Lead Captain" } },
-      { unitId: "hattian-archers", comp: 0, swaps: {}, adds: {}, chars: { 0: "Volleymaster" } },
       { unitId: "hattian-peltasts", count: 10, swaps: {}, adds: {}, chars: { 0: "Lead Captain" } },
       { unitId: "hattian-chariots", comp: 0, swaps: { 0: 1 }, adds: {}, chars: { 0: "Lord" } },
       { unitId: "hattian-chariots", comp: 1, swaps: {}, adds: {}, chars: {} },
       { unitId: "allied-chariots", comp: 0, swaps: {}, adds: {}, chars: {} },
-      { unitId: "allied-archers", comp: 0, swaps: {}, adds: {}, chars: {} },
-      { unitId: "allied-peltasts", count: 7, swaps: {}, adds: {}, chars: {} }
+      { unitId: "allied-archers", comp: 0, swaps: {}, adds: {}, chars: {} }
     ]
   };
 
-  function fresh(armyId, size) { return { name: "", armyId, size: size || 2000, units: [], commands: [], example: false }; }
+  function fresh(armyId, size) { return { name: "", armyId, size: size || 1500, units: [], commands: [], example: false }; }
   function withUids(s) { s.units.forEach(u => { if (!u.uid) u.uid = newUid(); }); if (!Array.isArray(s.commands)) s.commands = []; return s; }
 
   let lists = store.get("nhb-lists", {});
@@ -77,7 +77,7 @@
     const notes = [];
     const a = DATA.armies.find(x => x.id === raw.armyId);
     if (!a) return { list: null, notes: [`Unknown army “${raw.armyId}”.`] };
-    const l = { name: String(raw.name || "").trim(), armyId: a.id, size: raw.size === 1250 ? 1250 : 2000, units: [], commands: [], example: false };
+    const l = { name: String(raw.name || "").trim(), armyId: a.id, size: SIZES[raw.size] ? +raw.size : 2000, units: [], commands: [], example: false };
     (Array.isArray(raw.units) ? raw.units : []).forEach(su => {
       const pool = su && su.src === "mercs" ? MERCS : a;
       const u = su && pool.units.find(x => x.id === su.unitId);
@@ -169,8 +169,7 @@
           }).join("")}</select></div>
         <div class="field"><span class="label">Game size</span>
           <div class="seg" role="group" aria-label="Game size">
-            <button data-size="2000" aria-pressed="${state.size === 2000}">2000 · 1v1</button>
-            <button data-size="1250" aria-pressed="${state.size === 1250}">1250 · 2v2</button>
+            ${[1500, 1250, 2000].map(n => `<button data-size="${n}" aria-pressed="${state.size === n}">${n} · ${SIZES[n]}</button>`).join("")}
           </div></div>
         <div class="saves full">
           <div class="field"><label class="label" for="listname">List name</label>
@@ -588,7 +587,7 @@
       ${sum.armyWarn.length ? `<div class="warnbox">${sum.armyWarn.map(esc).join("<br>")}</div>` : ""}
       <article class="sheet" id="sheet">
         <div class="sheet-head"><div class="game">Syrrhēxis: Ancient Battles</div><h2>${esc(state.name || army().name + " list")}</h2>
-          <div class="meta"><span>${esc(army().name)}</span><span>${state.size === 2000 ? "2000 pts · 1v1" : "1250 pts · 2v2"}</span><span class="num">${sum.pts} / ${sum.limit} pts</span><span>Bid ${sum.bid}</span></div></div>
+          <div class="meta"><span>${esc(army().name)}</span><span>${state.size} pts · ${SIZES[state.size]}</span><span class="num">${sum.pts} / ${sum.limit} pts</span><span>Bid ${sum.bid}</span></div></div>
         <div class="label" style="margin-bottom:4px">Army Morale</div>
         <div class="morale-row">
           <div><div class="v">${m.total}</div><div class="k">Starting</div></div>
