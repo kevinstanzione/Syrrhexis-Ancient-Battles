@@ -6,6 +6,17 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.57.0 — 2026-12-31
+
+Points are on a new, finer scale: an army that was 1500 points is now about 2000. A standard 1v1 game on a 4’ × 4’ board is **2000 points** per side, and a 2v2 game is **1650 points** per player. Armies are about the same size on the table as before.
+
+- **Every price changed.** Units, options, characters and war engines were multiplied by 4/3, then adjusted using a few thousand AI vs AI test games. Compared with the old scale:
+  - javelin and sling skirmishers on foot, most chariots, bolt throwers and Elephants cost more;
+  - many warriors, light infantry and cavalry cost less, by no more than about a fifth.
+- **List builder:** the sizes are 2000 (1v1) and 1650 (2v2). Lists saved at 1500 or 1250 open at the matching new size. Every saved list is worth new points, so check its total.
+- **Example lists:** the Hittite example and the digital table's 28 sample armies are rebuilt for 2000 points, and the four 2v2 armies for 1650.
+- **Rulebook 1.3:** the standard sizes and the points in the examples. The bid of up to 25 points is unchanged. The rulebook and Army Book PDFs are rebuilt.
+
 ## 0.56.1 — 2026-12-30
 
 Rulebook 1.2: the rulings made since December 2 (#87 to #109) are now in the rulebook text. The rulebook and Army Book PDFs are rebuilt to match, with the current points.

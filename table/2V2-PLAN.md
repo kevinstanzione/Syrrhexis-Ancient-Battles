@@ -36,7 +36,7 @@ What a 2v2 state adds (a 1v1 state has none of it, so old saves, replays and onl
 | `cards.js`, `movement.js`, `special.js` | two Commanders, Army Musicians or Army Standard Bearers on one side; token swaps |
 | `setupui.js`, `roundui.js`, `moveui.js`, `app.js`, `render.js` | four rosters, hands and Order Token screens; team turn panel; a shade per player on the board; New 2v2 and Sample 2v2 buttons |
 | `net.js` | refuses to host a 2v2 game for now |
-| `samples.js` | a 1250-point list for every army and a ready-deployed 2v2 battle for the tests |
+| `samples.js` | a 1650-point list for every army and a ready-deployed 2v2 battle for the tests |
 
 ## Build order
 

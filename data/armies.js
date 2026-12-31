@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.56.1",
+    "version": "0.57.0",
     "synced": "2026-12-28",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -25,7 +25,7 @@ window.NHB_DATA = {
           "desc": "shieldbearers and spearmen",
           "move": 6,
           "training": 5,
-          "points": 12,
+          "points": 13,
           "comps": [
             [
               4,
@@ -62,11 +62,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  3
+                  4
                 ],
                 [
                   "Standard Bearer",
-                  8
+                  11
                 ]
               ]
             },
@@ -74,7 +74,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Rear Captain",
-                  5
+                  7
                 ]
               ]
             }
@@ -103,7 +103,7 @@ window.NHB_DATA = {
           "desc": "studded cape spearmen",
           "move": 6,
           "training": 6,
-          "points": 14,
+          "points": 16,
           "comps": [
             [
               4,
@@ -126,7 +126,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  4
+                  5
                 ]
               ]
             },
@@ -134,11 +134,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  6
+                  8
                 ],
                 [
                   "Standard Bearer",
-                  10
+                  13
                 ]
               ]
             }
@@ -168,7 +168,7 @@ window.NHB_DATA = {
           "desc": "royal axe guard",
           "move": 5,
           "training": 8,
-          "points": 16,
+          "points": 19,
           "comps": [
             [
               1,
@@ -215,19 +215,19 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lord",
-                  20
+                  27
                 ],
                 [
                   "Commander",
-                  42
+                  56
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ],
                 [
                   "Army Standard Bearer",
-                  30
+                  40
                 ]
               ]
             },
@@ -235,7 +235,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  16
+                  21
                 ]
               ]
             }
@@ -271,7 +271,7 @@ window.NHB_DATA = {
           "desc": "simple levy warriors",
           "move": 6,
           "training": 4,
-          "points": 7,
+          "points": 8,
           "comps": [
             [
               4,
@@ -317,7 +317,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Taskmaster",
-                  5
+                  7
                 ]
               ]
             },
@@ -325,7 +325,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  3
+                  4
                 ]
               ]
             }
@@ -361,7 +361,7 @@ window.NHB_DATA = {
           "desc": "Akkadian and Elamite archers",
           "move": 7,
           "training": 5,
-          "points": 13,
+          "points": 16,
           "comps": [
             [
               4,
@@ -407,11 +407,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Volleymaster",
-                  8
+                  11
                 ]
               ]
             }
@@ -445,7 +445,7 @@ window.NHB_DATA = {
           "desc": "Amorite raiders",
           "move": 7,
           "training": 5,
-          "points": 12,
+          "points": 17,
           "comps": [
             [
               3,
@@ -492,11 +492,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Tribal Leader",
-                  8
+                  11
                 ],
                 [
                   "Lead Captain",
-                  5
+                  7
                 ]
               ]
             }
@@ -533,7 +533,7 @@ window.NHB_DATA = {
           "desc": "javelin skirmishers",
           "move": 7,
           "training": 5,
-          "points": 10,
+          "points": 17,
           "range": [
             8,
             12
@@ -550,11 +550,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ]
               ]
             }
@@ -578,7 +578,7 @@ window.NHB_DATA = {
           "desc": "slingers",
           "move": 7,
           "training": 5,
-          "points": 13,
+          "points": 25,
           "range": [
             8,
             12
@@ -597,11 +597,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Ranger Captain",
-                  6
+                  8
                 ],
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ]
               ]
             }
@@ -629,7 +629,7 @@ window.NHB_DATA = {
           "desc": "four-wheeled battle wagons",
           "move": 8,
           "training": 5,
-          "points": 48,
+          "points": 73,
           "comps": [
             [
               1,
@@ -659,7 +659,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lord",
-                  15
+                  20
                 ]
               ]
             }
@@ -695,7 +695,7 @@ window.NHB_DATA = {
           "desc": "light two-wheeled straddle cars",
           "move": 11,
           "training": 4,
-          "points": 32,
+          "points": 41,
           "comps": [
             [
               1,
@@ -755,7 +755,7 @@ window.NHB_DATA = {
           "desc": "veteran spearmen",
           "move": 6,
           "training": 5,
-          "points": 11,
+          "points": 12,
           "comps": [
             [
               4,
@@ -801,7 +801,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ]
               ]
             },
@@ -809,7 +809,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  8
+                  11
                 ]
               ]
             },
@@ -817,7 +817,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  5
+                  7
                 ]
               ]
             }
@@ -851,7 +851,7 @@ window.NHB_DATA = {
           "desc": "elite close-combat infantry",
           "move": 6,
           "training": 6,
-          "points": 14,
+          "points": 15,
           "comps": [
             [
               3,
@@ -904,7 +904,7 @@ window.NHB_DATA = {
               "label": "Light Armor",
               "kind": "add",
               "body": "Light Armor",
-              "c": 2
+              "c": 3
             }
           ],
           "chars": [
@@ -912,7 +912,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  6
+                  8
                 ]
               ]
             },
@@ -920,7 +920,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  10
+                  13
                 ]
               ]
             }
@@ -954,7 +954,7 @@ window.NHB_DATA = {
           "desc": "Pharaoh's foot guard",
           "move": 5,
           "training": 8,
-          "points": 16,
+          "points": 17,
           "comps": [
             [
               1,
@@ -998,19 +998,19 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lord",
-                  20
+                  27
                 ],
                 [
                   "Commander",
-                  42
+                  56
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ],
                 [
                   "Army Standard Bearer",
-                  30
+                  40
                 ]
               ]
             }
@@ -1041,7 +1041,7 @@ window.NHB_DATA = {
           "desc": "formed archers",
           "move": 6,
           "training": 5,
-          "points": 14,
+          "points": 15,
           "comps": [
             [
               4,
@@ -1087,7 +1087,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  4
+                  5
                 ]
               ]
             },
@@ -1095,7 +1095,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Volleymaster",
-                  8
+                  11
                 ]
               ]
             }
@@ -1129,7 +1129,7 @@ window.NHB_DATA = {
           "desc": "young recruits",
           "move": 6,
           "training": 4,
-          "points": 7,
+          "points": 8,
           "comps": [
             [
               4,
@@ -1188,7 +1188,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Taskmaster",
-                  4
+                  5
                 ]
               ]
             },
@@ -1196,7 +1196,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  3
+                  4
                 ]
               ]
             }
@@ -1238,7 +1238,7 @@ window.NHB_DATA = {
           "desc": "Sea People guardsmen",
           "move": 6,
           "training": 6,
-          "points": 15,
+          "points": 16,
           "comps": [
             [
               3,
@@ -1261,11 +1261,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Tribal Leader",
-                  8
+                  11
                 ],
                 [
                   "Lead Captain",
-                  6
+                  8
                 ]
               ]
             }
@@ -1290,7 +1290,7 @@ window.NHB_DATA = {
           "desc": "Canaanite elite troops",
           "move": 6,
           "training": 6,
-          "points": 14,
+          "points": 15,
           "comps": [
             [
               3,
@@ -1315,7 +1315,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  6
+                  8
                 ]
               ]
             }
@@ -1346,7 +1346,7 @@ window.NHB_DATA = {
           "desc": "chariot support",
           "move": 8,
           "training": 5,
-          "points": 11,
+          "points": 19,
           "range": [
             6,
             12
@@ -1365,11 +1365,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ]
               ]
             }
@@ -1402,7 +1402,7 @@ window.NHB_DATA = {
           "desc": "chariot archers",
           "move": 11,
           "training": 6,
-          "points": 45,
+          "points": 68,
           "comps": [
             [
               1,
@@ -1454,7 +1454,7 @@ window.NHB_DATA = {
               "label": "Light Armor (crew)",
               "kind": "add",
               "body": "Light Armor",
-              "c": 5
+              "c": 7
             }
           ],
           "chars": [
@@ -1462,7 +1462,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  15
+                  20
                 ]
               ]
             },
@@ -1470,7 +1470,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  12
+                  16
                 ]
               ]
             }
@@ -1515,7 +1515,7 @@ window.NHB_DATA = {
           "desc": "Pharaoh’s own chariots",
           "move": 10,
           "training": 8,
-          "points": 55,
+          "points": 76,
           "comps": [
             [
               1,
@@ -1543,19 +1543,19 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lord",
-                  15
-                ],
-                [
-                  "Commander",
-                  32
-                ],
-                [
-                  "Army Standard Bearer",
                   20
                 ],
                 [
+                  "Commander",
+                  43
+                ],
+                [
+                  "Army Standard Bearer",
+                  27
+                ],
+                [
                   "Army Musician",
-                  45
+                  60
                 ]
               ]
             }
@@ -1599,7 +1599,7 @@ window.NHB_DATA = {
           "desc": "resettled captive levy",
           "move": 6,
           "training": 4,
-          "points": 8,
+          "points": 9,
           "comps": [
             [
               4,
@@ -1657,7 +1657,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Taskmaster",
-                  5
+                  7
                 ]
               ]
             },
@@ -1665,7 +1665,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  3
+                  4
                 ]
               ]
             }
@@ -1701,7 +1701,7 @@ window.NHB_DATA = {
           "desc": "Hittite line infantry",
           "move": 6,
           "training": 5,
-          "points": 11,
+          "points": 12,
           "comps": [
             [
               4,
@@ -1767,11 +1767,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Standard Bearer",
-                  8
+                  11
                 ]
               ]
             }
@@ -1817,7 +1817,7 @@ window.NHB_DATA = {
           "desc": "royal bodyguard",
           "move": 6,
           "training": 6,
-          "points": 15,
+          "points": 21,
           "comps": [
             [
               2,
@@ -1875,7 +1875,7 @@ window.NHB_DATA = {
               "label": "Shield",
               "kind": "add",
               "shield": "Shield",
-              "c": 2
+              "c": 3
             }
           ],
           "chars": [
@@ -1884,11 +1884,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  6
+                  8
                 ],
                 [
                   "Standard Bearer",
-                  10
+                  13
                 ]
               ]
             },
@@ -1896,7 +1896,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lord",
-                  15
+                  20
                 ]
               ]
             }
@@ -1953,7 +1953,7 @@ window.NHB_DATA = {
           "desc": "the king’s own bodyguard",
           "move": 5,
           "training": 7,
-          "points": 14,
+          "points": 18,
           "comps": [
             [
               1,
@@ -2007,7 +2007,7 @@ window.NHB_DATA = {
               "label": "Shield",
               "kind": "add",
               "shield": "Shield",
-              "c": 3
+              "c": 4
             }
           ],
           "chars": [
@@ -2016,15 +2016,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lord",
-                  17
+                  23
                 ],
                 [
                   "Commander",
-                  42
+                  56
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ]
               ]
             },
@@ -2032,7 +2032,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  14
+                  19
                 ]
               ]
             }
@@ -2088,7 +2088,7 @@ window.NHB_DATA = {
           "desc": "Hittite archers",
           "move": 7,
           "training": 5,
-          "points": 14,
+          "points": 20,
           "comps": [
             [
               4,
@@ -2113,11 +2113,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Volleymaster",
-                  8
+                  11
                 ]
               ]
             }
@@ -2145,7 +2145,7 @@ window.NHB_DATA = {
           "desc": "archers from Arzawa",
           "move": 7,
           "training": 4,
-          "points": 13,
+          "points": 17,
           "comps": [
             [
               4,
@@ -2170,7 +2170,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  4
+                  5
                 ]
               ]
             },
@@ -2178,7 +2178,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Bowmaster",
-                  10
+                  13
                 ]
               ]
             }
@@ -2208,7 +2208,7 @@ window.NHB_DATA = {
           "desc": "Hittite javelin skirmishers",
           "move": 7,
           "training": 5,
-          "points": 11,
+          "points": 24,
           "range": [
             8,
             12
@@ -2252,15 +2252,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ],
                 [
                   "Ranger Captain",
-                  6
+                  8
                 ]
               ]
             }
@@ -2290,7 +2290,7 @@ window.NHB_DATA = {
           "desc": "Kaška hill tribesmen",
           "move": 7,
           "training": 4,
-          "points": 10,
+          "points": 22,
           "range": [
             6,
             10
@@ -2319,7 +2319,7 @@ window.NHB_DATA = {
                     "Kuš.Daluš",
                     "Gír"
                   ],
-                  "c": 4
+                  "c": 5
                 }
               ]
             },
@@ -2335,7 +2335,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Ranger Captain",
-                  6
+                  8
                 ]
               ]
             }
@@ -2373,7 +2373,7 @@ window.NHB_DATA = {
           "desc": "three-man Hittite chariots with a shield-bearer",
           "move": 10,
           "training": 6,
-          "points": 55,
+          "points": 78,
           "comps": [
             [
               1,
@@ -2417,7 +2417,7 @@ window.NHB_DATA = {
                     "Šukur.Tur",
                     "Horses"
                   ],
-                  "c": 3
+                  "c": 4
                 },
                 {
                   "name": "Giš.Ban bow",
@@ -2425,7 +2425,7 @@ window.NHB_DATA = {
                     "Giš.Ban",
                     "Horses"
                   ],
-                  "c": 5
+                  "c": 7
                 }
               ]
             },
@@ -2433,7 +2433,7 @@ window.NHB_DATA = {
               "label": "Túg.ŠirʾAm armor (crew)",
               "kind": "add",
               "body": "Túg.ŠirʾAm",
-              "c": 6
+              "c": 8
             }
           ],
           "chars": [
@@ -2441,7 +2441,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lord",
-                  15
+                  20
                 ]
               ]
             }
@@ -2494,7 +2494,7 @@ window.NHB_DATA = {
           "desc": "Mitanni chariot archers",
           "move": 11,
           "training": 5,
-          "points": 46,
+          "points": 77,
           "comps": [
             [
               1,
@@ -2521,7 +2521,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Tribal Leader",
-                  8
+                  11
                 ]
               ]
             }
@@ -2573,7 +2573,7 @@ window.NHB_DATA = {
           "desc": "standing-army spearmen",
           "move": 6,
           "training": 6,
-          "points": 14,
+          "points": 15,
           "comps": [
             [
               4,
@@ -2619,7 +2619,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  6
+                  8
                 ]
               ]
             },
@@ -2627,7 +2627,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Rear Captain",
-                  6
+                  8
                 ]
               ]
             }
@@ -2661,7 +2661,7 @@ window.NHB_DATA = {
           "desc": "archers behind tall shields",
           "move": 6,
           "training": 6,
-          "points": 14,
+          "points": 20,
           "comps": [
             [
               3,
@@ -2710,11 +2710,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Rear Captain",
-                  5
+                  7
                 ]
               ]
             },
@@ -2722,11 +2722,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Volleymaster",
-                  8
+                  11
                 ],
                 [
                   "Bowmaster",
-                  10
+                  13
                 ]
               ]
             }
@@ -2781,7 +2781,7 @@ window.NHB_DATA = {
           "desc": "the king's standing guard regiment",
           "move": 6,
           "training": 7,
-          "points": 17,
+          "points": 20,
           "comps": [
             [
               3,
@@ -2834,7 +2834,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ]
             },
@@ -2842,11 +2842,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lord",
-                  17
+                  23
                 ],
                 [
                   "Rear Captain",
-                  7
+                  9
                 ]
               ]
             }
@@ -2890,7 +2890,7 @@ window.NHB_DATA = {
           "desc": "the king's own bodyguard",
           "move": 5,
           "training": 8,
-          "points": 16,
+          "points": 20,
           "comps": [
             [
               1,
@@ -2939,7 +2939,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ]
             },
@@ -2948,11 +2948,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Commander",
-                  42
+                  56
                 ],
                 [
                   "Lord",
-                  20
+                  27
                 ]
               ]
             }
@@ -2996,7 +2996,7 @@ window.NHB_DATA = {
           "desc": "provincial muster",
           "move": 6,
           "training": 4,
-          "points": 8,
+          "points": 9,
           "comps": [
             [
               4,
@@ -3049,11 +3049,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  3
+                  4
                 ],
                 [
                   "Taskmaster",
-                  4
+                  5
                 ]
               ]
             }
@@ -3089,7 +3089,7 @@ window.NHB_DATA = {
           "desc": "Aramean tribal bowmen",
           "move": 7,
           "training": 5,
-          "points": 12,
+          "points": 17,
           "comps": [
             [
               4,
@@ -3114,15 +3114,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Volleymaster",
-                  8
+                  11
                 ],
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Tribal Leader",
-                  8
+                  11
                 ]
               ]
             },
@@ -3130,7 +3130,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Ranger Captain",
-                  5
+                  7
                 ]
               ]
             }
@@ -3160,7 +3160,7 @@ window.NHB_DATA = {
           "desc": "crested-helmet auxiliary spearmen",
           "move": 7,
           "training": 5,
-          "points": 13,
+          "points": 15,
           "comps": [
             [
               4,
@@ -3185,7 +3185,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ]
               ]
             }
@@ -3216,7 +3216,7 @@ window.NHB_DATA = {
           "desc": "armored slingers",
           "move": 7,
           "training": 5,
-          "points": 15,
+          "points": 16,
           "comps": [
             [
               3,
@@ -3241,11 +3241,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ],
                 [
                   "Lead Captain",
-                  5
+                  7
                 ]
               ]
             },
@@ -3253,7 +3253,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Ranger Captain",
-                  5
+                  7
                 ]
               ]
             }
@@ -3283,7 +3283,7 @@ window.NHB_DATA = {
           "desc": "horse archers riding in pairs",
           "move": 10,
           "training": 6,
-          "points": 16,
+          "points": 23,
           "comps": [
             [
               1,
@@ -3321,7 +3321,7 @@ window.NHB_DATA = {
                     "Ariktu"
                   ],
                   "shield": null,
-                  "c": 2
+                  "c": 3
                 },
                 {
                   "name": "Archers and lancers with Light Armor and Barding",
@@ -3332,7 +3332,7 @@ window.NHB_DATA = {
                   "shield": null,
                   "body": "Light Armor",
                   "barding": "Barding",
-                  "c": 5
+                  "c": 7
                 }
               ]
             }
@@ -3342,7 +3342,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Bowmaster",
-                  10
+                  13
                 ]
               ]
             }
@@ -3382,7 +3382,7 @@ window.NHB_DATA = {
           "desc": "three-man chariots with an archer and a shield-bearer",
           "move": 10,
           "training": 6,
-          "points": 53,
+          "points": 83,
           "comps": [
             [
               1,
@@ -3435,7 +3435,7 @@ window.NHB_DATA = {
               "label": "Sariam scale coat (crew, replaces Light Armor)",
               "kind": "add",
               "body": "Sariam",
-              "c": 3
+              "c": 4
             }
           ],
           "chars": [
@@ -3443,7 +3443,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  15
+                  20
                 ]
               ]
             }
@@ -3492,7 +3492,7 @@ window.NHB_DATA = {
           "desc": "the king's four-horse chariot",
           "move": 10,
           "training": 8,
-          "points": 90,
+          "points": 133,
           "comps": [
             [
               1,
@@ -3542,7 +3542,7 @@ window.NHB_DATA = {
               "label": "Sariam scale coat (crew, replaces Light Armor)",
               "kind": "add",
               "body": "Sariam",
-              "c": 3
+              "c": 4
             }
           ],
           "chars": [
@@ -3551,11 +3551,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Commander",
-                  32
+                  43
                 ],
                 [
                   "Army Standard Bearer",
-                  20
+                  27
                 ]
               ]
             },
@@ -3563,7 +3563,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lord",
-                  15
+                  20
                 ]
               ]
             }
@@ -3619,7 +3619,7 @@ window.NHB_DATA = {
           "desc": "spearmen with bows",
           "move": 6,
           "training": 6,
-          "points": 16,
+          "points": 19,
           "comps": [
             [
               4,
@@ -3643,7 +3643,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  6
+                  8
                 ]
               ]
             },
@@ -3651,7 +3651,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  10
+                  13
                 ]
               ]
             },
@@ -3659,7 +3659,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  6
+                  8
                 ]
               ]
             }
@@ -3687,7 +3687,7 @@ window.NHB_DATA = {
           "desc": "levy recruits",
           "move": 6,
           "training": 4,
-          "points": 8,
+          "points": 9,
           "comps": [
             [
               4,
@@ -3712,7 +3712,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Taskmaster",
-                  4
+                  5
                 ]
               ]
             },
@@ -3720,7 +3720,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  3
+                  4
                 ]
               ]
             }
@@ -3750,7 +3750,7 @@ window.NHB_DATA = {
           "desc": "mace warriors",
           "move": 7,
           "training": 6,
-          "points": 11,
+          "points": 12,
           "comps": [
             [
               3,
@@ -3782,11 +3782,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  6
+                  8
                 ],
                 [
                   "Musician",
-                  6
+                  8
                 ]
               ]
             },
@@ -3794,7 +3794,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  10
+                  13
                 ]
               ]
             }
@@ -3822,7 +3822,7 @@ window.NHB_DATA = {
           "desc": "Libyan swordsmen",
           "move": 7,
           "training": 5,
-          "points": 12,
+          "points": 16,
           "comps": [
             [
               3,
@@ -3846,11 +3846,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Tribal Leader",
-                  8
+                  11
                 ],
                 [
                   "Lead Captain",
-                  5
+                  7
                 ]
               ]
             }
@@ -3880,7 +3880,7 @@ window.NHB_DATA = {
           "desc": "skirmishing archers",
           "move": 7,
           "training": 5,
-          "points": 17,
+          "points": 27,
           "range": [
             6,
             12
@@ -3899,11 +3899,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Bowmaster",
-                  10
+                  13
                 ],
                 [
                   "Ranger Captain",
-                  6
+                  8
                 ]
               ]
             }
@@ -3931,7 +3931,7 @@ window.NHB_DATA = {
           "desc": "the king’s archer guard",
           "move": 6,
           "training": 7,
-          "points": 20,
+          "points": 24,
           "comps": [
             [
               1,
@@ -3953,11 +3953,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  7
+                  9
                 ],
                 [
                   "Bowmaster",
-                  10
+                  13
                 ]
               ]
             },
@@ -3966,19 +3966,19 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lord",
-                  17
+                  23
                 ],
                 [
                   "Commander",
-                  42
+                  56
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ],
                 [
                   "Army Standard Bearer",
-                  27
+                  36
                 ]
               ]
             }
@@ -4006,7 +4006,7 @@ window.NHB_DATA = {
           "desc": "desert scouts",
           "move": 7,
           "training": 5,
-          "points": 10,
+          "points": 18,
           "range": [
             6,
             12
@@ -4025,7 +4025,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ]
               ]
             },
@@ -4033,7 +4033,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Houndmaster",
-                  10
+                  13
                 ]
               ]
             }
@@ -4064,7 +4064,7 @@ window.NHB_DATA = {
           "desc": "javelin-armed horsemen",
           "move": 12,
           "training": 5,
-          "points": 17,
+          "points": 23,
           "comps": [
             [
               2,
@@ -4089,7 +4089,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ]
             }
@@ -4124,7 +4124,7 @@ window.NHB_DATA = {
           "desc": "chariot archers",
           "move": 11,
           "training": 6,
-          "points": 47,
+          "points": 77,
           "comps": [
             [
               1,
@@ -4155,7 +4155,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  15
+                  20
                 ]
               ]
             }
@@ -4202,7 +4202,7 @@ window.NHB_DATA = {
           "desc": "shieldbearers and archers",
           "move": 6,
           "training": 6,
-          "points": 18,
+          "points": 22,
           "comps": [
             [
               4,
@@ -4244,22 +4244,6 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  6
-                ]
-              ]
-            },
-            {
-              "one": [
-                [
-                  "Musician",
-                  6
-                ]
-              ]
-            },
-            {
-              "one": [
-                [
-                  "Volleymaster",
                   8
                 ]
               ]
@@ -4267,8 +4251,24 @@ window.NHB_DATA = {
             {
               "one": [
                 [
+                  "Musician",
+                  8
+                ]
+              ]
+            },
+            {
+              "one": [
+                [
+                  "Volleymaster",
+                  11
+                ]
+              ]
+            },
+            {
+              "one": [
+                [
                   "Standard Bearer",
-                  10
+                  13
                 ]
               ]
             }
@@ -4317,7 +4317,7 @@ window.NHB_DATA = {
           "desc": "armored levy infantry",
           "move": 6,
           "training": 4,
-          "points": 10,
+          "points": 11,
           "comps": [
             [
               4,
@@ -4368,7 +4368,7 @@ window.NHB_DATA = {
               "label": "Heavy Shield (replaces Shield)",
               "kind": "add",
               "shield": "Heavy Shield",
-              "c": 2
+              "c": 3
             }
           ],
           "chars": [
@@ -4376,11 +4376,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  3
+                  4
                 ],
                 [
                   "Taskmaster",
-                  4
+                  5
                 ]
               ]
             },
@@ -4388,7 +4388,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  5
+                  7
                 ]
               ]
             }
@@ -4430,7 +4430,7 @@ window.NHB_DATA = {
           "desc": "the Immortals",
           "move": 6,
           "training": 7,
-          "points": 22,
+          "points": 28,
           "comps": [
             [
               3,
@@ -4466,14 +4466,14 @@ window.NHB_DATA = {
                   "w": [
                     "Dargāršti"
                   ],
-                  "c": -3
+                  "c": -4
                 },
                 {
                   "name": "Aršti throwing spear",
                   "w": [
                     "Aršti"
                   ],
-                  "c": -4
+                  "c": -5
                 }
               ]
             }
@@ -4483,15 +4483,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ],
                 [
                   "Bowmaster",
-                  10
+                  13
                 ],
                 [
                   "Lord",
-                  17
+                  23
                 ]
               ]
             },
@@ -4499,7 +4499,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  8
+                  11
                 ]
               ]
             }
@@ -4542,7 +4542,7 @@ window.NHB_DATA = {
           "desc": "the Immortals’ royal thousand",
           "move": 5,
           "training": 8,
-          "points": 15,
+          "points": 16,
           "comps": [
             [
               1,
@@ -4571,7 +4571,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ]
             },
@@ -4580,15 +4580,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Army Standard Bearer",
-                  30
+                  40
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ],
                 [
                   "Commander",
-                  42
+                  56
                 ]
               ]
             }
@@ -4618,7 +4618,7 @@ window.NHB_DATA = {
           "desc": "light levy infantry",
           "move": 7,
           "training": 5,
-          "points": 11,
+          "points": 12,
           "comps": [
             [
               3,
@@ -4661,7 +4661,7 @@ window.NHB_DATA = {
                   "w": [
                     "Fradaxšanā"
                   ],
-                  "c": 3
+                  "c": 4
                 }
               ]
             }
@@ -4671,11 +4671,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Ranger Captain",
-                  5
+                  7
                 ]
               ]
             },
@@ -4683,7 +4683,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Taskmaster",
-                  4
+                  5
                 ]
               ]
             },
@@ -4691,7 +4691,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Houndmaster",
-                  10
+                  13
                 ]
               ]
             }
@@ -4734,7 +4734,7 @@ window.NHB_DATA = {
           "desc": "Persian cavalry",
           "move": 10,
           "training": 7,
-          "points": 22,
+          "points": 27,
           "comps": [
             [
               2,
@@ -4777,7 +4777,7 @@ window.NHB_DATA = {
                   "w": [
                     "Θanu"
                   ],
-                  "c": 4
+                  "c": 5
                 }
               ]
             },
@@ -4785,19 +4785,19 @@ window.NHB_DATA = {
               "label": "Medium Armor",
               "kind": "add",
               "body": "Medium Armor",
-              "c": 2
+              "c": 3
             },
             {
               "label": "Shield",
               "kind": "add",
               "shield": "Shield",
-              "c": 2
+              "c": 3
             },
             {
               "label": "Barding",
               "kind": "add",
               "barding": "Barding",
-              "c": 2
+              "c": 3
             }
           ],
           "chars": [
@@ -4805,15 +4805,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  10
+                  13
                 ],
                 [
                   "Standard Bearer",
-                  12
+                  16
                 ],
                 [
                   "Lord",
-                  17
+                  23
                 ]
               ]
             }
@@ -4855,7 +4855,7 @@ window.NHB_DATA = {
           "desc": "noble Persian cavalry",
           "move": 8,
           "training": 8,
-          "points": 19,
+          "points": 25,
           "comps": [
             [
               1,
@@ -4895,19 +4895,19 @@ window.NHB_DATA = {
               "label": "Medium Armor",
               "kind": "add",
               "body": "Medium Armor",
-              "c": 3
+              "c": 4
             },
             {
               "label": "Shield",
               "kind": "add",
               "shield": "Shield",
-              "c": 3
+              "c": 4
             },
             {
               "label": "Barding",
               "kind": "add",
               "barding": "Barding",
-              "c": 3
+              "c": 4
             }
           ],
           "chars": [
@@ -4916,11 +4916,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  12
+                  16
                 ],
                 [
                   "Lord",
-                  20
+                  27
                 ]
               ]
             },
@@ -4929,15 +4929,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Army Standard Bearer",
-                  30
+                  40
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ],
                 [
                   "Commander",
-                  42
+                  56
                 ]
               ]
             }
@@ -4973,7 +4973,7 @@ window.NHB_DATA = {
           "desc": "Bactrian heavy cavalry",
           "move": 10,
           "training": 6,
-          "points": 22,
+          "points": 23,
           "comps": [
             [
               2,
@@ -4999,11 +4999,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  10
+                  13
                 ],
                 [
                   "Tribal Leader",
-                  14
+                  19
                 ]
               ]
             }
@@ -5033,7 +5033,7 @@ window.NHB_DATA = {
           "desc": "Sagartian lasso riders",
           "move": 12,
           "training": 5,
-          "points": 17,
+          "points": 21,
           "comps": [
             [
               2,
@@ -5058,7 +5058,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Tribal Leader",
-                  14
+                  19
                 ]
               ]
             },
@@ -5066,7 +5066,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Birdmaster",
-                  10
+                  13
                 ]
               ]
             }
@@ -5098,7 +5098,7 @@ window.NHB_DATA = {
           "desc": "Saka horse archers",
           "move": 12,
           "training": 5,
-          "points": 24,
+          "points": 36,
           "comps": [
             [
               2,
@@ -5134,14 +5134,14 @@ window.NHB_DATA = {
                   "w": [
                     "Sagaris"
                   ],
-                  "c": -3
+                  "c": -4
                 },
                 {
                   "name": "Aršti throwing spear",
                   "w": [
                     "Aršti"
                   ],
-                  "c": -4
+                  "c": -5
                 }
               ]
             },
@@ -5155,7 +5155,7 @@ window.NHB_DATA = {
               "label": "Barding",
               "kind": "add",
               "barding": "Barding",
-              "c": 2
+              "c": 3
             }
           ],
           "chars": [
@@ -5163,11 +5163,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  10
+                  13
                 ],
                 [
                   "Tribal Leader",
-                  14
+                  19
                 ]
               ]
             },
@@ -5175,7 +5175,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Birdmaster",
-                  10
+                  13
                 ]
               ]
             }
@@ -5220,7 +5220,7 @@ window.NHB_DATA = {
           "desc": "chariots",
           "move": 10,
           "training": 6,
-          "points": 49,
+          "points": 79,
           "comps": [
             [
               1,
@@ -5274,7 +5274,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  15
+                  20
                 ]
               ]
             }
@@ -5316,7 +5316,7 @@ window.NHB_DATA = {
           "desc": "the king’s chariots",
           "move": 10,
           "training": 8,
-          "points": 84,
+          "points": 133,
           "comps": [
             [
               1,
@@ -5367,11 +5367,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Commander",
-                  32
+                  43
                 ],
                 [
                   "Lord",
-                  15
+                  20
                 ]
               ]
             }
@@ -5411,7 +5411,7 @@ window.NHB_DATA = {
           "desc": "scythed chariots",
           "move": 12,
           "training": 7,
-          "points": 46,
+          "points": 92,
           "comps": [
             [
               1,
@@ -5443,7 +5443,7 @@ window.NHB_DATA = {
               "w": [
                 "Aršti"
               ],
-              "c": 4
+              "c": 5
             }
           ],
           "chars": [],
@@ -5492,7 +5492,7 @@ window.NHB_DATA = {
           "desc": "citizen hoplites",
           "move": 6,
           "training": 7,
-          "points": 17,
+          "points": 24,
           "comps": [
             [
               4,
@@ -5545,7 +5545,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ]
             },
@@ -5553,7 +5553,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Rear Captain",
-                  6
+                  8
                 ]
               ]
             },
@@ -5561,7 +5561,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  8
+                  11
                 ]
               ]
             }
@@ -5603,7 +5603,7 @@ window.NHB_DATA = {
           "desc": "the general’s hoplites",
           "move": 5,
           "training": 8,
-          "points": 16,
+          "points": 20,
           "comps": [
             [
               1,
@@ -5652,7 +5652,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ],
               "req": true
@@ -5661,11 +5661,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Army Musician",
-                  60
+                  80
                 ],
                 [
                   "Commander",
-                  42
+                  56
                 ]
               ],
               "req": true
@@ -5708,7 +5708,7 @@ window.NHB_DATA = {
           "desc": "the Sacred Band",
           "move": 6,
           "training": 8,
-          "points": 21,
+          "points": 30,
           "comps": [
             [
               4,
@@ -5754,7 +5754,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ],
               "req": true
@@ -5763,7 +5763,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Rear Captain",
-                  6
+                  8
                 ]
               ],
               "req": true
@@ -5772,7 +5772,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  9
+                  12
                 ]
               ]
             }
@@ -5812,7 +5812,7 @@ window.NHB_DATA = {
           "desc": "javelin-armed light infantry",
           "move": 7,
           "training": 5,
-          "points": 12,
+          "points": 17,
           "comps": [
             [
               2,
@@ -5844,11 +5844,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ]
               ]
             }
@@ -5879,7 +5879,7 @@ window.NHB_DATA = {
           "desc": "archers",
           "move": 7,
           "training": 5,
-          "points": 14,
+          "points": 21,
           "comps": [
             [
               4,
@@ -5917,11 +5917,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Volleymaster",
-                  8
+                  11
                 ],
                 [
                   "Bowmaster",
-                  10
+                  13
                 ]
               ]
             }
@@ -5949,7 +5949,7 @@ window.NHB_DATA = {
           "desc": "expert slingers",
           "move": 7,
           "training": 5,
-          "points": 16,
+          "points": 32,
           "range": [
             4,
             10
@@ -5968,11 +5968,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Ranger Captain",
-                  6
+                  8
                 ],
                 [
                   "Volleymaster",
-                  8
+                  11
                 ]
               ]
             }
@@ -6003,7 +6003,7 @@ window.NHB_DATA = {
           "desc": "unarmored skirmishers",
           "move": 7,
           "training": 5,
-          "points": 10,
+          "points": 18,
           "range": [
             6,
             12
@@ -6031,7 +6031,7 @@ window.NHB_DATA = {
                   "w": [
                     "Sphendónē"
                   ],
-                  "c": 3
+                  "c": 4
                 }
               ]
             }
@@ -6041,11 +6041,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Ranger Captain",
-                  6
+                  8
                 ],
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ]
               ]
             }
@@ -6078,7 +6078,7 @@ window.NHB_DATA = {
           "desc": "citizen cavalry",
           "move": 12,
           "training": 6,
-          "points": 19,
+          "points": 20,
           "comps": [
             [
               2,
@@ -6122,7 +6122,7 @@ window.NHB_DATA = {
               "label": "Shield",
               "kind": "add",
               "shield": "Shield",
-              "c": 2
+              "c": 3
             }
           ],
           "chars": [
@@ -6130,11 +6130,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  10
+                  13
                 ],
                 [
                   "Musician",
-                  8
+                  11
                 ]
               ]
             }
@@ -6171,7 +6171,7 @@ window.NHB_DATA = {
           "desc": "the general’s cavalry",
           "move": 10,
           "training": 7,
-          "points": 18,
+          "points": 29,
           "comps": [
             [
               2,
@@ -6211,7 +6211,7 @@ window.NHB_DATA = {
               "label": "Shield",
               "kind": "add",
               "shield": "Shield",
-              "c": 3
+              "c": 4
             }
           ],
           "chars": [
@@ -6219,7 +6219,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  12
+                  16
                 ]
               ],
               "req": true
@@ -6228,7 +6228,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Commander",
-                  42
+                  56
                 ]
               ],
               "req": true
@@ -6275,7 +6275,7 @@ window.NHB_DATA = {
           "desc": "the Foot Companions, Macedonian pikemen",
           "move": 6,
           "training": 6,
-          "points": 15,
+          "points": 18,
           "comps": [
             [
               5,
@@ -6300,7 +6300,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  6
+                  8
                 ]
               ]
             },
@@ -6308,7 +6308,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Rear Captain",
-                  6
+                  8
                 ]
               ]
             },
@@ -6316,7 +6316,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  8
+                  11
                 ]
               ]
             }
@@ -6352,7 +6352,7 @@ window.NHB_DATA = {
           "desc": "elite guard infantry",
           "move": 6,
           "training": 7,
-          "points": 16,
+          "points": 19,
           "comps": [
             [
               4,
@@ -6377,7 +6377,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ]
             },
@@ -6385,7 +6385,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Rear Captain",
-                  6
+                  8
                 ]
               ]
             },
@@ -6393,7 +6393,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  8
+                  11
                 ]
               ]
             }
@@ -6423,7 +6423,7 @@ window.NHB_DATA = {
           "desc": "royal guard infantry",
           "move": 5,
           "training": 8,
-          "points": 17,
+          "points": 19,
           "comps": [
             [
               2,
@@ -6444,11 +6444,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ],
                 [
                   "Lord",
-                  20
+                  27
                 ]
               ],
               "req": true
@@ -6457,15 +6457,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Army Standard Bearer",
-                  30
+                  40
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ],
                 [
                   "Commander",
-                  42
+                  56
                 ]
               ],
               "req": true
@@ -6500,7 +6500,7 @@ window.NHB_DATA = {
           "desc": "the Silver Shields, veteran pikemen",
           "move": 6,
           "training": 7,
-          "points": 19,
+          "points": 21,
           "comps": [
             [
               4,
@@ -6525,7 +6525,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ]
             },
@@ -6533,7 +6533,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Rear Captain",
-                  6
+                  8
                 ]
               ]
             },
@@ -6541,7 +6541,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  8
+                  11
                 ]
               ]
             }
@@ -6578,7 +6578,7 @@ window.NHB_DATA = {
           "desc": "medium infantry with spears and javelins",
           "move": 7,
           "training": 5,
-          "points": 12,
+          "points": 15,
           "comps": [
             [
               4,
@@ -6611,7 +6611,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ]
               ]
             },
@@ -6619,7 +6619,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  8
+                  11
                 ]
               ]
             }
@@ -6656,7 +6656,7 @@ window.NHB_DATA = {
           "desc": "Agrianian javelin skirmishers",
           "move": 7,
           "training": 6,
-          "points": 13,
+          "points": 28,
           "range": [
             6,
             12
@@ -6675,15 +6675,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Ranger Captain",
-                  6
+                  8
                 ],
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ],
                 [
                   "Tribal Leader",
-                  8
+                  11
                 ]
               ]
             }
@@ -6714,7 +6714,7 @@ window.NHB_DATA = {
           "desc": "the Companions, Macedonian heavy cavalry",
           "move": 12,
           "training": 7,
-          "points": 21,
+          "points": 24,
           "comps": [
             [
               2,
@@ -6739,7 +6739,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  10
+                  13
                 ]
               ]
             },
@@ -6747,7 +6747,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  8
+                  11
                 ]
               ]
             }
@@ -6775,7 +6775,7 @@ window.NHB_DATA = {
           "desc": "Alexander’s own Companion squadron",
           "move": 10,
           "training": 8,
-          "points": 22,
+          "points": 30,
           "comps": [
             [
               1,
@@ -6796,11 +6796,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  12
+                  16
                 ],
                 [
                   "Lord",
-                  20
+                  27
                 ]
               ],
               "req": true
@@ -6809,15 +6809,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Army Standard Bearer",
-                  30
+                  40
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ],
                 [
                   "Commander",
-                  42
+                  56
                 ]
               ],
               "req": true
@@ -6850,7 +6850,7 @@ window.NHB_DATA = {
           "desc": "Thessalian cavalry",
           "move": 12,
           "training": 7,
-          "points": 23,
+          "points": 28,
           "comps": [
             [
               2,
@@ -6875,7 +6875,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  10
+                  13
                 ]
               ]
             },
@@ -6883,7 +6883,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  8
+                  11
                 ]
               ]
             }
@@ -6916,7 +6916,7 @@ window.NHB_DATA = {
           "desc": "lancer scouts",
           "move": 12,
           "training": 6,
-          "points": 19,
+          "points": 21,
           "comps": [
             [
               2,
@@ -6941,7 +6941,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  10
+                  13
                 ]
               ]
             }
@@ -6972,7 +6972,7 @@ window.NHB_DATA = {
           "desc": "javelin horsemen",
           "move": 14,
           "training": 5,
-          "points": 19,
+          "points": 27,
           "range": [
             5,
             8
@@ -6991,7 +6991,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  10
+                  13
                 ]
               ]
             }
@@ -7021,7 +7021,7 @@ window.NHB_DATA = {
           "desc": "war elephants with towers",
           "move": 8,
           "training": 6,
-          "points": 105,
+          "points": 147,
           "comps": [
             [
               1,
@@ -7044,7 +7044,7 @@ window.NHB_DATA = {
               "label": "1 Additional Crewman",
               "kind": "add",
               "crewPlus": 1,
-              "c": 12
+              "c": 16
             },
             {
               "label": "Crew weapon",
@@ -7064,7 +7064,7 @@ window.NHB_DATA = {
                     "Dóry",
                     "Elephant"
                   ],
-                  "c": 5
+                  "c": 7
                 },
                 {
                   "name": "Akóntion javelins",
@@ -7072,7 +7072,7 @@ window.NHB_DATA = {
                     "Akóntion",
                     "Elephant"
                   ],
-                  "c": 8
+                  "c": 11
                 }
               ]
             }
@@ -7118,8 +7118,8 @@ window.NHB_DATA = {
           "desc": "light bolt-thrower",
           "move": 5,
           "training": 6,
-          "points": 6,
-          "engine": 88,
+          "points": 8,
+          "engine": 133,
           "engineUS": 3,
           "range": [
             3,
@@ -7139,7 +7139,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  6
+                  8
                 ]
               ]
             }
@@ -7176,7 +7176,7 @@ window.NHB_DATA = {
           "desc": "armored dagger-axe infantry",
           "move": 6,
           "training": 6,
-          "points": 12,
+          "points": 13,
           "comps": [
             [
               4,
@@ -7216,11 +7216,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Rear Captain",
-                  5
+                  7
                 ]
               ]
             },
@@ -7228,7 +7228,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  6
+                  8
                 ]
               ]
             },
@@ -7236,7 +7236,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  10
+                  13
                 ]
               ]
             }
@@ -7264,7 +7264,7 @@ window.NHB_DATA = {
           "desc": "palace guard",
           "move": 5,
           "training": 8,
-          "points": 17,
+          "points": 23,
           "comps": [
             [
               1,
@@ -7307,7 +7307,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ]
             },
@@ -7316,15 +7316,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Commander",
-                  42
+                  56
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ],
                 [
                   "Army Standard Bearer",
-                  30
+                  40
                 ]
               ]
             }
@@ -7364,7 +7364,7 @@ window.NHB_DATA = {
           "desc": "mixed polearm squads",
           "move": 6,
           "training": 5,
-          "points": 10,
+          "points": 11,
           "comps": [
             [
               4,
@@ -7450,14 +7450,6 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  4
-                ]
-              ]
-            },
-            {
-              "one": [
-                [
-                  "Musician",
                   5
                 ]
               ]
@@ -7465,8 +7457,16 @@ window.NHB_DATA = {
             {
               "one": [
                 [
+                  "Musician",
+                  7
+                ]
+              ]
+            },
+            {
+              "one": [
+                [
                   "Standard Bearer",
-                  8
+                  11
                 ]
               ]
             }
@@ -7508,7 +7508,7 @@ window.NHB_DATA = {
           "desc": "convict laborers",
           "move": 6,
           "training": 4,
-          "points": 7,
+          "points": 8,
           "comps": [
             [
               5,
@@ -7528,7 +7528,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Taskmaster",
-                  4
+                  5
                 ]
               ]
             },
@@ -7536,7 +7536,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  3
+                  4
                 ]
               ]
             }
@@ -7563,7 +7563,7 @@ window.NHB_DATA = {
           "desc": "crossbowmen",
           "move": 6,
           "training": 5,
-          "points": 19,
+          "points": 25,
           "comps": [
             [
               4,
@@ -7589,22 +7589,6 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  4
-                ]
-              ]
-            },
-            {
-              "one": [
-                [
-                  "Bowmaster",
-                  10
-                ]
-              ]
-            },
-            {
-              "one": [
-                [
-                  "Musician",
                   5
                 ]
               ]
@@ -7612,8 +7596,24 @@ window.NHB_DATA = {
             {
               "one": [
                 [
+                  "Bowmaster",
+                  13
+                ]
+              ]
+            },
+            {
+              "one": [
+                [
+                  "Musician",
+                  7
+                ]
+              ]
+            },
+            {
+              "one": [
+                [
                   "Standard Bearer",
-                  8
+                  11
                 ]
               ]
             }
@@ -7635,7 +7635,7 @@ window.NHB_DATA = {
           "desc": "vanguard archers",
           "move": 7,
           "training": 5,
-          "points": 13,
+          "points": 23,
           "range": [
             8,
             15
@@ -7663,7 +7663,7 @@ window.NHB_DATA = {
                   "w": [
                     "Na"
                   ],
-                  "c": 4
+                  "c": 5
                 }
               ]
             }
@@ -7674,7 +7674,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ]
               ]
             },
@@ -7682,7 +7682,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Volleymaster",
-                  8
+                  11
                 ]
               ]
             }
@@ -7710,7 +7710,7 @@ window.NHB_DATA = {
           "desc": "Ba tiger hunters",
           "move": 7,
           "training": 5,
-          "points": 17,
+          "points": 37,
           "range": [
             8,
             15
@@ -7729,7 +7729,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ]
               ]
             },
@@ -7737,7 +7737,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Bowmaster",
-                  10
+                  13
                 ]
               ]
             }
@@ -7768,7 +7768,7 @@ window.NHB_DATA = {
           "desc": "crossbow cavalry",
           "move": 12,
           "training": 6,
-          "points": 22,
+          "points": 36,
           "comps": [
             [
               2,
@@ -7800,7 +7800,7 @@ window.NHB_DATA = {
                   "w": [
                     "Kwəng"
                   ],
-                  "c": -2
+                  "c": -3
                 }
               ]
             }
@@ -7810,7 +7810,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  10
+                  13
                 ]
               ]
             },
@@ -7818,7 +7818,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Bowmaster",
-                  10
+                  13
                 ]
               ]
             },
@@ -7826,7 +7826,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  8
+                  11
                 ]
               ]
             },
@@ -7834,7 +7834,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  10
+                  13
                 ]
               ]
             }
@@ -7868,7 +7868,7 @@ window.NHB_DATA = {
           "desc": "four-horse war chariots",
           "move": 10,
           "training": 6,
-          "points": 60,
+          "points": 114,
           "comps": [
             [
               1,
@@ -7932,7 +7932,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  15
+                  20
                 ]
               ]
             },
@@ -7940,7 +7940,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  12
+                  16
                 ]
               ]
             }
@@ -7986,7 +7986,7 @@ window.NHB_DATA = {
           "desc": "command drum chariot",
           "move": 9,
           "training": 8,
-          "points": 78,
+          "points": 136,
           "comps": [
             [
               1,
@@ -8047,15 +8047,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Commander",
-                  42
+                  56
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ],
                 [
                   "Army Standard Bearer",
-                  30
+                  40
                 ]
               ]
             }
@@ -8112,7 +8112,7 @@ window.NHB_DATA = {
           "desc": "longbow archers",
           "move": 6,
           "training": 5,
-          "points": 15,
+          "points": 24,
           "comps": [
             [
               4,
@@ -8137,7 +8137,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ]
               ]
             },
@@ -8145,7 +8145,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Bowmaster",
-                  10
+                  13
                 ]
               ]
             },
@@ -8153,7 +8153,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  6
+                  8
                 ]
               ]
             }
@@ -8184,7 +8184,7 @@ window.NHB_DATA = {
           "desc": "shield-bearing javelinmen",
           "move": 6,
           "training": 5,
-          "points": 11,
+          "points": 16,
           "comps": [
             [
               4,
@@ -8230,7 +8230,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ]
               ]
             },
@@ -8238,7 +8238,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Rear Captain",
-                  5
+                  7
                 ]
               ]
             },
@@ -8246,7 +8246,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  6
+                  8
                 ]
               ]
             },
@@ -8254,7 +8254,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  8
+                  11
                 ]
               ]
             }
@@ -8296,7 +8296,7 @@ window.NHB_DATA = {
           "desc": "hereditary royal troops",
           "move": 5,
           "training": 7,
-          "points": 13,
+          "points": 14,
           "comps": [
             [
               2,
@@ -8338,11 +8338,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  7
+                  9
                 ],
                 [
                   "Lord",
-                  17
+                  23
                 ]
               ]
             },
@@ -8351,11 +8351,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Commander",
-                  42
+                  56
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ]
               ]
             }
@@ -8394,7 +8394,7 @@ window.NHB_DATA = {
           "desc": "guild militia",
           "move": 7,
           "training": 5,
-          "points": 10,
+          "points": 12,
           "comps": [
             [
               4,
@@ -8440,7 +8440,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  4
+                  5
                 ]
               ]
             },
@@ -8448,7 +8448,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  6
+                  8
                 ]
               ]
             }
@@ -8485,7 +8485,7 @@ window.NHB_DATA = {
           "desc": "forest tribesmen",
           "move": 7,
           "training": 4,
-          "points": 11,
+          "points": 22,
           "range": [
             6,
             12
@@ -8515,7 +8515,7 @@ window.NHB_DATA = {
                   "w": [
                     "Prāsa"
                   ],
-                  "c": -2
+                  "c": -3
                 }
               ]
             }
@@ -8525,11 +8525,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Ranger Captain",
-                  5
+                  7
                 ],
                 [
                   "Tribal Leader",
-                  8
+                  11
                 ]
               ]
             },
@@ -8537,7 +8537,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Birdmaster",
-                  8
+                  11
                 ]
               ]
             }
@@ -8578,7 +8578,7 @@ window.NHB_DATA = {
           "desc": "javelin horsemen",
           "move": 12,
           "training": 5,
-          "points": 16,
+          "points": 23,
           "comps": [
             [
               2,
@@ -8603,7 +8603,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ]
             }
@@ -8636,7 +8636,7 @@ window.NHB_DATA = {
           "desc": "heavy chariots",
           "move": 8,
           "training": 5,
-          "points": 70,
+          "points": 130,
           "comps": [
             [
               1,
@@ -8669,7 +8669,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  15
+                  20
                 ]
               ]
             }
@@ -8725,7 +8725,7 @@ window.NHB_DATA = {
           "desc": "war elephants",
           "move": 8,
           "training": 6,
-          "points": 95,
+          "points": 153,
           "comps": [
             [
               1,
@@ -8748,7 +8748,7 @@ window.NHB_DATA = {
               "label": "1 Additional Crewman",
               "kind": "add",
               "crewPlus": 1,
-              "c": 10
+              "c": 13
             },
             {
               "label": "Crew weapon",
@@ -8768,7 +8768,7 @@ window.NHB_DATA = {
                     "Kunta",
                     "Elephant"
                   ],
-                  "c": 5
+                  "c": 7
                 },
                 {
                   "name": "Tomara javelins",
@@ -8776,7 +8776,7 @@ window.NHB_DATA = {
                     "Tomara",
                     "Elephant"
                   ],
-                  "c": 8
+                  "c": 11
                 }
               ]
             }
@@ -8786,7 +8786,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  10
+                  13
                 ]
               ]
             }
@@ -8828,7 +8828,7 @@ window.NHB_DATA = {
           "desc": "the king’s elephant",
           "move": 7,
           "training": 8,
-          "points": 120,
+          "points": 165,
           "comps": [
             [
               1,
@@ -8865,7 +8865,7 @@ window.NHB_DATA = {
                     "Kunta",
                     "Elephant"
                   ],
-                  "c": 5
+                  "c": 7
                 },
                 {
                   "name": "Tomara javelins",
@@ -8873,7 +8873,7 @@ window.NHB_DATA = {
                     "Tomara",
                     "Elephant"
                   ],
-                  "c": 8
+                  "c": 11
                 }
               ]
             }
@@ -8884,29 +8884,29 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lord and Army Standard Bearer",
-                  35,
+                  47,
                   [
                     [
                       "Lord",
-                      15
+                      20
                     ],
                     [
                       "Army Standard Bearer",
-                      20
+                      27
                     ]
                   ]
                 ],
                 [
                   "Commander and Standard Bearer",
-                  40,
+                  54,
                   [
                     [
                       "Commander",
-                      32
+                      43
                     ],
                     [
                       "Standard Bearer",
-                      8
+                      11
                     ]
                   ]
                 ]
@@ -8971,7 +8971,7 @@ window.NHB_DATA = {
           "desc": "Libyan spearmen",
           "move": 6,
           "training": 6,
-          "points": 14,
+          "points": 19,
           "comps": [
             [
               4,
@@ -9022,7 +9022,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  6
+                  8
                 ]
               ]
             },
@@ -9030,7 +9030,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  6
+                  8
                 ]
               ]
             }
@@ -9075,7 +9075,7 @@ window.NHB_DATA = {
           "desc": "citizen militia",
           "move": 6,
           "training": 5,
-          "points": 12,
+          "points": 16,
           "comps": [
             [
               4,
@@ -9097,7 +9097,7 @@ window.NHB_DATA = {
               "label": "Medium Armor",
               "kind": "add",
               "body": "Medium Armor",
-              "c": 2
+              "c": 3
             }
           ],
           "chars": [
@@ -9105,7 +9105,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ]
               ]
             },
@@ -9113,7 +9113,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Rear Captain",
-                  5
+                  7
                 ]
               ]
             }
@@ -9138,7 +9138,7 @@ window.NHB_DATA = {
           "desc": "the Sacred Band",
           "move": 5,
           "training": 8,
-          "points": 22,
+          "points": 33,
           "comps": [
             [
               2,
@@ -9160,7 +9160,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ]
             },
@@ -9169,11 +9169,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Commander",
-                  42
+                  56
                 ],
                 [
                   "Army Standard Bearer",
-                  30
+                  40
                 ]
               ]
             }
@@ -9209,7 +9209,7 @@ window.NHB_DATA = {
           "desc": "Campanian mercenary infantry",
           "move": 6,
           "training": 6,
-          "points": 13,
+          "points": 19,
           "comps": [
             [
               4,
@@ -9234,7 +9234,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  6
+                  8
                 ]
               ]
             },
@@ -9242,7 +9242,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  6
+                  8
                 ]
               ]
             }
@@ -9275,7 +9275,7 @@ window.NHB_DATA = {
           "desc": "Iberian light infantry",
           "move": 7,
           "training": 5,
-          "points": 13,
+          "points": 17,
           "comps": [
             [
               4,
@@ -9300,15 +9300,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Tribal Leader",
-                  8
+                  11
                 ],
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ]
               ]
             }
@@ -9342,7 +9342,7 @@ window.NHB_DATA = {
           "desc": "Ligurian hill tribesmen",
           "move": 7,
           "training": 5,
-          "points": 13,
+          "points": 22,
           "comps": [
             [
               4,
@@ -9368,11 +9368,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Tribal Leader",
-                  8
+                  11
                 ]
               ]
             }
@@ -9406,7 +9406,7 @@ window.NHB_DATA = {
           "desc": "Gallic noble cavalry",
           "move": 12,
           "training": 6,
-          "points": 24,
+          "points": 32,
           "comps": [
             [
               2,
@@ -9431,7 +9431,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Tribal Leader",
-                  14
+                  19
                 ]
               ]
             }
@@ -9464,7 +9464,7 @@ window.NHB_DATA = {
           "desc": "the general’s mounted staff",
           "move": 10,
           "training": 8,
-          "points": 22,
+          "points": 25,
           "comps": [
             [
               1,
@@ -9514,7 +9514,7 @@ window.NHB_DATA = {
                     "Gladius Gallicus"
                   ],
                   "body": "Medium Armor",
-                  "c": 2
+                  "c": 3
                 }
               ]
             }
@@ -9525,7 +9525,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  12
+                  16
                 ]
               ]
             },
@@ -9534,11 +9534,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Commander",
-                  42
+                  56
                 ],
                 [
                   "Army Standard Bearer",
-                  30
+                  40
                 ]
               ]
             }
@@ -9589,7 +9589,7 @@ window.NHB_DATA = {
           "desc": "Campanian mercenary cavalry",
           "move": 12,
           "training": 6,
-          "points": 22,
+          "points": 30,
           "comps": [
             [
               2,
@@ -9623,7 +9623,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  10
+                  13
                 ]
               ]
             }
@@ -9663,7 +9663,7 @@ window.NHB_DATA = {
           "desc": "Iberian light horse",
           "move": 12,
           "training": 6,
-          "points": 18,
+          "points": 24,
           "comps": [
             [
               2,
@@ -9687,7 +9687,7 @@ window.NHB_DATA = {
               "label": "Light Armor",
               "kind": "add",
               "body": "Light Armor",
-              "c": 2
+              "c": 3
             }
           ],
           "chars": [
@@ -9695,11 +9695,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  10
+                  13
                 ],
                 [
                   "Tribal Leader",
-                  14
+                  19
                 ]
               ]
             }
@@ -9731,7 +9731,7 @@ window.NHB_DATA = {
           "desc": "African forest elephants",
           "move": 8,
           "training": 6,
-          "points": 75,
+          "points": 112,
           "comps": [
             [
               1,
@@ -9761,7 +9761,7 @@ window.NHB_DATA = {
               "w": [
                 "Kdn"
               ],
-              "c": 12
+              "c": 16
             }
           ],
           "chars": [],
@@ -9800,7 +9800,7 @@ window.NHB_DATA = {
           "desc": "Gallic warband",
           "move": 6,
           "training": 5,
-          "points": 11,
+          "points": 13,
           "comps": [
             [
               4,
@@ -9852,7 +9852,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Tribal Leader",
-                  7
+                  9
                 ]
               ]
             },
@@ -9860,7 +9860,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  5
+                  7
                 ]
               ]
             },
@@ -9868,7 +9868,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  8
+                  11
                 ]
               ]
             }
@@ -9908,7 +9908,7 @@ window.NHB_DATA = {
           "desc": "Gallic noble retainers",
           "move": 5,
           "training": 7,
-          "points": 17,
+          "points": 21,
           "comps": [
             [
               1,
@@ -9957,19 +9957,19 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lord",
-                  17
+                  23
                 ],
                 [
                   "Commander",
-                  42
+                  56
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ],
                 [
                   "Army Standard Bearer",
-                  27
+                  36
                 ]
               ]
             }
@@ -10007,7 +10007,7 @@ window.NHB_DATA = {
           "desc": "Germanic warband",
           "move": 7,
           "training": 5,
-          "points": 10,
+          "points": 12,
           "comps": [
             [
               5,
@@ -10037,7 +10037,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Tribal Leader",
-                  7
+                  9
                 ]
               ]
             },
@@ -10045,7 +10045,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  5
+                  7
                 ]
               ]
             },
@@ -10053,7 +10053,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  8
+                  11
                 ]
               ]
             }
@@ -10080,7 +10080,7 @@ window.NHB_DATA = {
           "desc": "a chieftain's sworn companions",
           "move": 6,
           "training": 7,
-          "points": 17,
+          "points": 21,
           "comps": [
             [
               1,
@@ -10100,7 +10100,7 @@ window.NHB_DATA = {
               "label": "Medium Armor",
               "kind": "add",
               "body": "Medium Armor",
-              "c": 2
+              "c": 3
             }
           ],
           "chars": [
@@ -10109,19 +10109,19 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lord",
-                  17
+                  23
                 ],
                 [
                   "Commander",
-                  42
+                  56
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ],
                 [
                   "Army Standard Bearer",
-                  27
+                  36
                 ]
               ]
             }
@@ -10157,7 +10157,7 @@ window.NHB_DATA = {
           "desc": "tribal levy",
           "move": 6,
           "training": 4,
-          "points": 6,
+          "points": 7,
           "comps": [
             [
               5,
@@ -10198,7 +10198,7 @@ window.NHB_DATA = {
                   "w": [
                     "Framea"
                   ],
-                  "c": 2
+                  "c": 3
                 }
               ]
             },
@@ -10217,7 +10217,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Tribal Leader",
-                  6
+                  8
                 ]
               ]
             }
@@ -10262,7 +10262,7 @@ window.NHB_DATA = {
           "desc": "Germanic foot runners",
           "move": 7,
           "training": 6,
-          "points": 12,
+          "points": 13,
           "comps": [
             [
               2,
@@ -10285,11 +10285,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Tribal Leader",
-                  8
+                  11
                 ],
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ]
               ]
             }
@@ -10318,7 +10318,7 @@ window.NHB_DATA = {
           "desc": "the Gaesatae",
           "move": 7,
           "training": 6,
-          "points": 15,
+          "points": 17,
           "comps": [
             [
               3,
@@ -10342,7 +10342,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Tribal Leader",
-                  8
+                  11
                 ]
               ]
             },
@@ -10350,7 +10350,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  6
+                  8
                 ]
               ]
             }
@@ -10386,7 +10386,7 @@ window.NHB_DATA = {
           "desc": "Gallic skirmishers",
           "move": 7,
           "training": 5,
-          "points": 10,
+          "points": 16,
           "range": [
             6,
             12
@@ -10416,7 +10416,7 @@ window.NHB_DATA = {
                   "w": [
                     "Taballa"
                   ],
-                  "c": 3
+                  "c": 4
                 }
               ]
             }
@@ -10426,11 +10426,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Tribal Leader",
-                  7
+                  9
                 ],
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ]
               ]
             }
@@ -10468,7 +10468,7 @@ window.NHB_DATA = {
           "desc": "British warriors",
           "move": 7,
           "training": 5,
-          "points": 11,
+          "points": 16,
           "range": [
             12,
             20
@@ -10486,11 +10486,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Tribal Leader",
-                  7
+                  9
                 ],
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ]
               ]
             },
@@ -10498,7 +10498,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  5
+                  7
                 ]
               ]
             }
@@ -10530,7 +10530,7 @@ window.NHB_DATA = {
           "desc": "Germanic youths",
           "move": 7,
           "training": 4,
-          "points": 9,
+          "points": 12,
           "range": [
             6,
             12
@@ -10556,11 +10556,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Tribal Leader",
-                  6
+                  8
                 ],
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ]
               ]
             },
@@ -10568,7 +10568,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Houndmaster",
-                  10
+                  13
                 ]
               ]
             }
@@ -10603,7 +10603,7 @@ window.NHB_DATA = {
           "desc": "Gallic cavalry",
           "move": 12,
           "training": 6,
-          "points": 22,
+          "points": 24,
           "comps": [
             [
               2,
@@ -10627,7 +10627,7 @@ window.NHB_DATA = {
               "label": "Medium Armor",
               "kind": "add",
               "body": "Medium Armor",
-              "c": 2
+              "c": 3
             },
             {
               "label": "Matara javelins",
@@ -10643,7 +10643,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  10
+                  13
                 ]
               ]
             },
@@ -10651,11 +10651,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  8
+                  11
                 ],
                 [
                   "Lord",
-                  16
+                  21
                 ]
               ]
             }
@@ -10693,7 +10693,7 @@ window.NHB_DATA = {
           "desc": "Germanic cavalry",
           "move": 11,
           "training": 6,
-          "points": 18,
+          "points": 23,
           "comps": [
             [
               2,
@@ -10716,11 +10716,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Tribal Leader",
-                  14
+                  19
                 ],
                 [
                   "Lead Captain",
-                  10
+                  13
                 ]
               ]
             },
@@ -10728,7 +10728,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  10
+                  13
                 ]
               ]
             }
@@ -10761,7 +10761,7 @@ window.NHB_DATA = {
           "desc": "heavy legionary infantry",
           "move": 6,
           "training": 7,
-          "points": 20,
+          "points": 26,
           "comps": [
             [
               4,
@@ -10783,7 +10783,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ],
               "req": true
@@ -10792,7 +10792,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Rear Captain",
-                  6
+                  8
                 ]
               ]
             },
@@ -10800,7 +10800,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  14
+                  19
                 ]
               ]
             },
@@ -10808,7 +10808,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  8
+                  11
                 ]
               ]
             }
@@ -10846,7 +10846,7 @@ window.NHB_DATA = {
           "desc": "the legate’s personal legionaries",
           "move": 5,
           "training": 8,
-          "points": 19,
+          "points": 30,
           "comps": [
             [
               2,
@@ -10868,7 +10868,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ],
               "req": true
@@ -10877,7 +10877,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Houndmaster",
-                  13
+                  17
                 ]
               ]
             },
@@ -10885,15 +10885,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Army Standard Bearer",
-                  30
+                  40
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ],
                 [
                   "Commander",
-                  42
+                  56
                 ]
               ],
               "req": true
@@ -10932,7 +10932,7 @@ window.NHB_DATA = {
           "desc": "veteran legionaries",
           "move": 6,
           "training": 7,
-          "points": 22,
+          "points": 28,
           "comps": [
             [
               4,
@@ -10954,7 +10954,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ],
               "req": true
@@ -10963,7 +10963,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Rear Captain",
-                  6
+                  8
                 ]
               ]
             },
@@ -10971,7 +10971,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  14
+                  19
                 ]
               ]
             },
@@ -10979,7 +10979,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  8
+                  11
                 ]
               ]
             }
@@ -11017,7 +11017,7 @@ window.NHB_DATA = {
           "desc": "the Praetorian Guard",
           "move": 5,
           "training": 8,
-          "points": 20,
+          "points": 34,
           "comps": [
             [
               1,
@@ -11039,7 +11039,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ],
               "req": true
@@ -11048,7 +11048,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Commander",
-                  42
+                  56
                 ]
               ],
               "req": true
@@ -11057,7 +11057,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Houndmaster",
-                  13
+                  17
                 ]
               ]
             }
@@ -11096,7 +11096,7 @@ window.NHB_DATA = {
           "desc": "non-citizen auxiliary infantry",
           "move": 7,
           "training": 5,
-          "points": 12,
+          "points": 13,
           "comps": [
             [
               4,
@@ -11160,7 +11160,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ]
               ],
               "req": true
@@ -11169,7 +11169,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  8
+                  11
                 ]
               ]
             },
@@ -11177,7 +11177,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Houndmaster",
-                  10
+                  13
                 ]
               ]
             },
@@ -11185,7 +11185,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Ranger Captain",
-                  5
+                  7
                 ]
               ]
             }
@@ -11225,7 +11225,7 @@ window.NHB_DATA = {
           "desc": "auxiliary archers",
           "move": 7,
           "training": 5,
-          "points": 13,
+          "points": 18,
           "comps": [
             [
               3,
@@ -11261,7 +11261,7 @@ window.NHB_DATA = {
                 {
                   "name": "Medium Armor",
                   "body": "Medium Armor",
-                  "c": 2
+                  "c": 3
                 }
               ]
             },
@@ -11279,11 +11279,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Volleymaster",
-                  8
+                  11
                 ],
                 [
                   "Bowmaster",
-                  10
+                  13
                 ]
               ]
             },
@@ -11291,7 +11291,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  8
+                  11
                 ]
               ]
             }
@@ -11325,7 +11325,7 @@ window.NHB_DATA = {
           "desc": "mixed-cohort cavalry",
           "move": 12,
           "training": 6,
-          "points": 24,
+          "points": 26,
           "comps": [
             [
               2,
@@ -11371,7 +11371,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  10
+                  13
                 ]
               ],
               "req": true
@@ -11380,7 +11380,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Rear Captain",
-                  8
+                  11
                 ]
               ]
             },
@@ -11388,7 +11388,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  12
+                  16
                 ]
               ]
             },
@@ -11396,7 +11396,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Musician",
-                  8
+                  11
                 ]
               ]
             }
@@ -11432,7 +11432,7 @@ window.NHB_DATA = {
           "desc": "the prefect’s cavalry",
           "move": 10,
           "training": 7,
-          "points": 22,
+          "points": 25,
           "comps": [
             [
               1,
@@ -11453,11 +11453,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  12
+                  16
                 ],
                 [
                   "Lord",
-                  17
+                  23
                 ]
               ],
               "req": true
@@ -11466,15 +11466,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Army Standard Bearer",
-                  27
+                  36
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ],
                 [
                   "Commander",
-                  42
+                  56
                 ]
               ],
               "req": true
@@ -11505,7 +11505,7 @@ window.NHB_DATA = {
           "desc": "long-range scouts",
           "move": 14,
           "training": 7,
-          "points": 20,
+          "points": 22,
           "comps": [
             [
               2,
@@ -11530,13 +11530,13 @@ window.NHB_DATA = {
               "w": [
                 "Lancea"
               ],
-              "c": 2
+              "c": 3
             },
             {
               "label": "Light Armor",
               "kind": "add",
               "body": "Light Armor",
-              "c": 2
+              "c": 3
             }
           ],
           "chars": [
@@ -11544,7 +11544,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Birdmaster",
-                  10
+                  13
                 ]
               ]
             },
@@ -11552,7 +11552,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Ranger Captain",
-                  8
+                  11
                 ]
               ]
             },
@@ -11560,7 +11560,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Standard Bearer",
-                  12
+                  16
                 ]
               ]
             }
@@ -11597,8 +11597,8 @@ window.NHB_DATA = {
           "desc": "light bolt-thrower",
           "move": 5,
           "training": 6,
-          "points": 6,
-          "engine": 90,
+          "points": 8,
+          "engine": 133,
           "engineUS": 3,
           "range": [
             3,
@@ -11619,7 +11619,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  6
+                  8
                 ]
               ]
             }
@@ -11653,8 +11653,8 @@ window.NHB_DATA = {
           "desc": "cart-mounted bolt-thrower",
           "move": 6,
           "training": 6,
-          "points": 6,
-          "engine": 72,
+          "points": 8,
+          "engine": 123,
           "engineUS": 3,
           "range": [
             2,
@@ -11675,7 +11675,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  6
+                  8
                 ]
               ]
             }
@@ -11718,7 +11718,7 @@ window.NHB_DATA = {
           "desc": "Eagle and Jaguar warriors",
           "move": 7,
           "training": 7,
-          "points": 14,
+          "points": 15,
           "comps": [
             [
               3,
@@ -11774,7 +11774,7 @@ window.NHB_DATA = {
             {
               "label": "Atlatl dart-thrower (Mācuahuitl models)",
               "kind": "count",
-              "c": 2,
+              "c": 3,
               "w": [
                 "Atlatl"
               ],
@@ -11789,7 +11789,7 @@ window.NHB_DATA = {
             {
               "label": "Atlatl dart-thrower (Quauholōlli models)",
               "kind": "count",
-              "c": 2,
+              "c": 3,
               "w": [
                 "Atlatl"
               ],
@@ -11802,7 +11802,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  7
+                  9
                 ]
               ],
               "req": true
@@ -11811,15 +11811,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Shaman",
-                  10
+                  13
                 ],
                 [
                   "Standard Bearer",
-                  14
+                  19
                 ],
                 [
                   "Ranger Captain",
-                  6
+                  8
                 ]
               ]
             }
@@ -11870,7 +11870,7 @@ window.NHB_DATA = {
           "desc": "the commander’s Eagle and Jaguar warriors",
           "move": 6,
           "training": 8,
-          "points": 14,
+          "points": 15,
           "comps": [
             [
               1,
@@ -11904,11 +11904,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ],
                 [
                   "Shaman",
-                  10
+                  13
                 ]
               ],
               "req": true
@@ -11917,19 +11917,19 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Commander",
-                  42
+                  56
                 ],
                 [
                   "Army Musician",
-                  60
+                  80
                 ],
                 [
                   "Army Standard Bearer",
-                  30
+                  40
                 ],
                 [
                   "Lord",
-                  20
+                  27
                 ]
               ],
               "req": true
@@ -11958,7 +11958,7 @@ window.NHB_DATA = {
           "desc": "the Shorn Ones",
           "move": 7,
           "training": 8,
-          "points": 17,
+          "points": 18,
           "comps": [
             [
               3,
@@ -12014,7 +12014,7 @@ window.NHB_DATA = {
             {
               "label": "Atlatl dart-thrower (Mācuahuitl models)",
               "kind": "count",
-              "c": 2,
+              "c": 3,
               "w": [
                 "Atlatl"
               ],
@@ -12029,7 +12029,7 @@ window.NHB_DATA = {
             {
               "label": "Atlatl dart-thrower (Quauholōlli models)",
               "kind": "count",
-              "c": 2,
+              "c": 3,
               "w": [
                 "Atlatl"
               ],
@@ -12042,7 +12042,7 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  8
+                  11
                 ]
               ],
               "req": true
@@ -12051,15 +12051,15 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Shaman",
-                  10
+                  13
                 ],
                 [
                   "Standard Bearer",
-                  16
+                  21
                 ],
                 [
                   "Ranger Captain",
-                  6
+                  8
                 ]
               ]
             }
@@ -12113,7 +12113,7 @@ window.NHB_DATA = {
           "desc": "novice warriors",
           "move": 7,
           "training": 5,
-          "points": 9,
+          "points": 10,
           "range": [
             15,
             20
@@ -12170,11 +12170,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Ranger Captain",
-                  6
+                  8
                 ]
               ]
             }
@@ -12214,7 +12214,7 @@ window.NHB_DATA = {
           "desc": "spies and scouts",
           "move": 7,
           "training": 7,
-          "points": 10,
+          "points": 13,
           "range": [
             4,
             8
@@ -12242,7 +12242,7 @@ window.NHB_DATA = {
             {
               "label": "Tepoztōpīlli spear (replaces Tecpatl)",
               "kind": "count",
-              "c": 2,
+              "c": 3,
               "w": [
                 "Tepoztōpīlli"
               ]
@@ -12286,7 +12286,7 @@ window.NHB_DATA = {
           "desc": "archers and slingers",
           "move": 7,
           "training": 5,
-          "points": 12,
+          "points": 26,
           "range": [
             10,
             15
@@ -12332,11 +12332,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Ranger Captain",
-                  6
+                  8
                 ]
               ]
             }
@@ -12370,7 +12370,7 @@ window.NHB_DATA = {
           "desc": "atlatl dart throwers",
           "move": 7,
           "training": 5,
-          "points": 10,
+          "points": 20,
           "range": [
             6,
             10
@@ -12415,11 +12415,11 @@ window.NHB_DATA = {
               "one": [
                 [
                   "Lead Captain",
-                  5
+                  7
                 ],
                 [
                   "Skirmish Captain",
-                  8
+                  11
                 ]
               ]
             }
@@ -12907,7 +12907,7 @@ window.NHB_DATA = {
         "type": "Warrior",
         "move": 6,
         "training": 6,
-        "points": 16,
+        "points": 19,
         "comps": [
           [
             4,
@@ -12939,7 +12939,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Lead Captain",
-                5
+                7
               ]
             ]
           },
@@ -12947,7 +12947,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Rear Captain",
-                5
+                7
               ]
             ]
           },
@@ -12955,7 +12955,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Musician",
-                5
+                7
               ]
             ]
           }
@@ -12988,7 +12988,7 @@ window.NHB_DATA = {
         "type": "Warrior",
         "move": 6,
         "training": 6,
-        "points": 15,
+        "points": 18,
         "comps": [
           [
             4,
@@ -13013,7 +13013,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Lead Captain",
-                5
+                7
               ]
             ]
           },
@@ -13021,11 +13021,11 @@ window.NHB_DATA = {
             "one": [
               [
                 "Musician",
-                5
+                7
               ],
               [
                 "Standard Bearer",
-                8
+                11
               ]
             ]
           }
@@ -13054,7 +13054,7 @@ window.NHB_DATA = {
         "type": "Warrior",
         "move": 6,
         "training": 5,
-        "points": 12,
+        "points": 15,
         "comps": [
           [
             4,
@@ -13084,7 +13084,7 @@ window.NHB_DATA = {
             "label": "Medium Armor",
             "kind": "add",
             "body": "Medium Armor",
-            "c": 2
+            "c": 3
           }
         ],
         "chars": [
@@ -13092,7 +13092,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Tribal Leader",
-                7
+                9
               ]
             ]
           },
@@ -13100,7 +13100,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Musician",
-                5
+                7
               ]
             ]
           }
@@ -13130,7 +13130,7 @@ window.NHB_DATA = {
         "type": "Warrior",
         "move": 6,
         "training": 5,
-        "points": 18,
+        "points": 22,
         "comps": [
           [
             3,
@@ -13156,7 +13156,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Houndmaster",
-                10
+                13
               ]
             ],
             "req": true
@@ -13165,7 +13165,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Lead Captain",
-                5
+                7
               ]
             ]
           }
@@ -13204,7 +13204,7 @@ window.NHB_DATA = {
         "type": "Light Warrior",
         "move": 7,
         "training": 4,
-        "points": 13,
+        "points": 16,
         "comps": [
           [
             4,
@@ -13249,7 +13249,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Lead Captain",
-                5
+                7
               ]
             ]
           },
@@ -13257,11 +13257,11 @@ window.NHB_DATA = {
             "one": [
               [
                 "Tribal Leader",
-                7
+                9
               ],
               [
                 "Musician",
-                5
+                7
               ]
             ]
           }
@@ -13295,7 +13295,7 @@ window.NHB_DATA = {
         "type": "Light Warrior",
         "move": 7,
         "training": 5,
-        "points": 13,
+        "points": 16,
         "comps": [
           [
             3,
@@ -13320,11 +13320,11 @@ window.NHB_DATA = {
             "one": [
               [
                 "Lead Captain",
-                5
+                7
               ],
               [
                 "Musician",
-                5
+                7
               ]
             ]
           }
@@ -13354,7 +13354,7 @@ window.NHB_DATA = {
         "type": "Light Warrior",
         "move": 7,
         "training": 6,
-        "points": 16,
+        "points": 20,
         "comps": [
           [
             4,
@@ -13379,7 +13379,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Volleymaster",
-                8
+                11
               ]
             ]
           },
@@ -13387,7 +13387,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Bowmaster",
-                10
+                13
               ]
             ]
           }
@@ -13416,7 +13416,7 @@ window.NHB_DATA = {
         "type": "Skirmishing Warrior",
         "move": 7,
         "training": 4,
-        "points": 18,
+        "points": 31,
         "range": [
           8,
           14
@@ -13446,7 +13446,7 @@ window.NHB_DATA = {
                   "Nizak",
                   "Dašoyn"
                 ],
-                "c": -6,
+                "c": -8,
                 "shield": "Shield"
               },
               {
@@ -13455,7 +13455,7 @@ window.NHB_DATA = {
                   "Parsatik",
                   "Dašoyn"
                 ],
-                "c": -2,
+                "c": -3,
                 "shield": "Shield"
               }
             ]
@@ -13466,11 +13466,11 @@ window.NHB_DATA = {
             "one": [
               [
                 "Tribal Leader",
-                6
+                8
               ],
               [
                 "Volleymaster",
-                8
+                11
               ]
             ]
           }
@@ -13513,7 +13513,7 @@ window.NHB_DATA = {
         "type": "Skirmishing Warrior",
         "move": 6,
         "training": 4,
-        "points": 10,
+        "points": 17,
         "range": [
           14,
           20
@@ -13547,7 +13547,7 @@ window.NHB_DATA = {
           {
             "label": "Nỏ crossbow (replaces Rìu Xéo)",
             "kind": "count",
-            "c": 6,
+            "c": 8,
             "w": [
               "Nỏ"
             ],
@@ -13561,7 +13561,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Musician",
-                5
+                7
               ]
             ]
           },
@@ -13569,11 +13569,11 @@ window.NHB_DATA = {
             "one": [
               [
                 "Lead Captain",
-                5
+                7
               ],
               [
                 "Skirmish Captain",
-                8
+                11
               ]
             ]
           }
@@ -13616,7 +13616,7 @@ window.NHB_DATA = {
         "type": "Skirmishing Warrior",
         "move": 7,
         "training": 5,
-        "points": 16,
+        "points": 27,
         "range": [
           5,
           10
@@ -13635,11 +13635,11 @@ window.NHB_DATA = {
             "one": [
               [
                 "Tribal Leader",
-                7
+                9
               ],
               [
                 "Bowmaster",
-                10
+                13
               ]
             ]
           }
@@ -13675,7 +13675,7 @@ window.NHB_DATA = {
         "desc": "Kushite archers",
         "move": 7,
         "training": 5,
-        "points": 17,
+        "points": 27,
         "range": [
           6,
           12
@@ -13694,7 +13694,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Bowmaster",
-                10
+                13
               ]
             ]
           }
@@ -13725,7 +13725,7 @@ window.NHB_DATA = {
         "desc": "Egyptian spearmen",
         "move": 6,
         "training": 5,
-        "points": 11,
+        "points": 12,
         "comps": [
           [
             4,
@@ -13771,7 +13771,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Lead Captain",
-                5
+                7
               ]
             ]
           },
@@ -13779,7 +13779,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Standard Bearer",
-                8
+                11
               ]
             ]
           },
@@ -13787,7 +13787,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Musician",
-                5
+                7
               ]
             ]
           }
@@ -13823,7 +13823,7 @@ window.NHB_DATA = {
         "type": "Cavalry",
         "move": 10,
         "training": 6,
-        "points": 28,
+        "points": 35,
         "comps": [
           [
             2,
@@ -13848,7 +13848,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Lead Captain",
-                10
+                13
               ]
             ],
             "req": true
@@ -13857,7 +13857,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Rear Captain",
-                8
+                11
               ]
             ]
           }
@@ -13889,7 +13889,7 @@ window.NHB_DATA = {
         "type": "Skirmishing Cavalry",
         "move": 14,
         "training": 5,
-        "points": 26,
+        "points": 35,
         "range": [
           4,
           7
@@ -13937,11 +13937,11 @@ window.NHB_DATA = {
             "one": [
               [
                 "Tribal Leader",
-                12
+                16
               ],
               [
                 "Standard Bearer",
-                6
+                8
               ]
             ]
           },
@@ -13949,7 +13949,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Birdmaster",
-                10
+                13
               ]
             ]
           }
@@ -13987,7 +13987,7 @@ window.NHB_DATA = {
         "type": "Skirmishing Cavalry",
         "move": 14,
         "training": 5,
-        "points": 20,
+        "points": 27,
         "range": [
           5,
           8
@@ -14005,7 +14005,7 @@ window.NHB_DATA = {
             "label": "Light Armor",
             "kind": "add",
             "body": "Light Armor",
-            "c": 2
+            "c": 3
           }
         ],
         "chars": [
@@ -14013,11 +14013,11 @@ window.NHB_DATA = {
             "one": [
               [
                 "Lead Captain",
-                10
+                13
               ],
               [
                 "Standard Bearer",
-                6
+                8
               ]
             ]
           }
@@ -14048,7 +14048,7 @@ window.NHB_DATA = {
         "type": "Skirmishing Cavalry",
         "move": 8,
         "training": 5,
-        "points": 23,
+        "points": 31,
         "range": [
           2,
           5
@@ -14078,14 +14078,14 @@ window.NHB_DATA = {
                 "w": [
                   "Rumḥā"
                 ],
-                "c": -5
+                "c": -7
               }
             ]
           },
           {
             "label": "1 additional Rider per Camel",
             "kind": "add",
-            "c": 6,
+            "c": 8,
             "crewPlus": 1
           }
         ],
@@ -14094,7 +14094,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Lord",
-                12
+                16
               ]
             ]
           }
@@ -14137,7 +14137,7 @@ window.NHB_DATA = {
         "desc": "Assyrian levy",
         "move": 6,
         "training": 4,
-        "points": 8,
+        "points": 9,
         "comps": [
           [
             4,
@@ -14190,11 +14190,11 @@ window.NHB_DATA = {
             "one": [
               [
                 "Lead Captain",
-                3
+                4
               ],
               [
                 "Taskmaster",
-                4
+                5
               ]
             ]
           }
@@ -14232,7 +14232,7 @@ window.NHB_DATA = {
         "desc": "Indian war elephants",
         "move": 8,
         "training": 6,
-        "points": 95,
+        "points": 153,
         "comps": [
           [
             1,
@@ -14255,7 +14255,7 @@ window.NHB_DATA = {
             "label": "1 Additional Crewman",
             "kind": "add",
             "crewPlus": 1,
-            "c": 10
+            "c": 13
           },
           {
             "label": "Crew weapon",
@@ -14275,7 +14275,7 @@ window.NHB_DATA = {
                   "Kunta",
                   "Elephant"
                 ],
-                "c": 5
+                "c": 7
               },
               {
                 "name": "Tomara javelins",
@@ -14283,7 +14283,7 @@ window.NHB_DATA = {
                   "Tomara",
                   "Elephant"
                 ],
-                "c": 8
+                "c": 11
               }
             ]
           }
@@ -14293,7 +14293,7 @@ window.NHB_DATA = {
             "one": [
               [
                 "Musician",
-                10
+                13
               ]
             ]
           }

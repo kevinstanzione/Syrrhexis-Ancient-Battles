@@ -2751,7 +2751,7 @@
     return null;
   });
 
-  // Two 1500-point sample lists at the Major Terrain step.
+  // Two sample lists at the Major Terrain step.
   const atMajor = (a, b, seed) => {
     const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed });
     [[a, "p1"], [b, "p2"]].forEach(([id, p]) => { const l = JSON.parse(JSON.stringify(SYR_SAMPLES.byId(id))); S.dispatch("player/setArmy", { player: p, list: l, army: SYR_UNITS.buildArmy(l, p) }); });
@@ -2760,7 +2760,7 @@
   };
   test("#90 The Major Terrain goes left, center or right", ok => {
     SYR_TERRAIN.MAJOR_LOCATIONS.forEach(loc => {
-      const S = atMajor("greek-a-1500", "hittite-a-1500", 124), fp = S.state.firstPlayer, op = fp === "p1" ? "p2" : "p1";
+      const S = atMajor("greek-a", "hittite-a", 124), fp = S.state.firstPlayer, op = fp === "p1" ? "p2" : "p1";
       S.dispatch("setup/major", { player: fp, what: "type", value: "Woodland" });
       const r = S.dispatch("setup/major", { player: op, what: "location", value: loc }), m = S.state.terrain.major;
       ok(r.ok && m && m.rect.x0 === { Left: 0, Center: 18, Right: 36 }[loc] && m.rect.x1 - m.rect.x0 === 12, `${loc} is accepted and stands in the right place`, r.error || JSON.stringify(m && m.rect));
@@ -2769,7 +2769,7 @@
     return null;
   });
   test("AI setup: each side picks the Major Terrain that suits its army and not the enemy's", ok => {
-    const AI = SYR_AIPLAY, foot = "greek-a-1500", chariots = "hittite-a-1500", bows = "kush-a-1500";
+    const AI = SYR_AIPLAY, foot = "greek-a", chariots = "egypt-a", bows = "kush-a";
     const S = atMajor(foot, chariots, 7), s = S.state, val = (p, t, l) => AI.majorValue(s, p, t, l);
     ok(["Stony Plain", "Marsh", "Woodland"].every(t => val("p1", t, "Left") > val("p1", "Sand", "Left")), "foot against Chariots: any other type is worth more than Sand");
     ok(Math.abs(val("p1", "Marsh", "Center") + val("p2", "Marsh", "Center")) < 1e-9, "what helps one side hurts the other as much");
@@ -2786,11 +2786,11 @@
     s.setup.major = { decider: "p2", firstChoice: "type", type: "Stony Plain", location: null };
     ok(picks(s, "p1", 30).join() === "location Center", "...and the foot army puts it down the center", picks(s, "p1", 30).join(", "));
     // Surefooted (Kevin): Aztec warriors at home in a Woodland are worth more there than the same unit without it.
-    const z = atMajor("aztec-b-1500", foot, 7).state, wood = AI.majorValue(z, "p1", "Woodland", "Left");
+    const z = atMajor("aztec-b", foot, 7).state, wood = AI.majorValue(z, "p1", "Woodland", "Left");
     Object.values(z.units).forEach(u => { u.stats.rules = u.stats.rules.filter(r => !/^Surefooted/.test(r)); });
     ok(wood > AI.majorValue(z, "p1", "Woodland", "Left") + 0.1, "units Surefooted in Woodland make it worth more", `${wood.toFixed(2)} vs ${AI.majorValue(z, "p1", "Woodland", "Left").toFixed(2)}`);
     // The whole step played by the AI, over several pairings: two choices, both accepted.
-    [[foot, chariots], [bows, "persia-a-1500"], ["mauryan-a-1500", "rome-a-1500"], ["aztec-a-1500", "assyria-a-1500"]].forEach(([a, b], i) => {
+    [[foot, chariots], [bows, "persia-a"], ["mauryan-a", "rome-a"], ["aztec-a", "assyria-a"]].forEach(([a, b], i) => {
       const G = atMajor(a, b, 300 + i); let n = 0;
       while (G.state.setup.step === "major" && n < 3) { const c = AI.next(G.state, "both", true); n++; if (!c || !G.dispatch(c[0].type, c[0].payload).ok) break; }
       ok(n === 2 && G.state.setup.step === "hands" && G.state.terrain.major, `${a} and ${b}: the AI finishes the step`, `${n} choices, ${JSON.stringify(G.state.terrain.major)}`);
@@ -2840,7 +2840,7 @@
   test("AI Ambush: a foot Ambusher goes into the flank or rear of the enemy line, out of reach", ok => {
     const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: 128 });
     const d = (t, p) => S.dispatch(t, p), s = () => S.state;
-    const [A, B] = SYR_AIPLAY.matchup("alexander", "persia", 1500);
+    const A = SYR_SAMPLES.byId("alexander-a"), B = SYR_AIPLAY.matchup("alexander", "persia", 2000)[1];   // the sample has Agriânes
     d("player/setArmy", { player: "p1", list: A, army: SYR_UNITS.buildArmy(A, "p1") }); d("player/setArmy", { player: "p2", list: B, army: SYR_UNITS.buildArmy(B, "p2") });
     d("setup/begin", {});
     const fp = s().firstPlayer, op = fp === "p1" ? "p2" : "p1";
@@ -2869,7 +2869,7 @@
   test("AI deployment: the units a flank attack hurts most stand away from the Major Terrain", ok => {
     const S = SYR_STATE.createStore({ noAutosave: true }); S.newGame({ seed: 129 });
     const d = (t, p) => S.dispatch(t, p), s = () => S.state;
-    const [A, B] = SYR_AIPLAY.matchup("alexander", "persia", 1500);
+    const [A, B] = SYR_AIPLAY.matchup("alexander", "persia", 2000);
     d("player/setArmy", { player: "p1", list: A, army: SYR_UNITS.buildArmy(A, "p1") }); d("player/setArmy", { player: "p2", list: B, army: SYR_UNITS.buildArmy(B, "p2") });
     d("setup/begin", {});
     const fp = s().firstPlayer, op = fp === "p1" ? "p2" : "p1";
@@ -3073,7 +3073,7 @@
     const [a, b] = SYR_UNITS.buildArmy(list, "p1").units, wm = x => JSON.stringify(x.stats.weaponModels);
     ok(a.stats.weaponModels.Mu.kind === "odd" && a.stats.weaponModels.Kwaj.kind === "even", "Mu in ranks 1 and 3, Kwaj in ranks 2 and 4", wm(a));
     ok(b.stats.weaponModels.Paj.kind === "odd" && b.stats.weaponModels.Krak.kind === "even" && !b.stats.weaponModels.Mu && !b.stats.weaponModels.Kwaj, "each swap replaces only its own ranks' weapon", wm(b));
-    ok(a.stats.points === 200 && b.stats.points === 244, "10 per model, +1 per model in the swapped ranks, +1 per model Light Armor", `${a.stats.points}, ${b.stats.points}`);
+    ok(a.stats.points === 220 && b.stats.points === 265, "11 per model, +1 per model in the swapped ranks, +1 per model Light Armor", `${a.stats.points}, ${b.stats.points}`);
     ok(SYR_MOVE.unwieldy(a) === 0 && SYR_MOVE.unwieldy(b) === 1, "the Paj gives the whole unit Unwieldy (1), once", `${SYR_MOVE.unwieldy(a)}, ${SYR_MOVE.unwieldy(b)}`);
     // On the table: give the Hittite infantry (4 ranks of 4) the second unit's kit and count its attacks.
     const F = fight(242, F => { const k = F.u("p2-u2"); ["weapons", "weaponModels", "equip", "gear"].forEach(x => { k.stats[x] = b.stats[x]; }); headOn(F); }, { p1: "p1-u1", p2: "p2-u2" });
@@ -3183,7 +3183,7 @@
     ok(NHB_DATA.armies.every(a => SYR_SAMPLES.lists.filter(l => l.armyId === a.id).length >= 2), "every army has at least 2 sample lists", NHB_DATA.armies.filter(a => !armies.has(a.id)).map(a => a.id).join(", "));
     SYR_SAMPLES.lists.forEach(l => {
       const a = U.buildArmy(l, "p1"), why = [].concat(a.warnings, a.skipped.map(x => `skipped ${x}`));
-      if (a.points > 2000 || a.points < 1975) why.push(`${a.points} pts`);
+      if (a.size !== 2000 || a.points > 2000 || a.points < 1970) why.push(`${a.points} pts`);
       if (a.deck.length !== 6) why.push(`${a.deck.length} cards`);
       if (a.units.length !== l.units.length) why.push(`${a.units.length} of ${l.units.length} units`);
       ok(!why.length, `${l.id} (${l.name}): ${a.points} pts, ${a.units.length} units`, why.join("; "));
@@ -3193,17 +3193,6 @@
     const r2 = S.dispatch("player/setArmy", { player: "p2", list: SYR_SAMPLES.p2, army: U.buildArmy(SYR_SAMPLES.p2, "p2") });
     ok(r1.ok && r2.ok && S.dispatch("setup/begin", {}).ok, "the Sample game lists import and setup begins", [r1.error, r2.error].filter(Boolean).join("; "));
     return { S };
-  });
-
-  test("Sample lists: every 1500-point version is a legal army with a full Command deck", ok => {
-    ok(SYR_SAMPLES.lists.every(l => SYR_SAMPLES.lists1500.some(x => x.id === `${l.id}-1500`)), "every sample list has a 1500-point version");
-    SYR_SAMPLES.lists1500.forEach(l => {
-      const a = U.buildArmy(l, "p1"), why = [].concat(a.warnings, a.skipped.map(x => `skipped ${x}`));
-      if (a.size !== 1500 || a.points > 1500 || a.points < 1475) why.push(`${a.points} of ${a.size} pts`);
-      if (a.deck.length !== 6) why.push(`${a.deck.length} cards`);
-      if (a.units.length !== l.units.length) why.push(`${a.units.length} of ${l.units.length} units`);
-      ok(!why.length, `${l.id} (${l.name}): ${a.points} pts, ${a.units.length} units`, why.join("; "));
-    });
   });
 
   // ---------- 2v2 games (2V2-PLAN.md) ----------
@@ -3248,7 +3237,7 @@
     const pl = F.st().players, sum = (p, k) => pl[p].members.a.army[k] + pl[p].members.b.army[k];
     ok(TEAM.every(p => pl[p].army.points === sum(p, "points") && pl[p].army.startMorale === sum(p, "startMorale") && pl[p].army.morale === sum(p, "startMorale")), "points and Starting Army Morale are the two armies' added together");
     // Bids: 40 under counts as 25; the team's bid is the sum.
-    const set = (p, m, under) => { const l = SYR_SAMPLES.byId(SYR_SAMPLES.teams[p][m]), a = U.buildArmy(l, p, m); a.points = 1250 - under; F.d("player/setArmy", { player: p, mate: m, list: l, army: a }); };
+    const set = (p, m, under) => { const l = SYR_SAMPLES.byId(SYR_SAMPLES.teams[p][m]), a = U.buildArmy(l, p, m); a.points = 1650 - under; F.d("player/setArmy", { player: p, mate: m, list: l, army: a }); };
     set("p1", "a", 40); set("p1", "b", 5); set("p2", "a", 15); set("p2", "b", 14);
     F.d("setup/begin", {});
     ok(F.st().setup.bids.p1 === 30 && F.st().setup.bids.p2 === 29 && F.st().firstPlayer === "p1", "bids 25 + 5 = 30 beat 15 + 14 = 29", JSON.stringify(F.st().setup.bids));
@@ -3263,7 +3252,7 @@
 
   test("2v2 bids tied: the teams roll off", ok => {
     const F = store2v2(11);
-    each2((p, m) => { const l = SYR_SAMPLES.byId(SYR_SAMPLES.teams[p][m]), a = U.buildArmy(l, p, m); a.points = 1200; F.d("player/setArmy", { player: p, mate: m, list: l, army: a }); });
+    each2((p, m) => { const l = SYR_SAMPLES.byId(SYR_SAMPLES.teams[p][m]), a = U.buildArmy(l, p, m); a.points = 1600; F.d("player/setArmy", { player: p, mate: m, list: l, army: a }); });
     F.d("setup/begin", {});
     const ro = F.st().setup.rollOff, last = ro[ro.length - 1];
     ok(F.st().setup.bids.p1 === 50 && F.st().setup.bids.p2 === 50, "both teams bid the most a team can: 50");
@@ -3513,10 +3502,10 @@
     return F;
   });
 
-  test("2v2 sample lists: every list is a legal 1250-point army with a full Command deck", ok => {
+  test("2v2 sample lists: every list is a legal 1650-point army with a full Command deck", ok => {
     SYR_SAMPLES.lists2v2.forEach(l => {
       const a = U.buildArmy(l, "p1", "a"), why = [].concat(a.warnings, a.skipped.map(x => `skipped ${x}`));
-      if (a.points > 1250 || a.points < 1225) why.push(`${a.points} pts`);
+      if (a.points > 1650 || a.points < 1625) why.push(`${a.points} pts`);
       if (a.deck.length !== 6) why.push(`${a.deck.length} cards`);
       if (!a.units.every(u => u.mate === "a" && u.owner === "p1" && /^p1a-u\d+$/.test(u.id))) why.push("unit ids");
       ok(!why.length, `${l.id} (${l.name}): ${a.points} pts, ${a.units.length} units`, why.join("; "));

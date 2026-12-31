@@ -2,7 +2,7 @@
 // Condensed from the Syrrhēxis rulebook. It is also printed as the rulebook's last appendix (tools/rulebook-pdf/build.py).
 // When the rulebook changes, update this file and the "basis" line.
 window.NHB_QUICKREF = (function () {
-  const basis = "Rulebook 1.2 (December 2026)";
+  const basis = "Rulebook 1.3 (December 2026)";
   const head = (n, title) => `<header class="qr-head"><div><div class="qr-game">Syrrhēxis: Ancient Battles · Quick Reference</div><h2>${title}</h2></div><div class="qr-pg">${n} / 2</div></header>`;
   const foot = `<footer class="qr-foot">${basis}. Where a rule and this page disagree, the full rule applies.</footer>`;
   const hitRows = [[1, "5+, Lose 3"], [2, "5+, Lose 2"], [3, "5+, Lose 1"], [4, "5+"], [5, "4+"], [6, "3+"], [7, "3+, Gain 1"], [8, "3+, Gain 2"], [9, "3+, Gain 3"], [10, "3+, Gain 4"]];

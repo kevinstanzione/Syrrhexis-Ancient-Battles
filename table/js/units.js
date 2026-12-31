@@ -239,9 +239,11 @@ window.SYR_UNITS = (function () {
     });
     const deck = deckFor(army, list.commands);
     const slots = NHB.mercSlots(deck, MERCS, NHB.armySlots(army, entries));
-    const sum = NHB.summarize(army, entries, list.size || 2000, { pools, mercSlots: slots });
+    // Lists saved before builder 0.57.0 used a smaller points scale: their sizes become the matching new ones.
+    const size = { 1500: 2000, 1250: 1650 }[list.size] || list.size || 2000;
+    const sum = NHB.summarize(army, entries, size, { pools, mercSlots: slots });
     return {
-      armyId: army.id, armyName: army.name, listName: list.name || "", size: list.size || 2000,
+      armyId: army.id, armyName: army.name, listName: list.name || "", size,
       points: sum.pts, bid: sum.bid, startMorale: sum.morale.total,
       deck: deck.map(c => c.id), warnings: sum.armyWarn.slice(), skipped,
       units: numberRepeats(sum.units.map((x, i) => buildUnit(x, owner, i, mate)))

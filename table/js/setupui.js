@@ -30,8 +30,8 @@ window.SYR_SETUPUI = (function () {
       const strict = !!(s.options && s.options.strictMoves);
       const missing = everyone.find(({ p, m }) => !(m ? s.players[p].members[m] : s.players[p]).army);
       const sizes = s.teams ? [...new Set(everyone.map(({ p, m }) => s.players[p].members[m].army).filter(Boolean).map(a => a.size))] : [];
-      body = `<p>${s.teams ? "2v2 game: import an army for each of the four players (standard: 1250 points each), then begin." : "Import both armies, then begin."} The lists lock once setup starts.</p>`
-        + (sizes.length > 1 || (sizes.length && sizes[0] !== 1250) ? `<p class="bad">${sizes.length > 1 ? `The lists have different points limits (${sizes.join(", ")}).` : `These lists are for ${sizes[0]} points; 2v2 games are normally 1250 per player.`}</p>` : "")
+      body = `<p>${s.teams ? "2v2 game: import an army for each of the four players (standard: 1650 points each), then begin." : "Import both armies, then begin."} The lists lock once setup starts.</p>`
+        + (sizes.length > 1 || (sizes.length && sizes[0] !== 1650) ? `<p class="bad">${sizes.length > 1 ? `The lists have different points limits (${sizes.join(", ")}).` : `These lists are for ${sizes[0]} points; 2v2 games are normally 1650 per player.`}</p>` : "")
         + `<div class="who"><b>Strict movement</b>: ${strict ? "<b>on</b>" : "off"}. ${strict
           ? "Moves are committed as on a real table (RULINGS #59 to #61): a begun step can't be taken back, only the current step's angle or distance can be edited, a forward move goes at least ½″, and a Closed Order move that can't end legally goes back to its start. Open Order models are final once another model moves."
           : "Players may take back and redo steps freely while planning a move."} ${btn(strict ? "Turn off" : "Turn on", "strict", { v: strict ? "0" : "1" }, "small")}</div>`

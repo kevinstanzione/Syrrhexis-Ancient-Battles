@@ -15,18 +15,20 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
   };
 
-  // Game sizes: 1500 is the standard 1v1 on a 4x4, 1250 each for 2v2, and 2000 a larger 1v1.
-  const SIZES = { 1500: "1v1", 1250: "2v2", 2000: "large" };
+  // Game sizes: 2000 is the standard 1v1 on a 4x4, and 1650 each for 2v2. Since 0.57.0 every price is
+  // on this scale; lists saved at the older sizes (1500 and 1250) open at the matching new one.
+  const SIZES = { 2000: "1v1", 1650: "2v2" };
+  const sizeOf = n => (SIZES[n] ? +n : +n === 1250 ? 1650 : 2000);
 
   const EXAMPLE = {
-    name: "Example: Hittite 1500",
-    armyId: "hittite", size: 1500, example: true,
+    name: "Example: Hittite 2000",
+    armyId: "hittite", size: 2000, example: true,
     units: [
       { unitId: "royal-retinue", comp: 0, swaps: {}, adds: {}, chars: { 0: "Commander" } },
       { unitId: "hattian-royal-guard", comp: 0, swaps: {}, adds: { 1: true }, chars: { 0: "Lead Captain" } },
       { unitId: "hattian-infantry", comp: 0, swaps: {}, adds: { 1: true }, chars: { 0: "Standard Bearer" } },
       { unitId: "hattian-infantry", comp: 1, swaps: { 0: 1 }, adds: { 1: true }, chars: { 0: "Lead Captain" } },
-      { unitId: "hattian-peltasts", count: 10, swaps: {}, adds: {}, chars: { 0: "Lead Captain" } },
+      { unitId: "hattian-peltasts", count: 8, swaps: {}, adds: {}, chars: { 0: "Lead Captain" } },
       { unitId: "hattian-chariots", comp: 0, swaps: { 0: 1 }, adds: {}, chars: { 0: "Lord" } },
       { unitId: "hattian-chariots", comp: 1, swaps: {}, adds: {}, chars: {} },
       { unitId: "allied-chariots", comp: 0, swaps: {}, adds: {}, chars: {} },
@@ -34,8 +36,8 @@
     ]
   };
 
-  function fresh(armyId, size) { return { name: "", armyId, size: size || 1500, units: [], commands: [], example: false }; }
-  function withUids(s) { s.units.forEach(u => { if (!u.uid) u.uid = newUid(); }); if (!Array.isArray(s.commands)) s.commands = []; return s; }
+  function fresh(armyId, size) { return { name: "", armyId, size: size || 2000, units: [], commands: [], example: false }; }
+  function withUids(s) { s.size = sizeOf(s.size); s.units.forEach(u => { if (!u.uid) u.uid = newUid(); }); if (!Array.isArray(s.commands)) s.commands = []; return s; }
 
   let lists = store.get("nhb-lists", {});
   // A stored list still marked as the example is replaced by the current example, so point changes reach it.
@@ -77,7 +79,7 @@
     const notes = [];
     const a = DATA.armies.find(x => x.id === raw.armyId);
     if (!a) return { list: null, notes: [`Unknown army “${raw.armyId}”.`] };
-    const l = { name: String(raw.name || "").trim(), armyId: a.id, size: SIZES[raw.size] ? +raw.size : 2000, units: [], commands: [], example: false };
+    const l = { name: String(raw.name || "").trim(), armyId: a.id, size: sizeOf(raw.size), units: [], commands: [], example: false };
     (Array.isArray(raw.units) ? raw.units : []).forEach(su => {
       const pool = su && su.src === "mercs" ? MERCS : a;
       const u = su && pool.units.find(x => x.id === su.unitId);
@@ -169,7 +171,7 @@
           }).join("")}</select></div>
         <div class="field"><span class="label">Game size</span>
           <div class="seg" role="group" aria-label="Game size">
-            ${[1500, 1250, 2000].map(n => `<button data-size="${n}" aria-pressed="${state.size === n}">${n} · ${SIZES[n]}</button>`).join("")}
+            ${[2000, 1650].map(n => `<button data-size="${n}" aria-pressed="${state.size === n}">${n} · ${SIZES[n]}</button>`).join("")}
           </div></div>
         <div class="saves full">
           <div class="field"><label class="label" for="listname">List name</label>

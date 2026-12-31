@@ -9,7 +9,8 @@ This is for a fresh Claude session picking up where the last one stopped. It was
 - **AI v0.11.124:** units judge enemies by how well their weapons suit the enemy's armor, and pick their melee weapon and target. It won 392 of 728 games (54% ±2) against v0.11.121. See the fourteenth playtest in `table/AI-MODE.md`.
 - **New look v0.11.126 (display only):** the table matches the list builder, with new unit symbols, army colors and a Colorblind mode in the Menu. See the top of the Status section in `table/README.md`.
 - **Terrain v0.11.127:** the Major Terrain may go down the center again (#90), and the AI picks its type and location to suit both armies. See the fifteenth playtest in `table/AI-MODE.md`.
-- 209 scenarios pass.
+- **Points scale, builder 0.57.0 and table v0.11.128 (2026-12-31):** today's 2000 points is what 1500 used to be, and 2v2 is 1650 (was 1250). Point values and "1500-point" results in the notes below and in `tools/balance/` are on the old scale. The sample lists have one version each, without the `-1500` ids.
+- 208 scenarios pass.
 
 ## Update 2026-12-10 (list builder session)
 - Builder 0.53.0 adds the Qin **Nga Tsut**, a Mixed Unit whose two weapon halves alternate by rank (`mixedLayout: "alternate"`, weaponModels kinds `odd`/`even`).
