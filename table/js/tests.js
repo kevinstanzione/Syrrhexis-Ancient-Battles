@@ -3519,6 +3519,26 @@
     return F;
   });
 
+  test("Attacks per Crewman and per Rider: every crewman and rider counts, plus the extra attack", ok => {
+    const L = SYR_SAMPLES.lists, build = (army, id, extra) => { const a = U.buildArmy(Object.assign({}, L.find(l => l.armyId === army), { units: [Object.assign({ unitId: id, count: 2, comp: 0, chars: {} }, extra)] }), "p1"); return a.units[0]; };
+    const n = (u, name, action) => { const w = Object.assign({ name }, u.stats.weapons[name]); u.tokens.action = action || null; return `${SYR_SHOOT.perModel(u, w)}/${SYR_MELEE.perModel(F.st(), u, w)}`; };
+    const F = fight(41, () => {}), eq = (got, want, msg) => ok(got === want, msg, got);
+    const id = (army, name) => NHB_DATA.armies.find(a => a.id === army).units.find(u => u.name === name).id, ele = id("alexander", "Eléphantes"), has = id("mauryan", "Hastin");
+    const shots = (u, name, action) => +n(u, name, action).split("/")[0], blows = (u, name) => +n(u, name).split("/")[1];
+    eq(shots(build("alexander", ele), "Tóxon"), 3, "Eléphantes bows: 2 crew plus 1");
+    eq(shots(build("alexander", ele, { adds: { 0: true } }), "Tóxon"), 4, "an additional crewman shoots too");
+    eq(shots(build("mauryan", has), "Cāpa"), 2, "Hastin bows: 1 crewman plus 1");
+    eq(blows(build("alexander", ele), "Elephant"), 1, "the Elephant's own attack is unchanged");
+    const jav = build("alexander", ele, { swaps: { 1: 2 } }), jw = Object.keys(jav.stats.weapons).find(k => k === "Akóntion");
+    if (jw) { eq(shots(jav, jw), 3, "crew javelins thrown: 2 crew plus 1"); eq(blows(jav, jw), 2, "crew javelins in melee: 2 crew, no extra"); }
+    else ok(false, "the javelin swap is on the list", Object.keys(jav.stats.weapons).join());
+    const one = build("rome", "nabatean-skirmishers", { src: "mercs" }), two = build("rome", "nabatean-skirmishers", { src: "mercs", adds: { 1: true } });
+    if (!one || !two) { ok(false, "camel riders can be built for Rome"); return F; }
+    eq([shots(one, "Qaštā"), shots(one, "Qaštā", "hold"), blows(one, "Sakkīnā")].join(), "1,2,2", "camel, one rider: bow, bow with a Hold Token, knife");
+    eq([shots(two, "Qaštā"), shots(two, "Qaštā", "hold"), blows(two, "Sakkīnā")].join(), "2,3,3", "camel, two riders: one more attack with each");
+    return F;
+  });
+
   // ---------- Report ----------
   window.SYR_TEST_RESULTS = results;
   const pass = results.filter(r => !r.crash && r.checks.every(c => c.ok)).length;

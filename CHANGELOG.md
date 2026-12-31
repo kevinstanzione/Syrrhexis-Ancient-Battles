@@ -6,6 +6,11 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.57.1 — 2026-12-31
+
+- **Elephants:** trading the crew’s bows for spears or javelins is now free (was +7 and +11). This covers the Eléphantes, Hastin (Mauryan and mercenary) and Rājahastin Retinue. Bows went up in price and the old surcharges no longer made sense.
+- **Digital table:** Elephant crews and camel riders now make all their attacks. The table counted "1 attack per Crewman" and "per Rider" weapons as one attack, so Eléphantes shot once instead of 3 times, and an additional crewman or rider added nothing. The rules and prices are unchanged.
+
 ## 0.57.0 — 2026-12-31
 
 Points are on a new, finer scale: an army that was 1500 points is now about 2000. A standard 1v1 game on a 4’ × 4’ board is **2000 points** per side, and a 2v2 game is **1650 points** per player. Armies are about the same size on the table as before.

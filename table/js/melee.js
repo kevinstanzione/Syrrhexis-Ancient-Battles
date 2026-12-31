@@ -95,10 +95,10 @@ window.SYR_MELEE = (function () {
   function perModel(s, u, w) {
     const a = w.ability || "";
     let n = 1, m;
-    if ((m = /(\d+) Attacks? Melee/i.exec(a))) n = +m[1];
+    // "1 attack per Crewman" / "per Rider", with an unconditional "plus 1" if it has one (checked before the plain "1 Attack")
+    if ((m = /attacks? per (Crewman|Rider)/i.exec(a))) n = (/Crew/i.test(m[1]) ? (u.crew && u.crew.crew) || 1 : 1 + ((u.crew && u.crew.riders) || 0)) + (/per (?:Crewman|Rider), plus 1(?! if)/i.test(a) ? 1 : 0);
+    else if ((m = /(\d+) Attacks? Melee/i.exec(a))) n = +m[1];
     else if ((m = /^(\d+) Attacks?(?! Shooting)\b/i.exec(a))) n = +m[1];
-    else if (/attack per Crewman/i.test(a)) n = (u.crew && u.crew.crew) || 1;
-    else if (/Attack per Rider/i.test(a)) n = 1 + ((u.crew && u.crew.riders) || 0);
     if (/plus 1 if (?:the )?unit has (?:a )?Hold Token/i.test(a) && SYR_CARDS.holding(s, u)) n += 1;
     if ((m = /(\d+) extra attacks? on Charge/i.exec(a)) && chargeActive(s, u)) n += +m[1];
     return n;
