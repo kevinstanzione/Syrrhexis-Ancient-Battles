@@ -45,17 +45,17 @@ window.SYR_SAMPLES = { lists: [
       { unitId: "pr-aa-retinue", comp: 0, chars: { 0: "Commander" } }
     ] },
   { id: "egypt-b", name: "Divisions of Amun", armyId: "egypt", size: 2000,
-    about: "Spear and khopesh infantry behind massed volley archers.",
+    about: "Spear and khopesh infantry, massed volley archers, chariots and runners.",
     commands: ["shoot-in-ranks", "trumpets-of-the-divisions", "aruna-road", "mass-volley", "hold-the-line", "field-wall"],
     units: [
       { unitId: "mnfyt", comp: 0, chars: { 0: "Lead Captain", 1: "Standard Bearer", 2: "Musician" } },
-      { unitId: "mnfyt", comp: 0, chars: { 0: "Lead Captain", 1: "Standard Bearer", 2: "Musician" } },
+      { unitId: "mnfyt", comp: 0, swaps: { 0: 1 }, chars: { 0: "Lead Captain", 1: "Standard Bearer", 2: "Musician" } },
       { unitId: "smsw-n-hmf-retinue", comp: 0, chars: { 0: "Commander" } },
       { unitId: "styw", comp: 0, swaps: { 0: 1 }, chars: { 0: "Lead Captain", 1: "Volleymaster" } },
-      { unitId: "styw", comp: 0, swaps: { 0: 1 }, chars: { 1: "Volleymaster" } },
-      { unitId: "nfrw", comp: 0, adds: { 1: true }, chars: { 0: "Taskmaster", 1: "Lead Captain" } },
-      { unitId: "snnw", comp: 0, chars: { 0: "Standard Bearer", 1: "Musician" } },
-      { unitId: "styw", comp: 0, chars: {} }
+      { unitId: "styw", comp: 0, swaps: { 0: 1 }, chars: { 0: "Lead Captain", 1: "Volleymaster" } },
+      { unitId: "snnw", comp: 0, chars: {} },
+      { unitId: "snnw", comp: 0, chars: {} },
+      { unitId: "phrrw", count: 12, chars: { 0: "Skirmish Captain" } }
     ] },
   { id: "hittite-a", name: "Kadesh", armyId: "hittite", size: 2000,
     about: "Chariot host with ambushing skirmishers.",
@@ -71,18 +71,17 @@ window.SYR_SAMPLES = { lists: [
       { unitId: "hattian-chariots", comp: 1, swaps: { 0: 2 } }
     ] },
   { id: "hittite-b", name: "The Thousand Gods", armyId: "hittite", size: 2000,
-    about: "Infantry host of guards, levies and allied archers.",
+    about: "Infantry host of guards, spears and swords, with allied archers.",
     commands: ["thousand-gods-of-hatti", "golden-spearmen", "crossing-the-orontes", "flooded-field", "mass-volley", "hold-the-line"],
     units: [
-      { unitId: "levy-infantry", comp: 0, chars: { 0: "Taskmaster" } },
-      { unitId: "levy-infantry", comp: 0, swaps: { 0: 1 }, adds: { 1: true }, chars: { 1: "Lead Captain" } },
       { unitId: "hattian-infantry", comp: 1, adds: { 1: true }, chars: { 0: "Standard Bearer" } },
       { unitId: "hattian-infantry", comp: 0, swaps: { 0: 1 }, adds: { 1: true }, chars: { 0: "Lead Captain" } },
       { unitId: "hattian-royal-guard", comp: 0, adds: { 1: true }, chars: { 0: "Lead Captain", 1: "Lord" } },
+      { unitId: "hattian-royal-guard", comp: 0, adds: { 1: true }, chars: { 0: "Lead Captain" } },
       { unitId: "royal-retinue", comp: 0, adds: { 1: true }, chars: { 0: "Commander", 1: "Standard Bearer" } },
+      { unitId: "allied-archers", comp: 0, chars: { 1: "Bowmaster" } },
       { unitId: "allied-archers", comp: 1, chars: { 1: "Bowmaster" } },
-      { unitId: "hattian-peltasts", count: 8, chars: {} },
-      { unitId: "hattian-infantry", comp: 1, chars: {} }
+      { unitId: "hattian-peltasts", count: 12, adds: { 1: true }, chars: { 0: "Ranger Captain" } }
     ] },
   { id: "assyria-a", name: "Royal Chariot Charge", armyId: "assyria", size: 2000,
     about: "Lance-armed chariots and paired horse with a spear line.",
@@ -208,15 +207,14 @@ window.SYR_SAMPLES = { lists: [
       { unitId: "thureophoroi", comp: 1, chars: { 1: "Standard Bearer" } }
     ] },
   { id: "qin-a", name: "Ten Thousand Crossbows", armyId: "qin", size: 2000,
-    about: "Crossbows on foot and horseback, with polearm squads.",
+    about: "Crossbows on foot and horseback around a polearm squad.",
     commands: ["ten-thousand-crossbows", "groups-of-five", "ranks-of-merit", "mass-volley", "hold-the-line", "field-wall"],
     units: [
       { unitId: "rang-trung-retinue", comp: 0, chars: { 0: "Lead Captain", 1: "Commander" } },
       { unitId: "nga-tsut", comp: 0, chars: { 0: "Lead Captain", 1: "Musician" } },
-      { unitId: "geng-da", comp: 0, chars: { 0: "Taskmaster" } },
       { unitId: "kwat-trang", comp: 0, chars: { 1: "Bowmaster", 2: "Musician" } },
-      { unitId: "dzen-phong", count: 8, swaps: { 0: 1 }, chars: { 0: "Skirmish Captain", 1: "Volleymaster" } },
-      { unitId: "dzen-phong", count: 8, swaps: { 0: 1 }, chars: { 0: "Skirmish Captain" } },
+      { unitId: "dzen-phong", count: 10, swaps: { 0: 1 }, chars: { 0: "Skirmish Captain", 1: "Volleymaster" } },
+      { unitId: "gajs-sreq", comp: 0, chars: { 0: "Lead Captain" } },
       { unitId: "gajs-sreq", comp: 0, chars: { 0: "Lead Captain" } }
     ] },
   { id: "qin-b", name: "Changping", armyId: "qin", size: 2000,
@@ -332,18 +330,16 @@ window.SYR_SAMPLES = { lists: [
       { unitId: "sagittarius", comp: 1, chars: {} }
     ] },
   { id: "aztec-a", name: "Eagles and Jaguars", armyId: "aztec", size: 2000,
-    about: "Eagle and Jaguar warriors and Shorn Ones.",
+    about: "Eagle and Jaguar warriors and Shorn Ones behind slingers and ambushers.",
     commands: ["flower-war", "blood-for-huitzilopochtli", "death-whistle", "cut-them-down", "staggering-impact", "vanguard"],
     units: [
       { unitId: "cuauhocelotl", comp: 0, adds: { 3: true }, counts: { 2: 5 }, chars: { 0: "Lead Captain", 1: "Shaman" } },
       { unitId: "cuauhocelotl", comp: 0, adds: { 3: true }, counts: { 0: 5 }, chars: { 0: "Lead Captain", 1: "Standard Bearer" } },
-      { unitId: "cuauhocelotl", comp: 0, adds: { 3: true }, counts: { 2: 5 }, chars: { 0: "Lead Captain" } },
       { unitId: "cuauhocelotl-retinue", comp: 0, chars: { 0: "Lead Captain", 1: "Commander" } },
       { unitId: "cuachic", comp: 0, adds: { 3: true }, chars: { 0: "Lead Captain", 1: "Shaman" } },
-      { unitId: "yaonamicqui", count: 15, chars: { 0: "Lead Captain" } },
-      { unitId: "quimichtin", count: 6 },
-      { unitId: "yaominqui", count: 15, counts: { 0: 6 }, chars: {} },
-      { unitId: "cuachic", comp: 1, chars: { 1: "Standard Bearer" } }
+      { unitId: "yaominqui", count: 15, adds: { 1: true }, counts: { 0: 6 }, chars: { 0: "Lead Captain" } },
+      { unitId: "yaominqui", count: 15, adds: { 1: true }, counts: { 0: 0 }, chars: { 0: "Lead Captain" } },
+      { unitId: "yaomotlatqui", count: 10, adds: { 1: true }, chars: { 0: "Skirmish Captain" } }
     ] },
   { id: "aztec-b", name: "The Flower War Host", armyId: "aztec", size: 2000,
     about: "Massed skirmishers with Shamans and an Army Musician.",
