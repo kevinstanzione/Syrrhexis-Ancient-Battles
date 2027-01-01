@@ -85,6 +85,7 @@ window.NHB_QUICKREF = (function () {
           <li>Pick target and weapon, then measure range model to model.</li>
           <li><b>Line of fire</b> from the tray center (Closed Order) or a Leader model (Open Order) to the target's tray center or closest model. <i>Blocked</i> by blocking terrain, other Closed Order units, and friendly units unless using Volley.</li>
           <li><b>Firing Angle</b>: Closed Order shoots into its front 45° arc. <i>Mounted Fire</i> (Cavalry, Chariots): anywhere outside the rear arc. <i>Elevated Crew</i> (Elephants): anywhere.</li>
+          <li><b>Attacks</b>: 1 per model. A weapon that lists its own (“2 Attacks”, “1 attack per Crewman”) makes that many per model instead, in Melee too. A war engine shoots once.</li>
           <li><b>Cover</b>: Light -1 Acc; Cover -2; Heavy -2 and half the attacks. Open Order units crossed give Light Cover. Aim and Volley each lower Cover a step.</li>
           <li><b>Into a Melee</b>: only with no friendly unit in it; attacks go at one random unit there.</li>
         </ul>

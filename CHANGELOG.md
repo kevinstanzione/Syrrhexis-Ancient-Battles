@@ -6,6 +6,12 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.57.4 — 2026-12-31
+
+- **Rulebook:** new text explains weapons that list their own number of attacks, such as "2 Attacks" or "1 attack per Crewman, plus 1". Each model makes that many instead of one. The digital table already played it this way. This is part of Rulebook 1.3, with a matching line in the Quick Reference.
+- **Army Book 1.0:** the Army Book now has its own edition number and an Update History. The cover still shows the army data version.
+- Both PDFs are rebuilt. No points or profiles changed.
+
 ## 0.57.3 — 2026-12-31
 
 - **Hittite axes:** the Ḫa.Zi.In axe is more accurate, so it is a real choice next to the Gír.Gal sword. Accuracy 3 → 5 for the Karaš Ḫatti and Šukur.Tur Ḫatti, and 3 → 6 for the Mešedi and Mešedi Retinue. It is still a free swap. The Nam.Ra levy keeps Accuracy 3.

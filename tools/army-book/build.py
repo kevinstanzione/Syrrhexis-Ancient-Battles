@@ -548,6 +548,9 @@ def start_year(aid):
     return -y if (m.group(2) or ('BC' in line and 'AD' not in line.split(m.group(1))[0])) else y
 
 
+EDITION = 'Version 1.0 · December 2026'   # the book's own edition; add a line to Update History in howto.html with each new one
+
+
 def build(ids):
     armies = sorted((a for a in D['armies'] if not ids or a['id'] in ids), key=lambda a: start_year(a['id']))
     parts = [army_section(a) for a in armies]
@@ -584,7 +587,7 @@ def build(ids):
 <section class="cover"><div class="frame"><div class="kicker">Rules for Wargaming in 1/72 Scale</div>
 <div class="ctitle">Syrrhēxis</div><div class="csub">Army Book</div>
 <div class="cera">Army lists, Command cards and Supplemental Mercenaries</div>
-<div class="cauth">by Kevin Stanzione</div><div class="cver">Army data version {esc(version)}</div></div></section>
+<div class="cauth">by Kevin Stanzione</div><div class="cver">{EDITION} · Army data {esc(version)}</div></div></section>
 <section class="toc"><h1 class="toch">Contents</h1><ul>{toc}</ul></section>
 {quickref}
 {''.join(parts)}</body></html>'''
