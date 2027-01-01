@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.57.1",
+    "version": "0.57.2",
     "synced": "2026-12-28",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -7364,7 +7364,7 @@ window.NHB_DATA = {
           "desc": "mixed polearm squads",
           "move": 6,
           "training": 5,
-          "points": 11,
+          "points": 10,
           "comps": [
             [
               4,
@@ -11958,7 +11958,7 @@ window.NHB_DATA = {
           "desc": "the Shorn Ones",
           "move": 7,
           "training": 8,
-          "points": 18,
+          "points": 16,
           "comps": [
             [
               3,
@@ -12286,7 +12286,7 @@ window.NHB_DATA = {
           "desc": "archers and slingers",
           "move": 7,
           "training": 5,
-          "points": 26,
+          "points": 29,
           "range": [
             10,
             15
@@ -13354,7 +13354,7 @@ window.NHB_DATA = {
         "type": "Light Warrior",
         "move": 7,
         "training": 6,
-        "points": 20,
+        "points": 21,
         "comps": [
           [
             4,
@@ -13513,7 +13513,7 @@ window.NHB_DATA = {
         "type": "Skirmishing Warrior",
         "move": 6,
         "training": 4,
-        "points": 17,
+        "points": 16,
         "range": [
           14,
           20
@@ -14085,7 +14085,7 @@ window.NHB_DATA = {
           {
             "label": "1 additional Rider per Camel",
             "kind": "add",
-            "c": 8,
+            "c": 10,
             "crewPlus": 1
           }
         ],

@@ -3073,7 +3073,7 @@
     const [a, b] = SYR_UNITS.buildArmy(list, "p1").units, wm = x => JSON.stringify(x.stats.weaponModels);
     ok(a.stats.weaponModels.Mu.kind === "odd" && a.stats.weaponModels.Kwaj.kind === "even", "Mu in ranks 1 and 3, Kwaj in ranks 2 and 4", wm(a));
     ok(b.stats.weaponModels.Paj.kind === "odd" && b.stats.weaponModels.Krak.kind === "even" && !b.stats.weaponModels.Mu && !b.stats.weaponModels.Kwaj, "each swap replaces only its own ranks' weapon", wm(b));
-    ok(a.stats.points === 220 && b.stats.points === 265, "11 per model, +1 per model in the swapped ranks, +1 per model Light Armor", `${a.stats.points}, ${b.stats.points}`);
+    ok(a.stats.points === 200 && b.stats.points === 245, "10 per model, +1 per model in the swapped ranks, +1 per model Light Armor", `${a.stats.points}, ${b.stats.points}`);
     ok(SYR_MOVE.unwieldy(a) === 0 && SYR_MOVE.unwieldy(b) === 1, "the Paj gives the whole unit Unwieldy (1), once", `${SYR_MOVE.unwieldy(a)}, ${SYR_MOVE.unwieldy(b)}`);
     // On the table: give the Hittite infantry (4 ranks of 4) the second unit's kit and count its attacks.
     const F = fight(242, F => { const k = F.u("p2-u2"); ["weapons", "weaponModels", "equip", "gear"].forEach(x => { k.stats[x] = b.stats[x]; }); headOn(F); }, { p1: "p1-u1", p2: "p2-u2" });

@@ -213,7 +213,7 @@ window.SYR_SAMPLES = { lists: [
       { unitId: "rang-trung-retinue", comp: 0, chars: { 0: "Lead Captain", 1: "Commander" } },
       { unitId: "nga-tsut", comp: 0, chars: { 0: "Lead Captain", 1: "Musician" } },
       { unitId: "kwat-trang", comp: 0, chars: { 1: "Bowmaster", 2: "Musician" } },
-      { unitId: "dzen-phong", count: 10, swaps: { 0: 1 }, chars: { 0: "Skirmish Captain", 1: "Volleymaster" } },
+      { unitId: "dzen-phong", count: 11, swaps: { 0: 1 }, chars: { 0: "Skirmish Captain", 1: "Volleymaster" } },
       { unitId: "gajs-sreq", comp: 0, chars: { 0: "Lead Captain" } },
       { unitId: "gajs-sreq", comp: 0, chars: { 0: "Lead Captain" } }
     ] },
@@ -337,8 +337,8 @@ window.SYR_SAMPLES = { lists: [
       { unitId: "cuauhocelotl", comp: 0, adds: { 3: true }, counts: { 0: 5 }, chars: { 0: "Lead Captain", 1: "Standard Bearer" } },
       { unitId: "cuauhocelotl-retinue", comp: 0, chars: { 0: "Lead Captain", 1: "Commander" } },
       { unitId: "cuachic", comp: 0, adds: { 3: true }, chars: { 0: "Lead Captain", 1: "Shaman" } },
-      { unitId: "yaominqui", count: 15, adds: { 1: true }, counts: { 0: 6 }, chars: { 0: "Lead Captain" } },
-      { unitId: "yaominqui", count: 15, adds: { 1: true }, counts: { 0: 0 }, chars: { 0: "Lead Captain" } },
+      { unitId: "yaominqui", count: 14, adds: { 1: true }, counts: { 0: 6 }, chars: { 0: "Lead Captain" } },
+      { unitId: "yaominqui", count: 14, adds: { 1: true }, counts: { 0: 0 }, chars: { 0: "Lead Captain" } },
       { unitId: "yaomotlatqui", count: 10, adds: { 1: true }, chars: { 0: "Skirmish Captain" } }
     ] },
   { id: "aztec-b", name: "The Flower War Host", armyId: "aztec", size: 2000,
@@ -350,7 +350,7 @@ window.SYR_SAMPLES = { lists: [
       { unitId: "cuachic", comp: 0, adds: { 3: true }, chars: { 0: "Lead Captain", 1: "Shaman" } },
       { unitId: "yaonamicqui", count: 19, adds: { 2: true }, counts: { 0: 5 }, chars: { 0: "Lead Captain" } },
       { unitId: "yaonamicqui", count: 20, adds: { 2: true }, counts: { 1: 10 }, chars: { 0: "Ranger Captain" } },
-      { unitId: "yaominqui", count: 15, adds: { 1: true }, chars: { 0: "Lead Captain" } },
+      { unitId: "yaominqui", count: 13, adds: { 1: true }, chars: { 0: "Lead Captain" } },
       { unitId: "yaominqui", count: 13, counts: { 0: 15 }, chars: { 0: "Ranger Captain" } },
       { unitId: "yaomotlatqui", count: 7, adds: { 1: true }, chars: { 0: "Skirmish Captain" } }
     ] }
@@ -457,7 +457,7 @@ SYR_SAMPLES.lists2v2 = [
       { unitId: "cuauhocelotl-retinue", comp: 0, chars: { 0: "Lead Captain", 1: "Commander" } },
       { unitId: "cuachic", comp: 0, adds: { 3: true }, chars: { 0: "Lead Captain", 1: "Shaman" } },
       { unitId: "cuachic", comp: 0, adds: { 3: true }, chars: { 0: "Lead Captain", 1: "Standard Bearer" } },
-      { unitId: "yaonamicqui", count: 20, chars: { 0: "Lead Captain" } },
+      { unitId: "yaonamicqui", count: 20, adds: { 2: true }, chars: { 0: "Lead Captain" } },
       { unitId: "quimichtin", count: 8 },
       { unitId: "yaominqui", count: 15, counts: { 0: 6 }, chars: { 0: "Lead Captain" } }
   ]]

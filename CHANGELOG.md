@@ -6,6 +6,15 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.57.2 — 2026-12-31
+
+Six small price changes from the latest AI vs AI test games.
+
+- **Up:** Yāōminqueh 26 → 29, Cretan Archers 20 → 21, and the Arabian Camel Riders' additional Rider per Camel +8 → +10.
+- **Down:** Cuāchicqueh 18 → 16, Nga Tsut 11 → 10, Đông Sơn Axemen 17 → 16.
+- **Sample armies:** five units in four Aztec and Qin lists (three at 2000 points, one 2v2) gained or lost a model or two, or added shields, to fit the points limit.
+- The Army Book PDF is rebuilt with these prices and the free Elephant crew weapon swaps from 0.57.1.
+
 ## 0.57.1 — 2026-12-31
 
 - **Elephants:** trading the crew’s bows for spears or javelins is now free (was +7 and +11). This covers the Eléphantes, Hastin (Mauryan and mercenary) and Rājahastin Retinue. Bows went up in price and the old surcharges no longer made sense.

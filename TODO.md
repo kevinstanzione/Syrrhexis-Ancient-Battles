@@ -125,11 +125,13 @@ Generic, Limit 2 each. Each targets 2 friendly units within 3” of each other t
 - Plan: general-purpose siege weapons available to every army, plus a few army-specific ones.
 - Add sapper units (undermining walls, digging, fire under the foundations).
 - Elephants battering gates and walls (Indian *nagarayanam*) as a siege rule rather than a mounted engine.
+- **Kush battering elephant (Kevin, 2026-12-31):** siege only, bending history a little. One African elephant with just a mahout, using the general gate-and-wall battering rule above. First sketch, untested: start from Carthage's Plm, no crewman option, Training 4 or 5 instead of 6 (work animals, so they panic sooner). Mark it speculative in the Army Book, based on the elephants at Musawwarat es-Sufra (check the history before printing).
 - Mauryan Jāmadagnya bolt thrower (named in the Arthashastra; thinly attested). Siege only, no war engines in standard games.
 - Qin: traction trebuchets, bed crossbows, linked-crossbow cart, cloud ladders and rams. Siege only, no war engines in standard games; Qin field identity is massed crossbow infantry.
 - Neo-Assyrian: wheeled rams with turrets, siege ladders and sappers. Siege only, no war engines in standard games.
 - Roman plutei: wheeled mantlets screening siege engines and crews (Pavise-style protection for war engines).
 - Baggage Camp (idea, 2026-11-26): a deployed camp marker that costs Army Morale if sacked. A fortified camp works as a small siege objective, which gives light cavalry and Ambush units something to raid.
+- **Kush baggage elephant (Kevin, 2026-12-31):** a model standing in Kush's Baggage Camp, with no extra rules.
 
 ### Outline notes (2026-12-01)
 - **Siege-only units:** some armies gain unique units that exist only for sieges, such as dismounted and light versions of existing troops. Likely listed as variants of the base unit so the builder can swap them in when a siege scenario is selected.
