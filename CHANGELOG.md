@@ -6,6 +6,11 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.57.3 — 2026-12-31
+
+- **Hittite axes:** the Ḫa.Zi.In axe is more accurate, so it is a real choice next to the Gír.Gal sword. Accuracy 3 → 5 for the Karaš Ḫatti and Šukur.Tur Ḫatti, and 3 → 6 for the Mešedi and Mešedi Retinue. It is still a free swap. The Nam.Ra levy keeps Accuracy 3.
+- The Army Book PDF is rebuilt.
+
 ## 0.57.2 — 2026-12-31
 
 Six small price changes from the latest AI vs AI test games.
