@@ -67,6 +67,9 @@ def quickref():
     js = os.path.join(ROOT, 'js', 'quickref.js')
     html = subprocess.run(['node', '-e', 'global.window={};require(process.argv[1]);process.stdout.write(window.NHB_QUICKREF.html)', js],
                           capture_output=True, text=True, check=True).stdout
+    # The table's Reference menu opens the PDF here (#nameddest=quick-reference).
+    html = html.replace('<section class="qr-page">', '<section class="qr-page" id="quick-reference">', 1)
+    assert 'id="quick-reference"' in html
     css_src = open(os.path.join(ROOT, 'css', 'style.css'), encoding='utf-8').read()
     rules, depth, start = [], 0, 0
     for i, ch in enumerate(css_src):

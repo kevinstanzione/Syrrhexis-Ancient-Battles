@@ -228,6 +228,22 @@ window.SYR_UNITS = (function () {
     return ms;
   }
 
+  // The mercenary cards (deck positions) a list needs in its 3-card hand: each card's note says it must be one
+  // of them if a mercenary unit is taken through it. The fewest cards that cover the units no army rule pays
+  // for; a card that changed a unit (Lord of Asia) is always one of them.
+  function requiredCards(deck, extraSlots, mercIds, viaCards) {
+    if (!mercIds.length) return [];
+    const at = deck.map((c, i) => i).filter(i => deck[i].mercs);
+    let best = null;
+    for (let bits = 0; bits < 1 << at.length; bits++) {
+      const pick = at.filter((_, k) => bits & (1 << k)), cards = pick.map(i => deck[i]);
+      if (best && pick.length >= best.length) continue;
+      if (at.some(i => viaCards.includes(deck[i].name) && !pick.includes(i))) continue;
+      if (NHB.mercFit(NHB.mercSlots(cards, MERCS, extraSlots), mercIds).ok) best = pick;
+    }
+    return best || [];
+  }
+
   // Build a whole army from a list-builder list ({ armyId, size, units, commands, name }).
   function buildArmy(list, owner, mate) {
     const army = armyById(list.armyId);
@@ -247,7 +263,7 @@ window.SYR_UNITS = (function () {
     return {
       armyId: army.id, armyName: army.name, listName: list.name || "", size,
       points: sum.pts, bid: sum.bid, startMorale: sum.morale.total,
-      deck: deck.map(c => c.id), warnings: sum.armyWarn.slice(), skipped,
+      deck: deck.map(c => c.id), required: requiredCards(deck, NHB.armySlots(army, entries), entries.filter(e => e.src === "mercs").map(e => e.unitId), sum.units.map(x => x.viaCard).filter(Boolean)), warnings: sum.armyWarn.slice(), skipped,
       units: numberRepeats(sum.units.map((x, i) => buildUnit(x, owner, i, mate)))
     };
   }

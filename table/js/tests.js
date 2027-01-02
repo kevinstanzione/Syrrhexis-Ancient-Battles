@@ -1456,7 +1456,7 @@
     F.d("cards/battle", { player: "p2", slot: 0 });
     ok(SYR_CARDS.accuracyMods(F.st(), F.u("p2-u3")).some(m => m.v === 1) && !SYR_CARDS.accuracyMods(F.st(), F.u("p2-u2")).length, "+1 Accuracy for the chariots only");
     F.d("cards/battle", { player: "p2", slot: 1 });
-    ok(F.refused.some(r => /building the army/.test(r)), "an army-building card (Supplemental Mercenaries) can't be played in battle", F.refused.join("; "));
+    ok(F.refused.some(r => /when the army was built/.test(r)), "an army-building card (Supplemental Mercenaries) can't be played in battle", F.refused.join("; "));
     return F;
   });
 
@@ -3272,7 +3272,7 @@
     ok(!F.st().players.p1.cards.hand && F.st().setup.step === "hands", "the team waits for its second player");
     ok(!F.S.dispatch("cards/pickHand", { player: "p1", mate: "a", hand: [3, 4, 5] }).ok, "a hand is picked once");
     F.d("cards/pickHand", { player: "p1", mate: "b", hand: [9, 7, 11] });
-    F.d("cards/pickHand", { player: "p2", mate: "a", hand: [0, 2, 4] }); F.d("cards/pickHand", { player: "p2", mate: "b", hand: [6, 8, 10] });
+    F.d("cards/pickHand", { player: "p2", mate: "a", hand: [0, 1, 4] }); F.d("cards/pickHand", { player: "p2", mate: "b", hand: [6, 8, 10] });
     ok(F.st().players.p1.cards.hand.join() === "0,1,2,7,9,11" && F.st().setup.step === "terrain" && F.st().setup.terrainTurn === fp, "3 cards each, then the terrain step starts with the First Player");
     ok(/Not in your hand/.test(SU.cardPlayable(F.st(), "p1", 8) || ""), "an unpicked card can't be played");
     ok(!F.refused.length, "no refused events", F.refused.join("; "));
@@ -3285,7 +3285,7 @@
     const fp = F.st().firstPlayer, names = p => SU.unitsOf(F.st(), p).map(u => u.name);
     ok(TEAM.every(p => new Set(names(p)).size === names(p).length), "every unit of a team has its own name");
     F.d("setup/major", { player: fp, what: "type", value: "Sand" }); F.d("setup/major", { player: SU.other(fp), what: "location", value: "Left" });
-    each2((p, m) => F.d("cards/pickHand", { player: p, mate: m, hand: SU.mateSlots(F.st(), p, m).slice(0, 3) }));
+    each2((p, m) => F.d("cards/pickHand", { player: p, mate: m, hand: SU.defaultHand(F.st(), p, m) }));
     F.d("terrain/pass", { player: F.st().setup.terrainTurn }); F.d("terrain/pass", { player: F.st().setup.terrainTurn });
     const lim = SU.reserveCheck(F.st(), "p1").limit;
     ok(lim === Math.floor(F.st().players.p1.army.points / 4), "the 25% limit is of the team's combined points", lim);
@@ -3302,6 +3302,36 @@
     ok(F.st().setup.turn === "p2", "then the other team deploys");
     ok(!F.refused.length, "no refused events", F.refused.join("; "));
     return F;
+  });
+
+  test("Deployment lock: a unit past an edge of the zone slides back to touch it", ok => {
+    const Z = { x0: 0, y0: 36, x1: 48, y1: 48 }, G = SYR_GEOM;
+    const go = (x, y, facing) => { const r = SU.shiftInto([G.rectCorners(x, y, 6, 4, facing)], Z); return { dx: r.dx, dy: r.dy, ys: G.rectCorners(x + r.dx, y + r.dy, 6, 4, facing).map(q => q.y) }; };
+    const front = go(20, 30, 0), slant = go(20, 30, 45), corner = go(-5, 60, 0), inside = go(20, 42, 15);
+    ok(Math.abs(front.dy - 8) < 1e-6 && front.dx === 0, "dragged past the front, it stops with its front on the line", front.dy);
+    ok(Math.abs(Math.min(...slant.ys) - 36) < 1e-6, "turned 45°, its leading corner is on the line");
+    ok(Math.abs(corner.dx - 8) < 1e-6 && Math.abs(corner.dy + 14) < 1e-6, "past a board corner, it slides in on both axes");
+    ok(!inside.dx && !inside.dy, "inside the zone it doesn't move");
+  });
+
+  test("Command hands: a card that brought mercenaries must be picked", ok => {
+    const persia = { name: "T", armyId: "persia", size: 2000, commands: ["all-of-mankind", "feigned-flight", "hammer-and-anvil", "persian-mercenaries", "staggering-impact", "supplemental-mercenaries"], units: [] };
+    const req = units => U.buildArmy(Object.assign({}, persia, { units }), "p1").required.join();
+    const merc = (id, n) => ({ unitId: id, src: "mercs", comp: 0, count: n, chars: {} });
+    ok(req([]) === "", "no mercenaries: nothing is forced");
+    ok(req([merc("scythian-archers", 5), merc("hastin-merc", 1)]) === "3", "two units taken through King of Kings: that card", req([merc("scythian-archers", 5), merc("hastin-merc", 1)]));
+    ok(req([merc("scythian-archers", 5), merc("hastin-merc", 1), merc("greek-hoplites", 15)]) === "3,5", "a third mercenary needs Supplemental Mercenaries as well");
+    const G1 = SYR_STATE.createStore({ noAutosave: true });
+    const A = Object.assign({}, persia, { units: [merc("scythian-archers", 5)] }), B = Object.assign({}, persia, { armyId: "persia", units: [] });
+    G1.newGame({ seed: 7 });
+    G1.dispatch("player/setArmy", { player: "p1", list: A, army: U.buildArmy(A, "p1") }); G1.dispatch("player/setArmy", { player: "p2", list: B, army: U.buildArmy(B, "p2") });
+    G1.dispatch("setup/begin", {});
+    const fp = G1.state.firstPlayer; G1.dispatch("setup/major", { player: fp, what: "type", value: "Sand" }); G1.dispatch("setup/major", { player: SU.other(fp), what: "location", value: "Left" });
+    const r = G1.dispatch("cards/pickHand", { player: "p1", hand: [0, 1, 2] });
+    ok(!r.ok && /King of Kings must be in the hand/.test(r.error), "a hand without it is refused", r.error);
+    ok(SU.defaultHand(G1.state, "p1").join() === "3,0,1" && G1.dispatch("cards/pickHand", { player: "p1", hand: [3, 0, 1] }).ok, "a hand with it is accepted");
+    ok(/already did its work/.test(SU.cardPlayable(G1.state, "p1", 3)), "and there is nothing to play later");
+    ok(G1.dispatch("cards/pickHand", { player: "p2", hand: [0, 1, 2] }).ok, "without mercenaries any 3 cards will do");
   });
 
   test("2v2 Orders: tokens per player, turns per team, Pass Tokens between teams", ok => {

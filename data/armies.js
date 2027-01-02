@@ -1,7 +1,7 @@
 // Syrrhēxis army data. Edit the values below; keep the first line as is.
 window.NHB_DATA = {
   "meta": {
-    "version": "0.57.4",
+    "version": "0.57.5",
     "synced": "2026-12-28",
     "sources": {
       "Hittite Empire Army": "1aqMPs2Pi5car6pUzcuWmHXArGss_RZdkgATe5OsbVrw",
@@ -14806,7 +14806,7 @@ window.NHB_DATA = {
         "persia"
       ],
       "limit": 1,
-      "text": "This round, add +1 to your Initiative roll for each unit with the Mercenary rule you have on the battlefield, including Hastin taken through King of Kings.",
+      "text": "This round, add +1 to your Initiative roll for each unit with the Mercenary rule you have on the battlefield.",
       "flavor": "Every nation under heaven marches beneath the Great King's banner."
     },
     {

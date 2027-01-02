@@ -127,10 +127,13 @@ window.SYR_RENDER = (function () {
 
   // Everything that stands still: page, table, ground, grid and terrain. While the camera rests (hovering,
   // selecting, dragging a unit) it is kept as one picture and copied in; while it moves it is drawn directly.
+  // Grid, edge rulers, zone bands and centre line all show distances, so they are drawn only until Round 1
+  // starts: measuring is fine while setting up, but there is no premeasuring in the battle (Golden Rules).
+  const canMeasure = state => !state.round;
   let layer = null, layerKey = "", lastKey = "";
   function scenery(ctx, state, cam, dpr, px, W, H) {
     const fonts = document.fonts && document.fonts.check ? document.fonts.check("16px Marcellus") + "" + document.fonts.check('11px "IBM Plex Mono"') : "";
-    const key = [cam.x, cam.y, cam.zoom, dpr, W, H, SC, P === DARK, fonts, JSON.stringify(state.board), JSON.stringify(state.terrain || 0), state.players.p1.edge].join("|");
+    const key = [cam.x, cam.y, cam.zoom, dpr, W, H, SC, P === DARK, canMeasure(state), fonts, JSON.stringify(state.board), JSON.stringify(state.terrain || 0), state.players.p1.edge].join("|");
     const still = key === lastKey; lastKey = key;
     if (!still) { paintScenery(ctx, state, cam, px); return; }
     if (layerKey !== key) {
@@ -151,30 +154,35 @@ window.SYR_RENDER = (function () {
     ctx.fillStyle = P.frame; ctx.fillRect(-rim, -rim, b.w + rim * 2, b.h + rim * 2);
     ctx.strokeStyle = P.frameHi; ctx.lineWidth = px; ctx.strokeRect(-rim, -rim, b.w + rim * 2, b.h + rim * 2);
     ground(ctx, { x0: 0, y0: 0, x1: b.w, y1: b.h }, "Field");
-    zones(ctx, state, b);
+    const measure = canMeasure(state);
+    if (measure) zones(ctx, state, b);
     // Major Terrain and ground features sit under the grid; other features go on top of it.
     const terr = state.terrain || { features: [] };
     if (terr.major) {
       const r = terr.major.rect;
       ground(ctx, r, terr.major.type);
-      zones(ctx, state, b, r);
+      if (measure) zones(ctx, state, b, r);
       ctx.strokeStyle = P.edge; ctx.lineWidth = 1.5 * px;
       ctx.beginPath(); [r.x0, r.x1].forEach(x => { if (x > 0 && x < b.w) { ctx.moveTo(x, 0); ctx.lineTo(x, b.h); } }); ctx.stroke();
       text(ctx, terr.major.type.toUpperCase(), (r.x0 + r.x1) / 2, b.h / 2, px, 16, { rotate: -Math.PI / 2, family: "Marcellus, serif", color: P.name });
     }
     terr.features.filter(T.isGround).forEach(f => drawFeature(ctx, f, px));
-    // Grid: 1" faint when zoomed in, 6" always
-    if (cam.zoom >= 9) gridLines(ctx, b, 1, P.grid, px);
-    gridLines(ctx, b, 6, P.grid6, px);
-    // Centre line
-    ctx.strokeStyle = P.centre; ctx.lineWidth = px * 1.5; ctx.setLineDash([px * 6, px * 4]);
-    ctx.beginPath(); ctx.moveTo(0, b.h / 2); ctx.lineTo(b.w, b.h / 2); ctx.stroke(); ctx.setLineDash([]);
+    if (measure) {
+      // Grid: 1" faint when zoomed in, 6" always
+      if (cam.zoom >= 9) gridLines(ctx, b, 1, P.grid, px);
+      gridLines(ctx, b, 6, P.grid6, px);
+      // Centre line
+      ctx.strokeStyle = P.centre; ctx.lineWidth = px * 1.5; ctx.setLineDash([px * 6, px * 4]);
+      ctx.beginPath(); ctx.moveTo(0, b.h / 2); ctx.lineTo(b.w, b.h / 2); ctx.stroke(); ctx.setLineDash([]);
+    }
     ctx.strokeStyle = P.edge; ctx.lineWidth = px * 1.5; ctx.strokeRect(0, 0, b.w, b.h);
 
     // Edge rulers every 6"
-    const mono = { family: '"IBM Plex Mono", monospace', weight: 400, color: P.ruler };
-    for (let i = 0; i <= b.w; i += 6) text(ctx, i + "″", i, -rim - 4 * px, px, 11, Object.assign({ baseline: "bottom" }, mono));
-    for (let i = 0; i <= b.h; i += 6) text(ctx, cam.zoom < 9 ? `${i}` : i + "″", -rim - (cam.zoom < 9 ? 2 : 5) * px, i, px, 11, Object.assign({ align: "right" }, mono));
+    if (measure) {
+      const mono = { family: '"IBM Plex Mono", monospace', weight: 400, color: P.ruler };
+      for (let i = 0; i <= b.w; i += 6) text(ctx, i + "″", i, -rim - 4 * px, px, 11, Object.assign({ baseline: "bottom" }, mono));
+      for (let i = 0; i <= b.h; i += 6) text(ctx, cam.zoom < 9 ? `${i}` : i + "″", -rim - (cam.zoom < 9 ? 2 : 5) * px, i, px, 11, Object.assign({ align: "right" }, mono));
+    }
 
     terr.features.filter(f => !T.isGround(f)).forEach(f => drawFeature(ctx, f, px));
   }

@@ -54,12 +54,13 @@
     let h = "";
     const pf = pendingFeature(), t = touchy();
     if (pf) h = t ? `Place ${T.FEATURES[pf.cardId].name}: tap the board. Turn and length with the buttons above.` : `Place ${T.FEATURES[pf.cardId].name}: click the board. Q / E turn (Shift: 15°)${T.FEATURES[pf.cardId].adjustLength ? ", [ ] length" : ""}.`;
-    else if (placing) h = t ? "Tap to place. Turn with the buttons above." : `Click to place. Q / E turn 45°, R about face. Esc cancels.`;
+    else if (placing) h = (t ? "Tap to place. Turn with the buttons above." : `Click to place. Q / E turn 45°, R about face. Esc cancels.`) + (!manual && st().setup.step === "deploy" ? " Stays inside your zone." : "");
     else if (selection && unitById(selection) && unitById(selection).status === "table" && canDrag(unitById(selection))) h = t ? "Drag to move. Turn with the buttons above." : "Drag to move. Q / E turn 45°, R about face. Alt-drag moves one Open Order model. Delete takes it back.";
     else h = t ? "Pinch to zoom, drag to pan." : "Drag the board to pan, scroll to zoom.";
     if (SYR_MOVEUI.active()) h = t ? "Planning a move: see the Battle panel. Finish with the button above." : "Planning a move: see the panel on the left. Enter finishes, Esc cancels.";
     if (manual) h = "MANUAL ADJUST: moves are free and flagged in the log. " + h;
-    if (mouse && mouse.x >= 0 && mouse.y >= 0 && mouse.x <= st().board.w && mouse.y <= st().board.h) h += `   ·   ${mouse.x.toFixed(1)}″, ${mouse.y.toFixed(1)}″`;
+    // The pointer's position in inches, until Round 1 starts (no premeasuring in the battle, like the grid).
+    if (!st().round && mouse && mouse.x >= 0 && mouse.y >= 0 && mouse.x <= st().board.w && mouse.y <= st().board.h) h += `   ·   ${mouse.x.toFixed(1)}″, ${mouse.y.toFixed(1)}″`;
     $("#hint").textContent = h;
   }
 
@@ -140,6 +141,16 @@
     const c = { x: p.x, y: p.y };
     return { x: p.x, y: p.y, facing: G.norm(p.facing + deg), models: p.models.map(m => Object.assign(G.rotateAbout(m, c, deg), { facing: G.norm(m.facing + deg) })) };
   }
+  // Deploying normally, a unit (or one dragged model of it) stays inside its deployment zone: a pose
+  // beyond an edge slides back to it. Scout, Ambush and Manual adjust are free.
+  function zonePose(u, p, model) {
+    if (manual || st().setup.step !== "deploy") return p;
+    const c = posed(u, p), m = model != null && c.models[model];
+    const { dx, dy } = SU.shiftInto(m ? [G.rectCorners(m.x, m.y, m.w, m.d, m.facing)] : U.footprints(c), SU.zone(st(), u.owner));
+    if (!dx && !dy) return p;
+    if (!m) return shiftPose(u, p, dx, dy);
+    const q = S.clone(p); q.models[model].x += dx; q.models[model].y += dy; return q;
+  }
   // Overlap / off-board check for a preview pose, using the same rules as the reducer.
   function poseProblem(u, p) {
     const s = Object.assign({}, st(), { units: Object.assign({}, st().units, { [u.id]: posed(u, p) }) });
@@ -203,7 +214,7 @@
       const overlaps = problems(view);
       let ghost = null, featureGhost = null, activeZone = null;
       if (placing && mouse) {
-        const u = unitById(placing.unitId), p = poseAt(u, mouse.x, mouse.y, placing.facing);
+        const u = unitById(placing.unitId), p = zonePose(u, poseAt(u, mouse.x, mouse.y, placing.facing));
         ghost = { unit: posed(u, p), overlap: !!poseProblem(u, p) };
       }
       const ap = !ghost && window.SYR_ROUNDUI && SYR_ROUNDUI.alignPose ? SYR_ROUNDUI.alignPose(st()) : null;
@@ -658,7 +669,7 @@
       return;
     }
     if (placing) {
-      const u = unitById(placing.unitId), p = poseAt(u, bp.x, bp.y, placing.facing);
+      const u = unitById(placing.unitId), p = zonePose(u, poseAt(u, bp.x, bp.y, placing.facing));
       const bad = poseProblem(u, p);
       if (bad) { toast(`Can't place ${u.name}: ${bad}`, true); return; }
       if (st().phase === "reserves" && !manual) {
@@ -708,8 +719,8 @@
       if (Math.hypot(dx, dy) * cam.zoom > 3) drag.moved = true;
       if (drag.moved) {
         const u = unitById(drag.unitId);
-        if (drag.kind === "unit") drag.preview = shiftPose(u, drag.base, dx, dy);
-        else { const p = S.clone(drag.base), m = p.models[drag.model]; m.x += dx; m.y += dy; drag.preview = p; }
+        if (drag.kind === "unit") drag.preview = zonePose(u, shiftPose(u, drag.base, dx, dy));
+        else { const p = S.clone(drag.base), m = p.models[drag.model]; m.x += dx; m.y += dy; drag.preview = drag.bump ? p : zonePose(u, p, drag.model); }
       }
     }
     drawBoard();
@@ -759,7 +770,7 @@
     if (!u || u.status !== "table" || !canDrag(u)) return;
     // Deploying (normally, Scouting or Ambushing) a unit may face any direction (#91).
     if (u.order === "closed" && !manual && !inDeploy()) { toast("Turn a Closed Order unit with a move"); return; }
-    const p = turnPose(u, poseOf(u), deg), bad = poseProblem(u, p);
+    const p = zonePose(u, turnPose(u, poseOf(u), deg)), bad = poseProblem(u, p);
     if (bad) { toast(`Can't turn ${u.name}: ${bad}`, true); return; }
     act("unit/setPose", withManual(Object.assign({ unit: u.id }, p)));
   }

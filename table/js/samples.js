@@ -533,7 +533,7 @@ window.SYR_SAMPLES.quickBattle2v2 = function (store, opts) {
   const fp = s().firstPlayer;
   d("setup/major", { player: fp, what: "type", value: "Sand" });
   d("setup/major", { player: SYR_SETUP.other(fp), what: "location", value: "Left" });
-  ["p1", "p2"].forEach(p => ["a", "b"].forEach(m => d("cards/pickHand", { player: p, mate: m, hand: ((opts.hands || {})[p + m]) || SYR_SETUP.mateSlots(s(), p, m).slice(0, 3) })));
+  ["p1", "p2"].forEach(p => ["a", "b"].forEach(m => d("cards/pickHand", { player: p, mate: m, hand: ((opts.hands || {})[p + m]) || SYR_SETUP.defaultHand(s(), p, m) })));
   d("terrain/pass", { player: s().setup.terrainTurn }); d("terrain/pass", { player: s().setup.terrainTurn });
   (opts.reserve || []).forEach(id => d("deploy/declare", { unit: id, mode: "reserve" }));
   d("setup/ready", { player: "p1" }); d("setup/ready", { player: "p2" });

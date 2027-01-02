@@ -6,8 +6,13 @@ window.SYR_ROUNDUI = (function () {
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const pct = v => `${Math.round(v * 100)}%`;
   let ctx = null;
-  let screen = null;   // { player, stage: "cover" | "open", order: [unit ids] }
-  const online = () => !!(window.SYR_NET && SYR_NET.online()), mySeat = () => (window.SYR_NET ? SYR_NET.seat() : null);
+  let screen = null;   // { player, stage: "cover" | "open", order: [unit ids], peek: looking at the board }
+  const online = () => !!(window.SYR_NET && SYR_NET.online());
+  // One player at this screen (online, or against the AI): nobody to hide from, so no hand-over screens,
+  // and the other side's secrets stay closed. mySeat is that player's side, or null when two share the screen.
+  const aiSide = () => { const a = !online() && !st().teams && window.SYR_AI ? SYR_AI.playing() : null; return a === "p1" || a === "p2" ? a : null; };
+  const mySeat = () => (online() ? SYR_NET.seat() : aiSide() ? SYR_SETUP.other(aiSide()) : null);
+  const alone = () => online() || !!aiSide();
 
   const st = () => ctx.st();
   const name = (p, mate) => esc(SYR_SETUP.whoName(st(), p, mate));   // the side's name, or a teammate's (2v2)
@@ -81,8 +86,8 @@ window.SYR_ROUNDUI = (function () {
       const wc = s.players[win.player].cards, has = m => SYR_SETUP.mateSlots(s, win.player, m).some(i => win.cards.includes(wc.deck[i]) && !wc.played.some(x => x.slot === i));
       const openBtns = T2
         ? mates.filter(has).map(m => `<button class="primary" data-su="hand" data-player="${win.player}" data-mate="${m}">${name(win.player, m)}: open your hand</button>`).join(" ") + ` <button data-su="nowindow" data-player="${win.player}">${name(win.player)} doesn’t respond</button>`
-        : `<button class="primary" data-su="hand" data-player="${win.player}">${online() ? "Open your hand" : `${name(win.player)}: open your hand`}</button>`;
-      body += `<div class="who respond"><b>${name(win.player)}</b> may respond: their deck has ${names}, which can be played now. ${online() ? (win.player === mySeat() ? "Check your hand: play it or pass" : `Waiting for ${name(win.player)} to check their hand`) : "Pass the device so they can check their hand"} (the pause doesn’t show whether it is in their hand).${online() && win.player !== mySeat() ? "" : `<p>${openBtns}</p>`}</div>`;
+        : `<button class="primary" data-su="hand" data-player="${win.player}">${alone() ? "Open your hand" : `${name(win.player)}: open your hand`}</button>`;
+      body += `<div class="who respond"><b>${name(win.player)}</b> may respond: their deck has ${names}, which can be played now. ${alone() ? (win.player === mySeat() ? "Check your hand: play it or pass" : `Waiting for ${name(win.player)} to check their hand`) : "Pass the device so they can check their hand"} (the pause doesn’t show whether it is in their hand).${alone() && win.player !== mySeat() ? "" : `<p>${openBtns}</p>`}</div>`;
       body += cardsPanel(s);
       el.innerHTML = body;
       return true;
@@ -107,7 +112,7 @@ window.SYR_ROUNDUI = (function () {
           body += `<div class="who"><b>${name(p)}</b>: ${o.count} turn${o.count === 1 ? "" : "s"}${o.passes ? `, ${o.passes} Pass Token${o.passes > 1 ? "s" : ""}` : ""}${mates.map(m => { const mt = o.mates[m]; return `<div class="kv">${name(p, m)}: ${mt.count} unit${mt.count === 1 ? "" : "s"} ${mt.assign ? `<span class="muted">Order Tokens placed.</span>` : btn(`Place ${name(p, m)}’s Order Tokens`, "orders", { player: p, mate: m }, "primary")}</div>`; }).join("")}</div>`;
           return;
         }
-        body += `<div class="who"><b>${name(p)}</b>: ${o.count} unit${o.count === 1 ? "" : "s"}${o.passes ? `, ${o.passes} Pass Token${o.passes > 1 ? "s" : ""}` : ""}<br>${o.assign ? `<span class="muted">Order Tokens placed.</span>` : online() && p !== mySeat() ? `<span class="muted">Waiting for ${name(p)} to place their Order Tokens.</span>` : btn(online() ? "Place your Order Tokens" : `Place ${name(p)}’s Order Tokens`, "orders", { player: p }, "primary")}</div>`;
+        body += `<div class="who"><b>${name(p)}</b>: ${o.count} unit${o.count === 1 ? "" : "s"}${o.passes ? `, ${o.passes} Pass Token${o.passes > 1 ? "s" : ""}` : ""}<br>${o.assign ? `<span class="muted">Order Tokens placed.</span>` : alone() && p !== mySeat() ? `<span class="muted">Waiting for ${name(p)} to place their Order Tokens.</span>` : btn(alone() ? "Place your Order Tokens" : `Place ${name(p)}’s Order Tokens`, "orders", { player: p }, "primary")}</div>`;
       });
     }
     if (s.phase === "activation") {
@@ -177,7 +182,7 @@ window.SYR_ROUNDUI = (function () {
   // ---------- Command cards ----------
   function cardsPanel(s) {
     const cn = id => esc((SYR_SETUP.card(id) || { name: id }).name);
-    let h = online() && mySeat() ? `<div class="who"><b>Command cards</b> <button class="small" data-su="hand" data-player="${mySeat()}">Your hand</button>`
+    let h = mySeat() ? `<div class="who"><b>Command cards</b> <button class="small" data-su="hand" data-player="${mySeat()}">Your hand</button>`
       : `<div class="who"><b>Command cards</b> ${["p1", "p2"].flatMap(p => SYR_SETUP.mates(s).map(m => `<button class="small" data-su="hand" data-player="${p}"${m ? ` data-mate="${m}"` : ""}>${name(p, m)}’s hand</button>`)).join(" ")}`;
     const inPlay = [];
     if (s.weather) inPlay.push(`${cn(s.weather.cardId)} <small class="muted">(Weather, ${name(s.weather.owner)}, round ${s.weather.round})</small>`);
@@ -522,23 +527,27 @@ window.SYR_ROUNDUI = (function () {
   // ---------- Secret Order Token screen ----------
   function openScreen(player, mate) {
     const s = st();
-    // Online each player places their own tokens on their own screen: no hand-over screen.
-    if (online() && player !== mySeat()) { ctx.toast(`${name(player)} places their Order Tokens on their screen`, true); return; }
-    screen = { player, mate: mate || null, stage: online() ? "open" : "cover", order: R.onTable(s, player).filter(u => !mate || u.mate === mate).map(u => u.id) };
+    // Online or against the AI, each side places its own tokens: no hand-over screen.
+    if (alone() && player !== mySeat()) { ctx.toast(online() ? `${name(player)} places their Order Tokens on their screen` : "The AI places its own Order Tokens", true); return; }
+    // Already being ordered (the player was looking at the board): back to it, with the order kept.
+    if (screen && screen.peek && screen.player === player && screen.mate === (mate || null)) { screen.peek = false; renderScreen(); return; }
+    screen = { player, mate: mate || null, stage: alone() ? "open" : "cover", order: R.onTable(s, player).filter(u => !mate || u.mate === mate).map(u => u.id) };
     renderScreen();
   }
   function closeScreen() { screen = null; renderScreen(); ctx.render(); }
   function renderScreen() {
     const el = $("#screen");
-    if (!screen) { if (!SYR_SETUPUI.isOpen()) { el.hidden = true; el.innerHTML = ""; } return; }
-    el.hidden = false;
+    if (!screen) { if (!SYR_SETUPUI.isOpen()) { el.hidden = true; el.innerHTML = ""; el.classList.remove("peek"); } return; }
+    el.hidden = false; el.classList.toggle("peek", !!screen.peek);
     const p = screen.player, s = st(), me = name(p, screen.mate);
     if (screen.stage === "cover") {
       el.innerHTML = `<div class="cover"><h2>Pass the device to ${me}</h2><p>${name(R.other(p))}, look away. This screen shows secret Order Tokens.</p><button class="primary" data-ro2="reveal">I’m ${me}: show my units</button> <button data-ro2="close">Cancel</button></div>`;
       return;
     }
+    // The board is free to look around; the order chosen so far is kept.
+    if (screen.peek) { el.innerHTML = `<div class="peek-bar"><span>${me}’s Order Tokens aren’t placed yet.</span> <button class="primary" data-ro2="back">Back to Order Tokens</button></div>`; return; }
     const rows = screen.order.map((id, i) => { const u = s.units[id]; return `<div class="ord-row"><b class="ord-n">${i + 1}</b><span class="nm">${esc(u.name)}</span><small class="muted">${esc(u.type)}</small><button class="small" data-ro2="up" data-i="${i}" ${i ? "" : "disabled"}>▲</button><button class="small" data-ro2="down" data-i="${i}" ${i < screen.order.length - 1 ? "" : "disabled"}>▼</button></div>`; }).join("");
-    el.innerHTML = `<div class="sheet"><h2>${me}’s Order Tokens</h2><p class="muted">Put your units in the order they will activate. Token 1 goes first. Your opponent only sees face-down tokens until each one is flipped.</p>${rows}<p><button class="primary" data-ro2="confirm">Place Order Tokens</button> <button data-ro2="close">Cancel</button></p></div>`;
+    el.innerHTML = `<div class="sheet"><h2>${me}’s Order Tokens</h2><p class="muted">Put your units in the order they will activate. Token 1 goes first. Your opponent only sees face-down tokens until each one is flipped.</p>${rows}<p><button class="primary" data-ro2="confirm">Place Order Tokens</button> <button data-ro2="peek">View battlefield</button> <button data-ro2="close">Cancel</button></p></div>`;
   }
   function onScreenClick(e) {
     const b = e.target.closest("[data-ro2]"); if (!b || !screen) return;
@@ -546,6 +555,12 @@ window.SYR_ROUNDUI = (function () {
     ctx.store.crumb("click", { orders: d.ro2, player: screen.player });
     if (d.ro2 === "reveal") screen.stage = "open";
     else if (d.ro2 === "close") { closeScreen(); return; }
+    else if (d.ro2 === "peek") screen.peek = true;
+    else if (d.ro2 === "back") {
+      // An undo while looking may have left the Orders Phase: then there is nothing to go back to.
+      if (st().phase !== "orders") { closeScreen(); return; }
+      screen.peek = false;
+    }
     else if (d.ro2 === "up" && i > 0) [o[i - 1], o[i]] = [o[i], o[i - 1]];
     else if (d.ro2 === "down" && i < o.length - 1) [o[i + 1], o[i]] = [o[i], o[i + 1]];
     else if (d.ro2 === "confirm") {
@@ -599,5 +614,5 @@ window.SYR_ROUNDUI = (function () {
     const p = deg > 45 ? M.turnPose(u, M.turnPose(u, p0, dir, 45), dir, deg - 45) : M.turnPose(u, p0, dir, deg);
     return { unit: u.id, pose: { x: p.x, y: p.y, facing: p.facing } };
   }
-  return { init, render, isOpen: () => !!screen, attackHtml, shotTarget: () => shot.target, alignPose, bumpDraft, moveBumpModel };
+  return { init, render, isOpen: () => !!screen, rerenderScreen: () => screen && renderScreen(), attackHtml, shotTarget: () => shot.target, alignPose, bumpDraft, moveBumpModel };
 })();

@@ -30,6 +30,10 @@ Every rules question and ruling from building the table is listed in [RULINGS.md
 
 **Fix found by AI vs AI (2026-12-02).** A charged Closed Order unit that turned flush in its Pile In (step 3) then slid up to 2″ away from the charger, so it could end out of contact and on top of a friendly unit. It now closes in toward the charger and stops before touching anything else.
 
+**Order Tokens and hand-over screens (2027-01-01, v0.11.132).** View battlefield on the Order Tokens screen folds it into a small bar over the board and keeps the order set so far. Against the AI, as online, there is no "Pass the device" screen, and the other side's hand and Order Tokens can't be opened.
+
+**Cards that bring mercenaries (2027-01-01, v0.11.132).** When a list has mercenary units, the cards it took them through (each card's note: it "must be one of the 3 cards in your hand") start picked in the hand screen and can't be unpicked; the AI picks them too. They show as "In effect", with nothing to play. Games saved before this version replay as they were.
+
 **Playing cards in the battle.** The Battle panel has a button for each player's hand: it opens the same pass-the-device screen as in setup. A card can be played when its own text allows (start of the Activation, Combat, Orders or Morale Phase, start of a round, end of the Orders Phase, during a phase) or, if it says nothing, at the start or end of any Phase except the End of the Round, or between two unit activations (never while a unit is mid-activation, a Melee's Combat Move is pending, or a goading choice is open). "Requires your Army Standard Bearer's / Army Musician's / Commander's unit" is checked. Cards for building the army (Supplemental Mercenaries and the like) can't be played.
 
 **Weather** cards are played only during the End of the Round by the player who had the Initiative that round, last through the next round, and replace any Weather in play. **Ongoing** cards stay in play (shown in the panel) until a player discards them when their own condition ends them.
@@ -183,7 +187,7 @@ Select a unit and choose **Standard Move**, **Run** or **Hold**. The move is pla
 - **Musician** and **Commander** special moves after a Standard Move: 1" forward, back, left or right, or one turn (Chariots and Elephants only forward or back; Open Order 1" toward or away from the enemy side). A Commander order beyond 6" (18" with a Standard Bearer) fails and gives a Run token.
 - Hits from terrain are listed as **Hits to resolve**: dice arrive with Milestone 4.
 
-Not in this milestone: Charges (Milestone 5), Flee moves (Milestone 6), the Straight Road's +2" bonus, and a measuring tape (premeasuring is against the Golden Rules; the move preview shows only your own spent and remaining inches).
+Not in this milestone: Charges (Milestone 5), Flee moves (Milestone 6), the Straight Road's +2" bonus, and a measuring tape (premeasuring is against the Golden Rules; the move preview shows only your own spent and remaining inches). For the same reason the grid, the edge rulers, the zone bands, the centre line and the pointer's position in inches show only until Round 1 starts (v0.11.132).
 
 ## Milestone 1 (setup and deployment)
 
@@ -197,7 +201,7 @@ Two players share one screen. Secret information (Command hands, cards revealed 
 4. **Command hands**: each player secretly picks 3 of their 6 cards.
 5. **Terrain features**: starting with the First Player, players take turns playing terrain cards or passing until both pass in a row. Each card's feature has its exact size and placement rule: own zone, neutral zone, within 6", flush with the board edge, and so on. Layering rules are enforced: non-ground features may not touch, and impassable features must be 1" apart. Walls and the Fossa have adjustable length (**[** **]**). **Sappers** can answer any Obstacle card, cancelling it and costing 10% of Starting Army Morale. **Spy** and **Night March** can be played before deployment.
 6. **Declarations**: each unit deploys normally, waits in Reserve (25% points limit enforced), or uses Scout or Ambush. Hidden Ravine, Vanguard, Kadesh Ambush, The Aruna Road, Teutoburg and Wagon Laager are played here. Teutoburg needs an army with no Celtic unit and only targets Germanic units. A Barbarian unit's people comes from its "Tribe" rule text (Celtic, Germanic, or neither for the Agrestēs). Byes go to the player with fewer units to deploy.
-7. **Deployment**: the First Player picks who goes first, then players alternate one unit (or a Bye) at a time. Each unit is checked before it can be confirmed: wholly in its zone, Closed Order facing straight ahead, Open Order in 1" Cohesion, no overlaps, Houndmaster 12", a held Watchtower 18", no Warmachines in Woodland.
+7. **Deployment**: the First Player picks who goes first, then players alternate one unit (or a Bye) at a time. A unit deploying normally is held inside its zone: aim or drag past the front line and it stops exactly on it (Scouts, Ambushers and Manual adjust are free; v0.11.132). Each unit is checked before it can be confirmed: wholly in its zone, Closed Order facing straight ahead, Open Order in 1" Cohesion, no overlaps, Houndmaster 12", a held Watchtower 18", no Warmachines in Woodland.
 8. **Scouts**, then **Ambushers**: outside their own zone; Scouts more than 12" from every enemy; Ambushers within 12" of an enemy (or Mago's 3" / Teutoburg's touching rule) and more than 1" away from every enemy; Muriq-Tidnim's 12". A Birdmaster reveals 2 of the opponent's unpicked cards.
 9. **After deployment**: Oblique Advance (each Closed Order unit slides up to 3" left or right) and The Serpent Array (swap two units of the same type). Then both players are ready, and Reserve units wait off the table.
 
@@ -238,7 +242,7 @@ Rounds (Orders, Activation, Combat, Morale) come in Milestone 3; movement rules 
 
 ## Game state and events
 
-**Reference menu** (top bar): the Rulebook and Army Book PDFs, the Army Book's Quick Reference and Rules Reference, and the list builder, each in a new tab.
+**Reference menu** (top bar): the Rulebook and Army Book PDFs, the Rulebook's Quick Reference, the Army Book's Rules Reference, and the list builder, each in a new tab.
 
 ### Online play (peer-to-peer)
 

@@ -218,7 +218,7 @@ window.SYR_CARDS = (function () {
     if (SYR_SETUP.SETUP_CARDS[cid]) return "A setup card (terrain or deployment)";
     if (["setup", "ready", "over"].includes(s.phase)) return "Played during the battle";
     const tm = timingOf(k);
-    if (tm.kind === "list") return "Used when building the army";
+    if (tm.kind === "list") return "Nothing to play: it already did its work when the army was built";
     const w = windowOpen(s);
     if (w) {
       if (w.player !== player) return "Waiting for the other player to respond";

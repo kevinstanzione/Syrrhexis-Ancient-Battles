@@ -6,7 +6,12 @@ window.SYR_SETUPUI = (function () {
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let ctx = null;
   let screen = null;   // { player, mate (2v2), mode: "hand" | "notice", stage: "cover" | "open", pick: [], play: { slot, targets } , notice }
-  const online = () => !!(window.SYR_NET && SYR_NET.online()), mySeat = () => (window.SYR_NET ? SYR_NET.seat() : null);
+  const online = () => !!(window.SYR_NET && SYR_NET.online());
+  // One player at this screen (online, or against the AI): nobody to hide from, so no hand-over screens,
+  // and the other side's secrets stay closed. mySeat is that player's side, or null when two share the screen.
+  const aiSeat = () => { const a = !online() && !st().teams && window.SYR_AI ? SYR_AI.playing() : null; return a === "p1" || a === "p2" ? a : null; };
+  const mySeat = () => (online() ? SYR_NET.seat() : aiSeat() ? SYR_SETUP.other(aiSeat()) : null);
+  const alone = () => online() || !!aiSeat();
 
   const st = () => ctx.st();
   // A side's name (the team's in 2v2), or one teammate's.
@@ -21,7 +26,7 @@ window.SYR_SETUPUI = (function () {
     const step = su.step, fp = s.firstPlayer;
     let body = "";
     const btn = (label, act, data, cls) => `<button class="${cls || ""}" data-su="${act}" ${Object.entries(data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ")}>${label}</button>`;
-    const handBtn = p => SU.mates(s).map(m => btn(`Open ${name(p, m)}’s hand`, "hand", m ? { player: p, mate: m } : { player: p })).join(" ");
+    const handBtn = p => alone() ? (p === mySeat() ? btn("Open your hand", "hand", { player: p }) : "") : SU.mates(s).map(m => btn(`Open ${name(p, m)}’s hand`, "hand", m ? { player: p, mate: m } : { player: p })).join(" ");
     const sides = ["p1", "p2"], everyone = sides.flatMap(p => SU.mates(s).map(m => ({ p, m })));
     const players = s.teams ? "teams" : "players";
 
@@ -48,8 +53,8 @@ window.SYR_SETUPUI = (function () {
         : `<p><b>${name(who)}</b> chooses either the Major Terrain’s type or its location.</p>${row("type")}${row("location")}`;
     }
     if (step === "hands") {
-      body += `<p>Each player secretly picks 3 of their 6 Command cards.${online() ? " Each of you picks on your own screen." : " Hand the device over for each."}</p>`;
-      everyone.forEach(({ p, m }) => { body += picked(s, p, m) ? `<p class="muted">${name(p, m)} has chosen.</p>` : (online() && p !== mySeat() ? `<p class="muted">Waiting for ${name(p)} to choose.</p>` : `<p>${btn(online() ? "Choose your hand" : `${name(p, m)}: choose your hand`, "hand", m ? { player: p, mate: m } : { player: p }, "primary")}</p>`); });
+      body += `<p>Each player secretly picks 3 of their 6 Command cards.${online() ? " Each of you picks on your own screen." : alone() ? " The AI picks its own." : " Hand the device over for each."}</p>`;
+      everyone.forEach(({ p, m }) => { body += picked(s, p, m) ? `<p class="muted">${name(p, m)} has chosen.</p>` : (alone() && p !== mySeat() ? `<p class="muted">Waiting for ${name(p)} to choose.</p>` : `<p>${btn(alone() ? "Choose your hand" : `${name(p, m)}: choose your hand`, "hand", m ? { player: p, mate: m } : { player: p }, "primary")}</p>`); });
     }
     if (step === "terrain") {
       const t = su.terrainTurn;
@@ -131,8 +136,8 @@ window.SYR_SETUPUI = (function () {
       case "strict": ctx.act("game/options", { strictMoves: d.v === "1" }); break;
       case "major": ctx.act("setup/major", { player: d.player, what: d.what, value: d.value }); break;
       case "hand":
-        // Online, each player sees only their own hand (on their own screen).
-        if (window.SYR_NET && SYR_NET.online() && d.player !== SYR_NET.seat()) { ctx.toast(`${name(d.player)}’s hand is on their screen`, true); break; }
+        // Online or against the AI, a player sees only their own hand.
+        if (alone() && d.player !== mySeat()) { ctx.toast(online() ? `${name(d.player)}’s hand is on their screen` : "The AI’s hand is secret", true); break; }
         openScreen(d.player, "hand", null, d.mate); break;
       case "norespond": ctx.act("cards/respond", { player: d.player, slot: null }); break;
       case "nowindow": ctx.act("window/pass", { player: d.player }); break;
@@ -160,15 +165,16 @@ window.SYR_SETUPUI = (function () {
 
   // ---------- Hot-seat screen ----------
   function openScreen(player, mode, notice, mate) {
-    screen = { player, mate: mate || null, mode, stage: online() ? "open" : "cover", pick: [], play: null, notice: notice || null };   // online: no hand-over screen
+    if (alone() && player !== mySeat()) return;   // the other side's secrets
+    screen = { player, mate: mate || null, mode, stage: alone() ? "open" : "cover", pick: mode === "hand" ? SU.requiredSlots(st(), player, mate) : [], play: null, notice: notice || null };   // alone at the screen: no hand-over
     renderScreen();
   }
-  function closeScreen() { screen = null; renderScreen(); ctx.render(); }
+  function closeScreen() { screen = null; renderScreen(); SYR_ROUNDUI.rerenderScreen(); ctx.render(); }   // the Order Tokens bar may be waiting underneath
 
   function renderScreen() {
     const el = $("#screen");
     if (!screen) { el.hidden = true; el.innerHTML = ""; return; }
-    el.hidden = false;
+    el.hidden = false; el.classList.remove("peek");
     const p = screen.player;
     if (screen.stage === "cover") {
       const me = name(p, screen.mate);
@@ -185,7 +191,7 @@ window.SYR_SETUPUI = (function () {
 
   function noticeHtml() {
     const n = screen.notice;
-    return `<h2>${esc(n.title)}: ${name(SU.other(screen.player))} reveals</h2><p class="muted">Two cards they did not pick. Only you see this.</p>${n.cards.map(id => cardHtml(id)).join("")}<p><button class="primary" data-sc="close">Hide and pass back</button></p>`;
+    return `<h2>${esc(n.title)}: ${name(SU.other(screen.player))} reveals</h2><p class="muted">Two cards they did not pick. Only you see this.</p>${n.cards.map(id => cardHtml(id)).join("")}<p><button class="primary" data-sc="close">${alone() ? "Close" : "Hide and pass back"}</button></p>`;
   }
 
   function handHtml() {
@@ -196,8 +202,10 @@ window.SYR_SETUPUI = (function () {
     if (!hand) {
       const n = Math.min(3, own.length);
       h += `<p>Pick ${n} card${n === 1 ? "" : "s"} for your hand. The others stay face down for the rest of the game.</p>`;
+      const req = SU.requiredSlots(s, p, mate);
+      if (req.length) h += `<p class="muted">${req.map(i => esc(cardName(c.deck[i]))).join(" and ")}: picked for you, because your army has mercenaries taken through ${req.length > 1 ? "them" : "it"}.</p>`;
       if (!own.length) h += `<p class="muted">This list has no Command deck.</p>`;
-      h += own.map(i => cardHtml(c.deck[i], { cls: screen.pick.includes(i) ? "picked" : "", actions: `<button class="small" data-sc="pick" data-i="${i}">${screen.pick.includes(i) ? "Picked ✓" : "Pick"}</button>` })).join("");
+      h += own.map(i => cardHtml(c.deck[i], { cls: screen.pick.includes(i) ? "picked" : "", actions: req.includes(i) ? `<span class="muted">Picked ✓ (required)</span>` : `<button class="small" data-sc="pick" data-i="${i}">${screen.pick.includes(i) ? "Picked ✓" : "Pick"}</button>` })).join("");
       h += `<p><button class="primary" data-sc="confirmHand" ${screen.pick.length === n ? "" : "disabled"}>Confirm hand (${screen.pick.length}/${n})</button> <button data-sc="close">Cancel</button></p>`;
       return h;
     }
@@ -215,19 +223,21 @@ window.SYR_SETUPUI = (function () {
     hand.forEach(i => {
       const rec = c.played.find(x => x.slot === i);
       const why = rec ? null : battle ? SYR_CARDS.playable(s, p, i) : SU.cardPlayable(s, p, i);
-      const tag = rec ? (rec.cancelled ? "Played, cancelled" : "Played") : "In hand";
+      const tag = rec ? (rec.cancelled ? "Played, cancelled" : "Played") : SU.isListCard(c.deck[i]) ? "In effect" : "In hand";
       const actions = rec ? "" : (why ? `<span class="muted">${esc(why)}</span>` : `<button class="small primary" data-sc="play" data-i="${i}">Play</button>`);
       h += cardHtml(c.deck[i], { tag, cls: rec ? "played" : "", actions });
     });
     const unpicked = own.filter(i => !hand.includes(i));
-    if (unpicked.length) h += `<h3>Not picked</h3>` + unpicked.map(i => cardHtml(c.deck[i], { cls: "down", tag: c.revealed.includes(i) ? "Revealed to opponent" : "Face down" })).join("");
+    // Closed by default, so the hand and the button to close it fit without scrolling.
+    if (unpicked.length) h += `<p><button class="small" data-sc="others" aria-expanded="${!!screen.others}">${screen.others ? "Hide" : "Show"} the ${unpicked.length} card${unpicked.length === 1 ? "" : "s"} not picked</button></p>`;
+    if (unpicked.length && screen.others) h += unpicked.map(i => cardHtml(c.deck[i], { cls: "down", tag: c.revealed.includes(i) ? "Revealed to opponent" : "Face down" })).join("");
     // What this player has learned about the opponent's unpicked cards.
     const oc = s.players[SU.other(p)].cards;
     const seen = [];
     c.played.filter(x => x.revealed).forEach(x => x.revealed.forEach(i => seen.push(oc.deck[i])));
     su.birdmaster.filter(bm => bm.player === p).forEach(bm => bm.revealed.forEach(i => seen.push(oc.deck[i])));
     if (seen.length) h += `<h3>Seen from ${name(SU.other(p))}’s unpicked cards</h3>` + seen.map(id => cardHtml(id, { cls: "down" })).join("");
-    h += `<p><button class="primary" data-sc="close">Hide and pass back</button></p>`;
+    h += `<p><button class="primary" data-sc="close">${alone() ? "Close" : "Hide and pass back"}</button></p>`;
     return h;
   }
 
@@ -257,8 +267,10 @@ window.SYR_SETUPUI = (function () {
     switch (d.sc) {
       case "reveal": screen.stage = "open"; break;
       case "close": closeScreen(); return;
+      case "others": screen.others = !screen.others; break;
       case "pick": {
         const i = +d.i, n = Math.min(3, SU.mateSlots(s, p, screen.mate).length);
+        if (SU.requiredSlots(s, p, screen.mate).includes(i)) break;
         if (screen.pick.includes(i)) screen.pick = screen.pick.filter(x => x !== i); else if (screen.pick.length < n) screen.pick.push(i);
         break;
       }

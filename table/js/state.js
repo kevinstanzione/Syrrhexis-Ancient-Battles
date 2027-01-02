@@ -93,7 +93,7 @@ window.SYR_STATE = (function () {
   const getUnit = (s, id) => { const u = s.units[id]; need(u, `No unit "${id}"`); return u; };
   const num = v => typeof v === "number" && isFinite(v);
 
-  const armySummary = (a, list) => ({ armyId: a.armyId, armyName: a.armyName, listName: a.listName, size: a.size, points: a.points, bid: a.bid, startMorale: a.startMorale, morale: a.startMorale, deck: a.deck, warnings: a.warnings, skipped: a.skipped, sourceList: list });
+  const armySummary = (a, list) => ({ armyId: a.armyId, armyName: a.armyName, listName: a.listName, size: a.size, points: a.points, bid: a.bid, startMorale: a.startMorale, morale: a.startMorale, deck: a.deck, ...(a.required && a.required.length ? { required: a.required } : {}), warnings: a.warnings, skipped: a.skipped, sourceList: list });
   // 2v2: the team's army, once both teammates have one. Points, Starting Army Morale and Command
   // decks are added together (deck slots: teammate a's cards first, then b's).
   function teamArmy(pl) {

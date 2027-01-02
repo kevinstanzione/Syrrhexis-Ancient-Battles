@@ -6,6 +6,18 @@ Versions follow `MAJOR.MINOR.PATCH`. Before public release the major number stay
 - **MINOR** (0.2.x → 0.3.0): new armies, units, command cards or builder features.
 - **MAJOR** (0.x → 1.0.0): public release, or a rules change that breaks old lists.
 
+## 0.57.5 — 2027-01-01
+
+- **All of Mankind:** the card no longer adds "including Hastin taken through King of Kings". Units taken through King of Kings already have the Mercenary rule, so nothing changes in play.
+- **Table:** a card that brought mercenaries into your army (King of Kings, Numerī, Lord of Asia, Treaties of Esarhaddon, Carthaginian Silver, Supplemental Mercenaries) is now picked for your hand automatically, as its note requires.
+- **Table:** against the AI there are no "Pass the device" screens, and the AI's cards and Order Tokens stay secret.
+- **Table:** the Order Tokens screen has a View battlefield button that keeps the order set so far.
+- **Table:** the cards you didn't pick are folded away behind a button on the hand screen.
+- **Table:** a unit deploying normally is held inside its deployment zone, so you can push it right up to the front line.
+- **Table:** the grid, edge measurements, zone bands, centre line and pointer position in inches disappear when Round 1 starts.
+- **Table:** the Reference menu's PDF links open in the browser again, and Quick reference opens the Rulebook at that page.
+- Both PDFs are rebuilt.
+
 ## 0.57.4 — 2026-12-31
 
 - **Rulebook:** new text explains weapons that list their own number of attacks, such as "2 Attacks" or "1 attack per Crewman, plus 1". Each model makes that many instead of one. The digital table already played it this way. This is part of Rulebook 1.3, with a matching line in the Quick Reference.

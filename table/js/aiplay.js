@@ -1397,9 +1397,9 @@ window.SYR_AIPLAY = (function () {
     if (step === "hands") {
       // Command card play comes later: pick the first cards (AI-MODE.md: AI lists get AI-friendly decks).
       for (const p of ["p1", "p2"]) if (mine(p) && !s.players[p].cards.hand) {
-        // Cards it knows how to play first (AI-CARDS.md), then the rest in deck order.
-        const deck = s.players[p].cards.deck, n = Math.min(3, deck.length);
-        const order = deck.map((cid, i) => i).sort((a, b) => easyCard(deck[b]) - easyCard(deck[a]) || a - b);
+        // Cards its mercenaries need, then cards it knows how to play (AI-CARDS.md), then the rest in deck order.
+        const deck = s.players[p].cards.deck, n = Math.min(3, deck.length), req = SYR_SETUP.requiredSlots(s, p);
+        const order = deck.map((cid, i) => i).sort((a, b) => req.includes(b) - req.includes(a) || easyCard(deck[b]) - easyCard(deck[a]) || a - b);
         return [{ type: "cards/pickHand", payload: { player: p, hand: order.slice(0, n) }, say: "picks its hand" }];
       }
       return null;

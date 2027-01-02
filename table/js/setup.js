@@ -78,11 +78,29 @@ window.SYR_SETUP = (function () {
     return bad ? `${only} army only: your army includes ${bad.name}, a ${other} unit` : null;
   }
 
+  // Deck slots that must be in the hand: cards that brought mercenary units into the army. Games saved
+  // before v0.11.132 have none recorded, so they replay as they were played.
+  function requiredSlots(s, p, mate) {
+    const pl = s.players[p], army = mate ? pl.members[mate].army : pl.army, own = mateSlots(s, p, mate);
+    return ((army && army.required) || []).map(i => own[i]).slice(0, Math.min(3, own.length));
+  }
+  // A legal hand: the required cards, then the first others in deck order (AI vs AI and the tests).
+  function defaultHand(s, p, mate) {
+    const own = mateSlots(s, p, mate), req = requiredSlots(s, p, mate);
+    return req.concat(own.filter(i => !req.includes(i))).slice(0, Math.min(3, own.length));
+  }
+  const isListCard = cid => { const k = card(cid); return !!(k && k.mercs); };
+  function needRequired(s, p, mate, hand) {
+    const miss = requiredSlots(s, p, mate).find(i => !hand.includes(i));
+    need(miss == null, miss != null && `${card(s.players[p].cards.deck[miss]).name} must be in the hand: the army has mercenaries taken through it`);
+  }
+
   function cardPlayable(state, player, slot) {
     const pl = state.players[player], cid = pl.cards.deck[slot], def = SETUP_CARDS[cid];
     if (!pl.cards.hand || !pl.cards.hand.includes(slot)) return "Not in your hand";
     if (pl.cards.played.some(x => x.slot === slot)) return "Already played";
     const pp = peopleProblem(state, player, cid); if (pp) return pp;
+    if (isListCard(cid)) return "Nothing to play: it already did its work when the army was built";
     if (!def) return "Not a setup card; it is played during the battle";
     const s = state.setup;
     if (def.when === "response") return "Only played in response to an Obstacle card";
@@ -108,6 +126,14 @@ window.SYR_SETUP = (function () {
   const neutral = state => ({ x0: 0, y0: state.board.deployDepth, x1: state.board.w, y1: state.board.h - state.board.deployDepth });
   const boardRect = state => ({ x0: 0, y0: 0, x1: state.board.w, y1: state.board.h });
   const wholly = (polys, r) => polys.every(p => p.every(q => q.x >= r.x0 - EPS && q.x <= r.x1 + EPS && q.y >= r.y0 - EPS && q.y <= r.y1 + EPS));
+  // How far to slide footprints so they lie wholly inside r (0 on an axis where they don't fit).
+  function shiftInto(polys, r) {
+    const slide = (k, lo, hi) => {
+      const v = polys.flatMap(p => p.map(q => q[k])), a = Math.min(...v), b = Math.max(...v);
+      return b - a > hi - lo + EPS ? 0 : a < lo ? lo - a : b > hi ? hi - b : 0;
+    };
+    return { dx: slide("x", r.x0, r.x1), dy: slide("y", r.y0, r.y1) };
+  }
   const anyPartIn = (polys, r) => polys.some(p => G.polysOverlap(p, rectPoly(r)));
   const minDist = (A, B) => { let d = Infinity; A.forEach(a => B.forEach(b => { d = Math.min(d, G.polyDistance(a, b)); })); return d; };
 
@@ -375,6 +401,7 @@ window.SYR_SETUP = (function () {
         c.picks = c.picks || { a: null, b: null };
         need(!c.picks[p.mate], "Hand already chosen");
         need(Array.isArray(p.hand) && p.hand.length === k && new Set(p.hand).size === k && p.hand.every(i => own.includes(i)), `Pick ${k} different cards from your own deck`);
+        needRequired(s, p.player, p.mate, p.hand);
         c.picks[p.mate] = p.hand.slice().sort((a, b) => a - b);
         if (c.picks.a && c.picks.b) c.hand = c.picks.a.concat(c.picks.b);
         if (s.players.p1.cards.hand && s.players.p2.cards.hand) { s.setup.step = "terrain"; s.setup.terrainTurn = s.firstPlayer; s.setup.passes = 0; }
@@ -383,6 +410,7 @@ window.SYR_SETUP = (function () {
       const n = Math.min(3, c.deck.length);
       need(!c.hand, "Hand already chosen");
       need(Array.isArray(p.hand) && p.hand.length === n && new Set(p.hand).size === n && p.hand.every(i => i >= 0 && i < c.deck.length), `Pick ${n} different cards`);
+      needRequired(s, p.player, null, p.hand);
       c.hand = p.hand.slice().sort((a, b) => a - b);
       if (s.players.p1.cards.hand && s.players.p2.cards.hand) { s.setup.step = "terrain"; s.setup.terrainTurn = s.firstPlayer; s.setup.passes = 0; }
     },
@@ -571,8 +599,8 @@ window.SYR_SETUP = (function () {
   const OWN_TOKENS = "In 2v2, choose units of the same player: each teammate has their own Order Tokens";
 
   return {
-    OWN_TOKENS, STEP_TITLES, SETUP_CARDS, handlers, mates, whoName, commander, slotMate, mateSlots, other, card, cardPlayable, grantTargets, people, peopleProblem,
-    zone, neutral, makeFeature, checkFeature, hardProblems, deployProblems, findSpot, cohesion,
+    OWN_TOKENS, STEP_TITLES, SETUP_CARDS, handlers, mates, whoName, commander, slotMate, mateSlots, other, card, cardPlayable, requiredSlots, defaultHand, isListCard, grantTargets, people, peopleProblem,
+    zone, neutral, shiftInto, makeFeature, checkFeature, hardProblems, deployProblems, findSpot, cohesion,
     reserveCheck, toPlace, modeOf, unitMoveAllowed, unitsOf
   };
 })();
