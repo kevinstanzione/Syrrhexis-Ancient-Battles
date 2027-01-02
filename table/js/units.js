@@ -117,6 +117,15 @@ window.SYR_UNITS = (function () {
     });
   }
 
+  // The named abilities unit u has from its unit type: { name: text } (rules.js typeAbilities).
+  function typeAbilities(u) {
+    const A = (window.NHB_RULES || {}).typeAbilities || {}, closed = u.order === "closed", t = u.type;
+    const out = Object.assign({}, /^Light (Warrior|Cavalry)$/.test(t) && closed ? A.Light : null, /Cavalry$/.test(t) ? A.Cavalry : null, /Warmachine$/.test(t) ? A.Warmachine : null, A[t === "Cavalry" ? "" : t]);
+    if (!closed) delete out["Mounted Fire"];
+    if ((u.stats.custom || {})["Kikkuli's Horses"]) delete out["Wheeled Vehicle"];
+    return out;
+  }
+
   // Build one table unit. `x` is the row NHB.summarize returns for this list entry.
   // mate: which teammate ("a" or "b") commands it, in a 2v2 game only.
   function buildUnit(x, owner, index, mate) {
@@ -296,5 +305,5 @@ window.SYR_UNITS = (function () {
 
   // War engines (Warmachines): can't be Bumped, Pushed or moved through; only their Engineers can.
   function enginePolys(unit) { return unit.status === "table" && unit.isWarmachine ? unit.models.filter(m => m.kind === "engine" && m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing)) : []; }
-  return { enginePolys, buildArmy, renumberTeam, layoutOpen, trayModelPoses, footprints, centre, baseMM, armyById, carries, kitLabels, kitMain };
+  return { typeAbilities, enginePolys, buildArmy, renumberTeam, layoutOpen, trayModelPoses, footprints, centre, baseMM, armyById, carries, kitLabels, kitMain };
 })();

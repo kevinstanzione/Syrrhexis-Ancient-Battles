@@ -3351,6 +3351,19 @@
     return null;
   });
 
+  test("Unit panel: every unit type shows its own abilities", ok => {
+    const want = { "Warrior": "", "Skirmishing Warrior": "", "Light Warrior": "Change to Open Order", "Cavalry": "Momentum, Toughness, Mounted Fire", "Skirmishing Cavalry": "Momentum, Toughness",
+      "Light Cavalry": "Change to Open Order, Momentum, Toughness, Mounted Fire", "Chariot": "Momentum, Mounted Fire, Protected Platform, Stable Firing, Wheeled Vehicle",
+      "Elephant": "Great Toughness, Stable Firing, Elevated Crew, Anxious, Momentum, Furious", "Light Warmachine": "Crewed, Protected Engine, One Shot, Light Warmachine" };
+    for (const [type, list] of Object.entries(want)) {
+      const u = { type, order: /^Skirmishing|Warmachine/.test(type) ? "open" : "closed", stats: { custom: {} } }, got = Object.keys(U.typeAbilities(u)).join(", ");
+      ok(got === list, `${type}: ${list || "none"}`, got);
+      if (/^Light (Warrior|Cavalry)/.test(type)) { const loose = Object.keys(U.typeAbilities(Object.assign({}, u, { order: "open" }))); ok(!loose.includes("Change to Open Order") && !loose.includes("Mounted Fire"), `${type} in Open Order: no Closed Order abilities`, loose.join(", ")); }
+    }
+    ok(!U.typeAbilities({ type: "Chariot", order: "closed", stats: { custom: { "Kikkuli's Horses": "x" } } })["Wheeled Vehicle"], "Kikkuli's Horses: no Wheeled Vehicle");
+    return null;
+  });
+
   test("Command hands: a card that brought mercenaries must be picked", ok => {
     const persia = { name: "T", armyId: "persia", size: 2000, commands: ["all-of-mankind", "feigned-flight", "hammer-and-anvil", "persian-mercenaries", "staggering-impact", "supplemental-mercenaries"], units: [] };
     const req = units => U.buildArmy(Object.assign({}, persia, { units }), "p1").required.join();

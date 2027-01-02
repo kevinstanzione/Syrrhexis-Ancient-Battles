@@ -99,6 +99,41 @@ window.NHB_RULES = {
     "Chariots": "Health 1 per driver, crewman and horse; Unit Strength 1 per driver and crewman, 2 per horse. Momentum (as Cavalry). Mounted Fire (as Cavalry). Protected Platform: +1 Armor, using the crew's armor, not the driver's. Stable Firing: may shoot with a Run or Flee token at -2 Accuracy (not after attempting a Rally). Wheeled Vehicle: move 1” between turns in the same direction (2” with 3+ animals), 2” between turns in opposite directions (3” with 3+ animals).",
     "Warmachines": "Engineers are Open Order models within 1” of their war engine. Health 1 per Engineer; Unit Strength 1 per Engineer plus 3 for a Light, 5 for a Heavy or 7 for a Massive war engine. Crewed: the engine moves or shoots only with 2+ Engineers within 1”. Protected Engine: attacks target the Engineers; the unit cannot be Bumped and the engine cannot be Pushed or moved through; if the Engineers are Pushed, the engine is left behind, abandoned. One Shot: the engine makes only its profile's attacks, however many Engineers crew it. If every Engineer is destroyed or fleeing, the engine is abandoned, and at the end of the game its owner loses whatever is left of the unit's Contribution; Engineers without an engine can recover it. Light Warmachines may move and shoot in the same activation but cannot Run or Charge. Heavy Warmachines may move or shoot in an activation, not both, and cannot Run or Charge. Massive Warmachines cannot move once deployed.",
     "Elephants": "Health 6 per elephant; Unit Strength 1 per mahout and crewman, 12 per elephant. Great Toughness: Armor 3, ignoring crew armor. Stable Firing. Elevated Crew: ignores Firing Angle. Anxious: double Army Morale lost to Suppression; they cannot Rally themselves, and only other Elephant units can Rally them. Furious: at Half Strength gains Stampede and Suicidal (Suicidal already covers the Damage that got it there). Momentum: +1 Strength while it has a Charge token."
+  },
+  // The named abilities each unit type has (Rulebook, Unit Types), one by one, for the table's unit panel.
+  // Collision, Exposed Flanks and Evasion are already in each unit's own rules.
+  typeAbilities: {
+    "Light": {
+      "Change to Open Order": "During its activation, this unit may spend half of its Move Allowance to leave its tray and become Open Order. It cannot return to Closed Order."
+    },
+    "Cavalry": {
+      "Momentum": "While this unit has a Charge token, it gains an additional +1 Strength. Lost whenever the Charge token's own +1 Strength is.",
+      "Toughness": "+1 Armor.",
+      "Mounted Fire": "In Closed Order, may shoot at any target outside its rear arc, instead of only into its front arc."
+    },
+    "Chariot": {
+      "Momentum": "While this unit has a Charge token, it gains an additional +1 Strength. Lost whenever the Charge token's own +1 Strength is.",
+      "Mounted Fire": "In Closed Order, may shoot at any target outside its rear arc, instead of only into its front arc.",
+      "Protected Platform": "+1 Armor. Uses the armor shared by all of the crewmen, ignoring the driver's. With no crewmen, uses the driver's armor.",
+      "Stable Firing": "With a Run or Flee token, may still shoot, at -2 Accuracy. A Fleeing unit that attempted to Rally this activation may not shoot.",
+      "Wheeled Vehicle": "Must move 1” between consecutive turns in the same direction (2” with 3+ pulling animals), and 2” between consecutive turns in alternate directions (3” with 3+ pulling animals)."
+    },
+    "Elephant": {
+      "Great Toughness": "Armor Value is always 3. Ignores the armor of its mahout and crewmen, and no other armor or Armor modifier changes it. Effects that modify Armor Saves, such as Sunder (X), still apply.",
+      "Stable Firing": "With a Run or Flee token, may still shoot, at -2 Accuracy. Not if it attempted to Rally itself this activation.",
+      "Elevated Crew": "Ignores Firing Angle: its crew may shoot in any direction.",
+      "Anxious": "Loses double the Army Morale from Suppression. Cannot Rally itself: only another Elephant unit can Rally it.",
+      "Momentum": "While this unit has a Charge token, it gains an additional +1 Strength. Lost whenever the Charge token's own +1 Strength is.",
+      "Furious": "On reaching Half Strength, gains Stampede and Suicidal at once. Suicidal already covers the Damage that got it there, so even a unit Eradicated by a single blow stays until the end of the Combat Phase, and still strikes if it has not yet."
+    },
+    "Warmachine": {
+      "Crewed": "The war engine can only move or shoot while at least 2 of its Engineers are within 1” of it.",
+      "Protected Engine": "Attacks are made against the Engineers, never the war engine. The unit cannot be Bumped, and the engine cannot be Pushed or moved through. If the Engineers are Pushed, the engine stays where it is, abandoned, and they may recover it.",
+      "One Shot": "The war engine makes only the attacks on its weapon's profile, however many Engineers crew it. Special Characters never add to its shooting, but still add their attacks in Melee."
+    },
+    "Light Warmachine": { "Light Warmachine": "May move and shoot in the same activation, but cannot Run or Charge." },
+    "Heavy Warmachine": { "Heavy Warmachine": "May either move or shoot in an activation, not both, and cannot Run or Charge." },
+    "Massive Warmachine": { "Massive Warmachine": "Cannot move once it has been deployed." }
   }
 };
 if (typeof module !== "undefined") module.exports = window.NHB_RULES;

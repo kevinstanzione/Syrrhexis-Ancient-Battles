@@ -416,7 +416,8 @@
     const formation = u.order === "closed" ? `${u.ranks} ranks of ${u.files}` : `${u.models.filter(m => m.kind !== "engine").length} models, Open Order`;
     const custom = s.custom || {};
     const rules = u.order === "open" ? s.rules.filter(r => r !== "Collision" && r !== "Exposed Flanks") : s.rules;
-    const tags = [...rules, ...Object.keys(custom), ...s.chars];
+    const byType = U.typeAbilities(u);
+    const tags = [...new Set([...rules, ...Object.keys(byType), ...Object.keys(custom), ...s.chars])];
     const granted = (u.grants || []).map(g => `${g.rule} (from ${SU.card(g.card) ? SU.card(g.card).name : g.card})`);
     $("#info").innerHTML = `
       <h2>${armyChip(u.owner, st().teams ? u.mate : "")}${esc(u.name)}</h2>
@@ -433,7 +434,7 @@
       <table class="wpn"><tr><th>Weapon</th><th>L/R</th><th>Acc</th><th>Str</th><th>Ability</th></tr>
         ${Object.entries(s.weapons).map(([n, w]) => `<tr><td>${esc(n)}</td><td>${esc(w.length)}</td><td>${esc(w.accuracy)}</td><td>${esc(w.strength)}</td><td title="${esc(abilityText(w.ability))}" class="${(RULES.weaponPatterns || []).some(([re]) => re.test(w.ability || "")) ? "hastip" : ""}">${esc(w.ability)}</td></tr>`).join("")}</table>
       ${kitPanel(u)}
-      <div class="tags">${tags.map(t => `<span title="${esc(custom[t] || ruleText(t) || "See the rulebook")}">${esc(t)}</span>`).join("")}</div>
+      <div class="tags">${tags.map(t => `<span title="${esc(custom[t] || byType[t] || ruleText(t) || "See the rulebook")}">${esc(t)}</span>`).join("")}</div>
       ${granted.length ? `<div class="kv">Granted: ${(u.grants || []).map((g, i) => `<b title="${esc(ruleText(g.rule) || "See the card")}">${esc(granted[i])}</b>`).join(", ")}</div>` : ""}
       <div class="kv">Armor: <b>${esc([s.body, s.shield, s.barding].filter(Boolean).join(", ") || "none")}</b></div>
       ${(s.armor.notes || []).map(n => `<div class="kv muted">${esc(n)}</div>`).join("")}
