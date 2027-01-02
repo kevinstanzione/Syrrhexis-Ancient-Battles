@@ -341,6 +341,19 @@
         ${a ? `<div class="army-sum"><span><b>${a.points}</b> pts</span><span>Shared Army Morale <b>${a.morale}</b>/${a.startMorale}</span><span>${units.filter(u => u.status === "table").length}/${units.length} on table</span></div>` : `<p class="muted">Waiting for both teammates’ lists.</p>`}
       </section>`;
   }
+  // In the battle a roster row shows the unit's tokens (the board's own list, so a face-down Order Token
+  // stays secret) and its Health left.
+  const TOKEN_NAMES = { R: "Run token", C: "Charge token", H: "Hold token", F: "Flee token" };
+  const CAT_NAMES = { weakened: "Weakened", half: "Half Strength", mass: "Mass Casualties" };
+  function battleState(u) {
+    if (u.status === "removed") return `<span class="st" title="${esc(u.removedWhy || "")}">removed</span>`;
+    const toks = u.status !== "table" ? "" : R.tokenList(u).map(([txt, col, kind]) => {
+      const what = kind === "order" ? (txt ? `Order Token ${txt}` : "Order Token, face down") : kind === "break" ? `${txt} Break Token${txt === "1" ? "" : "s"}` : TOKEN_NAMES[txt];
+      return `<i class="tok ${kind || "action"}" style="background:${col}" title="${esc(what)}" role="img" aria-label="${esc(what)}">${esc(txt)}</i>`;
+    }).join("");
+    const hp = u.stats.health.hp, left = Math.max(0, hp - u.damage), cat = CAT_NAMES[u.healthCat];
+    return `${toks ? `<span class="toks">${toks}</span>` : ""}${u.status === "reserve" ? `<span class="st">reserve</span>` : ""}<span class="hp${cat ? ` ${u.healthCat}` : ""}" title="${left} of ${hp} Health left${cat ? `: ${cat}` : ""}">${left}/${hp}</span>`;
+  }
   function playerPanel(s, side, mate) {
       const step = s.setup.step, pl = mate ? side.members[mate] : side, a = pl.army;
       const units = s.unitOrder.map(id => s.units[id]).filter(u => u.owner === side.id && (!mate || u.mate === mate));
@@ -354,10 +367,10 @@
           : (s.phase === "setup" && s.setup.step !== "armies" && mode !== "deploy" ? `<span class="st">${mode}</span>` : "");
         const orderOk = u.canChooseOrder && (u.status !== "table" || (s.setup.pending === u.id && u.order === "closed") || manual);
         return `<li data-unit="${u.id}" class="${u.status} ${selection === u.id ? "sel" : ""} ${placing && placing.unitId === u.id ? "placing" : ""} ${s.setup.pending === u.id ? "pending" : ""}">
-            <span class="nm" title="${esc(u.desc)}">${esc(u.name)}</span>
-            ${u.canChooseOrder ? `<button class="small ord" data-act="order" data-unit="${u.id}" ${orderOk ? "" : "disabled"} title="Closed or Open Order">${u.order === "closed" ? "Closed" : "Open"}</button>` : ""}
+            <span class="nm" title="${esc([u.name, u.desc].filter(Boolean).join(" · "))}">${esc(u.name)}</span>
+            ${u.canChooseOrder && (!s.round || (orderOk && u.status !== "removed")) ? `<button class="small ord" data-act="order" data-unit="${u.id}" ${orderOk ? "" : "disabled"} title="Closed or Open Order">${u.order === "closed" ? "Closed" : "Open"}</button>` : ""}
             ${declareSel}
-            <span class="st">${u.status === "table" ? (s.setup.pending === u.id ? "placing" : "placed") : u.status === "reserve" ? "reserve" : ""}</span></li>`;
+            ${s.round ? battleState(u) : `<span class="st">${u.status === "table" ? (s.setup.pending === u.id ? "placing" : "placed") : u.status === "reserve" ? "reserve" : ""}</span>`}</li>`;
       }).join("");
       return `<section class="panel player${mate ? " mate" : ""}" data-player="${side.id}"${mate ? ` data-mate="${mate}"` : ""}>
         <h2>${armyChip(side.id, mate)}<input class="name" data-act="rename" value="${esc(pl.name)}" aria-label="Player name">${!mate && s.firstPlayer === pl.id ? `<small title="First Player">1st</small>` : ""}</h2>

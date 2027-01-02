@@ -89,6 +89,15 @@ h2 .chip { width: 0.75rem; height: 0.75rem; border-radius: 0.1875rem; display: i
 .roster .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .roster .st { font-size: 0.6875rem; color: var(--muted); }
 .roster li.table .st { color: var(--verdigris); }
+.roster .hp { font-size: 0.75rem; font-variant-numeric: tabular-nums; min-width: 2.375rem; text-align: right; color: var(--muted); }
+.roster .hp.weakened { color: #c08a1e; }
+.roster .hp.half, .roster .hp.mass { color: #d2553f; font-weight: 600; }
+/* The board's tokens (render.js): square Order Token, round Action Token, triangular Break Tokens. */
+.roster .toks { display: flex; gap: 0.125rem; flex: none; }
+.roster .tok { flex: none; width: 1.0625rem; height: 1.0625rem; display: inline-flex; align-items: center; justify-content: center; font-size: 0.625rem; font-style: normal; font-weight: 700; line-height: 1; color: #fff; border-radius: 50%; }
+.roster .tok.order { border-radius: 0.125rem; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55); }
+.roster .tok.break { border-radius: 0; width: 1.1875rem; clip-path: polygon(50% 0, 100% 100%, 0 100%); align-items: flex-end; }
+.roster li.removed .nm { text-decoration: line-through; opacity: .6; }
 .roster .ord { font-size: 0.6875rem; padding: 0 0.3125rem; }
 
 /* Unit info */

@@ -30,6 +30,8 @@ Every rules question and ruling from building the table is listed in [RULINGS.md
 
 **Fix found by AI vs AI (2026-12-02).** A charged Closed Order unit that turned flush in its Pile In (step 3) then slid up to 2″ away from the charger, so it could end out of contact and on top of a friendly unit. It now closes in toward the charger and stops before touching anything else.
 
+**Rosters in the battle (2027-01-01, v0.11.136).** From Round 1 each roster row shows the unit's tokens, as on the board (Order Tokens stay face down until flipped), and its Health left out of its total, colored once it is Weakened or worse. Destroyed units are crossed out.
+
 **Order Tokens and hand-over screens (2027-01-01, v0.11.132).** View battlefield on the Order Tokens screen folds it into a small bar over the board and keeps the order set so far. Against the AI, as online, there is no "Pass the device" screen, and the other side's hand and Order Tokens can't be opened.
 
 **Cards that bring mercenaries (2027-01-01, v0.11.132).** When a list has mercenary units, the cards it took them through (each card's note: it "must be one of the 3 cards in your hand") start picked in the hand screen and can't be unpicked; the AI picks them too. They show as "In effect", with nothing to play. Games saved before this version replay as they were.

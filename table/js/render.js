@@ -540,5 +540,5 @@ window.SYR_RENDER = (function () {
     ctx.restore();
   }
 
-  return { createCamera, toScreen, toBoard, fit, zoomAt, draw, unitColor, army };
+  return { createCamera, toScreen, toBoard, fit, zoomAt, draw, unitColor, army, tokenList };
 })();
