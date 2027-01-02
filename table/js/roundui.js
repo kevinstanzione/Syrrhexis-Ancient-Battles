@@ -162,8 +162,8 @@ window.SYR_ROUNDUI = (function () {
     // The last few attacks this round, with every die.
     const recent = (s.combatLog || []).filter(r => r.round === s.round && r.kind !== "melee").slice(-3).reverse();
     const charges = (s.chargeLog || []).filter(r => r.round === s.round).slice(-2).reverse();
-    if (charges.length && s.phase === "activation" && !t.shooting) body += `<div class="who"><b>Recent charges</b>${charges.map(r => chargeHtml(s, r)).join("")}</div>`;
-    if (recent.length && !t.shooting && s.phase !== "combat") body += `<div class="who"><b>Recent attacks</b>${recent.map(r => attackHtml(s, r)).join("")}</div>`;
+    if (charges.length && s.phase === "activation" && !t.shooting) body += `<div class="who in-log"><b>Recent charges</b>${charges.map(r => chargeHtml(s, r)).join("")}</div>`;
+    if (recent.length && !t.shooting && s.phase !== "combat") body += `<div class="who in-log"><b>Recent attacks</b>${recent.map(r => attackHtml(s, r)).join("")}</div>`;
     el.innerHTML = body;
     return true;
   }
@@ -328,7 +328,7 @@ window.SYR_ROUNDUI = (function () {
         h += `<p><button class="primary" data-ro="resolve" data-melee="${m.id}">Resolve Melee</button></p></div>`;
       } else h += `<p>All Melees are resolved.</p><p><button class="primary" data-ro="advance">Continue to the Morale Phase</button></p>`;
     }
-    if (last) h += `<div class="who"><b>Last Melee</b>${meleeHtml(s, last)}</div>`;
+    if (last) h += `<div class="who in-log"><b>Last Melee</b>${meleeHtml(s, last)}</div>`;
     if (cb.lastMove && cb.lastMove.forced) h += `<div class="kv muted">Fleeing winner${cb.lastMove.moves.length > 1 ? "s" : ""} must Withdraw as far as possible: ${cb.lastMove.moves.map(x => `${esc(s.units[x.unit].name)} ${fmt(x.dist)}\u2033`).join(", ")}</div>`;
     else if (cb.lastMove && cb.lastMove.kind !== "none") { const lm = cb.lastMove; h += `<div class="kv muted">Combat Move: ${esc(s.units[lm.unit] ? s.units[lm.unit].name : "")} ${lm.kind}${lm.target ? ` ${esc(s.units[lm.target].name)}` : ""} ${fmt(lm.dist)}\u2033${lm.followUp ? `, followed up ${fmt(lm.followUp)}\u2033` : ""}${lm.breakTokens ? ` · ${lm.breakTokens} Break Tokens (couldn't move 1\u2033)` : ""}</div>`; }
     return h;
@@ -340,16 +340,21 @@ window.SYR_ROUNDUI = (function () {
     const given = foes.reduce((a, f) => a + (+sp[f.id] || 0), 0);
     return `<span class="muted"> ${total} attacks:</span>${foes.map(f => `<label class="tick">→ ${esc(f.name)} <input type="number" min="0" max="${total}" step="1" style="width:3.5em" data-mel="split" data-melee="${mid}" data-unit="${u.id}" data-foe="${f.id}" value="${+sp[f.id] || 0}"></label>`).join("")}${given !== total ? ` <small class="bad">(${given} of ${total} given)</small>` : ""}`;
   }
-  function meleeHtml(s, rec) {
+  function strikesHtml(s, strikes) {
     const nm = id => esc(s.units[id] ? s.units[id].name : id);
     let h = "";
-    rec.strikes.forEach(r => {
+    strikes.forEach(r => {
       if (r.weapon === "Collision") { h += `<div class="atk"><b>${nm(r.unit)}</b> Collision → ${nm(r.target)}: ${r.collisionHits} hits at Strength ${r.strength}. ${woundSave(r)}</div>`; return; }
       const am = (r.accMods || []).map(m => `${m.label} ${m.v > 0 ? "+" : ""}${m.v}`).join(", "), sm = (r.strMods || []).map(m => `${m.label} ${m.v > 0 ? "+" : ""}${m.v}`).join(", ");
       h += `<div class="atk"><b>${nm(r.unit)}</b> → ${nm(r.target)} with ${esc(r.weapon)} (Length ${r.length})
         <div class="kv muted">${r.attacks} attacks${r.firstBlood ? ` (First Blood −${r.firstBlood})` : ""} · Accuracy ${r.accuracy}${am ? ` (${esc(am)})` : ""} · Strength ${r.strength}${sm ? ` (${esc(sm)})` : ""}${r.phalanx ? " · Phalanx −1 per die" : ""}${(r.saveNotes || []).length ? ` · saves ${esc(r.saveNotes.join(", "))}` : ""}</div>
         <div class="kv">To hit ${r.hitNeed}+${r.hitTable.gain ? ` (${r.hitTable.gain > 0 ? "Gain" : "Lose"} ${Math.abs(r.hitTable.gain)})` : ""}: ${dice(r.hitDice, r.hitNeed)} → <b>${r.hits}</b>${r.suppression ? ` · Suppression ${r.suppression}` : ""}</div>${woundSave(r)}</div>`;
     });
+    return h;
+  }
+  function meleeHtml(s, rec) {
+    const nm = id => esc(s.units[id] ? s.units[id].name : id);
+    let h = strikesHtml(s, rec.strikes);
     h += `<div class="kv">Damage: ${name("p1")} ${rec.sideDamage.p1}, ${name("p2")} ${rec.sideDamage.p2} · <b>${name(rec.winner)} wins</b>${rec.tieBroken ? " (tie: first in Initiative)" : ""}</div>`;
     (rec.results || []).forEach(res => { const x = resultHtml(res); if (x) h += `<div class="kv">${nm(res.unit)}: </div>${x}`; });
     return h;
@@ -392,13 +397,34 @@ window.SYR_ROUNDUI = (function () {
     const nm = id => esc(s.units[id] ? s.units[id].name : id);
     if (r.kind === "hit") return `<div class="atk"><b>${nm(r.target)}</b> takes ${r.givenHits} hit${r.givenHits > 1 ? "s" : ""} at Strength ${r.strength} (${esc(r.why)}). ${woundSave(r)}${resultHtml(r.result)}</div>`;
     if (r.failed) return `<div class="atk"><b>${nm(r.shooter)}</b> shot at <b>${nm(r.target)}</b> with ${esc(r.weapon)}: <span class="bad">${esc(r.failed)}</span>. The shot is lost.</div>`;
-    const pl = r.plan || {}, mods = (pl.mods || []).map(m => `${m.label} ${m.v > 0 ? "+" : ""}${m.v}`).join(", ");
-    const smods = (pl.strMods || []).map(m => `${m.label} ${m.v > 0 ? "+" : ""}${m.v}`).join(", ");
-    return `<div class="atk"><b>${nm(r.shooter)}</b> → <b>${nm(r.target)}</b> with ${esc(r.weapon)}${r.aim ? " (Aim)" : ""}${r.volley ? " (Volley)" : ""} · ${fmt(pl.distance)}\u2033
+    const pl = Object.assign({ attacks: r.attacks, accuracy: r.accuracy, strength: r.strength }, r.plan), mods = (pl.mods || []).map(m => `${m.label} ${m.v > 0 ? "+" : ""}${m.v}`).join(", ");
+    const b = r.bonus, smods = (pl.strMods || []).map(m => `${m.label} ${m.v > 0 ? "+" : ""}${m.v}`).join(", ");
+    return `<div class="atk"><b>${nm(r.shooter)}</b> → <b>${nm(r.target)}</b> with ${esc(r.weapon)}${r.aim ? " (Aim)" : ""}${r.volley ? " (Volley)" : ""}${pl.distance != null ? ` · ${fmt(pl.distance)}\u2033` : ""}
       <div class="kv muted">${pl.attacks} attack${pl.attacks === 1 ? "" : "s"} · Accuracy ${pl.accuracy}${mods ? ` (${esc(mods)})` : ""} · Strength ${pl.strength}${smods ? ` (${esc(smods)})` : ""}</div>
       ${(pl.notes || []).map(n => `<div class="kv muted">${esc(n)}</div>`).join("")}
       <div class="kv">To hit ${r.hitNeed}+${r.hitTable.gain ? ` (${r.hitTable.gain > 0 ? "Gain" : "Lose"} ${Math.abs(r.hitTable.gain)})` : ""}: ${dice(r.hitDice, r.hitNeed)} → <b>${r.hits} hit${r.hits === 1 ? "" : "s"}</b>${r.extraHits ? ` +${r.extraHits} Piercing` : ""}${r.suppression ? ` · Suppression ${r.suppression}` : ""}</div>
-      ${woundSave(r)}${resultHtml(r.result)}</div>`;
+      ${r.noWound ? "" : woundSave(r)}${b ? `<div class="kv muted">Bonus with ${esc(b.weapon)}: ${b.attacks} attack${b.attacks === 1 ? "" : "s"} · Accuracy ${b.accuracy} · Strength ${b.strength}</div>
+      <div class="kv">To hit ${b.hitNeed}+: ${dice(b.hitDice, b.hitNeed)} → <b>${b.hits} hit${b.hits === 1 ? "" : "s"}</b></div>${woundSave(b)}` : ""}${resultHtml(r.result)}</div>`;
+  }
+  // ---------- The game log ----------
+  // What an event did, drawn like the Battle panel: { html, full } (full: it says all the log line would).
+  function outcomeHtml(s, o) {
+    let h = "";
+    o.charges.forEach(r => { h += chargeHtml(s, r); });
+    o.attacks.forEach(r => {
+      if (r.strikes && r.sideDamage) h += meleeHtml(s, r);
+      else if (r.strikes) h += strikesHtml(s, r.strikes) + resultHtml(r.result);
+      else if (r.failed || r.burn || r.kind === "hit" || r.hitTable) h += attackHtml(s, r);
+    });
+    o.rallies.concat(o.tests).forEach(r => { h += testHtml(s, r); });
+    o.flees.forEach(r => { h += fleeHtml(s, r); });
+    const full = !!h && !o.attacks.some(r => r.strikes);
+    ["p1", "p2"].forEach(p => {
+      const ms = o.morale.filter(m => m.player === p && m.amount); if (!ms.length) return;
+      const t = ms.reduce((a, m) => a + m.amount, 0), v = n => `${n > 0 ? "+" : "\u2212"}${Math.abs(n)}`;
+      h += `<div class="kv">Army Morale, ${name(p)}: <b class="${t < 0 ? "bad" : "good"}">${v(t)}</b> <span class="muted">(${ms.map(m => `${esc(m.why)}${ms.length > 1 ? ` ${v(m.amount)}` : ""}`).join("; ")})</span></div>`;
+    });
+    return { html: h, full };
   }
   function woundSave(r) {
     if (!r.woundDice || !r.woundDice.length) return `<div class="kv">No wounds.</div>`;
@@ -617,5 +643,5 @@ window.SYR_ROUNDUI = (function () {
     const p = deg > 45 ? M.turnPose(u, M.turnPose(u, p0, dir, 45), dir, deg - 45) : M.turnPose(u, p0, dir, deg);
     return { unit: u.id, pose: { x: p.x, y: p.y, facing: p.facing } };
   }
-  return { init, render, isOpen: () => !!screen, rerenderScreen: () => screen && renderScreen(), attackHtml, shotTarget: () => shot.target, alignPose, bumpDraft, moveBumpModel };
+  return { init, render, isOpen: () => !!screen, rerenderScreen: () => screen && renderScreen(), attackHtml, outcomeHtml, shotTarget: () => shot.target, alignPose, bumpDraft, moveBumpModel };
 })();

@@ -234,11 +234,22 @@ window.SYR_STATE = (function () {
     return next;
   }
 
+  // What one event did, for the game log: the attacks, charges, tests and Army Morale it added to
+  // the state's own records. Kept beside the events by the store, never in the state or a save.
+  function outcome(a, b) {
+    const added = (x, y) => (y || []).slice((x || []).length), ma = (a.turn && a.turn.morale) || {}, mb = (b.turn && b.turn.morale) || {};
+    const fresh = a.round !== b.round || !a.turn || !a.turn.morale;
+    const o = { attacks: added(a.combatLog, b.combatLog), charges: added(a.chargeLog, b.chargeLog), rallies: added(a.rallyLog, b.rallyLog),
+      tests: added(fresh ? [] : ma.tests, mb.tests), flees: added(fresh ? [] : ma.flees, mb.flees), morale: added(a.moraleLog, b.moraleLog) };
+    return Object.values(o).some(x => x.length) ? o : null;
+  }
+
   function replay(initial, events, opts) {
     let s = clone(initial);
     const mismatches = [];
     events.forEach(ev => {
-      s = apply(s, ev);
+      const was = s; s = apply(s, ev);
+      if (opts && opts.outcomes) opts.outcomes.push(outcome(was, s));
       if (opts && opts.check && ev.h && hash(s) !== ev.h) mismatches.push(ev.seq);
     });
     return { state: s, mismatches };
@@ -250,6 +261,7 @@ window.SYR_STATE = (function () {
     let initial = createInitial();
     let events = [];
     let redo = [];
+    let outcomes = [];       // what each event did (see outcome), in step with events
     let state = clone(initial);
     const errors = [];
     const rejected = [];     // moves the rules refused (not bugs)
@@ -291,7 +303,7 @@ window.SYR_STATE = (function () {
       try {
         const next = apply(state, ev);
         ev.h = hash(next);
-        events.push(ev);
+        events.push(ev); outcomes.push(outcome(state, next));
         redo = [];
         state = next;
         autosave();
@@ -317,7 +329,7 @@ window.SYR_STATE = (function () {
       let next;
       try { next = apply(state, ev); } catch (e) { recordError(e, { where: "applyRemote", event: ev }); return false; }
       if (ev.h && hash(next) !== ev.h) { recordError(new Error(`Online copy differs from the host at event ${ev.seq}`), { where: "applyRemote" }); return false; }
-      events.push(ev); redo = []; state = next;
+      events.push(ev); outcomes.push(outcome(state, next)); redo = []; state = next;
       autosave(); notify();
       return true;
     }
@@ -325,19 +337,19 @@ window.SYR_STATE = (function () {
     function undo() {
       if (!events.length) return false;
       redo.push(events.pop());
-      state = replay(initial, events).state;
+      outcomes = []; state = replay(initial, events, { outcomes }).state;
       autosave(); notify(); return true;
     }
     function redoOne() {
       if (!redo.length) return false;
       const ev = redo.pop();
-      state = apply(state, ev);
-      events.push(ev);
+      const was = state; state = apply(state, ev);
+      events.push(ev); outcomes.push(outcome(was, state));
       autosave(); notify(); return true;
     }
 
     function reset(newInitial, newEvents, opts) {
-      const r = replay(newInitial, newEvents || [], { check: true });
+      const seen = [], r = replay(newInitial, newEvents || [], { check: true, outcomes: seen }); outcomes = seen;
       initial = clone(newInitial); events = clone(newEvents || []); redo = []; state = r.state;
       if (r.mismatches.length && !(opts && opts.quiet)) recordError(new Error(`Replay hash mismatch at events ${r.mismatches.slice(0, 10).join(", ")}${r.mismatches.length > 10 ? "…" : ""}`), { where: "load", mismatches: r.mismatches });
       autosave(); notify();
@@ -385,7 +397,7 @@ window.SYR_STATE = (function () {
     }
 
     return {
-      get state() { return state; }, get events() { return events; }, get errors() { return errors; },
+      get state() { return state; }, get events() { return events; }, get outcomes() { return outcomes; }, get errors() { return errors; },
       canUndo: () => events.length > 0, canRedo: () => redo.length > 0,
       dispatch, applyRemote, undo, redo: redoOne, newGame, reset, saveFile, loadFile, debugReport, readAutosave,
       recordError, crumb, subscribe: f => subs.push(f), hash

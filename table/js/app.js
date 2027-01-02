@@ -551,10 +551,23 @@
       default: return ev.type;
     }
   }
+  // Each line is an event; one that rolled dice or cost Army Morale shows its results under it, in the
+  // Battle panel's style. Redrawn only when the events change (a drag redraws the panels all the time).
+  let logKey = null;
   function renderLog() {
-    const evs = store.events;
+    const evs = store.events, outs = store.outcomes || [], last = evs[evs.length - 1], key = last ? `${evs.length}|${last.at}|${last.h}|${evs[0].at}` : "";
+    if (key === logKey) return;
+    logKey = key;
+    const el = $("#log"), top = el.scrollTop, tall = el.scrollHeight;
     $("#log-count").textContent = `${evs.length} events`;
-    $("#log").innerHTML = evs.slice(-120).reverse().map(ev => `<li value="${ev.seq}" class="${ev.payload && ev.payload.manual ? "manual" : ""}" title="${esc(ev.type)} · ${esc(ev.at)} · state ${esc(ev.h)}">${esc(describe(ev))}</li>`).join("");
+    const from = Math.max(0, evs.length - 300);
+    el.innerHTML = evs.slice(from).map((ev, k) => {
+      let r = { html: "", full: false };
+      if (outs[from + k]) try { r = SYR_ROUNDUI.outcomeHtml(st(), outs[from + k]); } catch (e) { store.recordError(e, { where: "log", seq: ev.seq }); }
+      const cls = [ev.payload && ev.payload.manual ? "manual" : "", r.html ? "res" : "", ev.type === "round/start" ? "round" : ""].filter(Boolean).join(" ");
+      return `<li value="${ev.seq}" class="${cls}" title="${esc(ev.type)} · ${esc(ev.at)} · state ${esc(ev.h)}">${r.full ? "" : `<div class="what">${esc(describe(ev))}</div>`}${r.html}</li>`;
+    }).reverse().join("");
+    if (top > 4) el.scrollTop = top + el.scrollHeight - tall;   // reading further down: stay there
   }
 
   // ---------- Import ----------

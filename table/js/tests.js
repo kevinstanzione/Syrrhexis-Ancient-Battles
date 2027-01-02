@@ -3475,6 +3475,24 @@
     return null;
   });
 
+  test("The store keeps what each event did, for the game log, through undo, redo and loading", ok => {
+    const F = fight(315, F => { pose(F, "p1-u1", 38, 30, 0); pose(F, "p2-u2", 38, 30 - F.u("p1-u1").tray.d / 2 - 4 - F.u("p2-u2").tray.d / 2, 180); }, { p1: "p1-u1" });
+    const S = F.S, at = t => S.events.map((e, i) => (e.type === t ? i : -1)).filter(i => i >= 0).pop();
+    turnOf(F, "p1"); F.d("unit/charge", { unit: "p1-u1", target: "p2-u2" }); holdRest(F);
+    F.d("melee/resolve", { melee: F.st().turn.combat.melees[0].id, choices: {} });
+    const c = S.outcomes[at("unit/charge")], m = S.outcomes[at("melee/resolve")];
+    ok(c && c.charges.length === 1 && c.charges[0].attacker === "p1-u1" && !c.attacks.length, "the charge is kept with its own event");
+    ok(m && m.attacks.length === 1 && m.attacks[0].strikes.length, "so are the Melee's dice");
+    ok(S.outcomes.length === S.events.length, "one entry for each event", `${S.outcomes.length} of ${S.events.length}`);
+    const all = JSON.stringify(S.outcomes); S.undo();
+    ok(S.outcomes.length === S.events.length, "undo drops the last one"); S.redo();
+    ok(JSON.stringify(S.outcomes) === all, "redo brings it back");
+    const T2 = SYR_STATE.createStore({ noAutosave: true }); T2.loadFile(JSON.parse(JSON.stringify(S.saveFile())));
+    ok(JSON.stringify(T2.outcomes) === all, "a loaded game has them all");
+    ok(!/outcomes/.test(JSON.stringify(S.saveFile())), "nothing extra goes in the save");
+    return F;
+  });
+
   test("Command hands: a card that brought mercenaries must be picked", ok => {
     const persia = { name: "T", armyId: "persia", size: 2000, commands: ["all-of-mankind", "feigned-flight", "hammer-and-anvil", "persian-mercenaries", "staggering-impact", "supplemental-mercenaries"], units: [] };
     const req = units => U.buildArmy(Object.assign({}, persia, { units }), "p1").required.join();

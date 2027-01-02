@@ -126,8 +126,14 @@ button.kit.on { background: var(--bronze); color: var(--on-bronze); border-color
 
 /* Log */
 .log { flex: 1; min-height: 10rem; display: flex; flex-direction: column; }
-#log { margin: 0; padding-left: 2.25rem; font-size: 0.75rem; font-family: var(--mono); overflow-y: auto; flex: 1; }
-#log li { padding: 1px 0; color: var(--ink); }
+#log { margin: 0; padding-left: 2.25rem; font-size: 0.8125rem; overflow-y: auto; flex: 1; }
+#log li { padding: 0.1875rem 0.25rem 0.1875rem 0; color: var(--ink); }
+#log li::marker { font-size: 0.6875rem; color: var(--muted); }
+#log li.res { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: -1px 0 0; }
+#log li.res .what, #log li.round .what { font-weight: 600; }
+#log li.round { border-top: 2px solid var(--bronze); }
+/* results the game log shows too: not repeated on the left while the log is open beside the board */
+.layout.wide:not(.right-off) .in-log, .layout.narrow:not(.right-off) .in-log { display: none; }
 #log li .t { color: var(--muted); }
 
 dialog { color: var(--ink); border: 1px solid var(--line); border-radius: 0.625rem; padding: 1rem; width: min(32.5rem, 92vw); background: var(--panel); }
