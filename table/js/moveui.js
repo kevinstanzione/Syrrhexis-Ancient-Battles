@@ -117,12 +117,14 @@ window.SYR_MOVEUI = (function () {
       drag.preview = d > 0.02 ? { t: "fwd", d: Math.round(d * 20) / 20 } : null;
     } else if (drag.kind === "group") drag.preview = Math.hypot(dx, dy) > 0.02 ? { t: "group", dx: Math.round(dx * 20) / 20, dy: Math.round(dy * 20) / 20 } : null;
     else drag.preview = Math.hypot(dx, dy) > 0.02 ? { t: "model", i: drag.i, x: drag.from.x + dx, y: drag.from.y + dy } : null;
+    // Keep it where the rules allow: the legal spot closest to the pointer.
+    if (drag.preview) drag.preview = M.fitStep(st(), plan.unitId, { action: plan.action, steps: plan.steps }, drag.preview, drag.memo = drag.memo || {});
     return true;
   }
   function pointerUp() {
     if (!plan || !drag) return false;
     const p = drag.preview, d0 = drag; drag = null;
-    if (!p && d0.kind === "model") selModel = selModel === d0.i ? null : d0.i;   // a click picks the model (again: unpicks it)
+    if (!p && !d0.memo && d0.kind === "model") selModel = selModel === d0.i ? null : d0.i;   // a click picks the model (again: unpicks it)
     if (p) push(p); else ctx.render();
     return true;
   }

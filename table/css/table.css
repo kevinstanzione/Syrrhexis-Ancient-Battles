@@ -81,6 +81,9 @@ h2 .chip { width: 0.75rem; height: 0.75rem; border-radius: 0.1875rem; display: i
 .army-sum { font-size: 0.75rem; color: var(--muted); margin: 0.125rem 0 0.5rem; display: flex; flex-wrap: wrap; gap: 0.25rem 0.625rem; }
 .army-sum b { color: var(--ink); font-weight: 500; }
 .warn { font-size: 0.75rem; color: var(--danger); margin: 0.25rem 0; }
+.flashnote { font-size: 0.8rem; margin: 0.4rem 0; padding: 0.35rem 0.5rem; border-left: 3px solid var(--danger); animation: flashnote 0.6s ease-in-out 3; }
+@keyframes flashnote { 50% { background: color-mix(in srgb, var(--danger) 35%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .flashnote { animation: none; } }
 .roster { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.1875rem; }
 .roster li { display: flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.375rem; border-radius: 0.375rem; border: 1px solid transparent; cursor: pointer; font-size: 0.8125rem; }
 .roster li:hover { background: var(--bg); }

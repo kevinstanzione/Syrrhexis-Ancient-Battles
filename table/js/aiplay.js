@@ -124,7 +124,7 @@ window.SYR_AIPLAY = (function () {
     if (u.order === "closed") [15, 30, 45].forEach(d => { aligns.push({ dir: "L", deg: d }); aligns.push({ dir: "R", deg: d }); });
     let far = null;
     for (const align of aligns) {
-      const p = SYR_CHARGE.plan(s, u.id, t.id, { align });
+      const p = SYR_CHARGE.plan(s, u.id, t.id, { align, ahead: true });
       if (p.ok) return { align, side: p.arc || p.side || null, allowance: p.allowance, bumps: p.bumps || [], distance: p.distance };
       if (!far && /too far/.test(p.fail || "")) far = { align, side: null, allowance: p.allowance, distance: p.distance };
     }
@@ -783,7 +783,7 @@ window.SYR_AIPLAY = (function () {
         // Bumps: shoving its own unit out of line costs; brushing an enemy screen aside helps a little.
         const bumpSc = (c.bumps || []).reduce((a, bp) => { const b = s.units[bp.unit]; return a + (b && b.owner === u.owner ? -0.4 : 0.15); }, 0);
         const sc = bumpSc + 1.2 * pf.aggr * Math.min(2.5, odds) + (flank ? pf.flank : 0) + (theyCan ? 0.3 : 0) + 0.2 * (n.o.tokens.break || 0) + (fleeing ? 1 : 0) - 0.3 * Math.max(0, n.g - (reach - 2));
-        scored.push({ sc, arc: c.side || "front", ev: { type: "unit/charge", payload: { unit: u.id, target: n.o.id, align: c.align }, say: `${u.name} Charges ${n.o.name}${flank ? ` in the ${c.side}` : ""}${c.align ? ` (Alignment turn ${c.align.dir === "L" ? "left" : "right"} ${c.align.deg}°)` : ""}` } });
+        scored.push({ sc, arc: c.side || "front", ev: { type: "unit/charge", payload: { unit: u.id, target: n.o.id, align: c.align, ahead: true, packed: true }, say: `${u.name} Charges ${n.o.name}${flank ? ` in the ${c.side}` : ""}${c.align ? ` (Alignment turn ${c.align.dir === "L" ? "left" : "right"} ${c.align.deg}°)` : ""}` } });
       });
       // Feign Charge and Feign Retreat (AI-MODE.md): on contact the enemy loses Army Morale equal to
       // this unit's Unit Strength and may take Break Tokens; then it pulls back up to its Move with a
@@ -792,7 +792,7 @@ window.SYR_AIPLAY = (function () {
       [["Feign Retreat", "retreat"], ["Feign Charge", "charge"]].forEach(([rule, kind]) => {
         if (!M.hasRule(u, rule) || M.negatedIn(s, u, rule)) return;
         near.map(n => Object.assign({ g: guess(n.d) }, n)).filter(n => n.g <= mv(u) - 0.25 && n.o.tokens.action !== "flee" && !SYR_CHARGE.locked(s, n.o)).forEach(n => {
-          const p = SYR_CHARGE.plan(s, u.id, n.o.id, { feign: kind });
+          const p = SYR_CHARGE.plan(s, u.id, n.o.id, { feign: kind, ahead: true });
           if (!p.ok && !/too far/.test(p.fail || "")) return;
           const us = (u.order === "open" && u.stats.unitStrengthOpen != null ? u.stats.unitStrengthOpen : u.stats.unitStrength) || 0;
           const frac = us / Math.max(1, s.players[n.o.owner].army.startMorale || 1);
@@ -801,7 +801,7 @@ window.SYR_AIPLAY = (function () {
           let risk = 0;
           foes(s, u.owner).forEach(o => { if (o.isWarmachine || o.tokens.action === "flee") return; if (2 * cmv(s, o) >= safe + gap(u, o) - n.d) risk += Math.max(0, power(o) / (power(u) * 0.8) - 0.7); });
           const sc = 1.0 + 12 * frac + (kind === "retreat" && n.o.order === "closed" ? 0.3 : 0) - pf.caution * Math.min(2, risk);
-          scored.push({ sc, ev: { type: "unit/charge", payload: { unit: u.id, target: n.o.id, feign: kind }, say: `${u.name} makes a ${rule} on ${n.o.name}` } });
+          scored.push({ sc, ev: { type: "unit/charge", payload: { unit: u.id, target: n.o.id, feign: kind, ahead: true, packed: true }, say: `${u.name} makes a ${rule} on ${n.o.name}` } });
         });
       });
     }
@@ -910,7 +910,7 @@ window.SYR_AIPLAY = (function () {
     // the odds (found by the 2000-point AI vs AI sweep: the AI ran out of choices).
     const away = { x: 2 * c0.x - tc.x, y: 2 * c0.y - tc.y };
     ["standard", "run"].forEach(action => { if (action === "run" && !hasRun) return; const pl = moveToward(s, u, action, away, 3); if (pl) out.push(go(u, pl, `away from ${t.name}`)); });
-    if (!u.isWarmachine) near.slice(0, 3).forEach(n => { const c = chargeLine(s, u, n.o); if (c) out.push({ type: "unit/charge", payload: { unit: u.id, target: n.o.id, align: c.align }, say: `${u.name} Charges ${n.o.name} (no better choice)` }); });
+    if (!u.isWarmachine) near.slice(0, 3).forEach(n => { const c = chargeLine(s, u, n.o); if (c) out.push({ type: "unit/charge", payload: { unit: u.id, target: n.o.id, align: c.align, ahead: true, packed: true }, say: `${u.name} Charges ${n.o.name} (no better choice)` }); });
     return out;
   }
 

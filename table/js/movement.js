@@ -566,8 +566,96 @@ window.SYR_MOVE = (function () {
     }
   };
 
+  // ---------- Keeping a drag within the rules ----------
+  // The legal step closest to the one being dragged (`step`: fwd, model or group), or null if it
+  // can't move that way at all. `pre` is the plan so far; `memo` is an object kept for one drag.
+  // Same standard as the W key: nothing wrong along the path, and a legal place to end. Cohesion
+  // doesn't bound it: the rest of an Open Order unit may still be about to follow.
+  function fitStep(state, unitId, pre, step, memo) {
+    memo = memo || {};
+    return step.t === "fwd" ? fitForward(state, unitId, pre, step, memo) : fitModels(state, unitId, pre, step, memo);
+  }
+  function fitForward(state, unitId, pre, step, memo) {
+    const sim = d => simulate(state, unitId, { action: pre.action, steps: pre.steps.concat([{ t: "fwd", d }]) });
+    if (!memo.fwd) {
+      const r0 = simulate(state, unitId, pre), known = new Set(r0.pathErrors), seen = new Map();
+      const look = d => { const k = Math.round(d * 100); if (!seen.has(k)) { const r = sim(d); seen.set(k, { path: r.pathErrors.every(x => known.has(x)), end: !r.endIssues.length }); } return seen.get(k); };
+      // How far the path itself is clear (a longer move only ever meets more).
+      const most = Math.floor((r0.remaining || 0) * 100 + 1e-6) / 100, n = Math.floor(most * 20 + 1e-6);
+      let lo = 0, hi = n;
+      while (lo < hi) { const m = (lo + hi + 1) >> 1; if (look(m / 20).path) lo = m; else hi = m - 1; }
+      const ds = []; for (let k = 1; k <= lo; k++) ds.push(k / 20);
+      if (lo === n && most > 0 && most - n / 20 > 1e-6 && look(most).path) ds.push(most);
+      memo.fwd = { ds, look };
+    }
+    const { ds, look } = memo.fwd, near = ds.slice().sort((a, b) => Math.abs(a - step.d) - Math.abs(b - step.d));
+    if (!near.length || step.d < 0.025) return null;
+    // If nowhere ahead is a legal end, the path still bounds it (a turn may come after).
+    const d = near.find(x => look(x).end), got = d != null ? d : near[0];
+    return d != null && step.d < got / 2 ? null : { t: "fwd", d: got };   // (nearer to where it stands than to the first legal spot)
+  }
+  function fitModels(state, unitId, pre, step, memo) {
+    const one = step.t === "model", mk = (dx, dy) => (one ? { t: "model", i: step.i, x: memo.at.x + dx, y: memo.at.y + dy } : { t: "group", dx, dy });
+    const sim = (dx, dy) => simulate(state, unitId, { action: pre.action, steps: pre.steps.concat([mk(dx, dy)]) });
+    const box = p => G.bounds(p), apart = (a, b, d) => a.x1 + d < b.x0 || b.x1 + d < a.x0 || a.y1 + d < b.y0 || b.y1 + d < a.y0;
+    if (!memo.base) {
+      const u = simulate(state, unitId, pre).unit; if (!u) return null;
+      if (one) memo.at = { x: u.models[step.i].x, y: u.models[step.i].y };
+      memo.base = sim(0, 0); memo.u = u;
+      memo.movers = u.models.filter((m, i) => m.x != null && (!one || i === step.i));
+      memo.mates = one ? u.models.filter((m, i) => m.x != null && i !== step.i).map(m => modelPoly(m, m)).map(p => ({ p, b: box(p) })) : [];
+      memo.walls = others(state, u).flatMap(o => pathBody(o, u)).map(p => ({ p, b: box(p) }));
+      memo.foes = others(state, u).filter(o => o.owner !== u.owner).flatMap(o => U.footprints(o)).map(p => ({ p, b: box(p) }));
+      memo.bare = { board: state.board, terrain: state.terrain, unitOrder: [], units: {} };
+      memo.solid = state.terrain.features.filter(f => !T.isGround(f) && f.cardId !== "lilia").map(f => T.corners(f));
+      memo.left = (x, y) => { const r = sim(x * 1e-4, y * 1e-4); return r.allowance - (r.flags.leftTray ? r.spent : 0) - Math.max(...(one ? [r.modelSpent[step.i]] : r.modelSpent)) + 1e-4; };
+    }
+    const { u, movers } = memo;
+    const want = one ? { x: step.x - memo.at.x, y: step.y - memo.at.y } : { x: step.dx, y: step.dy }, len = Math.hypot(want.x, want.y);
+    if (len < 0.02) return null;
+    // Quick check of one place to go: the path and the end, without the whole simulation.
+    const clear = (dx, dy) => movers.every(m => {
+      const a = modelPoly(m, m), b = a.map(q => ({ x: q.x + dx, y: q.y + dy })), sw = hull(a.concat(b)), sb = box(sw), eb = box(b);
+      if (!onBoard(state, b) || memo.walls.some(o => !apart(sb, o.b, 0) && G.polysOverlap(sw, o.p))) return false;
+      if (memo.mates.some(o => !apart(eb, o.b, 0) && G.polysOverlap(b, o.p)) || memo.foes.some(o => !apart(eb, o.b, 1.01) && G.polyDistance(b, o.p) <= 1.002)) return false;
+      if (!state.terrain.features.length) return true;
+      const r = { errors: new Set(), flags: {} }; checkSweep(memo.bare, u, sw, r, pre.action, !onBoard(state, a));
+      return !r.errors.size && !memo.solid.some(z => G.polysOverlap(b, z));
+    });
+    const known = new Set(memo.base.errors);
+    const legal = (dx, dy) => sim(dx, dy).errors.every(x => known.has(x));
+    const dir = { x: want.x / len, y: want.y / len };
+    const search = (ahead, aside) => {
+      const t0 = Math.min(len, Math.max(0, ahead)), T = { x: dir.x * t0, y: dir.y * t0 };
+      if (t0 > 0.02 && clear(T.x, T.y)) return T;
+      const ok = p => Math.hypot(p.x, p.y) <= aside && clear(p.x, p.y), off = p => Math.hypot(p.x - want.x, p.y - want.y);
+      for (let r = 0.05; r < t0; r += Math.max(0.05, r * 0.12)) {
+        let best = null;
+        for (let a = 0; a < 360; a += 10) { const p = { x: T.x + Math.cos(G.rad(a)) * r, y: T.y + Math.sin(G.rad(a)) * r }; if ((!best || off(p) < off(best)) && ok(p)) best = p; }
+        if (!best) continue;
+        // Close in on the pointer from there.
+        let good = best, lo = 0, hi = 1;
+        for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2, p = { x: best.x + (T.x - best.x) * m, y: best.y + (T.y - best.y) * m }; if (ok(p)) { lo = m; good = p; } else hi = m; }
+        return good;
+      }
+      return null;
+    };
+    const ahead = memo.left(dir.x, dir.y) - 1e-6, aside = Math.min(ahead, memo.left(-dir.y, dir.x), memo.left(dir.y, -dir.x)) - 1e-6;
+    let p = search(ahead, aside);
+    if (p && !legal(p.x, p.y)) {
+      // Terrain on the way cuts the allowance: look again with what is left of it.
+      const cut = memo.base.allowance - sim(p.x, p.y).allowance;
+      p = cut > EPS ? search(ahead - cut, aside - cut) : p;
+      if (p && !legal(p.x, p.y)) {
+        const far = Math.min(len, ahead); p = null;
+        for (let t = far; t > 0.05; t -= 0.1) if (clear(dir.x * t, dir.y * t) && legal(dir.x * t, dir.y * t)) { p = { x: dir.x * t, y: dir.y * t }; break; }
+      }
+    }
+    return p && Math.hypot(p.x, p.y) > 0.02 ? mk(p.x, p.y) : null;
+  }
+
   // For charges: the same path and terrain checks as an ordinary move.
   function sweepProblems(state, u, poly, action, edgeOk, ignore) { const r = { errors: new Set(), flags: {} }; checkSweep(state, u, poly, r, action, edgeOk, ignore); return { errors: [...r.errors], flags: r.flags }; }
 
-  return { roadUnder, pathBody, simulate, moveValue, unwieldy, groundAt, family, turnPose, trayPoly, hasRule, cost, handlers, sweepProblems, terrainTouched, surefooted, hull, sweepForward, sweepTurn, hazards, applyHazards, groundsUnder, inDifficult, negatedIn };
+  return { roadUnder, pathBody, simulate, fitStep, moveValue, unwieldy, groundAt, family, turnPose, trayPoly, hasRule, cost, handlers, sweepProblems, terrainTouched, surefooted, hull, sweepForward, sweepTurn, hazards, applyHazards, groundsUnder, inDifficult, negatedIn };
 })();

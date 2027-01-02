@@ -3364,6 +3364,117 @@
     return null;
   });
 
+  test("Charge with no Focus chosen: aims at the model straight ahead, not a nearer one off to the side", ok => {
+    // From a game of Kevin's (2027-01-02): cavalry beside ambushing skirmishers, the nearest just outside its path.
+    const F = fight(311, F => {}), st = F.st();
+    Object.values(st.units).forEach(o => { o.status = "removed"; });
+    const mk = (id, owner, armyId, unit) => { const u = U.buildArmy({ armyId, units: [unit], size: 2000 }, owner).units[0]; u.id = id; u.status = "table"; st.units[id] = u; st.unitOrder.push(id); return u; };
+    const a = mk("p1-h", "p1", "persia", { unitId: "asabara-retinue", comp: 0 }), b = mk("p2-m", "p2", "greek", { unitId: "psiloi", count: 8 });
+    Object.assign(a, { x: 0.98425, y: 44.38586, facing: 90 });
+    const at = (x, y, f) => { b.models.forEach((m, i) => { const r = Math.floor(i / 4), k = i % 4; Object.assign(m, { x: x + 0.26 * k + r, y: y - 1.0 * k + 0.26 * r, facing: f }); }); const c = U.centre(b); b.x = c.x; b.y = c.y; };
+    at(3.461, 46.7356, 285);
+    const plan = o => SYR_CHARGE.plan(st, a.id, b.id, Object.assign({ align: null }, o));
+    const old = plan({}), now = plan({ ahead: true });
+    ok(!old.ok && old.focus === 0, "before: the nearest model, outside the path, and the Charge fails", old.fail);
+    ok(now.ok && now.focus === 1, "now: the model it touches first, and it reaches it", now.fail || now.focus);
+    ok(!plan({ ahead: true, focus: 0 }).ok, "a Focus the player picks is still kept to");
+    // Anywhere round about: if some Focus works, leaving it automatic works too.
+    let seed = 9, tried = 0, worse = 0; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    Object.assign(a, { x: 24, y: 30, facing: 0 });
+    for (let i = 0; i < 60; i++) {
+      at(18 + rnd() * 10, 20 + rnd() * 6, rnd() * 360);
+      const any = b.models.some((m, k) => plan({ ahead: true, focus: k }).ok); if (any) tried++;
+      if (any !== plan({ ahead: true }).ok) worse++;
+    }
+    ok(tried > 10 && !worse, "automatic works whenever some choice of Focus does", `${tried} reachable, ${worse} missed`);
+    return null;
+  });
+
+  test("Pile In against a Closed Order unit brings as many models as possible into contact", ok => {
+    // Kevin's game of 2027-01-02: 12 Martu charged from 1.3″ away blocked each other, and only 2 touched.
+    const F = fight(312, F => {}), st = F.st();
+    Object.values(st.units).forEach(o => { o.status = "removed"; });
+    const mk = (id, owner, armyId, unit) => { const u = U.buildArmy({ armyId, units: [unit], size: 2000 }, owner).units[0]; u.id = id; u.status = "table"; st.units[id] = u; st.unitOrder.push(id); return u; };
+    const a = mk("p1-h", "p1", "persia", { unitId: "asabara-retinue", comp: 0 }), b = mk("p2-m", "p2", "greek", { unitId: "psiloi", count: 12 });
+    const X = SYR_CHARGE, touch = ms => ms.filter((m, i) => G.polyDistance(G.rectCorners(m.x, m.y, b.models[i].w, b.models[i].d, m.facing), U.footprints(a)[0]) <= 0.02).length;
+    let seed = 5, fewer = 0, bad = [], low = 0, gained = 0; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const scene = (ax, ay, af, gap, turn, slide) => {
+      Object.assign(a, { x: ax, y: ay, facing: af });
+      const f = G.forward(af), r = { x: -f.y, y: f.x }, mid = { x: ax + f.x * (a.tray.d / 2 + gap), y: ay + f.y * (a.tray.d / 2 + gap) }, t = turn * Math.PI / 180;
+      b.models.forEach((m, i) => { const q = (i % 5 - 2) * 1.0 + slide, k = Math.floor(i / 5) * 1.0, p = q * Math.cos(t) - k * Math.sin(t), e = q * Math.sin(t) + k * Math.cos(t) + 0.45 + Math.abs(Math.sin(t)) * (2.6 + Math.abs(slide)); Object.assign(m, { x: mid.x + r.x * p + f.x * e, y: mid.y + r.y * p + f.y * e, facing: G.norm(af + 180 + turn) }); });
+      const c = U.centre(b); b.x = c.x; b.y = c.y;
+    };
+    const run = mx => { const seg = X.sides(a).front; return { old: X.pileOntoSegment(st, b, seg, mx, []), now: X.pilePacked(st, b, seg, mx) }; };
+    scene(24, 24, 0, 0.01, 0, 0);
+    const one = run(12);
+    ok(touch(one.now) === 5, "5 models fit across three cavalry, the end ones overhanging", `${touch(one.old)} before, ${touch(one.now)} now`);
+    for (let i = 0; i < 60; i++) {
+      scene(14 + rnd() * 20, 14 + rnd() * 20, rnd() * 360, rnd() * 0.5, rnd() * 50 - 25, rnd() * 2 - 1);
+      const mx = i % 3 ? 12 : 3, was = b.models.map(m => ({ x: m.x, y: m.y })), q = run(mx), v = JSON.parse(JSON.stringify(b)); v.models.forEach((m, k) => Object.assign(m, q.now[k]));
+      const nO = touch(q.old), nN = touch(q.now); if (nN < nO) fewer++; if (nN > nO) gained++; if (mx === 12 && nN < 5) low++;
+      const ps = U.footprints(v);
+      if (ps.some((p, x) => ps.some((z, y) => y > x && G.polysOverlap(p, z))) || ps.some(p => G.polysOverlap(p, U.footprints(a)[0]))) bad.push(`${i} overlap`);
+      if (!SU.cohesion(v)) bad.push(`${i} Cohesion`);
+      if (v.models.some((m, k) => Math.hypot(m.x - was[k].x, m.y - was[k].y) > mx + 1e-3)) bad.push(`${i} too far`);
+    }
+    ok(!fewer && gained > 30, "never fewer in contact than before, usually more", `${gained} of 60 better, ${fewer} worse`);
+    ok(!low, "with the reach for it, always all 5", `${low} short`);
+    ok(!bad.length, "nobody overlaps, leaves Cohesion or moves too far", bad.join("; "));
+    return null;
+  });
+
+  test("Dragging a move keeps to legal spots, as close to the pointer as the rules allow", ok => {
+    const F = fight(314, F => {}), st = F.st(), fit = (id, pre, step) => SYR_MOVE.fitStep(st, id, pre, step, {});
+    const run = (id, pre, step) => SYR_MOVE.simulate(st, id, { action: pre.action, steps: pre.steps.concat([step]) });
+    const all = Object.values(st.units).filter(u => u.status === "table"), closed = all.filter(u => u.order === "closed" && !u.isWarmachine), open = all.filter(u => u.order === "open");
+    const put = (u, x, y, f) => { const c = U.centre(u), dx = x - c.x, dy = y - c.y; if (u.order === "open") u.models.forEach(m => { m.x += dx; m.y += dy; m.facing = f; }); Object.assign(u, { x, y, facing: f }); };
+    // Alone on the board: past the allowance, it stops at the full Move.
+    const a = closed.find(u => u.owner === "p1"), e = closed.find(u => u.owner === "p2"), o = open[0];
+    all.forEach(u => { u.status = "removed"; });
+    st.terrain.features = [];
+    a.status = "table"; put(a, 24, 30, 0);
+    const pre = { action: "standard", steps: [] }, mv = SYR_MOVE.simulate(st, a.id, pre).allowance;
+    ok(fit(a.id, pre, { t: "fwd", d: 30 }).d === mv, "a tray stops at its full Move", mv);
+    ok(fit(a.id, pre, { t: "fwd", d: 2 }).d === 2, "a legal drag isn't touched");
+    // An enemy 3" ahead: it stops just over 1" away.
+    e.status = "table"; put(e, 24, 30 - a.tray.d / 2 - 3 - e.tray.d / 2, 180);
+    const near = fit(a.id, { action: "run", steps: [] }, { t: "fwd", d: 30 });
+    ok(near && near.d >= 1.9 && near.d < 2, "a tray stops more than 1″ short of an enemy", near && near.d);
+    // One Open Order model: full Move at most, and round an enemy rather than through it.
+    o.status = "table"; put(o, 10, 40, 0);
+    const m = o.models[0], far = fit(o.id, pre, { t: "model", i: 0, x: m.x, y: m.y - 30 }), left = SYR_MOVE.simulate(st, o.id, pre).allowance;
+    ok(far && Math.abs(m.y - far.y - left) < 0.01 && Math.abs(far.x - m.x) < 0.01, "a model stops at its full Move", far && (m.y - far.y).toFixed(3));
+    // All over the place: whatever it gives is legal, and no plain spot nearer the pointer was missed.
+    let seed = 77; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const bad = [], count = { fwd: 0, model: 0, group: 0, none: 0 }; let miss = 0, worst = 0;
+    const foes = closed.filter(u => u !== a).slice(0, 4);
+    for (let i = 0; i < 90; i++) {
+      foes.forEach((u, k) => { u.status = "table"; put(u, 12 + 8 * k + rnd() * 2, 16 + rnd() * 6, rnd() * 360); });
+      a.status = "removed"; put(o, 16 + rnd() * 16, 30 + rnd() * 3, 0);
+      const t = ["model", "group", "fwd"][i % 3], action = rnd() < 0.5 ? "run" : "standard", p = { action, steps: [] };
+      const id = t === "fwd" ? a.id : o.id, k = Math.floor(rnd() * o.models.length), w = { x: (rnd() - 0.5) * 14, y: -rnd() * 18 };
+      if (t === "fwd") { o.status = "removed"; a.status = "table"; put(a, 14 + rnd() * 20, 32, rnd() * 50 - 25); } else o.status = "table";
+      if (i % 2 && t !== "fwd") p.steps.push({ t: "model", i: k, x: o.models[k].x - 0.3, y: o.models[k].y + 0.4 });
+      const base = run(id, p, t === "fwd" ? { t: "fwd", d: 0.001 } : { t: "group", dx: 0, dy: 0 });
+      if (base.errors.length) continue;
+      const at = t === "model" ? SYR_MOVE.simulate(st, id, p).unit.models[k] : { x: 0, y: 0 };
+      const mk = (x, y) => (t === "fwd" ? { t, d: y } : t === "model" ? { t, i: k, x: at.x + x, y: at.y + y } : { t, dx: x, dy: y });
+      const want = t === "fwd" ? { x: 0, y: -w.y } : w, got = fit(id, p, mk(want.x, want.y));
+      const g = !got ? { x: 0, y: 0 } : t === "fwd" ? { x: 0, y: got.d } : t === "model" ? { x: got.x - at.x, y: got.y - at.y } : { x: got.dx, y: got.dy };
+      if (got) { count[t]++; const r = run(id, p, got); if (!r.ok) bad.push(`${i} ${t}: ${r.errors.join(", ")}`); } else count.none++;
+      const off = Math.hypot(want.x - g.x, want.y - g.y);
+      // A coarse look round for something clearly better.
+      let better = 0;
+      if (t === "fwd") { for (let d = 0.5; d < 16; d += 0.5) if (Math.abs(d - want.y) < off - 0.06 && run(id, p, mk(0, d)).ok) better = Math.max(better, off - Math.abs(d - want.y)); }
+      else for (let x = -6; x <= 6; x += 1.5) for (let y = -14; y <= 0; y += 1.5) { const q = Math.hypot(x - want.x, y - want.y); if (q < off - 0.5 && run(id, p, mk(x, y)).ok) better = Math.max(better, off - q); }
+      if (better) { miss++; worst = Math.max(worst, better); }
+    }
+    ok(!bad.length, "every spot it gives is legal", bad.slice(0, 4).join("; ") || JSON.stringify(count));
+    ok(count.fwd > 15 && count.model > 15 && count.group > 15, "trays, single models and whole units were all tried", JSON.stringify(count));
+    ok(miss <= 4, "nearly always the closest spot", `${miss} could be closer, by up to ${worst.toFixed(2)}″`);
+    return null;
+  });
+
   test("Command hands: a card that brought mercenaries must be picked", ok => {
     const persia = { name: "T", armyId: "persia", size: 2000, commands: ["all-of-mankind", "feigned-flight", "hammer-and-anvil", "persian-mercenaries", "staggering-impact", "supplemental-mercenaries"], units: [] };
     const req = units => U.buildArmy(Object.assign({}, persia, { units }), "p1").required.join();

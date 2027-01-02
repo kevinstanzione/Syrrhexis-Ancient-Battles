@@ -245,7 +245,7 @@ window.SYR_ROUNDUI = (function () {
     // Player choices the table used to make: the Leader and the Focus model, which way a unit in the path is Bumped.
     const mdl = (unit, ref) => unit.models.map((m, i) => ({ i, m })).filter(o => o.m.x != null).map(o => ({ i: o.i, d: ref ? Math.min(...SYR_UNITS.footprints(ref).map(p => SYR_GEOM.polyDistance(p, SYR_GEOM.rectCorners(o.m.x, o.m.y, o.m.w, o.m.d, o.m.facing)))) : 0 })).sort((a, b) => a.d - b.d);
     if (t && u.order === "open") h += `<label>Leader <select data-chg="leader"><option value="">Closest to the target</option>${mdl(u, t).map(o => `<option value="${o.i}" ${chg.leader === o.i ? "selected" : ""}>Model ${o.i + 1} (${fmt(o.d)}″ away)</option>`).join("")}</select></label>`;
-    if (t && t.order === "open") h += `<label>Focus <select data-chg="focus"><option value="">Nearest model</option>${mdl(t, u).map(o => `<option value="${o.i}" ${chg.focus === o.i ? "selected" : ""}>Model ${o.i + 1} (${fmt(o.d)}″ away)</option>`).join("")}</select></label>`;
+    if (t && t.order === "open") h += `<label>Focus <select data-chg="focus"><option value="">${u.order === "closed" ? "First model straight ahead" : "Nearest model"}</option>${mdl(t, u).map(o => `<option value="${o.i}" ${chg.focus === o.i ? "selected" : ""}>Model ${o.i + 1} (${fmt(o.d)}″ away)</option>`).join("")}</select></label>`;
     if (t) h += `<label>If one of your own units is in the way, Bump it <select data-chg="bump"><option value="">the shortest way</option>${["left", "right", "back"].map(k => `<option value="${k}" ${chg.bumpSide === k ? "selected" : ""}>${k === "back" ? "back (Closed Order)" : `to its ${k}`}</option>`).join("")}</select></label>`;
     if (sc) h += `<label class="tick"><input type="checkbox" data-chg="redirect" ${chg.redirect === false ? "" : "checked"}> If it falls back out of reach, charge the first enemy in the path instead</label>`;
     const ready = !!t;   // the defender's choices are asked of the defender
@@ -274,7 +274,7 @@ window.SYR_ROUNDUI = (function () {
   function combatPanel(s) {
     const cb = s.turn.combat || { melees: [] };
     let h = "";
-    const last = (s.combatLog || []).filter(r => r.kind === "melee" && r.round === s.round).slice(-1)[0];
+    const last = (s.combatLog || []).filter(r => r.kind === "melee" && r.strikes && r.round === s.round).slice(-1)[0];
     if ((cb.runners || []).length) {
       const ru = s.units[cb.runners[0]], foes = R.onTable(s, R.other(ru.owner)).filter(o => Math.min(...SYR_UNITS.footprints(ru).flatMap(a => SYR_UNITS.footprints(o).map(b => SYR_GEOM.polyDistance(a, b)))) <= 6.000001);
       return `<div class="who"><b>Runners</b>: ${esc(ru.name)} (${name(ru.owner)}) makes ${ru.alive != null ? ru.alive : ru.modelCount} bonus attacks at Accuracy 5, Strength 5 against an enemy unit within 6″.<div class="choice">${foes.map(f => `<button class="small" data-ro="runners" data-unit="${ru.id}" data-target="${f.id}">${esc(f.name)}</button>`).join("")}<button class="small" data-ro="runners" data-unit="${ru.id}">None</button></div></div>`;
@@ -298,7 +298,10 @@ window.SYR_ROUNDUI = (function () {
       const m = cb.melees.find(x => x.id === cb.pending.melee), w = cb.pending.winner;
       const movers = m.units.map(id => s.units[id]).filter(u => u.status === "table" && u.owner === w && u.order === "closed" && SYR_CHARGE.enemiesInContact(s, u).length);
       h += `<div class="who"><b>${name(w)}</b> won and may make one Combat Move (up to 2\u2033):`;
-      h += `<div class="choice"><span>Distance</span>${[0.5, 1, 1.5, 2].map(v => `<button class="small ${cmv.dist === v ? "primary" : ""}" data-ro="cdist" data-v="${v}">${v}\u2033</button>`).join("")}<label class="tick" style="margin-left:8px"><input type="checkbox" data-cmv="follow" ${cmv.follow ? "checked" : ""}> Follow up after a Push</label></div>`;
+      // Pushing an Open Order enemy: its models step back, but nobody follows up (Melee, Combat Moves).
+      const beaten = [...new Map(movers.flatMap(u => SYR_CHARGE.enemiesInContact(s, u)).map(f => [f.id, f])).values()], loose = beaten.filter(f => f.order === "open");
+      if (loose.length) h += `<p class="flashnote">${loose.map(f => `<b>${esc(f.name)}</b>`).join(" and ")} ${loose.length > 1 ? "are" : "is"} in Open Order: you can Push ${loose.length > 1 ? "them" : "it"}, but your unit stays put and can’t follow up.</p>`;
+      h += `<div class="choice"><span>Distance</span>${[0.5, 1, 1.5, 2].map(v => `<button class="small ${cmv.dist === v ? "primary" : ""}" data-ro="cdist" data-v="${v}">${v}\u2033</button>`).join("")}${beaten.some(f => f.order === "closed") ? `<label class="tick" style="margin-left:8px"><input type="checkbox" data-cmv="follow" ${cmv.follow ? "checked" : ""}> Follow up after a Push</label>` : ""}</div>`;
       movers.forEach(u => {
         const foes = SYR_CHARGE.enemiesInContact(s, u);
         const canPull = m.units.map(id => s.units[id]).filter(o => o.owner !== u.owner && o.status === "table").every(o => SYR_MELEE.trainingNow(u) > SYR_MELEE.trainingNow(o));
@@ -489,7 +492,7 @@ window.SYR_ROUNDUI = (function () {
       case "fbyes": ctx.act("unit/fallBackChoice", { player: SYR_CARDS.windowOpen(s).player, fall: true, dist: d.dist ? +d.dist : null }); break;
       case "fbno": ctx.act("unit/fallBackChoice", { player: SYR_CARDS.windowOpen(s).player, fall: false }); break;
       case "bside": ctx.act("unit/bumpSideChoice", { player: SYR_CARDS.windowOpen(s).player, side: d.side || null }); break;
-      case "chargego": { const r = ctx.act("unit/charge", { unit: chg.unit, target: chg.target, align: chg.align, arc: chg.arc, feign: chg.feign || null, fallBack: undefined, pila: !!chg.pila, leader: chg.leader, focus: chg.focus, bumpSide: chg.bumpSide || null, redirect: chg.redirect !== false }); if (r.ok) chg = { unit: null, target: null, align: null, arc: null }; break; }
+      case "chargego": { const r = ctx.act("unit/charge", { unit: chg.unit, target: chg.target, align: chg.align, arc: chg.arc, feign: chg.feign || null, fallBack: undefined, pila: !!chg.pila, leader: chg.leader, focus: chg.focus, bumpSide: chg.bumpSide || null, redirect: chg.redirect !== false, ahead: true, packed: true }); if (r.ok) chg = { unit: null, target: null, align: null, arc: null }; break; }
       case "goad": ctx.act("unit/goad", { unit: s.turn.goad.unit, accept: d.v === "1" }); break;
       case "guard": ctx.act("unit/guardSwap", { unit: s.turn.activating, with: d.with }); break;
       case "musician": ctx.act("musician/choose", { player: d.player, choice: d.choice }); break;
@@ -511,7 +514,7 @@ window.SYR_ROUNDUI = (function () {
       case "discard": ctx.act("cards/discard", { player: d.player, cardId: d.card }); break;
       case "resolve": ctx.act("melee/resolve", { melee: d.melee, choices: mchoice[d.melee] || {} }); break;
       case "cdist": cmv.dist = +d.v; break;
-      case "cmove": { const cb = s.turn.combat; const r = ctx.act("melee/move", { melee: cb.pending.melee, kind: d.kind, unit: d.unit, target: d.target, dist: cmv.dist, followUp: cmv.follow }); if (r.ok) cmv = { dist: 2, follow: true }; break; }
+      case "cmove": { const cb = s.turn.combat; const r = ctx.act("melee/move", { melee: cb.pending.melee, kind: d.kind, unit: d.unit, target: d.target, dist: cmv.dist, followUp: cmv.follow, packed: true }); if (r.ok) cmv = { dist: 2, follow: true }; break; }
       case "burn": ctx.act("unit/burnFeature", { unit: s.turn.shooting, feature: d.f }); break;
       case "shoot": ctx.act("unit/shoot", { unit: s.turn.shooting, target: shot.target, weapon: shot.weapon, aim: shot.aim, volley: shot.volley, leader: shot.leader != null ? shot.leader : undefined }); break;
       case "holdfire": ctx.act("unit/holdFire", { unit: s.turn.shooting }); break;

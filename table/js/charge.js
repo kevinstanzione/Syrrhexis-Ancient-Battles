@@ -128,7 +128,10 @@ window.SYR_CHARGE = (function () {
   }
 
   // ---------- The whole charge ----------
-  // opts: { align: { dir, deg } | null, arc, focus (model index), leader (model index) }
+  // opts: { align: { dir, deg } | null, arc, focus (model index), leader (model index), ahead }
+  // ahead: with no Focus chosen, a Closed Order unit takes the model it touches first going straight ahead.
+  // Without it the Focus is the nearest model, which may stand just outside its path: kept only so that
+  // games saved before v0.11.139 replay the same.
   function plan(s, attackerId, targetId, opts) {
     opts = opts || {};
     const u = s.units[attackerId], target = s.units[targetId];
@@ -285,7 +288,7 @@ window.SYR_CHARGE = (function () {
     }
     const f = G.forward(pose.facing);
     // Step 1: where to.
-    let dest, destPolys;
+    let dest, destPolys, ahead;
     if (target.order === "closed") {
       const a = chooseArc(s, u, target, opts.arc, pose);
       r.arc = a.arc; r.arcCount = a.count; r.arcTied = a.tied;
@@ -293,11 +296,13 @@ window.SYR_CHARGE = (function () {
     } else {
       const ms = target.models.map((m, i) => ({ i, p: G.rectCorners(m.x, m.y, m.w, m.d, m.facing) })).filter(o => target.models[o.i].x != null);
       const front = trayAt(u, pose).slice(0, 2);
-      const focus = opts.focus != null && ms.some(o => o.i === opts.focus) ? ms.find(o => o.i === opts.focus) : ms.slice().sort((a, b) => G.polyDistance(a.p, front) - G.polyDistance(b.p, front))[0];
+      // Model by model: how far straight ahead until the tray touches it.
+      if (opts.ahead) ahead = ms.map(o => ({ o, t: firstContact(t => trayAt(u, shift(pose, f, t)), [o.p], 80) })).filter(x => x.t != null).sort((a, b) => a.t - b.t)[0] || null;
+      const focus = opts.focus == null && ahead ? ahead.o : opts.focus != null && ms.some(o => o.i === opts.focus) ? ms.find(o => o.i === opts.focus) : ms.slice().sort((a, b) => G.polyDistance(a.p, front) - G.polyDistance(b.p, front))[0];
       r.focus = focus.i; dest = focus.p; destPolys = [focus.p];
     }
     // Step 3: straight ahead into contact with the target.
-    const tHit = firstContact(t => trayAt(u, shift(pose, f, t)), U.footprints(target), 80);
+    const tHit = ahead !== undefined ? ahead && ahead.t : firstContact(t => trayAt(u, shift(pose, f, t)), U.footprints(target), 80);
     if (tHit == null) { r.fail = `moving straight ahead would not reach ${target.name}`; return failClosed(s, u, target, r, pose, spent, allowance, mv, sweeps); }
     const endPose = shift(pose, f, tHit), endTray = trayAt(u, endPose);
     if (minDist([endTray], destPolys) > 0.05) { r.fail = target.order === "closed" ? `going straight ahead reaches another side, not the ${r.arc}` : "going straight ahead hits another model first"; return failClosed(s, u, target, r, pose, spent, allowance, mv, sweeps); }
@@ -647,6 +652,87 @@ window.SYR_CHARGE = (function () {
     return nv.models.map(m => ({ x: m.x, y: m.y, facing: m.facing }));
   }
 
+  // Pile In onto one side of a Closed Order unit, bringing as many models as possible into contact
+  // ("so that as many models as possible end in base contact with the enemy unit"): the spots run
+  // along the whole side, the end ones overhanging its corners, and a model still waiting to move
+  // doesn't block a spot. The rest close up behind. Falls back on pileOntoSegment, which games saved
+  // before v0.11.139 still use, if it can't find a better legal placement.
+  function pilePacked(s, mover, seg, maxMove, origins) {
+    const old = pileOntoSegment(s, mover, seg, maxMove, [], origins);
+    const first = mover.models.find(m => m.x != null); if (!first) return old;
+    const w = first.w, d = first.d, step = w + 0.02, al = Math.hypot(seg[1].x - seg[0].x, seg[1].y - seg[0].y);
+    const av = { x: (seg[1].x - seg[0].x) / al, y: (seg[1].y - seg[0].y) / al }, mid = { x: (seg[0].x + seg[1].x) / 2, y: (seg[0].y + seg[1].y) / 2 };
+    let n = { x: -av.y, y: av.x };
+    const mc = U.centre(mover); if ((mc.x - mid.x) * n.x + (mc.y - mid.y) * n.y < 0) n = { x: -n.x, y: -n.y };
+    const face = facingOf({ x: -n.x, y: -n.y });
+    const others = onTable(s).filter(o => o.id !== mover.id).map(o => ({ o, fp: U.footprints(o) }));
+    const owner = others.filter(x => x.o.owner !== mover.owner).sort((a, b) => minDist(a.fp, [[mid, mid]]) - minDist(b.fp, [[mid, mid]]))[0];
+    const clear = poly => poly.every(q => q.x >= -EPS && q.y >= -EPS && q.x <= s.board.w + EPS && q.y <= s.board.h + EPS) && !onImpassable(s, poly)
+      && !others.some(x => x.fp.some(z => G.polysOverlap(z, poly) || (x.o.owner !== mover.owner && x !== owner && G.polyDistance(z, poly) <= TOUCH)));
+    const spot = (along, rank) => { const k = d / 2 + 0.003 + rank * (d + 0.02), x = mid.x + av.x * along + n.x * k, y = mid.y + av.y * along + n.y * k; return { x, y, along, rank, poly: G.rectCorners(x, y, w, d, face) }; };
+    const from = mover.models.map(m => (m.x == null ? null : { x: m.x, y: m.y, facing: m.facing }));
+    const ids = from.map((m, i) => i).filter(i => from[i]);
+    const far = (i, sp) => Math.hypot(sp.x - from[i].x, sp.y - from[i].y);
+
+    // The most models that can each reach a spot of their own, nearest spots first.
+    const match = row => {
+      const by = row.map(() => -1);
+      const give = (i, seen) => {
+        const opts = row.map((sp, k) => ({ k, t: far(i, sp) })).filter(o => o.t <= maxMove + EPS).sort((a, b) => a.t - b.t);
+        for (const { k } of opts) { if (seen.has(k)) continue; seen.add(k); if (by[k] < 0 || give(by[k], seen)) { by[k] = i; return true; } }
+        return false;
+      };
+      ids.slice().sort((a, b) => G.segPointDist(from[a], seg[0], seg[1]) - G.segPointDist(from[b], seg[0], seg[1])).forEach(i => give(i, new Set()));
+      return by;
+    };
+    // Lines of spots: centred on the side, then shifted either way in case something takes up part of it.
+    const reach = al / 2 + w / 2 - 0.05, most = Math.floor(2 * reach / step + 1e-6) + 1;
+    let best = null;
+    for (const num of [most, most - 1]) for (const shiftBy of [0, 0.25, -0.25, 0.5, -0.5]) {
+      if (num < 1) continue;
+      const line = [];
+      for (let k = 0; k < num; k++) { const o = (k - (num - 1) / 2 + shiftBy) * step; if (Math.abs(o) <= reach + EPS) line.push(spot(o, 0)); }
+      const ok = line.filter(sp => clear(sp.poly));
+      // Runs of spots close enough together to stay in Cohesion.
+      const runs = []; ok.forEach(sp => { const l = runs[runs.length - 1]; if (l && sp.along - l[l.length - 1].along - w <= 0.99) l.push(sp); else runs.push([sp]); });
+      runs.forEach(run => {
+        const len = Math.min(run.length, ids.length);
+        for (let a = 0; a + len <= run.length; a++) {
+          const row = run.slice(a, a + len), by = match(row), got = [];
+          let part = [];
+          row.forEach((sp, k) => { if (by[k] < 0) return; const p = part[part.length - 1]; if (p && sp.along - p.sp.along - w > 0.99) { got.push(part); part = []; } part.push({ i: by[k], sp }); });
+          got.push(part);
+          const g = got.sort((x, y) => y.length - x.length)[0], cost = g.reduce((t, x) => t + far(x.i, x.sp), 0);
+          if (g.length && (!best || g.length > best.g.length || (g.length === best.g.length && cost < best.cost - 1e-6))) best = { g, cost };
+        }
+      });
+    }
+    const polysOf = ms => ms.map((m, i) => (m.x == null ? null : G.rectCorners(m.x, m.y, mover.models[i].w, mover.models[i].d, m.facing)));
+    const contact = ms => polysOf(ms).filter(p => p && owner && owner.fp.some(z => G.polyDistance(z, p) <= TOUCH)).length;
+    if (!best || best.g.length <= contact(old)) return old;
+
+    const out = mover.models.map(m => ({ x: m.x, y: m.y, facing: m.facing })), cur = from.map(() => null), done = [];
+    const put = (i, x, y, f) => { out[i] = { x, y, facing: f }; cur[i] = G.rectCorners(x, y, w, d, f); done.push({ from: (origins && origins[i]) || from[i], to: { x, y }, poly: cur[i], w, d }); };
+    best.g.forEach(({ i, sp }) => put(i, sp.x, sp.y, face));
+    const isFree = poly => !cur.some(p => p && G.polysOverlap(p, poly)) && clear(poly);
+    // The rest: the closest row behind they can reach, in line with the models in contact.
+    const mean = best.g.reduce((t, x) => t + x.sp.along, 0) / best.g.length, a0 = best.g[0].sp.along, wide = Math.ceil(ids.length / 2) + best.g.length;
+    ids.filter(i => !cur[i]).sort((a, b) => G.segPointDist(from[a], seg[0], seg[1]) - G.segPointDist(from[b], seg[0], seg[1])).forEach(i => {
+      let c = null;
+      for (let rank = 1; rank <= ids.length && !c; rank++) {
+        const row = []; for (let k = -wide; k <= wide; k++) { const sp = spot(a0 + k * step, rank); if (Math.abs(sp.along - mean) <= best.g.length * step / 2 + EPS) row.push(sp); }
+        c = row.filter(sp => far(i, sp) <= maxMove + EPS && isFree(sp.poly) && done.some(o => G.polyDistance(o.poly, sp.poly) <= 0.99)).sort((a, b) => far(i, a) - far(i, b))[0];
+      }
+      if (c) { put(i, c.x, c.y, face); return; }
+      const t = trail(mover.models[i], from[i], { x: mid.x, y: mid.y }, done, maxMove, (x, y, f) => isFree(G.rectCorners(x, y, w, d, f)));
+      put(i, t.x, t.y, t.facing);
+    });
+    // Only if every model ends somewhere legal.
+    const ps = ids.map(i => cur[i]), test = clone(mover); test.models.forEach((m, i) => Object.assign(m, out[i]));
+    if (ps.some((p, a) => !clear(p) || ps.some((q, b) => b > a && G.polysOverlap(p, q))) || ids.some(i => far(i, out[i]) > maxMove + 1e-3) || !SYR_SETUP.cohesion(test) || contact(out) <= contact(old)) return old;
+    return out;
+  }
+
   // Open Order models piling in against Open Order models: each goes to touch the nearest enemy model.
   function pileOpenOpen(s, mover, foe, maxMove, onlyUncontacted, origins) {
     const nv = clone(mover), foeBases = foe.models.filter(m => m.x != null);
@@ -839,10 +925,10 @@ window.SYR_CHARGE = (function () {
       if (!p.flush) res.notes.push("Pile In: the units could not get flush (something is in the way)");
       else if (Math.abs(p.offCentre) > 0.05) res.notes.push("Pile In: flush but not centred (something is in the way)");
     } else if (u.order === "open" && t.order === "closed") {
-      const ms = pileOntoSegment(s, u, sides(t)[side], maxPile(u), [t.id], origins);
+      const ms = pl.packed ? pilePacked(s, u, sides(t)[side], maxPile(u), origins) : pileOntoSegment(s, u, sides(t)[side], maxPile(u), [t.id], origins);
       u.models.forEach((m, i) => Object.assign(m, ms[i])); const c = U.centre(u); u.x = c.x; u.y = c.y;
     } else if (u.order === "closed" && t.order === "open") {
-      const ms = pileOntoSegment(s, t, sides(u).front, maxPile(t), [u.id]);
+      const ms = pl.packed ? pilePacked(s, t, sides(u).front, maxPile(t)) : pileOntoSegment(s, t, sides(u).front, maxPile(t), [u.id]);
       t.models.forEach((m, i) => Object.assign(m, ms[i])); const c = U.centre(t); t.x = c.x; t.y = c.y;
     } else {
       let ms = pileOpenOpen(s, u, t, maxPile(u), false, origins);
@@ -912,7 +998,7 @@ window.SYR_CHARGE = (function () {
       need(u.tokens.action !== "flee", "A Fleeing unit cannot Charge");
       const target = s.units[p.target];
       need(target && target.status === "table" && target.owner !== u.owner, "Choose an enemy unit to Charge");
-      const opts = { align: p.align, arc: p.arc, focus: p.focus, leader: p.leader, feign: p.feign || null, bumpSide: p.bumpSide || null };
+      const opts = { align: p.align, arc: p.arc, focus: p.focus, leader: p.leader, feign: p.feign || null, bumpSide: p.bumpSide || null, ahead: !!p.ahead };
       // Check the declaration itself before anything happens (feign rules, Reserve, Locked...).
       const pre = plan(s, p.unit, p.target, opts);
       need(!pre.refuse && (pre.ok || pre.failPose || pre.failModels || pre.failDistance != null), pre.fail || "Cannot Charge");
@@ -956,6 +1042,7 @@ window.SYR_CHARGE = (function () {
       // #57: turns that left the tray partly off the board are kept only if the unit ends wholly on
       // the board after Pile In; otherwise they are undone and the Charge goes straight ahead from
       // the original facing (it nearly always fails).
+      pl.packed = !!p.packed;   // (games saved before v0.11.139 keep the old Pile In)
       if (pl.startOff && pl.align) {
         const trial = clone(s), tu = trial.units[u.id];
         apply(trial, clone(pl));
@@ -964,7 +1051,7 @@ window.SYR_CHARGE = (function () {
           const pl0 = plan(s, p.unit, pl.target, Object.assign({}, opts, { align: null, arc: null }));
           need(pl0.ok || pl0.failPose || pl0.failModels || pl0.failDistance != null, pl0.fail || "Cannot Charge");
           pl0.notes.unshift(`The turn would have left ${u.name} partly off the board: undone, so the Charge goes straight ahead from its original facing (#57)`);
-          pl0.undoneTurn = pl.align; if (pl.noMoraleLoss) pl0.noMoraleLoss = true;
+          pl0.undoneTurn = pl.align; pl0.packed = pl.packed; if (pl.noMoraleLoss) pl0.noMoraleLoss = true;
           pl = pl0;
         }
       }
@@ -1018,6 +1105,6 @@ window.SYR_CHARGE = (function () {
     }
     return null;
   }
-  return { chargeMove, plan, apply, handlers, bumpPlaceProblem, spotOk, disciplined, terrainCap, pullFollow, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment,
+  return { chargeMove, plan, apply, handlers, bumpPlaceProblem, spotOk, disciplined, terrainCap, pullFollow, touching, wallLinked, enemiesInContact, locked, sides, sideTouched, US, longest, phalanxActive, bases, terrifies, chooseArc, pileOntoSegment, pilePacked,
     _test: { pileOpenOpen, trail, pileClosedClosed, bumpClosed, spotOk } };   // internals, for tests.html
 })();

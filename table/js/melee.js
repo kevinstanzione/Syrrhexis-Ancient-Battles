@@ -529,7 +529,7 @@ window.SYR_MELEE = (function () {
                 if (fr) { Object.assign(t, { x: fr.att.x, y: fr.att.y, facing: fr.att.facing }); if (fr.def) Object.assign(u, { x: fr.def.x, y: fr.def.y, facing: fr.def.facing }); if (fr.align) cb.lastMove.followTurn = fr.align; }
                 cb.lastMove.followed = !!fr;
               }
-              else { const ms = CH.pileOntoSegment(s, t, CH.sides(u).front, M.moveValue(t) * 2, [u.id]); t.models.forEach((m, i) => Object.assign(m, ms[i])); const c = U.centre(t); t.x = c.x; t.y = c.y; cb.lastMove.followed = true; }
+              else { const ms = p.packed ? CH.pilePacked(s, t, CH.sides(u).front, M.moveValue(t) * 2) : CH.pileOntoSegment(s, t, CH.sides(u).front, M.moveValue(t) * 2, [u.id]); t.models.forEach((m, i) => Object.assign(m, ms[i])); const c = U.centre(t); t.x = c.x; t.y = c.y; cb.lastMove.followed = true; }
             }
           } else need(false, "Choose Push, Withdraw, Pull or no move");
         }
