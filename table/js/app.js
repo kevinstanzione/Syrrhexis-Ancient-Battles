@@ -791,7 +791,7 @@
     if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); store.crumb("key", "redo"); store.redo(); return; }
     if (mod) return;
     const step = e.shiftKey ? 15 : 45;
-    if (k === "escape") { placing = null; selection = null; render(); }
+    if (k === "escape") { hidePop(); placing = null; selection = null; render(); }
     else if (k === "q") turnSelected(-step);
     else if (k === "e") turnSelected(step);
     else if (k === "r") turnSelected(180);
@@ -871,15 +871,15 @@
     e.target.value = "";
   }));
 
-  // ---------- Hover text on touch screens ----------
-  // On a touch screen there is no hover, so tapping anything with hover text (rule tags, weapon
-  // abilities, deck cards...) in the side panels shows the same text in a small popover.
+  // ---------- Hover text on click or tap ----------
+  // Clicking or tapping anything with hover text (rule tags, weapon abilities, deck cards...) in the side
+  // panels shows the same text in a small popover that stays until the next click. Touch screens have no
+  // hover, and with a mouse the browser hides its own hover text on a click.
   const pop = document.createElement("div");
   pop.className = "tip-pop"; pop.hidden = true; document.body.appendChild(pop);
   let popFor = null;
   function hidePop() { pop.hidden = true; popFor = null; }
   document.addEventListener("click", e => {
-    if (!coarse.matches && !lastTouch) return;
     const el = e.target.closest && e.target.closest("#info [title], #setup [title], #players [title], #screen [title]");
     // Buttons and inputs do their own job; only plain text with hover text gets a popover.
     if (!el || el.closest("button, input, select, a, summary, li[data-unit]") || !el.title.trim()) { if (!pop.hidden && !pop.contains(e.target)) hidePop(); return; }
