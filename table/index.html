@@ -6,7 +6,7 @@
 <title>Syrrhēxis Table</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/table.css?v=0.11.136">
+<link rel="stylesheet" href="css/table.css?v=0.11.137">
 </head>
 <body>
 <header class="bar" id="bar">
@@ -21,11 +21,18 @@
   <div class="bar-group right" id="bar-right">
     <!-- Shown in the bar when there is room, otherwise moved into the Menu (app.js fitBar). -->
     <div class="bar-group" id="bar-more">
-      <button id="btn-new" title="Start an empty game">New</button>
-      <button id="btn-sample" title="Load two example armies">Sample game</button>
-      <button id="btn-new2v2" title="Start an empty 2v2 game: two teams of two players on one screen, on a 4′ × 6′ board">New 2v2</button>
-      <button id="btn-sample2v2" title="Start a 2v2 game with four 1650-point example armies">Sample 2v2</button>
-      <button id="btn-quick" title="Two random sample lists, set up and deployed by the AI, ready for Round 1">Quick battle</button>
+      <details class="refmenu" id="new-menu">
+        <summary title="Start a new game: empty, with sample armies, or ready to fight">New Game</summary>
+        <div class="refmenu-list">
+          <button id="btn-new-ai">Play vs AI <small>Import two lists; the AI plays Player 2</small></button>
+          <button id="btn-new">Two players <small>1v1 on this screen: import your own lists</small></button>
+          <button id="btn-sample">Sample game <small>1v1 with two example armies</small></button>
+          <button id="btn-quick">Quick battle <small>Two random armies, already deployed</small></button>
+          <button id="btn-new2v2">Empty 2v2 <small>Two teams on one screen, 4′ × 6′ board</small></button>
+          <button id="btn-sample2v2">Sample 2v2 <small>Four 1650-point example armies</small></button>
+          <button id="btn-online-new">Play online <small>Share this game or join someone else's</small></button>
+        </div>
+      </details>
       <button id="btn-save" title="Download this game as a file">Save</button>
       <label class="btn" title="Open a saved game or debug report">Load<input id="file-load" type="file" accept=".json,application/json" hidden></label>
       <details class="refmenu">
@@ -38,10 +45,9 @@
           <a href="../index.html" target="_blank" rel="noopener">List builder</a>
         </div>
       </details>
-      <button id="btn-online" title="Play against someone on another computer">Play online</button>
+      <button id="btn-online" title="Your online game" hidden></button>
       <button id="btn-debug" title="Download everything needed to reproduce a problem (Ctrl+Shift+D)">Debug report <b id="err-count" class="badge" hidden></b></button>
     </div>
-    <button id="btn-ai" title="Let the AI answer one player's choices">Play vs AI</button>
     <div class="menu" id="menu">
       <button id="btn-menu" aria-haspopup="true" aria-expanded="false" title="More: settings, and the buttons that don't fit in the bar">Menu ▾ <b id="menu-err" class="badge" hidden></b></button>
       <div class="menu-list" id="menu-list" hidden>
@@ -51,6 +57,9 @@
             <option value="auto">Auto</option><option value="small">Small</option><option value="normal">Normal</option><option value="large">Large</option>
           </select></label>
           <label class="tick"><input type="checkbox" id="ui-actionbar"> Action bar on the board</label>
+          <label id="ui-ai-row">AI plays <select id="ui-ai">
+            <option value="">Nobody</option><option value="p2">Player 2</option><option value="p1">Player 1</option><option value="both">Both (AI vs AI)</option>
+          </select></label>
           <label class="tick"><input type="checkbox" id="ui-patterns"> Colorblind mode (patterns on units)</label>
           <p class="muted">Keys 1 and 2 hide or show the side panels.</p>
         </div>
@@ -107,7 +116,7 @@
 <script src="js/rng.js?v=0.11.105"></script>
 <script src="js/units.js?v=0.11.132"></script>
 <script src="js/terrain.js?v=0.11.127"></script>
-<script src="js/setup.js?v=0.11.132"></script>
+<script src="js/setup.js?v=0.11.137"></script>
 <script src="js/movement.js?v=0.11.123"></script>
 <script src="js/combat.js?v=0.11.105"></script>
 <script src="js/shooting.js?v=0.11.130"></script>
@@ -123,9 +132,9 @@
 <script src="js/setupui.js?v=0.11.132"></script>
 <script src="js/moveui.js?v=0.11.114"></script>
 <script src="js/roundui.js?v=0.11.132"></script>
-<script src="js/net.js?v=0.11.114"></script>
-<script src="js/ai.js?v=0.11.124"></script>
+<script src="js/net.js?v=0.11.137"></script>
+<script src="js/ai.js?v=0.11.137"></script>
 <script src="js/aiplay.js?v=0.11.132"></script>
-<script src="js/app.js?v=0.11.136"></script>
+<script src="js/app.js?v=0.11.137"></script>
 </body>
 </html>

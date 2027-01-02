@@ -257,10 +257,12 @@ window.SYR_NET = (function () {
     const w = role === "host" ? (waiting && { type: waiting.type, from: waiting.from }) : remoteWaiting;
     if (btn && status === "reconnecting") { btn.textContent = "Online: reconnecting…"; }
     else if (btn) btn.textContent = status === "connected" ? (w ? (w.from === seat ? `Waiting for ${name(other(seat))}` : `${name(w.from)} is ready to ${stepName(w.type)}`) : `Online: you are ${name(seat)}`) : status === "waiting" ? `Online: code ${code}` : "Play online";
+    // Offline, Play online is in the New Game menu; the bar only has a button while a game is on.
+    if (btn) { const was = btn.dataset.shown, now = status === "offline" || status === "disconnected" ? "" : btn.textContent; btn.hidden = !now; btn.dataset.shown = now; if ((was || "") !== now) window.dispatchEvent(new Event("resize")); }
     if (!el) return;
     el.hidden = !open;
     if (!open) return;
-    let h = `<h3>Play online</h3>`;
+    let h = `<button class="small net-close" data-net="close">Close</button><h3>Play online</h3>`;
     const last = memo();
     if ((status === "offline" || status === "disconnected") && last && last.code) {
       h += last.role === "host"
@@ -281,7 +283,8 @@ window.SYR_NET = (function () {
   function onClick(e) {
     const b = e.target.closest("[data-net]"); if (!b) return;
     const d = b.dataset;
-    if (d.net === "host") host(d.seat);
+    if (d.net === "close") { open = false; renderPanel(); }
+    else if (d.net === "host") host(d.seat);
     else if (d.net === "rehost") host(d.seat, d.code);
     else if (d.net === "rejoin") join(d.code);
     else if (d.net === "join") join((document.querySelector("#net-code") || {}).value);
@@ -293,6 +296,8 @@ window.SYR_NET = (function () {
     ctx = c;
     const btn = document.querySelector("#btn-online"), el = document.querySelector("#net");
     if (btn) btn.addEventListener("click", () => { open = !open; renderPanel(); });
+    const start = document.querySelector("#btn-online-new");
+    if (start) start.addEventListener("click", () => { open = true; renderPanel(); });
     if (el) el.addEventListener("click", onClick);
     renderPanel();
   }

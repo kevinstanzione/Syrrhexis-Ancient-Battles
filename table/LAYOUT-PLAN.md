@@ -54,7 +54,7 @@ Do the steps in order. Each step should be its own commit.
    `grid-template-columns: clamp(240px, 18vw, 340px) 1fr clamp(260px, 20vw, 380px)`.
 2. **Collapsible side panels.** A small collapse handle on each side column (and a key, e.g. `[`/`]` are taken, so use `1`/`2` or `\`). A collapsed column shrinks to a thin strip and the board takes the space. Remember the state in `localStorage` (wrapped in try/catch, like other per-browser settings). The board must refit after toggling, unless the camera was touched (`cam.touched`).
 3. **Top bar never clips.**
-   - Keep primary controls visible: Undo, Redo, Fit, Manual adjust, the phase pill, Play vs AI.
+   - Keep primary controls visible: Undo, Redo, Fit, Manual adjust, the phase pill. (Play vs AI moved to New Game and the Menu's settings, v0.11.137.)
    - Move the rest (New, Sample game, Quick battle, Save, Load, Reference, Play online, Debug report) into a "Menu ▾" `<details>` dropdown, like the existing `.refmenu`, when the window is narrower than ~1300px. Above that, show them inline as now.
    - `#phase` gets `white-space: nowrap; text-overflow: ellipsis` with a max-width, so it can't turn into a bubble.
    - Keep the error-count badge visible when Debug report is inside the menu: show the badge on the Menu button.

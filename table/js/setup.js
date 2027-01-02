@@ -208,6 +208,101 @@ window.SYR_SETUP = (function () {
     return seen.size === ms.length;
   }
 
+  // Enemy units holding a Watchtower: { tower, unit }, with the lone-Skirmisher condition of the card.
+  function towerHolders(state, u) {
+    const out = [];
+    state.terrain.features.filter(f => f.watchtower).forEach(f => {
+      const tw = [T.corners(f)];
+      placed(state).filter(o => o.type === "Skirmishing Warrior" && minDist(U.footprints(o), tw) <= 0.02).forEach(h => {
+        const crowd = placed(state).some(o => o.id !== h.id && (minDist(U.footprints(o), tw) <= 0.02 || minDist(U.footprints(o), U.footprints(h)) <= 0.02));
+        if (!crowd && h.owner !== u.owner && h.id !== u.id) out.push({ tower: f, unit: h });
+      });
+    });
+    return out;
+  }
+
+  // ---------- Keeping Scouts and Ambushers inside their limits ----------
+  // Closest points of two sets of polygons: { d, x, y }, where (x, y) points from B to A. d is 0 on overlap.
+  function gapVector(A, B) {
+    let best = { d: Infinity, x: 0, y: 0 };
+    const box = P => { const b = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity }; P.forEach(q => { b.x0 = Math.min(b.x0, q.x); b.x1 = Math.max(b.x1, q.x); b.y0 = Math.min(b.y0, q.y); b.y1 = Math.max(b.y1, q.y); }); return b; };
+    const near = (p, a, b) => { const ex = b.x - a.x, ey = b.y - a.y, l = ex * ex + ey * ey, t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * ex + (p.y - a.y) * ey) / l)) : 0; return { x: p.x - a.x - ex * t, y: p.y - a.y - ey * t }; };
+    const Bb = B.map(box);
+    for (const a of A) {
+      const p = box(a);
+      for (let j = 0; j < B.length; j++) {
+        const q = Bb[j], b = B[j];
+        if (Math.hypot(Math.max(0, p.x0 - q.x1, q.x0 - p.x1), Math.max(0, p.y0 - q.y1, q.y0 - p.y1)) >= best.d) continue;
+        if (G.polysOverlap(a, b)) return { d: 0, x: 0, y: 0 };
+        const take = (v, s) => { const d = Math.hypot(v.x, v.y); if (d < best.d) best = { d, x: s * v.x, y: s * v.y }; };
+        a.forEach(v => b.forEach((w, i) => take(near(v, w, b[(i + 1) % b.length]), 1)));
+        b.forEach(v => a.forEach((w, i) => take(near(v, w, a[(i + 1) % a.length]), -1)));
+      }
+    }
+    return best;
+  }
+  const middle = P => { const q = P.flat(); return { x: q.reduce((n, v) => n + v.x, 0) / q.length, y: q.reduce((n, v) => n + v.y, 0) / q.length }; };
+  // What a Scouting or Ambushing unit must stay away from ({ polys, d }) and, for an Ambusher, what it
+  // must be near one of. The same distances as deployProblems, which still has the last word.
+  function placeLimits(state, u, mode) {
+    const me = u.owner, foe = other(me), enemies = placed(state).filter(o => o.owner === foe), fp = e => U.footprints(e), feats = state.terrain.features;
+    const away = enemies.map(e => ({ polys: fp(e), d: mode === "scout" || e.stats.chars.includes("Houndmaster") ? 12 : 1 }));
+    feats.filter(f => f.noScoutAmbush && f.owner === foe).forEach(f => away.push({ polys: [T.corners(f)], d: f.noScoutAmbush }));
+    towerHolders(state, u).forEach(h => away.push({ polys: [T.corners(h.tower)], d: h.tower.watchtower }));
+    if (u.isWarmachine && state.terrain.major && state.terrain.major.type === "Woodland") away.push({ polys: [rectPoly(state.terrain.major.rect)], d: 0 });
+    let near = null;
+    if (mode === "ambush") {
+      const flags = u.grantFlags || [], brush = id => feats.find(f => f.owner === me && f.cardId === id);
+      if (flags.includes("teutoburg") && brush("teutoburg")) near = [{ polys: [T.corners(brush("teutoburg"))], d: 0.05 }];
+      else {
+        near = enemies.map(e => ({ polys: fp(e), d: 12 }));
+        if (flags.includes("magos") && brush("magos-ambush")) near.push({ polys: [T.corners(brush("magos-ambush"))], d: 3 });
+      }
+    }
+    return { away, near, own: zone(state, me), board: boardRect(state), up: state.players[me].edge === "bottom" ? -1 : 1 };
+  }
+  // The limits for one dragged model of u. It always keeps away from what the unit must avoid, but has to be
+  // near an enemy itself only if none of the unit's other models is.
+  function modelLimits(L, u, i) {
+    const rest = u.models.filter((m, k) => k !== i && m.x != null).map(m => G.rectCorners(m.x, m.y, m.w, m.d, m.facing));
+    return L.near && L.near.some(o => minDist(rest, o.polys) <= o.d) ? Object.assign({}, L, { near: null }) : L;
+  }
+  // How far to slide footprints fp so they keep to the limits L, near where they are: { dx, dy }, or null
+  // if nothing was found. Pushes out of each limit in turn until all hold; if that gets stuck (say,
+  // between an enemy and the board edge), tries again from further and further round about.
+  function shiftToLimits(fp, L) {
+    const moved = (dx, dy) => fp.map(p => p.map(q => ({ x: q.x + dx, y: q.y + dy })));
+    const settle = (dx, dy) => {
+      for (let n = 0; n < 30; n++) {
+        let calm = true;
+        const go = (x, y) => { dx += x; dy += y; calm = false; };
+        const b = shiftInto(moved(dx, dy), L.board); if (b.dx || b.dy) go(b.dx, b.dy);
+        const ys = moved(dx, dy).flat().map(q => q.y);
+        if (anyPartIn(moved(dx, dy), L.own)) go(0, L.up < 0 ? L.own.y0 - Math.max(...ys) - 0.002 : L.own.y1 - Math.min(...ys) + 0.002);
+        for (const o of L.away) {
+          const P = moved(dx, dy), g = gapVector(P, o.polys);
+          if (g.d > o.d + 0.002) continue;
+          if (g.d > 0.0001) { const k = (o.d + 0.005 - g.d) / g.d; go(g.x * k, g.y * k); continue; }
+          const a = middle(P), c = middle(o.polys), x = a.x - c.x, y = a.y - c.y, l = Math.hypot(x, y);
+          go(l > 0.01 ? x / l : 0, l > 0.01 ? y / l : L.up * -1);
+        }
+        if (L.near && L.near.length) {
+          const P = moved(dx, dy), gs = L.near.map(o => ({ o, g: gapVector(P, o.polys) })).sort((a, c) => (a.g.d - a.o.d) - (c.g.d - c.o.d))[0];
+          if (gs.g.d > gs.o.d) { const k = (gs.g.d - gs.o.d * 0.999 + 0.0005) / gs.g.d; go(-gs.g.x * k, -gs.g.y * k); }
+        }
+        if (calm) return { dx, dy };
+      }
+      return null;
+    };
+    const first = settle(0, 0); if (first) return first;
+    for (const r of [4, 8, 14, 22, 32]) {
+      let best = null;
+      for (let a = 0; a < 360; a += 30) { const s = settle(r * Math.sin(a * Math.PI / 180), r * Math.cos(a * Math.PI / 180)); if (s && (!best || Math.hypot(s.dx, s.dy) < Math.hypot(best.dx, best.dy))) best = s; }
+      if (best) return best;
+    }
+    return null;
+  }
+
   // Rule problems for deploying u where it now stands, with deployment mode `mode`.
   function deployProblems(state, u, mode) {
     const out = hardProblems(state, u).slice();
@@ -246,13 +341,8 @@ window.SYR_SETUP = (function () {
       if (minDist(fp, U.footprints(e)) <= 12 + EPS) out.push(`within 12″ of ${e.name} (Houndmaster)`);
     });
     // Watchtower held by a lone Skirmishing Warrior unit: no enemy of that unit within 18".
-    state.terrain.features.filter(f => f.watchtower).forEach(f => {
-      const tw = [T.corners(f)];
-      const holders = placed(state).filter(o => o.type === "Skirmishing Warrior" && minDist(U.footprints(o), tw) <= 0.02);
-      holders.forEach(h => {
-        const crowd = placed(state).some(o => o.id !== h.id && (minDist(U.footprints(o), tw) <= 0.02 || minDist(U.footprints(o), U.footprints(h)) <= 0.02));
-        if (!crowd && h.owner !== me && h.id !== u.id && minDist(fp, tw) <= f.watchtower + EPS) out.push(`within ${f.watchtower}″ of the Watchtower held by ${h.name}`);
-      });
+    towerHolders(state, u).forEach(({ tower: f, unit: h }) => {
+      if (minDist(fp, [T.corners(f)]) <= f.watchtower + EPS) out.push(`within ${f.watchtower}″ of the Watchtower held by ${h.name}`);
     });
     // Warmachines cannot be deployed within a Woodland.
     if (u.isWarmachine && state.terrain.major && state.terrain.major.type === "Woodland" && anyPartIn(fp, state.terrain.major.rect)) out.push("Warmachines cannot be deployed in Woodland");
@@ -600,7 +690,7 @@ window.SYR_SETUP = (function () {
 
   return {
     OWN_TOKENS, STEP_TITLES, SETUP_CARDS, handlers, mates, whoName, commander, slotMate, mateSlots, other, card, cardPlayable, requiredSlots, defaultHand, isListCard, grantTargets, people, peopleProblem,
-    zone, neutral, shiftInto, makeFeature, checkFeature, hardProblems, deployProblems, findSpot, cohesion,
+    zone, neutral, shiftInto, placeLimits, modelLimits, shiftToLimits, makeFeature, checkFeature, hardProblems, deployProblems, findSpot, cohesion,
     reserveCheck, toPlace, modeOf, unitMoveAllowed, unitsOf
   };
 })();

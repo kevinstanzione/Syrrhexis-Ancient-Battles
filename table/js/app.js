@@ -142,11 +142,21 @@
     return { x: p.x, y: p.y, facing: G.norm(p.facing + deg), models: p.models.map(m => Object.assign(G.rotateAbout(m, c, deg), { facing: G.norm(m.facing + deg) })) };
   }
   // Deploying normally, a unit (or one dragged model of it) stays inside its deployment zone: a pose
-  // beyond an edge slides back to it. Scout, Ambush and Manual adjust are free.
+  // beyond an edge slides back to it. Scouting or Ambushing, it slides to the nearest spot that keeps its
+  // distances (setup.js shiftToLimits), if there is one. Manual adjust is free.
+  let limits = {};   // placeLimits of the unit being placed, kept until the game changes
   function zonePose(u, p, model) {
-    if (manual || st().setup.step !== "deploy") return p;
+    const s = st(), step = s.setup.step;
+    if (manual || !DEPLOY_STEPS.includes(step)) return p;
     const c = posed(u, p), m = model != null && c.models[model];
-    const { dx, dy } = SU.shiftInto(m ? [G.rectCorners(m.x, m.y, m.w, m.d, m.facing)] : U.footprints(c), SU.zone(st(), u.owner));
+    const fp = m ? [G.rectCorners(m.x, m.y, m.w, m.d, m.facing)] : U.footprints(c);
+    let d = null;
+    if (step === "deploy") d = SU.shiftInto(fp, SU.zone(s, u.owner));
+    else {
+      if (limits.state !== s || limits.id !== u.id) limits = { state: s, id: u.id, L: SU.placeLimits(s, u, step) };
+      d = SU.shiftToLimits(fp, m ? SU.modelLimits(limits.L, c, model) : limits.L);
+    }
+    const { dx, dy } = d || { dx: 0, dy: 0 };
     if (!dx && !dy) return p;
     if (!m) return shiftPose(u, p, dx, dy);
     const q = S.clone(p); q.models[model].x += dx; q.models[model].y += dy; return q;
@@ -322,7 +332,6 @@
     // Debug report in the Menu: show the error count on the Menu button too.
     mb.hidden = !n || !$("#menu-slot").contains(b); mb.textContent = n;
     $("#btn-manual").classList.toggle("on", manual);
-    if (s.teams) { const ai = $("#btn-ai"); ai.disabled = true; ai.title = "The AI can't play 2v2 games yet"; }
   }
 
   // One panel per player: the two sides in 1v1; in 2v2 a team panel (shared Army Morale) followed by
@@ -834,7 +843,13 @@
   $("#btn-save").addEventListener("click", guard("save", () => { store.crumb("click", "save"); download(`syrrhexis-game-${stamp()}.json`, store.saveFile()); }));
   $("#btn-new").addEventListener("click", guard("new", () => {
     if (store.events.length && !confirm("Start a new game? The current one is lost unless you saved it.")) return;
-    store.crumb("click", "new game"); selection = placing = null; store.newGame();
+    store.crumb("click", "new game"); selection = placing = null; SYR_AI.setSeat(null); store.newGame();
+  }));
+  $("#btn-new-ai").addEventListener("click", guard("new ai", () => {
+    if (window.SYR_NET && SYR_NET.online()) { toast("The AI can't play online games: leave the online game first", true); return; }
+    if (store.events.length && !confirm("Start a new game against the AI? The current one is lost unless you saved it.")) return;
+    store.crumb("click", "new game vs AI"); selection = placing = null; store.newGame(); SYR_AI.setSeat("p2");
+    toast("The AI plays Player 2. Import a list for each player to begin.");
   }));
   $("#btn-sample").addEventListener("click", guard("sample", () => {
     if (store.events.length && !confirm("Replace the current game with the sample armies?")) return;
@@ -1003,10 +1018,10 @@
   document.querySelectorAll(".collapse-h").forEach(b => b.addEventListener("click", () => togglePanel(b.dataset.side)));
 
   // The top bar never clips: when it doesn't fit, groups move into the Menu one at a time: first
-  // the less used buttons (#bar-more), then Undo / Redo / Fit / Manual adjust, then Play vs AI.
+  // the less used buttons (#bar-more), then Undo / Redo / Fit / Manual adjust.
   // Measured, so it follows the text size and the button labels.
   const bar = $("#bar");
-  const FOLD = [["#bar-more", "#bar-right", "#btn-ai"], ["#bar-main", "#bar", "#phase"], ["#btn-ai", "#bar-right", "#menu"]];
+  const FOLD = [["#bar-more", "#bar-right", "#menu"], ["#bar-main", "#bar", "#phase"]];
   function fitBar() {
     // Everything back in the bar, in order, then fold until it fits.
     FOLD.slice().reverse().forEach(([el, home, before]) => { const n = $(el); if (n.parentElement !== $(home)) $(home).insertBefore(n, $(before)); });
@@ -1024,7 +1039,7 @@
   $("#btn-menu").addEventListener("click", e => { e.stopPropagation(); setMenu(menuList.hidden); });
   document.addEventListener("click", e => {
     if (menuList.hidden || $("#btn-menu").contains(e.target)) return;
-    // Clicking a button or link in the menu closes it; the settings and the Reference list keep it open.
+    // Clicking a button or link in the menu closes it; the settings and opening New Game or Reference keep it open.
     if (!$("#menu").contains(e.target) || e.target.closest("#menu-slot button, #menu-slot .refmenu-list a")) setMenu(false);
   });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !menuList.hidden) setMenu(false); });
@@ -1051,8 +1066,10 @@
   SYR_SETUPUI.init({ store, act, toast, render, fail, st });
   if (window.SYR_NET) SYR_NET.init({ store, toast, render });
   if (window.SYR_AI) SYR_AI.init({ store, toast, render });
-  // The Reference menu closes after picking a link or clicking elsewhere.
-  document.addEventListener("click", e => { const m = document.querySelector(".refmenu"); if (m && m.open && (!m.contains(e.target) || e.target.closest(".refmenu-list a"))) m.open = false; });
+  // The New Game and Reference menus close after picking something, clicking elsewhere or Escape.
+  const refMenus = [...document.querySelectorAll(".refmenu")];
+  document.addEventListener("click", e => refMenus.forEach(m => { if (m.open && (!m.contains(e.target) || e.target.closest(".refmenu-list a, .refmenu-list button"))) m.open = false; }));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") refMenus.forEach(m => { m.open = false; }); });
   SYR_MOVEUI.init({ store, act, toast, render, fail, st, selection: () => selection });
   SYR_ROUNDUI.init({ store, act, toast, render, fail, st, select: id => { selection = id; render(); }, selection: () => selection });
   let boardW = st().board.w;

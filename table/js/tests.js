@@ -3314,6 +3314,43 @@
     ok(!inside.dx && !inside.dy, "inside the zone it doesn't move");
   });
 
+  test("Scout and Ambush lock: a unit slides to a spot that keeps its distances", ok => {
+    const F = fight(237, F => {}), st = F.st(), G = SYR_GEOM, clone = o => JSON.parse(JSON.stringify(o));
+    Object.values(st.units).forEach(o => { o.status = "removed"; });
+    const foes = Object.values(st.units).filter(o => o.owner === "p2" && o.order === "closed").slice(0, 2);
+    foes.forEach((e, i) => Object.assign(e, { status: "table", x: 12 + 22 * i, y: 8, facing: 180 }));
+    // Distances only: overlaps and Cohesion are refused when the unit is confirmed, not slid away from.
+    const far = (u, mode) => SU.deployProblems(st, u, mode).filter(t => /within|own deployment|off the board|touching/.test(t));
+    const add = (id, unitId, count, armyId) => { const u = U.buildArmy({ armyId, units: [{ unitId, count }], size: 2000 }, "p1").units[0]; u.id = id; u.status = "table"; st.units[id] = u; st.unitOrder.push(id); return u; };
+    const loose = add("p1-loose", "psiloi", 8, "greek"); loose.order = "open";
+    const block = Object.assign(clone(foes[0]), { id: "p1-block", owner: "p1" }); st.units[block.id] = block; st.unitOrder.push(block.id);
+    let seed = 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const spots = [["scout", 300], ["ambush", 300]];
+    const shift = (v, d) => { v.x += d.dx; v.y += d.dy; if (v.order === "open") v.models.forEach(m => { m.x += d.dx; m.y += d.dy; }); };
+    for (const [mode, n] of spots) for (const unit of [block, loose]) {
+      const L = SU.placeLimits(st, unit, mode); let bad = 0, none = 0, moved = 0, modelBad = 0, drags = 0, why = "";
+      for (let i = 0; i < n / 5; i++) {
+        const v = clone(unit), x = rnd() * st.board.w, y = rnd() * st.board.h, f = rnd() * 360; v.x = x; v.y = y; v.facing = f;
+        if (v.order === "open") v.models.forEach((m, k) => Object.assign(m, U.layoutOpen(unit, x, y, f)[k]));
+        const was = far(v, mode).length, d = SU.shiftToLimits(U.footprints(v), L);
+        if (!d) { none++; continue; }
+        if (!was && Math.hypot(d.dx, d.dy) > 0.02) moved++;
+        shift(v, d); const p = far(v, mode); if (p.length) { bad++; why = p[0]; }
+        // Then drag single models anywhere: the unit must still keep every distance.
+        if (v.order === "open" && !p.length) for (let k = 0; k < 4; k++) {
+          const j = Math.floor(rnd() * v.models.length), w = clone(v), m = w.models[j]; m.x += (rnd() - 0.5) * 20; m.y += (rnd() - 0.5) * 20; drags++;
+          const e = SU.shiftToLimits([G.rectCorners(m.x, m.y, m.w, m.d, m.facing)], SU.modelLimits(L, w, j)); if (!e) continue;
+          m.x += e.dx; m.y += e.dy; const q = far(w, mode); if (q.length) { modelBad++; why = q[0]; }
+        }
+      }
+      const tag = `${mode}, ${unit.order}`;
+      ok(!bad && !none, `${tag}: every spot slides to a legal distance`, `${bad} bad, ${none} not found: ${why}`);
+      ok(!moved, `${tag}: a legal spot stays put`, moved);
+      if (drags) ok(!modelBad, `${tag}: dragging one model can't break a distance`, `${modelBad} of ${drags}: ${why}`);
+    }
+    return null;
+  });
+
   test("Command hands: a card that brought mercenaries must be picked", ok => {
     const persia = { name: "T", armyId: "persia", size: 2000, commands: ["all-of-mankind", "feigned-flight", "hammer-and-anvil", "persian-mercenaries", "staggering-impact", "supplemental-mercenaries"], units: [] };
     const req = units => U.buildArmy(Object.assign({}, persia, { units }), "p1").required.join();

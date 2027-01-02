@@ -148,21 +148,21 @@ window.SYR_AI = (function () {
     try { if (seat) localStorage.setItem(KEY, seat); else localStorage.removeItem(KEY); } catch (_) { /* no storage */ }
     failedOn = null; pausedAt = null; if (ctx.render) ctx.render(); button(); schedule();
   }
+  // The setting in the Menu (index.html #ui-ai).
   function button() {
-    const b = document.getElementById("btn-ai"); if (!b) return;
-    b.textContent = seat === "both" ? "AI vs AI" : seat ? `AI: ${label()}` : "Play vs AI";
-    b.classList.toggle("primary", !!seat);
-    b.disabled = online();
-    b.title = online() ? "Not available while playing online"
-      : seat === "both" ? "The AI plays both armies, round by round. Click to stop."
-      : seat ? `The AI plays ${label()}'s army; you start each round and the Melee and Morale steps. Click to change.`
-      : "Let the AI play one army (click again for the other, again for AI vs AI)";
+    const b = document.getElementById("ui-ai"); if (!b) return;
+    const teams = !!ctx.store.state.teams;
+    b.value = seat || "";
+    b.querySelector('[value="p1"]').textContent = pname("p1"); b.querySelector('[value="p2"]').textContent = pname("p2");
+    b.disabled = online() || teams;
+    b.title = online() ? "Not available while playing online" : teams ? "The AI can't play 2v2 games yet"
+      : "Let the AI play an army, also partway through a game. You start each round and the Melee and Morale steps, unless it plays both.";
   }
   function init(c) {
     ctx = c;
     try { const v = localStorage.getItem(KEY); if (v === "p1" || v === "p2") seat = v; } catch (_) { /* no storage */ }
-    const b = document.getElementById("btn-ai");
-    if (b) b.addEventListener("click", () => setSeat(seat === null ? "p2" : seat === "p2" ? "p1" : seat === "p1" ? "both" : null));
+    const b = document.getElementById("ui-ai");
+    if (b) b.addEventListener("change", () => setSeat(b.value || null));
     lastLen = ctx.store.events.length;
     ctx.store.subscribe(() => { watchUndo(); button(); schedule(); });
     button(); schedule();
