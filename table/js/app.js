@@ -420,7 +420,7 @@
       ${u.alive != null && u.alive !== u.modelCount ? `<div class="kv">Models left: <b>${u.alive}</b> of ${u.modelCount}</div>` : ""}
       ${u.tokens.accPen || u.tokens.strPen || u.tokens.trnPen ? `<div class="kv bad">Penalties: ${[u.tokens.accPen ? `${u.tokens.accPen} Accuracy` : "", u.tokens.strPen ? `${u.tokens.strPen} Strength` : "", u.tokens.trnPen ? `${u.tokens.trnPen} Training` : ""].filter(Boolean).join(", ")}</div>` : ""}
       ${u.status === "removed" ? `<div class="kv bad">Removed: ${esc(u.removedWhy || "")}</div>` : ""}
-      ${u.status === "table" ? `<div class="kv muted">Position ${u.x.toFixed(2)}″, ${u.y.toFixed(2)}″ · facing ${Math.round(u.facing)}°</div>` : ""}
+      ${u.status === "table" ? `<div class="kv muted">${st().round ? "Facing" : `Position ${u.x.toFixed(2)}″, ${u.y.toFixed(2)}″ · facing`} ${Math.round(u.facing)}°</div>` : ""}
       <div class="kv muted">Unit id ${esc(u.id)} · profile ${esc(u.profileId)}</div>`;
   }
 
